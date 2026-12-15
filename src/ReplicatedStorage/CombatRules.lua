@@ -1,0 +1,101 @@
+-- ModuleScript | 위치: ReplicatedStorage > CombatRules
+-- 능력치 / 주사위 / 파생 수치 공식 모음.
+-- 공식 수치를 바꾸고 싶으면 이 파일의 함수와 상수만 고치면 된다.
+
+local Debris = game:GetService("Debris")
+
+local CombatRules = {}
+
+CombatRules.statNames = { "str", "dex", "con", "int", "wis" }
+CombatRules.statLabels = {
+	str = "힘",
+	dex = "민첩",
+	con = "체력",
+	int = "지능",
+	wis = "지혜",
+}
+
+CombatRules.baseStat = 10 -- 모든 능력치의 시작값
+CombatRules.maxStat = 35 -- 능력치 상한
+CombatRules.startStatPoints = 5 -- 시작 시 분배 가능한 포인트
+CombatRules.statPointsPerLevel = 1 -- 레벨업당 얻는 포인트
+
+---------------------------------------------------------------------
+-- 주사위: roll(2, 6, 3) = 2d6+3
+---------------------------------------------------------------------
+function CombatRules.roll(count, sides, bonus)
+	local total = bonus or 0
+	for _ = 1, count do
+		total += math.random(1, sides)
+	end
+	return total
+end
+
+function CombatRules.diceText(count, sides, bonus)
+	bonus = bonus or 0
+	if bonus == 0 then
+		return string.format("%dd%d", count, sides)
+	end
+	return string.format("%dd%d%+d", count, sides, bonus)
+end
+
+---------------------------------------------------------------------
+-- 능력치 → 파생 수치 (임시 공식)
+---------------------------------------------------------------------
+-- 힘: 근접 추가 데미지
+function CombatRules.damageBonus(str)
+	return math.max(0, math.floor((str - 8) / 2))
+end
+
+-- 민첩: 명중률 (최대 95%)
+function CombatRules.hitChance(dex)
+	return math.min(0.95, 0.75 + dex * 0.01)
+end
+
+-- 체력(CON): 최대 HP
+function CombatRules.maxHp(level, con)
+	return 50 + con * 5 + (level - 1) * 8
+end
+
+-- 지능: 최대 MP (마법 시스템은 아직 없음)
+function CombatRules.maxMp(level, int, wis)
+	return 10 + int * 2 + wis + (level - 1) * 2
+end
+
+-- 지혜: MP 회복량 (마법 시스템은 아직 없음)
+function CombatRules.mpRegen(wis)
+	return 1 + math.floor(wis / 4)
+end
+
+
+---------------------------------------------------------------------
+-- 데미지 숫자 표시 (서버에서만 호출)
+---------------------------------------------------------------------
+function CombatRules.showDamage(adornee, text, color)
+	if not adornee then
+		return
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "DmgPop" -- 클라이언트 CombatFxClient가 튀어오르는 움직임을 넣는다
+	gui.Size = UDim2.new(0, 90, 0, 36)
+	gui.StudsOffset = Vector3.new(math.random(-10, 10) / 10, adornee.Size.Y / 2 + 3, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = adornee
+	gui.Parent = adornee
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = Color3.fromRGB(60, 30, 20)
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 24
+	label.Parent = gui
+
+	Debris:AddItem(gui, 0.9)
+end
+
+return CombatRules

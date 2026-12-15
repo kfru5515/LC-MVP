@@ -1,0 +1,14 @@
+# Roblox place files (맵·모델은 Roblox 클라우드에 저장)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / tools
+sourcemap.json
+roblox.toml
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

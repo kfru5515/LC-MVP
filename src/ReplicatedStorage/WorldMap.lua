@@ -1,0 +1,175 @@
+-- ModuleScript | 위치: ReplicatedStorage > WorldMap
+-- 필드 월드 설계도: 오악, 구파일방, 오대세가, 강, 사냥터, 역참
+-- 좌표: 낙양 = (0, 0, 0). -Z = 북쪽, +X = 동쪽. 지면 높이 = 0. (1 칸 ≈ 600 스터드)
+-- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 역참·지역 이름에만 이 데이터를 쓴다.
+--
+-- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500, 마교 천산 x < -1500 (서북)
+
+local WorldMap = {}
+
+WorldMap.bounds = { minX = -1500, maxX = 1500, minZ = -900, maxZ = 1500 }
+
+-- kind: "sect"(구파일방) / "clan"(오대세가) / "mountain"(오악 명소·사냥터) / "town"(낙양)
+-- pos      : 마을(산문·장원)의 위치. 역참도 여기에 선다.
+-- mountain : { at = 산 중심, height = 높이, radius = 반경, snow = 눈 덮인 정상 }
+-- color    : 문파·세가 색 (깃발·기둥)
+-- hq       : 본거지(별도 맵) 입장 지점이 있는 곳. placeId는 본거지 맵을 만들면 채운다.
+-- hunt     : 사냥터 { at = 위치, monsters = { 몬스터id, ... } } (몬스터 하나당 스폰 1곳)
+-- via      : 낙양에서 오는 길이 산을 피해 거치는 지점 (없으면 직선)
+WorldMap.regions = {
+	-- 중원
+	{
+		id = "luoyang", name = "낙양", kind = "town", pos = Vector3.new(0, 0, 0), level = "시작 마을",
+		hunt = {
+			{ at = Vector3.new(0, 0, -190), monsters = { "wild_dog", "wild_dog", "wild_dog", "bandit" } },
+			{ at = Vector3.new(-200, 0, 40), monsters = { "wild_dog", "wild_dog", "bandit", "bandit" } },
+			{ at = Vector3.new(210, 0, -60), monsters = { "wild_dog", "bandit", "bandit", "boar" } },
+		},
+	},
+	{
+		id = "beggars", name = "개방 총타", kind = "sect", pos = Vector3.new(130, 0, 150), color = Color3.fromRGB(150, 120, 80),
+		hq = true, noStation = true, level = "낙양 성 밖",
+	},
+	{
+		id = "shaolin", name = "소림사", kind = "sect", pos = Vector3.new(420, 0, 30), color = Color3.fromRGB(230, 170, 60),
+		mountain = { at = Vector3.new(640, 0, 0), height = 170, radius = 190, label = "숭산 (중악)" },
+		hq = true, level = "Lv.3~8",
+		hunt = { { at = Vector3.new(380, 0, 160), monsters = { "boar", "boar", "bandit", "bandit" } } },
+	},
+	{
+		id = "huashan", name = "화산파", kind = "sect", pos = Vector3.new(-430, 0, -30), color = Color3.fromRGB(120, 60, 140),
+		mountain = { at = Vector3.new(-660, 0, -60), height = 240, radius = 180, sharp = true, label = "화산 (서악)" },
+		hq = true, level = "Lv.5~10",
+		hunt = { { at = Vector3.new(-420, 0, -200), monsters = { "wolf", "wolf", "bandit", "bandit" } } },
+	},
+	{
+		id = "zhongnan", name = "종남파", kind = "sect", pos = Vector3.new(-760, 0, 230), color = Color3.fromRGB(60, 110, 70),
+		mountain = { at = Vector3.new(-930, 0, 170), height = 150, radius = 150 },
+		hq = true, level = "Lv.8~13",
+		hunt = { { at = Vector3.new(-620, 0, 330), monsters = { "wolf", "wolf", "wolf", "bandit_chief" } } },
+	},
+	{
+		id = "taishan", name = "태산 (동악)", kind = "mountain", pos = Vector3.new(1020, 0, -60), via = { Vector3.new(640, 0, -230) },
+		mountain = { at = Vector3.new(1240, 0, -80), height = 220, radius = 200 },
+		level = "Lv.14~20",
+		hunt = { { at = Vector3.new(1060, 0, -230), monsters = { "bear", "bear", "tiger", "bear" } } },
+	},
+	-- 북쪽
+	{
+		id = "hengshan_n", name = "항산 (북악)", kind = "mountain", pos = Vector3.new(0, 0, -470),
+		mountain = { at = Vector3.new(0, 0, -700), height = 200, radius = 190, snow = true },
+		level = "Lv.10~16",
+		hunt = { { at = Vector3.new(-170, 0, -480), monsters = { "wolf", "wolf", "snow_wolf", "snow_wolf" } } },
+	},
+	{
+		id = "peng", name = "하북팽가", kind = "clan", pos = Vector3.new(620, 0, -560), color = Color3.fromRGB(150, 40, 40),
+		hq = true, level = "Lv.12~18",
+		hunt = { { at = Vector3.new(800, 0, -430), monsters = { "mounted_bandit", "mounted_bandit", "bandit_chief", "bandit_chief" } } },
+	},
+	{
+		id = "kongtong", name = "공동파", kind = "sect", pos = Vector3.new(-560, 0, -480), color = Color3.fromRGB(160, 110, 50),
+		mountain = { at = Vector3.new(-640, 0, -700), height = 180, radius = 170, desert = true },
+		hq = true, level = "Lv.14~20",
+		hunt = { { at = Vector3.new(-380, 0, -560), monsters = { "scorpion", "scorpion", "scorpion", "mounted_bandit" } } },
+	},
+	{
+		id = "kunlun", name = "곤륜파", kind = "sect", pos = Vector3.new(-1130, 0, -420), color = Color3.fromRGB(70, 120, 190),
+		mountain = { at = Vector3.new(-1260, 0, -640), height = 280, radius = 240, snow = true },
+		hq = true, level = "Lv.22~30",
+		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "snow_wolf", "snow_wolf", "snow_wolf", "tiger" } } },
+	},
+	-- 남쪽
+	{
+		id = "wudang", name = "무당파", kind = "sect", pos = Vector3.new(0, 0, 430), color = Color3.fromRGB(70, 90, 120),
+		mountain = { at = Vector3.new(0, 0, 660), height = 210, radius = 190 },
+		hq = true, level = "Lv.5~10",
+		hunt = { { at = Vector3.new(170, 0, 400), monsters = { "boar", "boar", "monkey", "monkey" } } },
+	},
+	{
+		id = "zhuge", name = "제갈세가", kind = "clan", pos = Vector3.new(520, 0, 560), color = Color3.fromRGB(60, 130, 120),
+		hq = true, level = "Lv.10~15",
+		hunt = { { at = Vector3.new(700, 0, 430), monsters = { "bandit", "bandit_chief", "bandit_chief", "bandit" } } },
+	},
+	{
+		id = "namgung", name = "남궁세가", kind = "clan", pos = Vector3.new(1120, 0, 520), color = Color3.fromRGB(40, 70, 150),
+		hq = true, level = "Lv.14~20",
+		hunt = { { at = Vector3.new(1000, 0, 330), monsters = { "bear", "bandit_chief", "bear", "bandit_chief" } } },
+	},
+	{
+		id = "emei", name = "아미파", kind = "sect", pos = Vector3.new(-560, 0, 640), color = Color3.fromRGB(200, 90, 130),
+		mountain = { at = Vector3.new(-720, 0, 800), height = 220, radius = 180 },
+		hq = true, level = "Lv.10~16",
+		hunt = { { at = Vector3.new(-420, 0, 760), monsters = { "monkey", "monkey", "snake", "snake" } } },
+	},
+	{
+		id = "qingcheng", name = "청성파", kind = "sect", pos = Vector3.new(-930, 0, 460), color = Color3.fromRGB(70, 150, 100),
+		mountain = { at = Vector3.new(-1080, 0, 420), height = 140, radius = 140 },
+		hq = true, level = "Lv.12~18",
+		hunt = { { at = Vector3.new(-860, 0, 600), monsters = { "snake", "snake", "monkey", "bandit_chief" } } },
+	},
+	{
+		id = "tang", name = "사천당가", kind = "clan", pos = Vector3.new(-1180, 0, 780), color = Color3.fromRGB(60, 100, 60),
+		hq = true, level = "Lv.16~22",
+		hunt = { { at = Vector3.new(-1050, 0, 940), monsters = { "snake", "snake", "scorpion", "scorpion" } } },
+	},
+	{
+		id = "diancang", name = "점창파", kind = "sect", pos = Vector3.new(-1060, 0, 1180), color = Color3.fromRGB(110, 160, 200), via = { Vector3.new(-300, 0, 860) },
+		mountain = { at = Vector3.new(-1250, 0, 1320), height = 180, radius = 170 },
+		hq = true, level = "Lv.20~28",
+		hunt = { { at = Vector3.new(-860, 0, 1260), monsters = { "jiangshi", "jiangshi", "snake", "tiger" } } },
+	},
+	{
+		id = "hengshan_s", name = "형산 (남악)", kind = "mountain", pos = Vector3.new(0, 0, 1100), via = { Vector3.new(240, 0, 640) },
+		mountain = { at = Vector3.new(0, 0, 1310), height = 190, radius = 180 },
+		level = "Lv.18~25",
+		hunt = { { at = Vector3.new(190, 0, 1150), monsters = { "jiangshi", "jiangshi", "tiger", "jiangshi" } } },
+	},
+	{
+		id = "murong", name = "모용세가", kind = "clan", pos = Vector3.new(1080, 0, 1150), color = Color3.fromRGB(170, 60, 160),
+		hq = true, level = "Lv.20~28",
+		hunt = { { at = Vector3.new(860, 0, 1250), monsters = { "mounted_bandit", "tiger", "mounted_bandit", "tiger" } } },
+	},
+}
+
+-- 강: 점들을 이어 흐른다 (폭 width)
+WorldMap.rivers = {
+	{
+		name = "황하", width = 46,
+		points = {
+			Vector3.new(-1500, 0, -260), Vector3.new(-1000, 0, -200), Vector3.new(-600, 0, -330), Vector3.new(-200, 0, -300),
+			Vector3.new(200, 0, -320), Vector3.new(600, 0, -260), Vector3.new(1000, 0, -330), Vector3.new(1500, 0, -280),
+		},
+	},
+	{
+		name = "장강", width = 60,
+		points = {
+			Vector3.new(-1500, 0, 1000), Vector3.new(-1000, 0, 1040), Vector3.new(-600, 0, 960), Vector3.new(-200, 0, 900),
+			Vector3.new(300, 0, 920), Vector3.new(700, 0, 1000), Vector3.new(1100, 0, 960), Vector3.new(1500, 0, 1020),
+		},
+	},
+}
+
+-- 호수 (강남 태호)
+WorldMap.lakes = {
+	{ name = "태호", at = Vector3.new(1260, 0, 1340), radius = 110 },
+}
+
+WorldMap.byId = {}
+for _, r in ipairs(WorldMap.regions) do
+	WorldMap.byId[r.id] = r
+end
+
+-- 역참 위치: 마을 앞 (낙양 쪽으로 26 스터드)
+function WorldMap.stationPos(region)
+	if region.id == "luoyang" then
+		return Vector3.new(0, 0, 38)
+	end
+	local toTown = -region.pos
+	toTown = Vector3.new(toTown.X, 0, toTown.Z)
+	if toTown.Magnitude < 1 then
+		return region.pos
+	end
+	return region.pos + toTown.Unit * 40
+end
+
+return WorldMap

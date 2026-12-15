@@ -1,0 +1,2288 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > HUD
+-- 캐릭터 선택(5슬롯), 하단 바(HP/MP 구슬, 버튼, 로그, 채팅, 스킬 단축창 8칸), 스킬창(K), NPC 상점/대화,
+-- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화 주문서
+--
+-- PC  : 몬스터 클릭 = 공격 / 바닥 아이템 클릭 = 줍기 / F1~F8 = 단축창 / X = 타겟 해제
+--       I 인벤토리 / C 캐릭터 / K 스킬창 / Enter 채팅
+-- 모바일: 화면을 탭해서 타겟 지정 / "공격" 버튼 = 가까운 몬스터 자동 타겟(다시 누르면 해제) / 단축창 칸을 눌러 사용
+-- 스킬 등록: 스킬창을 열고 스킬(또는 물약)을 누른 뒤 단축창 칸을 누른다.
+--
+-- 최적화: 화면에 안 보이는 창은 갱신하지 않고, 매 프레임 갱신 대신 0.1초 주기로 값이 바뀔 때만 갱신한다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TextChatService = game:GetService("TextChatService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local playerGui = player:WaitForChild("PlayerGui")
+
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
+local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
+Motions.start()
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local attackRemote = remotes:WaitForChild("AttackRequest")
+local skillRemote = remotes:WaitForChild("SkillRequest")
+local skillCooldownRemote = remotes:WaitForChild("SkillCooldown")
+local useScrollRemote = remotes:WaitForChild("UseScrollRequest")
+local pickupRemote = remotes:WaitForChild("PickupRequest")
+local pvpRemote = remotes:WaitForChild("PvpToggle")
+local equipRemote = remotes:WaitForChild("EquipRequest")
+local unequipRemote = remotes:WaitForChild("UnequipRequest")
+local statRemote = remotes:WaitForChild("StatRequest")
+local chatSendRemote = remotes:WaitForChild("ChatSend")
+local stateRequestRemote = remotes:WaitForChild("StateRequest")
+local stateRemote = remotes:WaitForChild("StateUpdate")
+local vitalsRemote = remotes:WaitForChild("VitalsUpdate")
+local notifyRemote = remotes:WaitForChild("Notify")
+local chatMessageRemote = remotes:WaitForChild("ChatMessage")
+local clanCreateRemote = remotes:WaitForChild("ClanCreate")
+local charListRemote = remotes:WaitForChild("CharList")
+local charCreateRemote = remotes:WaitForChild("CharCreate")
+local charSelectRemote = remotes:WaitForChild("CharSelect")
+local charDeleteRemote = remotes:WaitForChild("CharDelete")
+local charSwitchRemote = remotes:WaitForChild("CharSwitch")
+local hotbarSetRemote = remotes:WaitForChild("HotbarSet")
+local useItemRemote = remotes:WaitForChild("UseItem")
+local npcOpenRemote = remotes:WaitForChild("NpcOpen")
+local shopBuyRemote = remotes:WaitForChild("ShopBuy")
+local shopSellRemote = remotes:WaitForChild("ShopSell")
+local npcServiceRemote = remotes:WaitForChild("NpcService")
+
+local monstersFolder = workspace:WaitForChild("Monsters")
+local groundFolder = workspace:WaitForChild("GroundItems")
+
+local attackRange = 8 -- 직업에 따라 서버가 알려준다
+local PICKUP_RANGE = 7
+
+-- 터치 기기(키보드 없음)면 모바일 레이아웃
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- 무림 테마 (아이들용: 밝고 선명한 붉은 옷칠 + 금색 + 옥색)
+local C = {
+	bg = Color3.fromRGB(214, 188, 146), -- 하단 바 (밝은 나무)
+	panel = Color3.fromRGB(246, 238, 216), -- 창 바탕 (한지)
+	edge = Color3.fromRGB(124, 84, 50), -- 나무 테두리
+	edgeDim = Color3.fromRGB(184, 150, 108),
+	gold = Color3.fromRGB(176, 66, 38), -- 강조 (다홍 먹)
+	text = Color3.fromRGB(62, 42, 28), -- 먹색 글씨
+	textDim = Color3.fromRGB(104, 78, 54),
+	hp = Color3.fromRGB(224, 64, 64),
+	mp = Color3.fromRGB(64, 132, 230),
+	green = Color3.fromRGB(96, 160, 84),
+	btn = Color3.fromRGB(198, 86, 54), -- 다홍 버튼
+	btnOn = Color3.fromRGB(226, 156, 64), -- 선택된 탭·직업 (호박색)
+	btnText = Color3.fromRGB(255, 249, 236), -- 버튼 글씨
+	slot = Color3.fromRGB(228, 210, 172), -- 칸·줄·카드 (연한 나무)
+	inner = Color3.fromRGB(236, 224, 196), -- 로그·안쪽 바탕
+	jade = Color3.fromRGB(96, 160, 140),
+	outline = Color3.fromRGB(74, 48, 30), -- 진한 나무
+}
+
+-- 예전 능력치 창(StatsUI)이 남아 있으면 정리한다
+task.spawn(function()
+	for _ = 1, 10 do
+		local old = playerGui:FindFirstChild("StatsUI")
+		if old then
+			old:Destroy()
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+-- 기본 Roblox 채팅창은 끄고, 아래의 자체 채팅을 사용한다
+pcall(function()
+	TextChatService.ChatWindowConfiguration.Enabled = false
+	TextChatService.ChatInputBarConfiguration.Enabled = false
+end)
+
+---------------------------------------------------------------------
+-- UI 헬퍼
+---------------------------------------------------------------------
+local function make(className, props, parent)
+	local inst = Instance.new(className)
+	for k, v in pairs(props) do
+		inst[k] = v
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function corner(inst, radius)
+	make("UICorner", { CornerRadius = radius or UDim.new(0, 10) }, inst)
+end
+
+-- 스킬 아이콘(한자) 색: 공격 다홍 / 회복 초록 / 강화 쪽빛
+local SKILL_COLOR = {
+	attack = Color3.fromRGB(190, 52, 38), -- 다홍
+	heal = Color3.fromRGB(46, 138, 70), -- 초록
+	buff = Color3.fromRGB(44, 98, 186), -- 쪽빛
+}
+
+-- 위는 밝고 아래는 살짝 어두운 광택 (맛보기 사탕 느낌)
+local function shine(inst)
+	if inst:FindFirstChildOfClass("UIGradient") then
+		return
+	end
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 195, 190)),
+		}),
+	}, inst)
+end
+
+-- 버튼에 마우스를 올리면 커지고, 누르면 통 눌렸다 튀어오른다
+local BOUNCE = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function addBounce(b)
+	if b:FindFirstChild("Bounce") then
+		return
+	end
+	local sc = Instance.new("UIScale")
+	sc.Name = "Bounce"
+	sc.Parent = b
+	local function to(v)
+		TweenService:Create(sc, BOUNCE, { Scale = v }):Play()
+	end
+	b.MouseEnter:Connect(function()
+		to(1.07)
+	end)
+	b.MouseLeave:Connect(function()
+		to(1)
+	end)
+	b.MouseButton1Down:Connect(function()
+		to(0.9)
+	end)
+	b.MouseButton1Up:Connect(function()
+		to(1.07)
+	end)
+end
+
+local function stroke(inst, color, thickness)
+	return make("UIStroke", {
+		Color = color,
+		Thickness = thickness or 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, inst)
+end
+
+local function makeButton(parent, text, size, position)
+	local b = make("TextButton", {
+		Size = size,
+		Position = position or UDim2.new(0, 0, 0, 0),
+		BackgroundColor3 = C.btn,
+		BorderSizePixel = 0,
+		TextColor3 = C.btnText,
+		Font = Enum.Font.FredokaOne,
+		TextSize = 15,
+		Text = text,
+		TextStrokeColor3 = C.outline,
+		TextStrokeTransparency = 0.35,
+	}, parent)
+	corner(b, UDim.new(0, 12))
+	stroke(b, C.outline, 2)
+	shine(b)
+	return b
+end
+
+local function makeText(parent, text, size, position, props)
+	local p = {
+		Size = size,
+		Position = position,
+		BackgroundTransparency = 1,
+		TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.Gotham,
+		TextSize = 14,
+		Text = text,
+	}
+	for k, v in pairs(props or {}) do
+		p[k] = v
+	end
+	return make("TextLabel", p, parent)
+end
+
+local gui = make("ScreenGui", { Name = "GameUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
+-- 모든 버튼에 통통 튀는 효과
+local function hookButton(d)
+	if d:IsA("GuiButton") then
+		addBounce(d)
+	end
+end
+gui.DescendantAdded:Connect(hookButton)
+pcall(function()
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- 노치/둥근 모서리 피하기
+end)
+
+local function makePanel(title, size, position, anchor)
+	local f = make("Frame", {
+		Size = size,
+		Position = position,
+		AnchorPoint = anchor or Vector2.new(0, 0),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, gui)
+	corner(f, UDim.new(0, 16))
+	stroke(f, C.edge, 3)
+	shine(f)
+	local titleLabel = makeText(f, title, UDim2.new(1, -50, 0, 26), UDim2.new(0, 12, 0, 4), {
+		Font = Enum.Font.FredokaOne,
+		TextSize = 18,
+		TextColor3 = C.gold,
+		TextStrokeTransparency = 1,
+	})
+	local close = makeButton(f, "X", UDim2.new(0, 28, 0, 24), UDim2.new(1, -34, 0, 6))
+	close.BackgroundColor3 = C.hp
+	close.MouseButton1Click:Connect(function()
+		f.Visible = false
+	end)
+	return f, titleLabel
+end
+
+---------------------------------------------------------------------
+-- 아이콘 그리기 (이미지가 있으면 이미지, 없으면 이모지)
+---------------------------------------------------------------------
+local function clearIcons(button)
+	for _, child in ipairs(button:GetChildren()) do
+		if child:GetAttribute("IconPart") then
+			child:Destroy()
+		end
+	end
+end
+
+-- 무기의 3D 모델(ReplicatedStorage.WeaponModels)을 아이콘처럼 그린다. 모델이 없으면 nil
+local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels", 10)
+local ICON_POSE = CFrame.lookAt(Vector3.zero, Vector3.new(1, 1, 0), Vector3.zAxis) -- 날 끝이 오른쪽 위로
+local function makeWeaponIcon(parent, def, size, position)
+	local template = def and def.model and WeaponModels and WeaponModels:FindFirstChild(def.model)
+	local grip = template and template.PrimaryPart and template.PrimaryPart:FindFirstChild("Grip")
+	if not grip then
+		return nil
+	end
+	local vp = Instance.new("ViewportFrame")
+	vp.BackgroundTransparency = 1
+	vp.Size = size
+	vp.Position = position
+	vp.Ambient = Color3.fromRGB(200, 200, 200)
+	vp.LightColor = Color3.fromRGB(255, 245, 230)
+	vp.LightDirection = Vector3.new(-1, -1, -1)
+	local model = template:Clone()
+	-- 날 끝 방향을 축으로 돌려가며 화면에 가장 넓게 보이는 각도를 고른다 (활이 옆으로 누워 안 보이는 것 방지)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	local bestPose, bestArea = ICON_POSE, -1
+	for step = 0, 5 do
+		local pose = ICON_POSE * CFrame.Angles(0, 0, math.rad(step * 30))
+		model:PivotTo(pose * grip.CFrame:Inverse())
+		local area = 0
+		for _, p in ipairs(parts) do
+			local s = p.Size
+			local cf = p.CFrame
+			-- 파트를 화면(XY)에 투영한 대략적 넓이
+			local w = math.abs(cf.RightVector.X) * s.X + math.abs(cf.UpVector.X) * s.Y + math.abs(cf.LookVector.X) * s.Z
+			local h = math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z
+			local d = math.abs(cf.RightVector.Z) * s.X + math.abs(cf.UpVector.Z) * s.Y + math.abs(cf.LookVector.Z) * s.Z
+			area += w * h / math.max(d, 0.05)
+		end
+		if area > bestArea then
+			bestArea, bestPose = area, pose
+		end
+	end
+	model:PivotTo(bestPose * grip.CFrame:Inverse())
+	model.Parent = vp
+	-- 화면(월드 축) 기준 범위를 재서 카메라 거리를 맞춘다
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, p in ipairs(parts) do
+		local s = p.Size / 2
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sy in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					local c = p.CFrame:PointToWorldSpace(Vector3.new(s.X * sx, s.Y * sy, s.Z * sz))
+					lo, hi = lo:Min(c), hi:Max(c)
+				end
+			end
+		end
+	end
+	local center, ext = (lo + hi) / 2, hi - lo
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	local radius = math.max(ext.X, ext.Y) * 0.5
+	local dist = radius / math.tan(math.rad(15)) * 1.05 + ext.Z * 0.5
+	cam.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, dist), center)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	vp.Parent = parent
+	return vp
+end
+
+local function drawItem(button, def, caption, iconSize, captionSize)
+	clearIcons(button)
+	button.Text = ""
+
+	local hasCaption = caption ~= nil and caption ~= ""
+	local iconHeight = hasCaption and 0.62 or 1
+
+	local vp = not def.image and makeWeaponIcon(button, def, UDim2.new(1, -4, iconHeight, -4), UDim2.new(0, 2, 0, 2))
+	if vp then
+		vp:SetAttribute("IconPart", true)
+	elseif def.image then
+		local img = make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -8, iconHeight, -6),
+			Position = UDim2.new(0, 4, 0, 3),
+			Image = def.image,
+			ScaleType = Enum.ScaleType.Fit,
+		}, button)
+		img:SetAttribute("IconPart", true)
+	else
+		local icon = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, iconHeight, 0),
+			Text = def.icon or "?",
+			TextSize = iconSize,
+			Font = Enum.Font.Gotham,
+			TextColor3 = Color3.new(1, 1, 1),
+		}, button)
+		icon:SetAttribute("IconPart", true)
+	end
+
+	if hasCaption then
+		local cap = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -4, 1 - iconHeight, 0),
+			Position = UDim2.new(0, 2, iconHeight, 0),
+			Text = caption,
+			TextSize = captionSize,
+			TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Font = Enum.Font.Gotham,
+			TextColor3 = C.text,
+		}, button)
+		cap:SetAttribute("IconPart", true)
+	end
+end
+
+---------------------------------------------------------------------
+-- 하단 바
+---------------------------------------------------------------------
+local BAR_HEIGHT = isMobile and 118 or 170
+local ORB = isMobile and 64 or 84
+
+local bar = make("Frame", {
+	Size = UDim2.new(1, 0, 0, BAR_HEIGHT),
+	Position = UDim2.new(0, 0, 1, -BAR_HEIGHT),
+	BackgroundColor3 = C.bg,
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+}, gui)
+stroke(bar, C.edge, 2)
+
+-- 창이 하단 바(경험치 바)를 가리지 않도록, 화면이 작으면 창 전체를 줄인다
+local function fitPanel(panel, panelHeight)
+	local scale = make("UIScale", {}, panel)
+	local function update()
+		local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
+		scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+	end
+	update()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+end
+
+local function makeOrb(position, color)
+	-- 바깥 테두리(금색) + 안쪽은 둥글게 잘리는 CanvasGroup
+	local holder = make("Frame", {
+		Size = UDim2.new(0, ORB, 0, ORB),
+		Position = position,
+		BackgroundTransparency = 1,
+	}, bar)
+	corner(holder, UDim.new(0.5, 0))
+	stroke(holder, C.gold, 4)
+	local orb = make("CanvasGroup", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = C.outline,
+		BorderSizePixel = 0,
+	}, holder)
+	corner(orb, UDim.new(0.5, 0))
+	local fill = make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+	}, orb)
+	shine(fill)
+	-- 사탕처럼 반짝이는 하이라이트
+	local gloss = make("Frame", {
+		Size = UDim2.new(0.55, 0, 0.28, 0),
+		Position = UDim2.new(0.18, 0, 0.1, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, orb)
+	corner(gloss, UDim.new(0.5, 0))
+	local text = makeText(orb, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.FredokaOne,
+		TextSize = isMobile and 13 or 16,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = C.outline,
+		TextStrokeTransparency = 0,
+		ZIndex = 3,
+	})
+	return fill, text
+end
+
+local orbY = (BAR_HEIGHT - ORB) / 2
+local hpFill, hpText = makeOrb(UDim2.new(0, 6, 0, orbY), C.hp)
+local mpFill, mpText = makeOrb(
+	isMobile and UDim2.new(0, 6 + ORB + 6, 0, orbY) or UDim2.new(1, -280, 0, 40),
+	C.mp
+)
+
+local center = make("Frame", {
+	Position = UDim2.new(0, isMobile and (6 + 2 * ORB + 14) or 104, 0, isMobile and 6 or 10),
+	Size = isMobile and UDim2.new(1, -(6 + 2 * ORB + 14 + 298), 1, -12) or UDim2.new(1, -400, 1, -20),
+	BackgroundTransparency = 1,
+}, bar)
+
+-- 경험치 바
+local expBack = make("Frame", {
+	Size = UDim2.new(1, 0, 0, isMobile and 14 or 16),
+	BackgroundColor3 = C.outline,
+	BorderSizePixel = 0,
+}, center)
+corner(expBack, UDim.new(0.5, 0))
+stroke(expBack, C.gold, 2)
+local expFill = make("Frame", {
+	Size = UDim2.new(0, 0, 1, 0),
+	BackgroundColor3 = C.gold,
+	BorderSizePixel = 0,
+}, expBack)
+corner(expFill, UDim.new(0.5, 0))
+shine(expFill)
+local expText = makeText(expBack, "Lv.1", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextSize = 13,
+	Font = Enum.Font.FredokaOne,
+	TextColor3 = Color3.new(1, 1, 1),
+	TextStrokeColor3 = C.outline,
+	TextStrokeTransparency = 0,
+})
+
+-- 버튼 줄 (가운데에 플레이어 공격 버튼)
+local buttonRow = make("Frame", {
+	Position = UDim2.new(0, 0, 0, isMobile and 18 or 22),
+	Size = UDim2.new(1, 0, 0, isMobile and 30 or 32),
+	BackgroundTransparency = 1,
+}, center)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, isMobile and 3 or 8),
+}, buttonRow)
+
+local btnH = isMobile and 28 or 30
+local invButton = makeButton(buttonRow, isMobile and "가방" or "인벤토리 (I)", UDim2.new(0, isMobile and 46 or 100, 0, btnH))
+local pvpButton = makeButton(buttonRow, "플레이어 공격: OFF", UDim2.new(0, isMobile and 88 or 150, 0, btnH))
+local charButton = makeButton(buttonRow, isMobile and "캐릭터" or "캐릭터 (C)", UDim2.new(0, isMobile and 54 or 100, 0, btnH))
+local skillButton = makeButton(buttonRow, isMobile and "스킬" or "스킬 (K)", UDim2.new(0, isMobile and 42 or 90, 0, btnH))
+local chatButton
+if isMobile then
+	invButton.TextSize, pvpButton.TextSize, charButton.TextSize, skillButton.TextSize = 12, 11, 12, 12
+	chatButton = makeButton(buttonRow, "채팅", UDim2.new(0, 42, 0, btnH))
+	chatButton.TextSize = 12
+end
+
+-- 로그 + 채팅 입력
+local logFrame = make("Frame", {
+	Position = UDim2.new(0, 0, 0, isMobile and 52 or 58),
+	Size = UDim2.new(1, 0, 1, isMobile and -52 or -58),
+	BackgroundColor3 = C.inner,
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+}, center)
+corner(logFrame, UDim.new(0, 4))
+
+local logLabel = makeText(logFrame, "", UDim2.new(1, -12, 1, -34), UDim2.new(0, 6, 0, 3), {
+	TextYAlignment = Enum.TextYAlignment.Bottom,
+	TextWrapped = true,
+	TextSize = 13,
+	RichText = true,
+})
+
+local chatBox = make("TextBox", {
+	Size = UDim2.new(1, -12, 0, 24),
+	Position = UDim2.new(0, 6, 1, -28),
+	BackgroundColor3 = C.inner,
+	BorderSizePixel = 0,
+	TextColor3 = C.text,
+	PlaceholderText = "Enter 키를 눌러 채팅",
+	PlaceholderColor3 = C.textDim,
+	ClearTextOnFocus = false,
+	Text = "",
+	Font = Enum.Font.Gotham,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, logFrame)
+corner(chatBox, UDim.new(0, 4))
+
+local MAX_LOG_LINES = isMobile and 3 or 4
+if isMobile then
+	-- 모바일: 채팅 입력칸은 평소에 숨기고 "채팅" 버튼을 누르면 나타난다
+	chatBox.Visible = false
+	logLabel.Size = UDim2.new(1, -10, 1, -6)
+	logLabel.TextSize = 12
+end
+
+local function escapeRich(s)
+	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local logLines = {}
+
+local function pushLog(richLine)
+	table.insert(logLines, richLine)
+	if #logLines > MAX_LOG_LINES then
+		table.remove(logLines, 1)
+	end
+	logLabel.Text = table.concat(logLines, "\n")
+end
+
+local function addLog(text)
+	pushLog(escapeRich(text))
+end
+
+notifyRemote.OnClientEvent:Connect(addLog)
+chatMessageRemote.OnClientEvent:Connect(function(name, message)
+	pushLog(string.format('<font color="#2c62ba">%s</font>: %s', escapeRich(name), escapeRich(message)))
+end)
+
+-- Enter로 채팅창을 열고, 다시 Enter로 전송한다
+chatBox.FocusLost:Connect(function(enterPressed)
+	local text = chatBox.Text:match("^%s*(.-)%s*$")
+	if enterPressed and text ~= "" then
+		chatSendRemote:FireServer(text)
+	end
+	chatBox.Text = ""
+	if isMobile then
+		chatBox.Visible = false
+	end
+end)
+
+-- 안전지대 표시
+local safeLabel = makeText(gui, "안전지대", UDim2.new(0, 160, 0, 24), UDim2.new(1, -170, 1, -BAR_HEIGHT - 30), {
+	BackgroundColor3 = C.jade,
+	BackgroundTransparency = 0.3,
+	TextColor3 = Color3.fromRGB(44, 98, 186),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Font = Enum.Font.FredokaOne,
+	Visible = false,
+})
+corner(safeLabel, UDim.new(0, 4))
+if isMobile then
+	safeLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 28)
+end
+
+-- 버프 표시
+local buffLabel = makeText(gui, "", UDim2.new(0, 300, 0, 44), UDim2.new(1, -310, 1, -BAR_HEIGHT - 52), {
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextYAlignment = Enum.TextYAlignment.Bottom,
+	TextColor3 = Color3.fromRGB(46, 128, 64),
+	TextSize = 12,
+	TextStrokeTransparency = 0.5,
+	TextWrapped = true,
+})
+if isMobile then
+	buffLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 74)
+	buffLabel.TextXAlignment = Enum.TextXAlignment.Left
+end
+
+---------------------------------------------------------------------
+-- 공용 상태
+---------------------------------------------------------------------
+local lastState = nil
+local currentJob = nil
+local target = nil -- 몬스터 또는 플레이어 캐릭터 Model
+local pickupTarget = nil -- 바닥 아이템 Part
+local pvpOn = false
+
+---------------------------------------------------------------------
+-- 스킬 단축창 (오른쪽 하단, 8칸 = F1~F8)
+---------------------------------------------------------------------
+local HOT_SIZE, HOT_GAP = isMobile and 42 or 40, isMobile and 3 or 4
+local hotbar = make("Frame", {
+	Size = UDim2.new(0, 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP, 0, 2 * (HOT_SIZE + HOT_GAP) - HOT_GAP),
+	-- 모바일은 오른쪽 아래 점프 버튼을 피해 왼쪽으로 띄운다
+	Position = UDim2.new(1, -((isMobile and 112 or 10) + 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP), 0, isMobile and 15 or 40),
+	BackgroundTransparency = 1,
+}, bar)
+
+local skillTip = makeText(gui, "", UDim2.new(0, 250, 0, 64), UDim2.new(1, -260, 1, -BAR_HEIGHT - 70), {
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.1,
+	TextWrapped = true,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextSize = 12,
+	Visible = false,
+})
+corner(skillTip, UDim.new(0, 6))
+stroke(skillTip, C.edge, 1)
+make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 6) }, skillTip)
+
+local hotSlots = {}
+local cooldownByEntry = {} -- [단축창 항목] = 재사용 가능 시각
+
+for i = 1, 8 do
+	local col = (i - 1) % 4
+	local row = math.floor((i - 1) / 4)
+	local b = make("TextButton", {
+		Size = UDim2.new(0, HOT_SIZE, 0, HOT_SIZE),
+		Position = UDim2.new(0, col * (HOT_SIZE + HOT_GAP), 0, row * (HOT_SIZE + HOT_GAP)),
+		BackgroundColor3 = C.slot,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = true,
+	}, hotbar)
+	corner(b, UDim.new(0, 4))
+	stroke(b, C.edge, 1)
+
+	local icon = make("TextLabel", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextSize = 22,
+		Font = Enum.Font.Gotham,
+		TextColor3 = Color3.new(1, 1, 1),
+	}, b)
+	local image = make("ImageLabel", {
+		Size = UDim2.new(1, -6, 1, -6),
+		Position = UDim2.new(0, 3, 0, 3),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Visible = false,
+	}, b)
+	make("TextLabel", {
+		Size = UDim2.new(0, 16, 0, 12),
+		Position = UDim2.new(0, 2, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "F" .. i,
+		TextSize = 10,
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = C.gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
+	}, b)
+	local countLabel = make("TextLabel", {
+		Size = UDim2.new(1, -3, 0, 12),
+		Position = UDim2.new(0, 0, 1, -13),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextSize = 11,
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = C.text,
+		TextStrokeTransparency = 0.4,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 3,
+	}, b)
+	local cover = make("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 4,
+	}, b)
+	corner(cover, UDim.new(0, 4))
+	local coverText = makeText(cover, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.FredokaOne,
+		TextSize = 13,
+		ZIndex = 5,
+	})
+
+	hotSlots[i] = {
+		button = b, icon = icon, image = image, countLabel = countLabel,
+		cover = cover, coverText = coverText,
+		entry = nil, skill = nil, itemId = nil, count = 0, coverShown = "",
+	}
+end
+
+local useSlot -- 아래에서 정의
+
+for i, slot in ipairs(hotSlots) do
+	slot.button.MouseButton1Click:Connect(function()
+		useSlot(i)
+	end)
+	if not isMobile then
+		slot.button.MouseEnter:Connect(function()
+			local sk = slot.skill
+			if sk then
+				skillTip.Text = string.format("%s  (Lv.%d)\nMP %d · 재사용 %d초\n%s", sk.name, sk.level, sk.mp, sk.cooldown, sk.desc or "")
+				skillTip.Visible = true
+			elseif slot.itemId then
+				local def = ItemData.items[slot.itemId]
+				skillTip.Text = def.name .. "\n보유: " .. slot.count
+				skillTip.Visible = true
+			end
+		end)
+		slot.button.MouseLeave:Connect(function()
+			skillTip.Visible = false
+		end)
+	end
+end
+
+local function countItem(itemId)
+	local n = 0
+	if lastState then
+		for _, it in ipairs(lastState.inventory) do
+			if it.id == itemId then
+				n += it.count or 1
+			end
+		end
+	end
+	return n
+end
+
+local function findSkillById(id)
+	if not currentJob then
+		return nil
+	end
+	for _, sk in ipairs(currentJob.skills) do
+		if sk.id == id then
+			return sk
+		end
+	end
+	return nil
+end
+
+-- 서버가 보낸 단축창 내용을 칸에 그린다 (상태가 바뀔 때만 호출)
+local function refreshHotbar()
+	for i, slot in ipairs(hotSlots) do
+		local entry = lastState and lastState.hotbar[i] or false
+		slot.entry = entry or nil
+		slot.skill, slot.itemId, slot.count = nil, nil, 0
+		slot.image.Visible = false
+		slot.icon.Text = ""
+		slot.countLabel.Text = ""
+
+		if entry then
+			local def
+			if entry:sub(1, 5) == "item:" then
+				slot.itemId = entry:sub(6)
+				def = ItemData.items[slot.itemId]
+				slot.count = countItem(slot.itemId)
+				slot.countLabel.Text = tostring(slot.count)
+			else
+				slot.skill = findSkillById(entry)
+				def = slot.skill
+			end
+			if def then
+				if def.image then
+					slot.image.Image = def.image
+					slot.image.Visible = true
+				else
+					slot.icon.Text = def.icon or "?"
+					slot.icon.TextColor3 = (slot.skill and SKILL_COLOR[slot.skill.kind]) or C.text
+					slot.icon.TextStrokeColor3 = C.panel
+					slot.icon.TextStrokeTransparency = 0.3
+				end
+			end
+		end
+	end
+end
+
+-- 0.1초마다 재사용 대기 표시 갱신 (표시가 바뀔 때만 속성을 건드린다)
+local function updateHotbarCooldowns()
+	local now = os.clock()
+	for _, slot in ipairs(hotSlots) do
+		local text = ""
+		if slot.itemId and slot.count <= 0 then
+			text = "0"
+		elseif slot.entry then
+			local left = (cooldownByEntry[slot.entry] or 0) - now
+			if left > 0 then
+				text = tostring(math.ceil(left))
+			end
+		end
+
+		if text ~= slot.coverShown then
+			slot.coverShown = text
+			slot.cover.Visible = text ~= ""
+			slot.coverText.Text = text
+		end
+	end
+end
+
+skillCooldownRemote.OnClientEvent:Connect(function(slotIndex, seconds)
+	local entry = lastState and lastState.hotbar[slotIndex]
+	if entry then
+		cooldownByEntry[entry] = os.clock() + seconds
+	end
+end)
+
+---------------------------------------------------------------------
+-- 타겟창 (상단 중앙)
+---------------------------------------------------------------------
+local targetFrame = make("Frame", {
+	Size = UDim2.new(0, 240, 0, 50),
+	Position = UDim2.new(0.5, -120, 0, 10),
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.15,
+	BorderSizePixel = 0,
+	Visible = false,
+}, gui)
+corner(targetFrame, UDim.new(0, 6))
+stroke(targetFrame, C.edge, 1)
+
+local targetName = makeText(targetFrame, "", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 2), {
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Font = Enum.Font.FredokaOne,
+})
+local targetBack = make("Frame", {
+	Size = UDim2.new(1, -16, 0, 16),
+	Position = UDim2.new(0, 8, 0, 28),
+	BackgroundColor3 = C.outline,
+	BorderSizePixel = 0,
+}, targetFrame)
+local targetFill = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = C.hp,
+	BorderSizePixel = 0,
+}, targetBack)
+local targetText = makeText(targetBack, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextSize = 12,
+})
+
+---------------------------------------------------------------------
+-- 캐릭터 창 (C): 장비 12칸 + 내 캐릭터 + 능력치
+---------------------------------------------------------------------
+local CHAR_W, CHAR_H = 330, 384
+local charPanel = makePanel("캐릭터", UDim2.new(0, CHAR_W, 0, CHAR_H), UDim2.new(0, 10, 0, 6))
+fitPanel(charPanel, CHAR_H + 6)
+
+local switchButton = makeButton(charPanel, "캐릭터 변경", UDim2.new(0, 92, 0, 22), UDim2.new(1, -132, 0, 6))
+switchButton.TextSize = 12
+switchButton.MouseButton1Click:Connect(function()
+	charSwitchRemote:FireServer()
+end)
+
+local levelLabel = makeText(charPanel, "", UDim2.new(1, -20, 0, 18), UDim2.new(0, 12, 0, 30), {
+	Font = Enum.Font.FredokaOne,
+	TextSize = 14,
+})
+local pointsLabel = makeText(charPanel, "", UDim2.new(1, -20, 0, 18), UDim2.new(0, 12, 0, 48), {
+	TextColor3 = C.gold,
+	TextSize = 12,
+})
+local lawfulLabel = makeText(charPanel, "", UDim2.new(0, 150, 0, 18), UDim2.new(1, -162, 0, 48), {
+	Font = Enum.Font.FredokaOne,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Right,
+})
+
+local SLOT_LAYOUT = {
+	necklace = { 0, 0 },
+	helmet = { 1, 0 },
+	cloak = { 2, 0 },
+	weapon = { 0, 1 },
+	armor = { 1, 1 },
+	shield = { 2, 1 },
+	bracelet1 = { 0, 2 },
+	belt = { 1, 2 },
+	bracelet2 = { 2, 2 },
+	ring1 = { 0, 3 },
+	boots = { 1, 3 },
+	ring2 = { 2, 3 },
+}
+
+local SLOT_SIZE, SLOT_GAP = 40, 3
+local SLOT_X0, SLOT_Y0 = 12, 70
+
+local slotButtons = {}
+for _, slotInfo in ipairs(ItemData.slots) do
+	local pos = SLOT_LAYOUT[slotInfo.id]
+	local btn = makeButton(
+		charPanel,
+		slotInfo.label,
+		UDim2.new(0, SLOT_SIZE, 0, SLOT_SIZE),
+		UDim2.new(0, SLOT_X0 + pos[1] * (SLOT_SIZE + SLOT_GAP), 0, SLOT_Y0 + pos[2] * (SLOT_SIZE + SLOT_GAP))
+	)
+	btn.TextSize = 11
+	btn.TextWrapped = true
+	btn.TextColor3 = C.textDim
+	btn.Font = Enum.Font.Gotham
+
+	local ref = { button = btn, stroke = btn:FindFirstChildOfClass("UIStroke"), uid = nil, label = slotInfo.label }
+	slotButtons[slotInfo.id] = ref
+
+	btn.MouseButton1Click:Connect(function()
+		if ref.uid then
+			unequipRemote:FireServer(slotInfo.id)
+		end
+	end)
+end
+
+-- 내 캐릭터 미리보기 (장비 칸 오른쪽)
+local PREVIEW_X = SLOT_X0 + 3 * SLOT_SIZE + 2 * SLOT_GAP + 10
+local PREVIEW_W = CHAR_W - PREVIEW_X - 12
+local PREVIEW_H = 4 * SLOT_SIZE + 3 * SLOT_GAP
+
+local viewport = make("ViewportFrame", {
+	Size = UDim2.new(0, PREVIEW_W, 0, PREVIEW_H),
+	Position = UDim2.new(0, PREVIEW_X, 0, SLOT_Y0),
+	BackgroundColor3 = C.inner,
+	BorderSizePixel = 0,
+	Ambient = Color3.fromRGB(150, 150, 150),
+	LightColor = Color3.fromRGB(255, 255, 255),
+	LightDirection = Vector3.new(0.3, -0.5, 1),
+}, charPanel)
+corner(viewport, UDim.new(0, 6))
+stroke(viewport, C.edgeDim, 1)
+
+local previewCamera = make("Camera", { FieldOfView = 40 }, viewport)
+viewport.CurrentCamera = previewCamera
+local previewModel = nil
+
+local function refreshPreview()
+	if previewModel then
+		previewModel:Destroy()
+		previewModel = nil
+	end
+
+	local char = player.Character
+	if not char then
+		return
+	end
+
+	-- 캐릭터를 복제해서 뷰포트에 넣는다. 스크립트는 제거하고, 모든 파트를 고정하고,
+	-- 관절 포즈를 초기화해서 항상 똑바로 선 자세로 보이게 한다.
+	local wasArchivable = char.Archivable
+	char.Archivable = true
+	local clone = char:Clone()
+	char.Archivable = wasArchivable
+	if not clone then
+		return
+	end
+
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BaseScript") or d:IsA("BillboardGui") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		elseif d:IsA("Motor6D") then
+			d.Transform = CFrame.new()
+		end
+	end
+
+	local cloneHum = clone:FindFirstChildOfClass("Humanoid")
+	if cloneHum then
+		cloneHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+
+	clone:PivotTo(CFrame.new(0, 0, 0))
+	clone.Parent = viewport
+	previewModel = clone
+
+	previewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 0.3, -10.5), Vector3.new(0, 0.1, 0))
+end
+
+player.CharacterAdded:Connect(function()
+	task.wait(1.5)
+	if charPanel.Visible then
+		refreshPreview()
+	end
+end)
+
+-- 능력치 (아래쪽, 2열 배치)
+local STAT_Y0 = SLOT_Y0 + PREVIEW_H + 8
+local statRows = {}
+for i, name in ipairs(CombatRules.statNames) do
+	local col = (i - 1) % 2
+	local row = math.floor((i - 1) / 2)
+	local x = 12 + col * 158
+	local y = STAT_Y0 + row * 26
+	local label = makeText(charPanel, "", UDim2.new(0, 104, 0, 24), UDim2.new(0, x, 0, y), { TextSize = 14 })
+	local plus = makeButton(charPanel, "+", UDim2.new(0, 24, 0, 22), UDim2.new(0, x + 108, 0, y + 1))
+	plus.BackgroundColor3 = C.green
+	plus.Visible = false
+	plus.MouseButton1Click:Connect(function()
+		statRemote:FireServer(name)
+	end)
+	statRows[name] = { label = label, plus = plus }
+end
+
+local derivedLabel = makeText(charPanel, "", UDim2.new(1, -24, 0, 52), UDim2.new(0, 12, 0, STAT_Y0 + 3 * 26 + 4), {
+	TextColor3 = C.textDim,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextSize = 12,
+})
+
+-- 문파 창설 (문주만, 문파가 없을 때) - 빈 6번째 능력치 칸 자리
+local clanBox = make("TextBox", {
+	Size = UDim2.new(0, 96, 0, 22),
+	Position = UDim2.new(0, 12 + 158, 0, STAT_Y0 + 2 * 26 + 1),
+	BackgroundColor3 = C.inner,
+	BorderSizePixel = 0,
+	TextColor3 = C.text,
+	PlaceholderText = "문파 이름",
+	PlaceholderColor3 = C.textDim,
+	Text = "",
+	ClearTextOnFocus = false,
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	Visible = false,
+}, charPanel)
+corner(clanBox, UDim.new(0, 4))
+local clanButton = makeButton(charPanel, "창설", UDim2.new(0, 44, 0, 22), UDim2.new(0, 12 + 158 + 100, 0, STAT_Y0 + 2 * 26 + 1))
+clanButton.TextSize = 12
+clanButton.Visible = false
+clanButton.MouseButton1Click:Connect(function()
+	local name = clanBox.Text:match("^%s*(.-)%s*$")
+	if name ~= "" then
+		clanCreateRemote:FireServer(name)
+	end
+end)
+
+---------------------------------------------------------------------
+-- 인벤토리 (I)
+---------------------------------------------------------------------
+local INV_W, INV_H = 270, 330
+local invPanel = makePanel("인벤토리", UDim2.new(0, INV_W, 0, INV_H), UDim2.new(1, -10, 0, 6), Vector2.new(1, 0))
+fitPanel(invPanel, INV_H + 6)
+
+local grid = make("ScrollingFrame", {
+	Position = UDim2.new(0, 8, 0, 36),
+	Size = UDim2.new(1, -16, 1, -72),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 4,
+}, invPanel)
+make("UIGridLayout", {
+	CellSize = UDim2.new(0, 56, 0, 56),
+	CellPadding = UDim2.new(0, 5, 0, 5),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, grid)
+
+local goldLabel = makeText(invPanel, "골드: 0", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -30), {
+	TextColor3 = C.gold,
+	Font = Enum.Font.FredokaOne,
+	TextSize = 14,
+})
+
+---------------------------------------------------------------------
+-- 스킬창 (K): 스킬/물약을 고른 뒤 단축창 칸을 눌러 등록
+---------------------------------------------------------------------
+local SKILL_W, SKILL_H = 300, 340
+local skillPanel = makePanel("스킬", UDim2.new(0, SKILL_W, 0, SKILL_H), UDim2.new(0.5, -SKILL_W / 2, 0, 6))
+fitPanel(skillPanel, SKILL_H + 6)
+
+local skillHint = makeText(skillPanel, "", UDim2.new(1, -20, 0, 32), UDim2.new(0, 10, 0, 30), {
+	TextWrapped = true,
+	TextSize = 12,
+	TextColor3 = C.gold,
+	TextYAlignment = Enum.TextYAlignment.Top,
+})
+local skillList = make("ScrollingFrame", {
+	Position = UDim2.new(0, 8, 0, 66),
+	Size = UDim2.new(1, -16, 1, -74),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 4,
+}, skillPanel)
+make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, skillList)
+
+local pendingEntry = nil -- nil = 선택 없음 / false = 칸 비우기 / 문자열 = 등록할 항목
+local pendingName = ""
+
+local function updateSkillHint()
+	if pendingEntry == nil then
+		skillHint.Text = "스킬이나 물약을 누른 뒤, 아래 단축창 칸을 누르면 등록됩니다."
+	elseif pendingEntry == false then
+		skillHint.Text = "비울 단축창 칸을 누르세요."
+	else
+		skillHint.Text = "「" .. pendingName .. "」 선택됨 - 등록할 단축창 칸을 누르세요."
+	end
+end
+
+local rebuildSkills
+local function setPending(entry, name)
+	if pendingEntry == entry then
+		pendingEntry = nil
+	else
+		pendingEntry, pendingName = entry, name or ""
+	end
+	updateSkillHint()
+	rebuildSkills()
+end
+
+local function skillRow(order, height)
+	local row = make("TextButton", {
+		LayoutOrder = order,
+		Size = UDim2.new(1, -6, 0, height),
+		BackgroundColor3 = C.slot,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = true,
+	}, skillList)
+	corner(row, UDim.new(0, 4))
+	return row
+end
+
+function rebuildSkills()
+	for _, child in ipairs(skillList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if not lastState or not currentJob then
+		return
+	end
+
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
+	end
+
+	-- 비우기
+	local clear = skillRow(nextOrder(), 30)
+	makeText(clear, "단축창 칸 비우기", UDim2.new(1, -10, 1, 0), UDim2.new(0, 10, 0, 0), { TextSize = 13 })
+	stroke(clear, pendingEntry == false and C.gold or C.edgeDim, pendingEntry == false and 2 or 1)
+	clear.MouseButton1Click:Connect(function()
+		if pendingEntry == false then
+			pendingEntry = nil
+		else
+			pendingEntry = false
+		end
+		updateSkillHint()
+		rebuildSkills()
+	end)
+
+	makeText(skillList, "스킬", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 0), {
+		LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.FredokaOne, TextSize = 13,
+	})
+
+	for _, sk in ipairs(currentJob.skills) do
+		local unlocked = lastState.level >= sk.level
+		local row = skillRow(nextOrder(), 48)
+		row.AutoButtonColor = unlocked
+		stroke(row, pendingEntry == sk.id and C.gold or C.edgeDim, pendingEntry == sk.id and 2 or 1)
+
+		makeText(row, sk.icon or "?", UDim2.new(0, 36, 1, 0), UDim2.new(0, 2, 0, 0), {
+			TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = SKILL_COLOR[sk.kind] or C.gold, TextStrokeColor3 = C.panel, TextStrokeTransparency = 0.3,
+		})
+		makeText(row, sk.name .. (unlocked and "" or "  (Lv." .. sk.level .. ")"), UDim2.new(1, -46, 0, 18), UDim2.new(0, 42, 0, 2), {
+			Font = Enum.Font.FredokaOne, TextSize = 13, TextColor3 = unlocked and C.text or C.textDim,
+		})
+		makeText(row, string.format("MP %d · 재사용 %d초 · %s", sk.mp, sk.cooldown, sk.desc or ""), UDim2.new(1, -46, 0, 26), UDim2.new(0, 42, 0, 20), {
+			TextSize = 11, TextColor3 = C.textDim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+		})
+
+		if unlocked then
+			row.MouseButton1Click:Connect(function()
+				setPending(sk.id, sk.name)
+			end)
+		end
+	end
+
+	-- 물약 등 소비 아이템
+	local first = true
+	for itemId, def in pairs(ItemData.items) do
+		if def.type == "consumable" then
+			local n = countItem(itemId)
+			if first then
+				first = false
+				makeText(skillList, "소비 아이템", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 0), {
+					LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.FredokaOne, TextSize = 13,
+				})
+			end
+			local entry = "item:" .. itemId
+			local row = skillRow(nextOrder(), 34)
+			stroke(row, pendingEntry == entry and C.gold or C.edgeDim, pendingEntry == entry and 2 or 1)
+			makeText(row, def.icon or "?", UDim2.new(0, 36, 1, 0), UDim2.new(0, 2, 0, 0), {
+				TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			makeText(row, string.format("%s  (보유 %d)", def.name, n), UDim2.new(1, -46, 1, 0), UDim2.new(0, 42, 0, 0), { TextSize = 13 })
+			row.MouseButton1Click:Connect(function()
+				setPending(entry, def.name)
+			end)
+		end
+	end
+end
+
+-- 단축창 칸 사용 / (스킬창이 열려 있고 선택한 항목이 있으면) 등록
+function useSlot(index)
+	if skillPanel.Visible and pendingEntry ~= nil then
+		hotbarSetRemote:FireServer(index, pendingEntry or nil)
+		pendingEntry = nil
+		updateSkillHint()
+		return
+	end
+
+	local slot = hotSlots[index]
+	if not slot or not slot.entry then
+		return
+	end
+	local t = nil
+	if target and target.Parent then
+		t = target
+	end
+	skillRemote:FireServer(index, t)
+end
+
+---------------------------------------------------------------------
+-- NPC 창 (상점 / 치료 / 안내)
+---------------------------------------------------------------------
+local NPC_W, NPC_H = 360, 350
+local npcPanel, npcTitle = makePanel("대화", UDim2.new(0, NPC_W, 0, NPC_H), UDim2.new(0.5, -NPC_W / 2, 0, 6))
+fitPanel(npcPanel, NPC_H + 6)
+
+local npcGreeting = makeText(npcPanel, "", UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 30), {
+	TextWrapped = true, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top,
+})
+local tabBuy = makeButton(npcPanel, "구매", UDim2.new(0, 70, 0, 24), UDim2.new(0, 10, 0, 74))
+local tabSell = makeButton(npcPanel, "판매", UDim2.new(0, 70, 0, 24), UDim2.new(0, 86, 0, 74))
+local npcList = make("ScrollingFrame", {
+	Position = UDim2.new(0, 8, 0, 104),
+	Size = UDim2.new(1, -16, 1, -138),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 4,
+}, npcPanel)
+make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, npcList)
+local npcGold = makeText(npcPanel, "", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -28), {
+	TextColor3 = C.gold, Font = Enum.Font.FredokaOne,
+})
+
+local npcById = {}
+for _, def in ipairs(WorldConfig.npcs) do
+	npcById[def.id] = def
+end
+
+local currentNpc = nil
+local npcTab = "buy"
+
+local function npcRow(height)
+	local row = make("Frame", {
+		Size = UDim2.new(1, -6, 0, height),
+		BackgroundColor3 = C.slot,
+		BorderSizePixel = 0,
+	}, npcList)
+	corner(row, UDim.new(0, 4))
+	return row
+end
+
+local function rowButton(row, text, width, rightOffset)
+	local b = makeButton(row, text, UDim2.new(0, width, 0, 28), UDim2.new(1, -(rightOffset + width), 0.5, -14))
+	b.TextSize = 12
+	return b
+end
+
+local function rebuildNpc()
+	for _, child in ipairs(npcList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local npc = currentNpc
+	if not npc or not lastState then
+		return
+	end
+
+	npcTitle.Text = (npc.icon or "") .. " " .. npc.name
+	npcGreeting.Text = npc.greeting or ""
+	npcGold.Text = "골드: " .. lastState.gold
+
+	local isShop = npc.kind == "shop"
+	tabBuy.Visible, tabSell.Visible = isShop, isShop
+	tabBuy.BackgroundColor3 = npcTab == "buy" and C.btnOn or C.btn
+	tabSell.BackgroundColor3 = npcTab == "sell" and C.btnOn or C.btn
+	npcList.Position = UDim2.new(0, 8, 0, isShop and 104 or 74)
+	npcList.Size = UDim2.new(1, -16, 1, isShop and -138 or -108)
+
+	if isShop and npcTab == "buy" then
+		local shop = ItemData.shops[npc.shop]
+		for _, itemId in ipairs(shop.items) do
+			local def = ItemData.items[itemId]
+			-- 다른 직업 전용 무기는 목록에서 숨긴다
+			if def.job and lastState.job and def.job ~= lastState.job then
+				continue
+			end
+			local row = npcRow(40)
+			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
+				makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+			makeText(row, def.name, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.FredokaOne })
+			local affordable = lastState.gold >= def.price
+			makeText(row, def.price .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
+				TextSize = 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
+			})
+			local buy1 = rowButton(row, def.stackable and "x1" or "구매", 46, 6)
+			buy1.MouseButton1Click:Connect(function()
+				shopBuyRemote:FireServer(npc.id, itemId, 1)
+			end)
+			if def.stackable then
+				local buy10 = rowButton(row, "x10", 46, 56)
+				buy10.MouseButton1Click:Connect(function()
+					shopBuyRemote:FireServer(npc.id, itemId, 10)
+				end)
+			end
+		end
+	elseif isShop then
+		local equipped = {}
+		for _, uid in pairs(lastState.equipment) do
+			equipped[uid] = true
+		end
+		local any = false
+		for _, item in ipairs(lastState.inventory) do
+			if not equipped[item.uid] then
+				any = true
+				local def = ItemData.items[item.id]
+				local unit = math.max(1, math.floor((def.price or 5) * 0.4))
+				local row = npcRow(40)
+				if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
+					makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
+				end
+				local title = def.name .. ((item.enhance or 0) > 0 and (" +" .. item.enhance) or "") .. (item.count and (" x" .. item.count) or "")
+				makeText(row, title, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.FredokaOne })
+				makeText(row, "개당 " .. unit .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), { TextSize = 12, TextColor3 = C.gold })
+				local sell1 = rowButton(row, item.count and "x1" or "판매", 46, 6)
+				sell1.MouseButton1Click:Connect(function()
+					shopSellRemote:FireServer(npc.id, item.uid, 1)
+				end)
+				if item.count and item.count > 1 then
+					local sellAll = rowButton(row, "전부", 46, 56)
+					sellAll.MouseButton1Click:Connect(function()
+						shopSellRemote:FireServer(npc.id, item.uid, item.count)
+					end)
+				end
+			end
+		end
+		if not any then
+			makeText(npcList, "팔 수 있는 물건이 없습니다.", UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 0), { TextColor3 = C.textDim })
+		end
+	elseif npc.kind == "healer" then
+		local row = npcRow(44)
+		makeText(row, "치료 (무료) - HP/MP 전부 회복", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), { TextSize = 13 })
+		rowButton(row, "받기", 60, 6).MouseButton1Click:Connect(function()
+			npcServiceRemote:FireServer(npc.id, "heal")
+		end)
+
+		local row2 = npcRow(52)
+		makeText(row2, "정화 (300 골드) - 성향 +20\n카오틱일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+			TextSize = 12, TextWrapped = true,
+		})
+		rowButton(row2, "받기", 60, 6).MouseButton1Click:Connect(function()
+			npcServiceRemote:FireServer(npc.id, "purify")
+		end)
+	elseif npc.kind == "guide" then
+		makeText(npcList, table.concat(npc.tips or {}, "\n\n"), UDim2.new(1, -8, 0, 220), UDim2.new(0, 0, 0, 0), {
+			TextWrapped = true, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top,
+		})
+	end
+end
+
+tabBuy.MouseButton1Click:Connect(function()
+	npcTab = "buy"
+	rebuildNpc()
+end)
+tabSell.MouseButton1Click:Connect(function()
+	npcTab = "sell"
+	rebuildNpc()
+end)
+
+npcOpenRemote.OnClientEvent:Connect(function(npcId)
+	currentNpc = npcById[npcId]
+	npcTab = "buy"
+	npcPanel.Visible = currentNpc ~= nil
+	if currentNpc then
+		rebuildNpc()
+	end
+end)
+
+-- NPC에서 멀어지면 창을 닫는다
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if npcPanel.Visible and currentNpc then
+			local folder = workspace:FindFirstChild("NPCs")
+			local model = folder and folder:FindFirstChild(currentNpc.id)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not (model and model.PrimaryPart and root) or (model.PrimaryPart.Position - root.Position).Magnitude > 24 then
+				npcPanel.Visible = false
+			end
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- 상태 수신 (보이는 창만 다시 그린다)
+---------------------------------------------------------------------
+local selectedScroll = nil
+local lastEquipSignature = ""
+local charDirty = true
+local charSelectModal -- 아래에서 만든다
+
+local function itemLabel(item)
+	local text = item.name
+	if item.enhance > 0 then
+		text = "+" .. item.enhance .. " " .. text
+	end
+	return text
+end
+
+local function rebuildEquipment()
+	local byUid = {}
+	for _, it in ipairs(lastState.inventory) do
+		byUid[it.uid] = it
+	end
+
+	for _, slotInfo in ipairs(ItemData.slots) do
+		local ref = slotButtons[slotInfo.id]
+		local uid = lastState.equipment[slotInfo.id]
+		local item = uid and byUid[uid]
+		ref.uid = item and uid or nil
+
+		if item then
+			local def = ItemData.items[item.id]
+			drawItem(ref.button, def, item.enhance > 0 and ("+" .. item.enhance) or nil, 20, 10)
+			ref.button.BackgroundColor3 = def.color and def.color:Lerp(C.slot, 0.55) or C.slot
+			ref.stroke.Color = C.green
+			ref.stroke.Thickness = 2
+		else
+			clearIcons(ref.button)
+			ref.button.Text = ref.label
+			ref.button.TextColor3 = C.textDim
+			ref.button.TextStrokeTransparency = 1
+			ref.button.BackgroundColor3 = C.slot
+			ref.stroke.Color = C.edgeDim
+			ref.stroke.Thickness = 1
+		end
+	end
+end
+
+local function refreshCharPanel()
+	charDirty = false
+	local state = lastState
+
+	local jobDef = state.job and JobData.jobs[state.job]
+	local title = string.format("Lv.%d  %s", state.level, jobDef and jobDef.name or "")
+	if state.clan then
+		title = title .. "  [" .. state.clan .. "]"
+	end
+	levelLabel.Text = title
+	pointsLabel.Text = "남은 능력치 포인트: " .. state.statPoints
+
+	local lw = state.lawful or 0
+	if lw <= -100 then
+		lawfulLabel.Text = "풀카오틱 -100"
+		lawfulLabel.TextColor3 = Color3.fromRGB(230, 60, 60)
+	elseif lw < 0 then
+		lawfulLabel.Text = "카오틱 " .. lw
+		lawfulLabel.TextColor3 = Color3.fromRGB(196, 80, 70)
+	elseif lw > 0 then
+		lawfulLabel.Text = "라우풀 +" .. lw
+		lawfulLabel.TextColor3 = Color3.fromRGB(44, 98, 186)
+	else
+		lawfulLabel.Text = "중립 0"
+		lawfulLabel.TextColor3 = C.text
+	end
+
+	local canClan = jobDef ~= nil and jobDef.canCreateClan == true and state.clan == nil
+	clanBox.Visible = canClan
+	clanButton.Visible = canClan
+
+	for _, name in ipairs(CombatRules.statNames) do
+		local value = state.stats[name]
+		local row = statRows[name]
+		row.label.Text = string.format("%s  %d", CombatRules.statLabels[name], value)
+		row.plus.Visible = state.statPoints > 0 and value < CombatRules.maxStat
+	end
+	derivedLabel.Text = string.format(
+		"HP %d (장비 +%d)  MP %d  명중률 %d%%\n공격 %s (평균 %d, 장비 +%d)\n장비 칸을 누르면 해제됩니다.",
+		state.maxHp, state.bonusHp, state.maxMp,
+		math.floor(state.hitChance * 100 + 0.5),
+		state.damageText, state.attack, state.bonusDmg
+	)
+	rebuildEquipment()
+end
+
+local rebuildInventory
+
+local function onSlotClicked(item)
+	if item.type == "scroll" then
+		if selectedScroll == item.uid then
+			selectedScroll = nil
+		else
+			selectedScroll = item.uid
+			addLog("강화할 무기를 누르세요.")
+		end
+		return
+	end
+
+	if item.type == "weapon" and selectedScroll then
+		useScrollRemote:FireServer(selectedScroll, item.uid)
+		selectedScroll = nil
+		return
+	end
+
+	if selectedScroll then
+		addLog("강화 주문서는 무기에만 사용할 수 있습니다.")
+		selectedScroll = nil
+		return
+	end
+
+	if item.type == "consumable" then
+		useItemRemote:FireServer(item.uid)
+	elseif item.slot then
+		equipRemote:FireServer(item.uid)
+	end
+end
+
+function rebuildInventory()
+	for _, child in ipairs(grid:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	if not lastState then
+		return
+	end
+
+	goldLabel.Text = "골드: " .. lastState.gold
+
+	local equippedSet = {}
+	for _, uid in pairs(lastState.equipment) do
+		equippedSet[uid] = true
+	end
+
+	for i, item in ipairs(lastState.inventory) do
+		local def = ItemData.items[item.id]
+		local equipped = equippedSet[item.uid] == true
+		local selected = item.uid == selectedScroll
+
+		local caption = itemLabel(item)
+		if item.count then
+			caption = caption .. " x" .. item.count
+		end
+
+		local slot = make("TextButton", {
+			LayoutOrder = i,
+			BackgroundColor3 = def.color and def.color:Lerp(C.slot, 0.6) or C.slot,
+			BorderSizePixel = 0,
+			Text = "",
+			AutoButtonColor = true,
+		}, grid)
+		corner(slot, UDim.new(0, 4))
+		stroke(slot, equipped and C.green or (selected and C.gold or C.edgeDim), (equipped or selected) and 2 or 1)
+		drawItem(slot, def, caption, 22, 10)
+
+		slot.MouseButton1Click:Connect(function()
+			onSlotClicked(item)
+			if invPanel.Visible then
+				rebuildInventory()
+			end
+		end)
+	end
+end
+
+stateRemote.OnClientEvent:Connect(function(state)
+	lastState = state
+	pvpOn = state.pvp
+	attackRange = state.attackRange or 8
+	currentJob = state.job and JobData.jobs[state.job] or nil
+	charSelectModal.Visible = false
+
+	-- 항상 보이는 부분 (경험치 바, 버튼, 단축창)
+	local ratio = math.clamp(state.exp / state.expNext, 0, 1)
+	expFill.Size = UDim2.new(ratio, 0, 1, 0)
+	expText.Text = string.format("Lv.%d   %.2f%%", state.level, ratio * 100)
+	pvpButton.Text = pvpOn and "플레이어 공격: ON" or "플레이어 공격: OFF"
+	pvpButton.BackgroundColor3 = pvpOn and C.hp or C.btn
+	refreshHotbar()
+
+	-- 선택해 둔 주문서가 사라졌으면 선택 해제
+	if selectedScroll then
+		local found = false
+		for _, it in ipairs(state.inventory) do
+			if it.uid == selectedScroll then
+				found = true
+				break
+			end
+		end
+		if not found then
+			selectedScroll = nil
+		end
+	end
+
+	-- 열려 있는 창만 다시 그린다 (닫힌 창은 열 때 그린다)
+	if charPanel.Visible then
+		refreshCharPanel()
+	else
+		charDirty = true
+	end
+	if invPanel.Visible then
+		rebuildInventory()
+	end
+	if skillPanel.Visible then
+		rebuildSkills()
+	end
+	if npcPanel.Visible then
+		rebuildNpc()
+	end
+
+	-- 장비가 바뀌면 내 캐릭터 미리보기를 다시 만든다 (서버가 외형을 붙일 시간을 잠깐 준다)
+	local parts = {}
+	for _, slotInfo in ipairs(ItemData.slots) do
+		table.insert(parts, slotInfo.id .. ":" .. tostring(state.equipment[slotInfo.id] or 0))
+	end
+	local signature = table.concat(parts, ";")
+	if signature ~= lastEquipSignature then
+		lastEquipSignature = signature
+		if charPanel.Visible then
+			task.delay(0.4, refreshPreview)
+		end
+	end
+end)
+
+-- MP / 버프 (서버가 값이 바뀔 때만 보낸다. 버프 남은 시간은 여기서 직접 센다)
+local buffs = {} -- { name, endAt }
+local lastBuffText = ""
+
+vitalsRemote.OnClientEvent:Connect(function(mp, maxMp, buffList)
+	mpFill.Size = UDim2.new(1, 0, math.clamp(mp / math.max(maxMp, 1), 0, 1), 0)
+	mpText.Text = string.format("%d/%d", mp, maxMp)
+
+	buffs = {}
+	local now = os.clock()
+	for _, b in ipairs(buffList) do
+		table.insert(buffs, { name = b.name, endAt = now + b.left })
+	end
+end)
+
+---------------------------------------------------------------------
+-- 열기/닫기, 버튼
+---------------------------------------------------------------------
+local function toggleInventory()
+	invPanel.Visible = not invPanel.Visible
+	if invPanel.Visible then
+		rebuildInventory()
+	else
+		selectedScroll = nil
+	end
+end
+
+local function toggleCharacter()
+	charPanel.Visible = not charPanel.Visible
+	if charPanel.Visible then
+		if lastState and charDirty then
+			refreshCharPanel()
+		end
+		refreshPreview()
+	end
+end
+
+local function toggleSkills()
+	skillPanel.Visible = not skillPanel.Visible
+	pendingEntry = nil
+	updateSkillHint()
+	if skillPanel.Visible then
+		rebuildSkills()
+	end
+end
+
+invButton.MouseButton1Click:Connect(toggleInventory)
+charButton.MouseButton1Click:Connect(toggleCharacter)
+skillButton.MouseButton1Click:Connect(toggleSkills)
+pvpButton.MouseButton1Click:Connect(function()
+	pvpRemote:FireServer()
+end)
+updateSkillHint()
+
+---------------------------------------------------------------------
+-- 캐릭터 선택 화면 (슬롯 5개)
+---------------------------------------------------------------------
+charSelectModal = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(46, 32, 22),
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+	Visible = true,
+	Active = true,
+}, gui)
+
+local selBox = make("Frame", {
+	Size = UDim2.new(0, 650, 0, 430),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = C.panel,
+	BorderSizePixel = 0,
+}, charSelectModal)
+corner(selBox, UDim.new(0, 18))
+stroke(selBox, C.edge, 4)
+shine(selBox)
+do
+	local scale = make("UIScale", {}, selBox)
+	local function update()
+		local s = math.min((gui.AbsoluteSize.X - 20) / 650, (gui.AbsoluteSize.Y - 20) / 430)
+		scale.Scale = math.clamp(s, 0.4, 1)
+	end
+	update()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+end
+
+local selTitle = makeText(selBox, "캐릭터 선택", UDim2.new(1, 0, 0, 38), UDim2.new(0, 0, 0, 8), {
+	Font = Enum.Font.FredokaOne, TextSize = 26, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+})
+
+local listView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1 }, selBox)
+local jobView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false }, selBox)
+
+local slotCards = {}
+local createSlot = nil
+
+local function showJobView(slot)
+	createSlot = slot
+	listView.Visible = false
+	jobView.Visible = true
+	selTitle.Text = "직업 선택 - 슬롯 " .. slot
+end
+
+for i = 1, 5 do
+	local card = make("Frame", {
+		Size = UDim2.new(0, 118, 0, 280),
+		Position = UDim2.new(0, 14 + (i - 1) * 126, 0, 56),
+		BackgroundColor3 = C.slot,
+		BorderSizePixel = 0,
+	}, listView)
+	corner(card, UDim.new(0, 14))
+	stroke(card, C.edgeDim, 2)
+
+	makeText(card, "슬롯 " .. i, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 6), {
+		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.gold, TextSize = 16, Font = Enum.Font.FredokaOne,
+	})
+	local info = makeText(card, "", UDim2.new(1, -10, 0, 120), UDim2.new(0, 5, 0, 36), {
+		TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14,
+	})
+	local startBtn = makeButton(card, "시작", UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 0, 170))
+	local deleteBtn = makeButton(card, "삭제", UDim2.new(1, -20, 0, 28), UDim2.new(0, 10, 0, 214))
+	deleteBtn.TextSize = 12
+	local createBtn = makeButton(card, "+ 새 캐릭터", UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 110))
+
+	local confirmUntil = 0
+	startBtn.MouseButton1Click:Connect(function()
+		selTitle.Text = "불러오는 중..."
+		charSelectRemote:FireServer(i)
+	end)
+	deleteBtn.MouseButton1Click:Connect(function()
+		-- 실수 방지: 3초 안에 한 번 더 눌러야 삭제된다
+		if os.clock() < confirmUntil then
+			confirmUntil = 0
+			deleteBtn.Text = "삭제"
+			charDeleteRemote:FireServer(i)
+		else
+			confirmUntil = os.clock() + 3
+			deleteBtn.Text = "정말 삭제?"
+			task.delay(3, function()
+				if os.clock() >= confirmUntil then
+					deleteBtn.Text = "삭제"
+				end
+			end)
+		end
+	end)
+	createBtn.MouseButton1Click:Connect(function()
+		showJobView(i)
+	end)
+
+	slotCards[i] = { info = info, startBtn = startBtn, deleteBtn = deleteBtn, createBtn = createBtn }
+end
+
+charListRemote.OnClientEvent:Connect(function(list)
+	lastState = nil
+	currentJob = nil
+	target, pickupTarget = nil, nil
+	npcPanel.Visible = false
+	for _, entry in ipairs(list) do
+		local card = slotCards[entry.slot]
+		if entry.empty then
+			card.info.Text = "비어 있음"
+			card.info.TextColor3 = C.textDim
+			card.startBtn.Visible, card.deleteBtn.Visible, card.createBtn.Visible = false, false, true
+		else
+			local job = JobData.jobs[entry.job]
+			local text = string.format("%s\nLv.%d\n%s", job and job.name or "?", entry.level, job and job.role or "")
+			if entry.clan then
+				text = text .. "\n[" .. entry.clan .. "]"
+			end
+			card.info.Text = text
+			card.info.TextColor3 = C.text
+			card.startBtn.Visible, card.deleteBtn.Visible, card.createBtn.Visible = true, true, false
+		end
+	end
+	selTitle.Text = "캐릭터 선택"
+	listView.Visible = true
+	jobView.Visible = false
+	charSelectModal.Visible = true
+end)
+
+-- 직업 미리보기 캐릭터 (ReplicatedStorage.JobPreviews): 직업 옷을 입고 무기를 든 모습을 카드에 그린다.
+-- 돌려주는 함수를 부르면 그 직업의 공격 동작을 한 번 재생한다.
+local JobPreviews = ReplicatedStorage:WaitForChild("JobPreviews", 10)
+local function makeJobPortrait(parent, jobId, size, position)
+	local template = JobPreviews and JobPreviews:FindFirstChild(jobId)
+	if not template then
+		return nil
+	end
+	local vp = make("ViewportFrame", {
+		Size = size,
+		Position = position,
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(190, 180, 170),
+		LightColor = Color3.fromRGB(255, 245, 230),
+		LightDirection = Vector3.new(-0.6, -1, 0.8),
+	}, parent)
+	local world = make("WorldModel", {}, vp)
+	local rig = template:Clone()
+	rig:PivotTo(CFrame.new())
+	rig.Parent = world
+	local cf, ext = rig:GetBoundingBox()
+	local cam = make("Camera", { FieldOfView = 30 }, vp)
+	local dir = Vector3.new(0.35, 0.12, -1).Unit -- 캐릭터 앞쪽 살짝 오른쪽 위에서
+	local dist = math.max(ext.Y, ext.X) * 0.5 / math.tan(math.rad(15)) * 1.05 + ext.Z * 0.5
+	cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
+	vp.CurrentCamera = cam
+
+	-- 직업 공격 모션 (ReplicatedStorage.Motions, 게임 안과 같은 동작)
+	local motionKey = Motions.JOB_ATTACK[jobId]
+	return vp, function()
+		if motionKey then
+			Motions.play(rig, motionKey)
+		end
+	end
+end
+
+-- 직업 선택 (새 캐릭터)
+local selectedJob = nil
+local jobPlayers = {} -- [jobId] = 공격 동작 재생 함수
+-- 고른 직업은 공격 동작을 반복해서 보여준다
+task.spawn(function()
+	while true do
+		task.wait(2.2)
+		if jobView.Visible and charSelectModal.Visible and selectedJob and jobPlayers[selectedJob] then
+			jobPlayers[selectedJob]()
+		end
+	end
+end)
+local jobCards = {}
+local jobInfo = makeText(jobView, "직업을 눌러 설명을 확인하세요.", UDim2.new(1, -40, 0, 120), UDim2.new(0, 20, 0, 228), {
+	TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 16,
+})
+local confirmJob = makeButton(jobView, "이 직업으로 생성", UDim2.new(0, 170, 0, 36), UDim2.new(0.5, 10, 1, -48))
+confirmJob.Visible = false
+local backJob = makeButton(jobView, "뒤로", UDim2.new(0, 100, 0, 36), UDim2.new(0.5, -120, 1, -48))
+
+for i, id in ipairs(JobData.order) do
+	local job = JobData.jobs[id]
+	local card = makeButton(jobView, "", UDim2.new(0, 116, 0, 160), UDim2.new(0, 14 + (i - 1) * 126, 0, 56))
+	card.BackgroundColor3 = C.slot
+	card.ClipsDescendants = true
+	-- 직업 옷을 입고 무기를 든 캐릭터 (없으면 무기만)
+	local portrait, playAttack = makeJobPortrait(card, id, UDim2.new(1, -8, 0, 108), UDim2.new(0, 4, 0, 2))
+	if portrait then
+		jobPlayers[id] = playAttack
+		card.MouseEnter:Connect(playAttack)
+	else
+		local starter = ItemData.starterWeapons and ItemData.items[ItemData.starterWeapons[id]]
+		makeWeaponIcon(card, starter, UDim2.new(1, -20, 0, 100), UDim2.new(0, 10, 0, 4))
+	end
+	makeText(card, job.name, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 108), {
+		TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.FredokaOne, TextSize = 20,
+		TextColor3 = C.text, TextStrokeTransparency = 1,
+	})
+	makeText(card, job.role, UDim2.new(1, -6, 0, 18), UDim2.new(0, 3, 0, 136), {
+		TextXAlignment = Enum.TextXAlignment.Center, TextSize = 12, TextColor3 = C.gold, TextScaled = true,
+	})
+	jobCards[id] = card
+	card.MouseButton1Click:Connect(function()
+		selectedJob = id
+		for otherId, c in pairs(jobCards) do
+			local st = c:FindFirstChildOfClass("UIStroke")
+			st.Color = otherId == id and C.gold or C.outline
+			st.Thickness = otherId == id and 4 or 2
+			c.BackgroundColor3 = otherId == id and Color3.fromRGB(250, 218, 140) or C.slot -- 고른 직업은 밝은 꿀색
+		end
+		if jobPlayers[id] then
+			jobPlayers[id]() -- 고른 직업의 공격 동작
+		end
+		local names = {}
+		for _, sk in ipairs(job.skills) do
+			table.insert(names, sk.name)
+		end
+		local lines = { job.name .. " - " .. job.role, job.desc, "", "스킬: " .. table.concat(names, ", ") }
+		if job.canCreateClan then
+			table.insert(lines, "※ 문파를 만들 수 있는 유일한 직업 (대신 공격력이 약함)")
+		end
+		jobInfo.Text = table.concat(lines, "\n")
+		confirmJob.Visible = true
+	end)
+end
+
+backJob.MouseButton1Click:Connect(function()
+	jobView.Visible = false
+	listView.Visible = true
+	selTitle.Text = "캐릭터 선택"
+end)
+confirmJob.MouseButton1Click:Connect(function()
+	if selectedJob and createSlot then
+		charCreateRemote:FireServer(createSlot, selectedJob)
+	end
+end)
+
+stateRequestRemote:FireServer()
+
+---------------------------------------------------------------------
+-- 타겟팅 / 줍기 / 자동 공격
+---------------------------------------------------------------------
+local function targetAlive(model)
+	if not model or not model.Parent then
+		return false
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.Health > 0 and model.PrimaryPart ~= nil
+end
+
+mouse.Button1Down:Connect(function()
+	if isMobile then
+		return
+	end
+	local part = mouse.Target
+	if not part then
+		return
+	end
+
+	if part.Parent == groundFolder then
+		pickupTarget = part
+		target = nil
+		return
+	end
+
+	local model = part:FindFirstAncestorOfClass("Model")
+	if not model then
+		return
+	end
+
+	if model.Parent == monstersFolder then
+		target = model
+		pickupTarget = nil
+		return
+	end
+
+	local other = Players:GetPlayerFromCharacter(model)
+	if other and other ~= player then
+		if pvpOn then
+			target = model
+			pickupTarget = nil
+		else
+			addLog("플레이어를 공격하려면 '플레이어 공격' 버튼을 켜세요.")
+		end
+	end
+end)
+
+-- 모바일 탭 타겟팅: 탭한 위치에서 가장 가까운 몬스터/바닥 아이템/(공격 모드일 때) 플레이어를 고른다
+local function tapPick(screenPos)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local bestKind, bestObj, bestDist = nil, nil, 70
+
+	local function consider(kind, obj, position)
+		local v, onScreen = camera:WorldToViewportPoint(position)
+		if onScreen and v.Z > 0 then
+			local d = (Vector2.new(v.X, v.Y) - screenPos).Magnitude
+			if d < bestDist then
+				bestKind, bestObj, bestDist = kind, obj, d
+			end
+		end
+	end
+
+	for _, g in ipairs(groundFolder:GetChildren()) do
+		if g:IsA("BasePart") then
+			consider("ground", g, g.Position)
+		end
+	end
+	for _, m in ipairs(monstersFolder:GetChildren()) do
+		if targetAlive(m) then
+			consider("target", m, m.PrimaryPart.Position)
+		end
+	end
+	if pvpOn then
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and other.Character and targetAlive(other.Character) then
+				consider("target", other.Character, other.Character.PrimaryPart.Position)
+			end
+		end
+	end
+
+	if bestKind == "ground" then
+		pickupTarget = bestObj
+		target = nil
+	elseif bestKind == "target" then
+		target = bestObj
+		pickupTarget = nil
+	end
+end
+
+UserInputService.TouchTapInWorld:Connect(function(position, processedByUI)
+	if not processedByUI then
+		tapPick(position)
+	end
+end)
+
+if isMobile then
+	chatButton.MouseButton1Click:Connect(function()
+		chatBox.Visible = true
+		chatBox:CaptureFocus()
+	end)
+
+	-- 공격 버튼: 가장 가까운 몬스터를 타겟으로 잡는다 (이미 타겟이 있으면 해제)
+	local attackButton = makeButton(gui, "공격", UDim2.new(0, 64, 0, 64), UDim2.new(1, -78, 1, -BAR_HEIGHT - 76))
+	attackButton.TextSize = 16
+	attackButton.BackgroundColor3 = C.hp
+	corner(attackButton, UDim.new(0.5, 0))
+	attackButton.MouseButton1Click:Connect(function()
+		if target or pickupTarget then
+			target = nil
+			pickupTarget = nil
+			return
+		end
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		local best, bestDist = nil, attackRange + 25
+		for _, m in ipairs(monstersFolder:GetChildren()) do
+			if targetAlive(m) then
+				local d = (m.PrimaryPart.Position - root.Position).Magnitude
+				if d < bestDist then
+					best, bestDist = m, d
+				end
+			end
+		end
+		if best then
+			target = best
+		else
+			addLog("근처에 몬스터가 없습니다.")
+		end
+	end)
+end
+
+local FKEYS = {
+	[Enum.KeyCode.F1] = 1, [Enum.KeyCode.F2] = 2, [Enum.KeyCode.F3] = 3, [Enum.KeyCode.F4] = 4,
+	[Enum.KeyCode.F5] = 5, [Enum.KeyCode.F6] = 6, [Enum.KeyCode.F7] = 7, [Enum.KeyCode.F8] = 8,
+}
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	local fIndex = FKEYS[input.KeyCode]
+	if fIndex then
+		useSlot(fIndex)
+	elseif input.KeyCode == Enum.KeyCode.Return then
+		task.defer(function()
+			chatBox:CaptureFocus()
+		end)
+	elseif input.KeyCode == Enum.KeyCode.X then
+		target = nil
+		pickupTarget = nil
+	elseif input.KeyCode == Enum.KeyCode.I then
+		toggleInventory()
+	elseif input.KeyCode == Enum.KeyCode.C then
+		toggleCharacter()
+	elseif input.KeyCode == Enum.KeyCode.K then
+		toggleSkills()
+	end
+end)
+
+-- 접근 / 공격 / 줍기 (0.2초마다)
+task.spawn(function()
+	local lastSend = 0
+	while true do
+		task.wait(0.2)
+
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		if target and Players:GetPlayerFromCharacter(target) and not pvpOn then
+			target = nil
+		end
+
+		if hum and root and hum.Health > 0 and lastState then
+			if pickupTarget then
+				if not pickupTarget.Parent then
+					pickupTarget = nil
+				else
+					local dist = (pickupTarget.Position - root.Position).Magnitude
+					if dist > PICKUP_RANGE then
+						hum:MoveTo(pickupTarget.Position)
+					else
+						pickupRemote:FireServer(pickupTarget)
+						pickupTarget = nil
+					end
+				end
+			elseif target then
+				if not targetAlive(target) then
+					target = nil
+				else
+					local pos = target.PrimaryPart.Position
+					local dist = (pos - root.Position).Magnitude
+					if dist > 90 then
+						target = nil -- 너무 멀어지면 자동 해제
+					elseif dist > attackRange - 1 then
+						hum:MoveTo(pos)
+					elseif os.clock() - lastSend >= 0.9 then
+						lastSend = os.clock()
+						attackRemote:FireServer(target)
+					end
+				end
+			end
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- 0.1초마다: HP 구슬 / 타겟창 / 재사용 대기 / 버프 / 안전지대 (값이 바뀔 때만 UI 갱신)
+---------------------------------------------------------------------
+local shown = { hp = -1, maxHp = -1, safe = nil, targetHp = -1, targetModel = nil }
+
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		if hum then
+			local hp, maxHp = math.ceil(hum.Health), hum.MaxHealth
+			if hp ~= shown.hp or maxHp ~= shown.maxHp then
+				shown.hp, shown.maxHp = hp, maxHp
+				hpFill.Size = UDim2.new(1, 0, math.clamp(hum.Health / maxHp, 0, 1), 0)
+				hpText.Text = string.format("%d/%d", hp, maxHp)
+			end
+		end
+
+		local safe = root ~= nil and WorldConfig.isInSafeZone(root.Position)
+		if safe ~= shown.safe then
+			shown.safe = safe
+			safeLabel.Visible = safe
+		end
+
+		if target and targetAlive(target) then
+			local tHum = target:FindFirstChildOfClass("Humanoid")
+			local tHp = math.ceil(tHum.Health)
+			if shown.targetModel ~= target or shown.targetHp ~= tHp then
+				shown.targetModel, shown.targetHp = target, tHp
+				targetFrame.Visible = true
+				targetName.Text = target.Name
+				targetFill.Size = UDim2.new(math.clamp(tHum.Health / tHum.MaxHealth, 0, 1), 0, 1, 0)
+				targetText.Text = string.format("%d / %d", tHp, tHum.MaxHealth)
+			end
+		elseif shown.targetModel ~= nil or targetFrame.Visible then
+			shown.targetModel, shown.targetHp = nil, -1
+			targetFrame.Visible = false
+		end
+
+		updateHotbarCooldowns()
+
+		-- 버프 남은 시간 (표시 문자열이 바뀔 때만 갱신)
+		local now = os.clock()
+		local lines = {}
+		for _, b in ipairs(buffs) do
+			local left = math.ceil(b.endAt - now)
+			if left > 0 then
+				table.insert(lines, string.format("%s %d초", b.name, left))
+			end
+		end
+		local text = table.concat(lines, "  ·  ")
+		if text ~= lastBuffText then
+			lastBuffText = text
+			buffLabel.Text = text
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- 역참 창: 역참에서 E(또는 터치)를 누르면 목적지 목록이 뜬다
+---------------------------------------------------------------------
+do
+	local stationPanel = makePanel("역참 · 어디로 갈까요?", UDim2.new(0, 320, 0, 400), UDim2.new(0.5, 0, 0.42, 0), Vector2.new(0.5, 0.5))
+	fitPanel(stationPanel, 400)
+	local stationList = make("ScrollingFrame", {
+		Size = UDim2.new(1, -16, 1, -46),
+		Position = UDim2.new(0, 8, 0, 38),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+	}, stationPanel)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, stationList)
+	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 8) }, stationList)
+
+	task.spawn(function()
+		local openRemote = remotes:WaitForChild("StationOpen")
+		local travelRemote = remotes:WaitForChild("StationTravel")
+		openRemote.OnClientEvent:Connect(function(fromId, list)
+			for _, c in ipairs(stationList:GetChildren()) do
+				if c:IsA("GuiObject") then
+					c:Destroy()
+				end
+			end
+			for i, d in ipairs(list) do
+				if d.id ~= fromId then
+					local b = makeButton(stationList, "", UDim2.new(1, 0, 0, 40))
+					b.LayoutOrder = i
+					makeText(b, d.name, UDim2.new(0.6, -10, 1, 0), UDim2.new(0, 12, 0, 0), {
+						Font = Enum.Font.FredokaOne, TextSize = 16, TextColor3 = C.btnText,
+					})
+					makeText(b, d.level, UDim2.new(0.4, -10, 1, 0), UDim2.new(0.6, 0, 0, 0), {
+						TextSize = 13, TextColor3 = C.btnText, TextXAlignment = Enum.TextXAlignment.Right,
+					})
+					b.MouseButton1Click:Connect(function()
+						travelRemote:FireServer(fromId, d.id)
+						stationPanel.Visible = false
+					end)
+				end
+			end
+			stationPanel.Visible = true
+		end)
+	end)
+end

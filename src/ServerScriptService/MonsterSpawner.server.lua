@@ -1,0 +1,274 @@
+-- Script | 위치: ServerScriptService > MonsterSpawner
+-- 몬스터 생성 / 간단한 추적·공격 AI / 사망 처리 / 리스폰
+--
+-- 스폰 포인트: Workspace > SpawnPoints 폴더 안의 Part에 Attribute "Monster" (예: "slime")를 지정.
+-- SpawnPoints 폴더가 없으면 테스트용 포인트를 자동으로 만든다. (마을에서 100 스터드 이상 떨어진 곳)
+-- 몬스터는 Anchored 큐브이고, AI가 CFrame으로 직접 이동시킨다. (Humanoid는 체력 관리 용도)
+-- 안전지대 안의 플레이어는 공격 대상에서 제외하고, 몬스터도 안전지대로 들어오지 않는다.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Players = game:GetService("Players")
+
+local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local killedEvent = ServerStorage:WaitForChild("MonsterKilled")
+local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
+
+local LEASH_RANGE = 45 -- 스폰 위치에서 이만큼 벗어나면 복귀
+local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
+local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
+
+local monstersFolder = Instance.new("Folder")
+monstersFolder.Name = "Monsters"
+monstersFolder.Parent = workspace
+
+---------------------------------------------------------------------
+-- 스폰 포인트 (없으면 테스트용 생성)
+---------------------------------------------------------------------
+local spawnFolder = workspace:FindFirstChild("SpawnPoints")
+if not spawnFolder then
+	spawnFolder = Instance.new("Folder")
+	spawnFolder.Name = "SpawnPoints"
+	spawnFolder.Parent = workspace
+
+	local defaults = {
+		{ "slime", Vector3.new(100, 1, 0) },
+		{ "slime", Vector3.new(110, 1, 25) },
+		{ "slime", Vector3.new(110, 1, -25) },
+		{ "goblin", Vector3.new(-140, 1, 15) },
+		{ "goblin", Vector3.new(-150, 1, -25) },
+		{ "orc", Vector3.new(0, 1, -220) },
+	}
+	for _, d in ipairs(defaults) do
+		local p = Instance.new("Part")
+		p.Name = "SpawnPoint"
+		p.Size = Vector3.new(2, 1, 2)
+		p.Position = d[2]
+		p.Anchored = true
+		p.CanCollide = false
+		p.Transparency = 0.8
+		p:SetAttribute("Monster", d[1])
+		p.Parent = spawnFolder
+	end
+end
+
+---------------------------------------------------------------------
+-- 유틸
+---------------------------------------------------------------------
+-- 땅 높이: 지형과 건물(World)만 본다 (플레이어·몬스터 위에 올라타지 않게)
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function groundHeightAt(position)
+	groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
+	local result = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -200, 0), groundParams)
+	return result and result.Position.Y or position.Y
+end
+
+-- 매 틱마다 한 번만 만드는 플레이어 스냅샷 (몬스터마다 다시 조회하지 않기 위함)
+local snapshot = {}
+
+local function takeSnapshot()
+	table.clear(snapshot)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 then
+			table.insert(snapshot, {
+				char = char,
+				root = root,
+				pos = root.Position,
+				safe = WorldConfig.isInSafeZone(root.Position),
+			})
+		end
+	end
+end
+
+-- 안전지대 밖에 있는 가장 가까운 플레이어
+local function nearestPlayer(position, range)
+	local best, bestDist = nil, range
+	for _, p in ipairs(snapshot) do
+		if not p.safe then
+			local dist = (p.pos - position).Magnitude
+			if dist < bestDist then
+				best, bestDist = p, dist
+			end
+		end
+	end
+	return best, bestDist
+end
+
+-- 가장 가까운 플레이어(안전지대 포함)까지의 거리
+local function nearestAny(position)
+	local best = math.huge
+	for _, p in ipairs(snapshot) do
+		local d = (p.pos - position).Magnitude
+		if d < best then
+			best = d
+		end
+	end
+	return best
+end
+
+-- 수평으로 목표를 향해 이동 (높이는 유지, 안전지대 안으로는 들어가지 않음)
+local function moveToward(root, targetPos, speed, dt)
+	local pos = root.Position
+	local flat = Vector3.new(targetPos.X - pos.X, 0, targetPos.Z - pos.Z)
+	local dist = flat.Magnitude
+	if dist < 0.1 then
+		return
+	end
+	local dir = flat.Unit
+	local newPos = pos + dir * math.min(speed * dt, dist)
+	if WorldConfig.isInSafeZone(newPos) then
+		return
+	end
+	-- 언덕을 오르내릴 때 땅에 붙어 다닌다
+	newPos = Vector3.new(newPos.X, groundHeightAt(newPos) + root.Size.Y / 2, newPos.Z)
+	root.CFrame = CFrame.lookAt(newPos, newPos + dir)
+end
+
+local function createMonster(id, position)
+	local def = MonsterData[id]
+
+	local model = Instance.new("Model")
+	model.Name = def.name
+
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(def.size, def.size, def.size)
+	root.Color = def.color
+	root.Material = Enum.Material.SmoothPlastic
+	root.Anchored = true
+	root.Position = position
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local hum = Instance.new("Humanoid")
+	hum.MaxHealth = def.hp
+	hum.Health = def.hp
+	hum.RequiresNeck = false
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.Parent = model
+
+	-- 머리 위 이름/HP 표시
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.new(0, 120, 0, 30)
+	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.5, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = root
+	gui.Parent = model
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.4
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 14
+	label.Parent = gui
+
+	local function refresh()
+		label.Text = string.format("%s  %d/%d", def.name, math.max(0, math.ceil(hum.Health)), def.hp)
+	end
+	refresh()
+	hum.HealthChanged:Connect(refresh)
+
+	model.Parent = monstersFolder
+
+	return model, hum, root
+end
+
+---------------------------------------------------------------------
+-- 스폰 + AI (몬스터마다 스레드를 만들지 않고 하나의 루프에서 모두 처리한다)
+---------------------------------------------------------------------
+local active = {} -- [model] = { def, root, home, lastAttack }
+
+local function spawnMonster(spawnPoint)
+	local id = spawnPoint:GetAttribute("Monster")
+	local def = MonsterData[id]
+	if not def then
+		warn("[MonsterSpawner] 알 수 없는 몬스터 id:", id)
+		return
+	end
+
+	local groundY = groundHeightAt(spawnPoint.Position)
+	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
+	local model, hum, root = createMonster(id, home)
+
+	active[model] = { def = def, root = root, home = home, lastAttack = 0 }
+
+	hum.Died:Connect(function()
+		active[model] = nil
+		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z))
+		task.delay(2, function()
+			model:Destroy()
+		end)
+		task.delay(def.respawn, function()
+			if spawnPoint.Parent then
+				spawnMonster(spawnPoint)
+			end
+		end)
+	end)
+end
+
+for _, spawnPoint in ipairs(spawnFolder:GetChildren()) do
+	if spawnPoint:IsA("BasePart") then
+		spawnMonster(spawnPoint)
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(TICK)
+		takeSnapshot()
+
+		local now = os.clock()
+		for model, m in pairs(active) do
+			local def, root, home = m.def, m.root, m.home
+
+			-- 기절 중이면 아무것도 하지 않는다 (스킬로 설정되는 Stunned 속성)
+			if model:GetAttribute("Stunned") then
+				continue
+			end
+
+			local pos = root.Position
+			local atHome = (pos - home).Magnitude < 0.5
+
+			-- 근처에 플레이어가 없고 제자리에 있으면 계산을 건너뛴다
+			if atHome and nearestAny(pos) > ACTIVE_RANGE then
+				continue
+			end
+
+			local speed = def.speed * (model:GetAttribute("SpeedMult") or 1) -- 감속 스킬
+			local target, dist = nearestPlayer(pos, def.aggroRange)
+			local farFromHome = (pos - home).Magnitude > LEASH_RANGE
+
+			if target and not farFromHome then
+				if dist <= def.attackRange then
+					if now - m.lastAttack >= def.attackCooldown then
+						m.lastAttack = now
+						local tHum = target.char:FindFirstChildOfClass("Humanoid")
+						if tHum then
+							local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3])
+							damage *= model:GetAttribute("DamageMult") or 1 -- 약화 스킬
+							damage *= 1 - (target.char:GetAttribute("DamageReduction") or 0) -- 방어 버프
+							damage = math.max(1, math.floor(damage))
+							tHum:TakeDamage(damage)
+							CombatRules.showDamage(target.root, tostring(damage), Color3.fromRGB(255, 90, 90))
+							-- 몬스터가 들이받고, 플레이어는 번쩍이며 움찔
+							CombatFx.lunge(root, target.pos)
+							CombatFx.hit({ kind = "player", model = target.char, root = target.root }, root.Position, Color3.fromRGB(255, 110, 90))
+						end
+					end
+				else
+					moveToward(root, target.pos, speed, TICK)
+				end
+			elseif not atHome then
+				moveToward(root, home, speed, TICK)
+			end
+		end
+	end
+end)

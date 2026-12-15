@@ -1,0 +1,2236 @@
+-- Script | 위치: ServerScriptService > GameServer
+-- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F8), MP/버프, 전투, 성향(라우풀), 풀카오틱 사망 패널티,
+-- 장비 12칸, 바닥 드롭 줍기, 강화 주문서, 문파 창설, 채팅
+-- 모든 중요 판정은 서버에서만 처리한다 (클라이언트는 요청만 보냄)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
+local Debris = game:GetService("Debris")
+
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
+local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels")
+local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
+
+-- 무기를 드는 방향 (ItemData의 hold 값). 손 기준 회전.
+--   forward: 날 끝이 앞으로 (검·창)
+--   up     : 날 끝이 위로 (활·지팡이·피리)
+--   down   : 끝이 아래로
+local WEAPON_HOLD = {
+	forward = CFrame.new(),
+	up = CFrame.Angles(math.rad(90), 0, 0),
+	down = CFrame.Angles(math.rad(-90), 0, 0),
+	fan = CFrame.Angles(math.rad(55), 0, 0) * CFrame.Angles(0, 0, math.rad(90)), -- 앞·위로 비스듬히, 부채 면이 앞을 보게
+}
+-- hold = "chest" (현악기): 몸통 기준 위치. 가슴 앞에 가로로, 줄이 앞·위를 향하게
+local WEAPON_CHEST = CFrame.new(0, -0.5, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
+local WEAPON_CHEST_R6 = CFrame.new(0, -0.2, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
+
+Players.CharacterAutoLoads = false -- 캐릭터를 선택하면 그때 생성한다
+
+local ATTACK_COOLDOWN = 0.8
+local PICKUP_RANGE = 12
+local DROP_OWNER_SECONDS = 10 -- 처치한 사람만 줍을 수 있는 시간
+local DROP_LIFETIME = 90 -- 바닥에 남아 있는 시간
+local CHAT_MAX_LENGTH = 80
+local BASE_WALKSPEED = 16
+
+-- 성향(라우풀) 규칙: -100(풀카오틱) ~ 100(풀라우풀). 아래 수치는 임시 값이다.
+local LAWFUL_MIN, LAWFUL_MAX = -100, 100
+local LAWFUL_PER_KILL = 1 -- 몬스터 처치 시 성향 상승
+local LAWFUL_PK_PENALTY = 30 -- 카오틱이 아닌 플레이어를 죽였을 때 성향 하락
+local PK_CREDIT_SECONDS = 15 -- 마지막 공격 후 이 시간 안에 죽으면 공격자가 PK로 기록됨
+
+-- 풀카오틱 사망 패널티
+--   chance : 아이템을 잃을 확률 (90%)
+--   second : 잃을 때 2개로 늘어날 확률 (10%)
+--   third  : 2개일 때 3개로 늘어날 확률 (10%)
+--   dropRatio : 잃은 아이템이 바닥에 떨어질 확률 (나머지는 소멸)
+local CHAOTIC_LOSS = { chance = 0.9, second = 0.1, third = 0.1, dropRatio = 0.5 }
+
+local CLAN_NAME_MIN, CLAN_NAME_MAX = 2, 8
+
+---------------------------------------------------------------------
+-- 리모트 / 이벤트 / 폴더
+---------------------------------------------------------------------
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+remotes.Parent = ReplicatedStorage
+
+local function newRemote(name)
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+
+local attackRemote = newRemote("AttackRequest") -- C -> S (몬스터 또는 플레이어 캐릭터 Model)
+local skillRemote = newRemote("SkillRequest") -- C -> S (슬롯 번호, 대상 Model 또는 nil)
+local useScrollRemote = newRemote("UseScrollRequest") -- C -> S (scrollUid, weaponUid)
+local pickupRemote = newRemote("PickupRequest") -- C -> S (바닥 아이템 Part)
+local pvpRemote = newRemote("PvpToggle") -- C -> S
+local equipRemote = newRemote("EquipRequest") -- C -> S (uid)
+local unequipRemote = newRemote("UnequipRequest") -- C -> S (슬롯 id)
+local statRemote = newRemote("StatRequest") -- C -> S (능력치 이름)
+local charListRemote = newRemote("CharList") -- S -> C (캐릭터 5슬롯 요약)
+local charCreateRemote = newRemote("CharCreate") -- C -> S (슬롯, 직업 id)
+local charSelectRemote = newRemote("CharSelect") -- C -> S (슬롯)
+local charDeleteRemote = newRemote("CharDelete") -- C -> S (슬롯)
+local charSwitchRemote = newRemote("CharSwitch") -- C -> S (캐릭터 선택 화면으로)
+local hotbarSetRemote = newRemote("HotbarSet") -- C -> S (칸 번호, 스킬id / "item:id" / nil)
+local useItemRemote = newRemote("UseItem") -- C -> S (아이템 uid)
+local npcOpenRemote = newRemote("NpcOpen") -- S -> C (NPC id) / Npcs 스크립트가 보냄
+local shopBuyRemote = newRemote("ShopBuy") -- C -> S (npcId, 아이템 id, 수량)
+local shopSellRemote = newRemote("ShopSell") -- C -> S (npcId, uid, 수량)
+local npcServiceRemote = newRemote("NpcService") -- C -> S (npcId, 서비스)
+local clanCreateRemote = newRemote("ClanCreate") -- C -> S (문파 이름)
+local chatSendRemote = newRemote("ChatSend") -- C -> S (문자열)
+local stateRequestRemote = newRemote("StateRequest") -- C -> S
+local stateRemote = newRemote("StateUpdate") -- S -> C (상태 테이블)
+local vitalsRemote = newRemote("VitalsUpdate") -- S -> C (mp, maxMp, 버프 목록)
+local skillCooldownRemote = newRemote("SkillCooldown") -- S -> C (슬롯 번호, 재사용 시간)
+local notifyRemote = newRemote("Notify") -- S -> C (메시지)
+local chatMessageRemote = newRemote("ChatMessage") -- S -> C (이름, 메시지)
+local skillFxRemote = newRemote("SkillFx") -- S -> C (스킬id, 시전자 캐릭터, 연출 정보) / 근처 플레이어에게만
+
+local killedEvent = Instance.new("BindableEvent")
+killedEvent.Name = "MonsterKilled" -- MonsterSpawner가 (userId, monsterId, 위치)로 호출
+killedEvent.Parent = ServerStorage
+
+local groundFolder = Instance.new("Folder")
+groundFolder.Name = "GroundItems"
+groundFolder.Parent = workspace
+
+local pvpMode = {} -- [player] = true/false (플레이어 공격 모드)
+local runtime = {} -- [player] = { mp, buffs, cooldowns, lastAttack, lastSkill }
+local clanNames = {} -- 이번 서버에서 사용 중인 문파 이름
+local useConsumable -- 아래에서 정의
+local handleDeath -- 아래에서 정의 (setupCharacter보다 뒤에 있는 함수를 쓰기 위한 선언)
+
+local function rt(player)
+	local r = runtime[player]
+	if not r then
+		r = { mp = 0, buffs = {}, cooldowns = {}, lastAttack = 0, lastSkill = 0 }
+		runtime[player] = r
+	end
+	return r
+end
+
+local function notify(player, text)
+	notifyRemote:FireClient(player, text)
+end
+
+---------------------------------------------------------------------
+-- 인벤토리 / 장비 유틸
+---------------------------------------------------------------------
+local function expToNext(level)
+	return 50 * level * level
+end
+
+local function findItem(data, uid)
+	if not uid then
+		return nil
+	end
+	for _, it in ipairs(data.inventory) do
+		if it.uid == uid then
+			return it
+		end
+	end
+	return nil
+end
+
+-- 무기 칸은 예전 저장 데이터와 호환되도록 equippedUid를 그대로 쓴다.
+local function getSlotUid(data, slot)
+	if slot == "weapon" then
+		return data.equippedUid
+	end
+	return data.equipment[slot]
+end
+
+local function setSlotUid(data, slot, uid)
+	if slot == "weapon" then
+		data.equippedUid = uid
+	else
+		data.equipment[slot] = uid
+	end
+end
+
+local validSlots = {}
+for _, s in ipairs(ItemData.slots) do
+	validSlots[s.id] = true
+end
+
+local function removeItem(data, uid)
+	for i, it in ipairs(data.inventory) do
+		if it.uid == uid then
+			table.remove(data.inventory, i)
+			break
+		end
+	end
+	for _, s in ipairs(ItemData.slots) do
+		if getSlotUid(data, s.id) == uid then
+			setSlotUid(data, s.id, nil)
+		end
+	end
+end
+
+local function addItem(data, itemId, count)
+	local def = ItemData.items[itemId]
+	if def.stackable then
+		for _, it in ipairs(data.inventory) do
+			if it.id == itemId then
+				it.count = (it.count or 0) + count
+				return it
+			end
+		end
+		local it = { uid = PlayerData.NewUid(data), id = itemId, enhance = 0, count = count }
+		table.insert(data.inventory, it)
+		return it
+	end
+
+	local it = { uid = PlayerData.NewUid(data), id = itemId, enhance = 0 }
+	table.insert(data.inventory, it)
+	if def.type == "weapon" and not data.equippedUid and (not def.job or def.job == data.job) then
+		data.equippedUid = it.uid
+	end
+	return it
+end
+
+-- 장착한 장비의 보너스 합계 (hp, dmg)
+local function equipBonus(data)
+	local hp, dmg = 0, 0
+	for _, s in ipairs(ItemData.slots) do
+		local item = findItem(data, getSlotUid(data, s.id))
+		if item then
+			local bonus = ItemData.items[item.id].bonus
+			if bonus then
+				hp += bonus.hp or 0
+				dmg += bonus.dmg or 0
+			end
+		end
+	end
+	return hp, dmg
+end
+
+---------------------------------------------------------------------
+-- 직업 기반 수치
+---------------------------------------------------------------------
+local function jobOf(data)
+	return data.job and JobData.jobs[data.job] or nil
+end
+
+local function maxHpOf(data)
+	local job = jobOf(data)
+	local hpBonus = equipBonus(data)
+	local base = CombatRules.maxHp(data.level, data.stats.con)
+	return math.floor(base * (job and job.hpMult or 1)) + hpBonus
+end
+
+local function maxMpOf(data)
+	local job = jobOf(data)
+	local base = CombatRules.maxMp(data.level, data.stats.int, data.stats.wis)
+	return math.floor(base * (job and job.mpMult or 1))
+end
+
+---------------------------------------------------------------------
+-- 버프 / MP 동기화
+---------------------------------------------------------------------
+local function buffTotals(player)
+	local r = rt(player)
+	local totals = { dmg = 0, hit = 0, speed = 0, reduction = 0 }
+	local now = os.clock()
+	for id, b in pairs(r.buffs) do
+		if b.expires <= now then
+			r.buffs[id] = nil
+		else
+			totals.dmg += b.dmg or 0
+			totals.hit += b.hit or 0
+			totals.speed += b.speed or 0
+			totals.reduction += b.reduction or 0
+		end
+	end
+	totals.reduction = math.min(0.8, totals.reduction)
+	return totals
+end
+
+-- 버프 효과를 캐릭터에 반영 (이동 속도, 받는 피해 감소)
+local function applyBuffEffects(player)
+	local totals = buffTotals(player)
+	local char = player.Character
+	if not char then
+		return
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local r = rt(player)
+		if r.moveLockUntil and os.clock() < r.moveLockUntil then
+			hum.WalkSpeed = 0 -- 공격 모션 중에는 멈춰 있는다
+		else
+			hum.WalkSpeed = BASE_WALKSPEED + totals.speed
+		end
+	end
+	char:SetAttribute("DamageReduction", totals.reduction)
+end
+
+-- 공격·스킬 모션이 끝날 때까지 이동·점프를 막는다 (key: Motions 모션 이름, speed: 재생 속도)
+local function lockMovement(player, key, speed)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
+	local duration = Motions.length(key) / (speed or 1)
+	if duration <= 0 then
+		return
+	end
+	local r = rt(player)
+	local untilTime = os.clock() + duration
+	r.moveLockUntil = math.max(r.moveLockUntil or 0, untilTime)
+	if hum:GetAttribute("BaseJumpPower") == nil then
+		hum:SetAttribute("BaseJumpPower", hum.JumpPower)
+		hum:SetAttribute("BaseJumpHeight", hum.JumpHeight)
+	end
+	hum.WalkSpeed = 0
+	hum.JumpPower = 0
+	hum.JumpHeight = 0
+	task.delay(duration, function()
+		local rr = runtime[player]
+		if not rr or player.Character ~= char or not hum.Parent then
+			return
+		end
+		if rr.moveLockUntil and os.clock() + 0.01 >= rr.moveLockUntil then
+			rr.moveLockUntil = nil
+			hum.JumpPower = hum:GetAttribute("BaseJumpPower") or 50
+			hum.JumpHeight = hum:GetAttribute("BaseJumpHeight") or 7.2
+			applyBuffEffects(player)
+		end
+	end)
+end
+
+local function pushVitals(player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local r = rt(player)
+	local now = os.clock()
+	local buffs = {}
+	for _, b in pairs(r.buffs) do
+		if b.expires > now then
+			table.insert(buffs, { name = b.name, left = math.ceil(b.expires - now) })
+		end
+	end
+	table.sort(buffs, function(a, b)
+		return a.name < b.name
+	end)
+	vitalsRemote:FireClient(player, r.mp, maxMpOf(data), buffs)
+end
+
+---------------------------------------------------------------------
+-- 머리 위 이름표 (문파 이름 + 성향 색)
+---------------------------------------------------------------------
+local function lawfulColor(lawful)
+	if lawful <= LAWFUL_MIN then
+		return Color3.fromRGB(200, 40, 40)
+	elseif lawful < 0 then
+		return Color3.fromRGB(240, 130, 130)
+	elseif lawful > 0 then
+		return Color3.fromRGB(140, 190, 255)
+	end
+	return Color3.fromRGB(255, 255, 255)
+end
+
+local function refreshNameTag(player)
+	local char = player.Character
+	local data = PlayerData.Get(player)
+	local head = char and char:FindFirstChild("Head")
+	if not (char and data and head) then
+		return
+	end
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- 기본 이름표는 끈다
+	end
+
+	local tag = head:FindFirstChild("NameTag")
+	if not tag then
+		tag = Instance.new("BillboardGui")
+		tag.Name = "NameTag"
+		tag.Size = UDim2.new(0, 220, 0, 24)
+		tag.StudsOffset = Vector3.new(0, 2.4, 0)
+		tag.MaxDistance = 90
+		tag.AlwaysOnTop = true
+		tag.Adornee = head
+		tag.Parent = head
+
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.Size = UDim2.new(1, 0, 1, 0)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 14
+		label.TextStrokeTransparency = 0.4
+		label.Parent = tag
+	end
+
+	local label = tag:FindFirstChild("Label")
+	local text = player.DisplayName
+	if data.clan then
+		text = "[" .. data.clan .. "] " .. text
+	end
+	label.Text = text
+	label.TextColor3 = lawfulColor(data.lawful)
+end
+
+---------------------------------------------------------------------
+-- 장비 외형: 캐릭터에 간단한 파트를 붙인다 (다른 플레이어에게도 보인다)
+-- 장착/해제할 때마다 다시 만든다. 나중에 실제 모델로 바꾸려면 이 함수만 고치면 된다.
+---------------------------------------------------------------------
+local function applyVisuals(player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
+
+	local r15 = hum.RigType == Enum.HumanoidRigType.R15
+	local needed = r15 and { "Head", "UpperTorso", "LowerTorso", "RightHand", "LeftHand", "RightFoot", "LeftFoot" }
+		or { "Head", "Torso", "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
+	for _, name in ipairs(needed) do
+		if not character:WaitForChild(name, 5) then
+			return
+		end
+	end
+
+	local data = PlayerData.Get(player)
+	if not data or player.Character ~= character then
+		return
+	end
+
+	local old = character:FindFirstChild("EquipVisuals")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "EquipVisuals"
+	folder.Parent = character
+
+	local function add(bodyPart, size, offset, color, shape, material)
+		if not bodyPart then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		if shape then
+			p.Shape = shape
+		end
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.CFrame = bodyPart.CFrame * offset
+		p.Parent = folder
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = bodyPart
+		weld.Part1 = p
+		weld.Parent = p
+	end
+
+	local function colorOf(slot)
+		local item = findItem(data, getSlotUid(data, slot))
+		if not item then
+			return nil
+		end
+		return ItemData.items[item.id].color or Color3.fromRGB(150, 150, 150)
+	end
+
+	local head = character:FindFirstChild("Head")
+	local torso = character:FindFirstChild(r15 and "UpperTorso" or "Torso")
+	local waist = character:FindFirstChild(r15 and "LowerTorso" or "Torso")
+	local rHand = character:FindFirstChild(r15 and "RightHand" or "Right Arm")
+	local lHand = character:FindFirstChild(r15 and "LeftHand" or "Left Arm")
+	local feet = {
+		character:FindFirstChild(r15 and "RightFoot" or "Right Leg"),
+		character:FindFirstChild(r15 and "LeftFoot" or "Left Leg"),
+	}
+	local handY = r15 and 0 or -0.9 -- 팔 중심에서 손 위치까지
+	local wristY = r15 and 0.1 or -0.6 -- 팔찌 위치
+	local ts, ws, hs = torso.Size, waist.Size, head.Size
+	local rs, ls = rHand.Size, lHand.Size
+	local ball = Enum.PartType.Ball
+
+	local c = colorOf("armor")
+	if c then
+		add(torso, Vector3.new(ts.X + 0.12, ts.Y + 0.02, ts.Z + 0.12), CFrame.new(), c)
+	end
+
+	c = colorOf("helmet")
+	if c then
+		add(head, Vector3.new(hs.X + 0.25, hs.Y * 0.5, hs.Z + 0.25), CFrame.new(0, hs.Y * 0.3, 0), c)
+	end
+
+	c = colorOf("necklace")
+	if c then
+		add(torso, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, ts.Y / 2 - 0.45, -(ts.Z / 2 + 0.12)), c, ball, Enum.Material.Metal)
+	end
+
+	c = colorOf("cloak")
+	if c then
+		add(torso, Vector3.new(ts.X * 0.95, ts.Y * 1.5, 0.15), CFrame.new(0, -ts.Y * 0.2, ts.Z / 2 + 0.2), c)
+	end
+
+	c = colorOf("belt")
+	if c then
+		add(waist, Vector3.new(ws.X + 0.2, 0.3, ws.Z + 0.2), CFrame.new(0, r15 and 0 or -0.7, 0), c)
+	end
+
+	c = colorOf("boots")
+	if c then
+		for _, foot in ipairs(feet) do
+			local fs = foot.Size
+			local h = math.min(fs.Y, 0.9)
+			add(foot, Vector3.new(fs.X + 0.1, h, fs.Z + 0.1), CFrame.new(0, -(fs.Y / 2 - h / 2), 0), c)
+		end
+	end
+
+	c = colorOf("shield")
+	if c then
+		add(lHand, Vector3.new(0.2, 1.8, 1.4), CFrame.new(-(ls.X / 2 + 0.15), handY, -0.2), c)
+	end
+
+	c = colorOf("weapon")
+	if c then
+		local weaponItem = findItem(data, getSlotUid(data, "weapon"))
+		local def = weaponItem and ItemData.items[weaponItem.id]
+		local template = def and def.model and WeaponModels:FindFirstChild(def.model)
+		local grip = template and template.PrimaryPart and template.PrimaryPart:FindFirstChild("Grip")
+		if grip then
+			-- 3D 무기 모델: Grip 어태치먼트를 손에 맞추고, 날 끝(Grip의 앞쪽)을 hold 방향으로 향하게 한다
+			local model = template:Clone()
+			local root = model.PrimaryPart
+			local holder, target
+			if def.hold == "chest" then
+				-- 현악기: 가슴 앞에 가로로 띄워 둔다 (손 동작과 상관없이 고정)
+				holder = torso
+				target = torso.CFrame * (r15 and WEAPON_CHEST or WEAPON_CHEST_R6)
+			elseif def.hold == "bow" then
+				-- 활: 왼손에 세워 든다 (오른손은 시위를 당긴다)
+				holder = lHand
+				target = lHand.CFrame * CFrame.new(0, handY, 0) * WEAPON_HOLD.up
+			else
+				holder = rHand
+				local holdRot = WEAPON_HOLD[def.hold or "forward"] or WEAPON_HOLD.forward
+				target = rHand.CFrame * CFrame.new(0, handY, 0) * holdRot
+			end
+			model:PivotTo(target * root.Grip.CFrame:Inverse())
+			if model:GetAttribute("Bow") then
+				-- 월드에서는 늘어나는 Beam 시위를 쓰고, 미리보기용 고정 시위는 숨긴다
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("Beam") and d.Name:sub(1, 6) == "String" then
+						d.Enabled = true
+					elseif d:IsA("BasePart") and d.Name == "StaticString" then
+						d.Transparency = 1
+					end
+				end
+			end
+			model.Parent = folder
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = holder
+			weld.Part1 = root
+			weld.Parent = root
+		else
+			add(rHand, Vector3.new(0.2, 0.5, 3.2), CFrame.new(0, handY, -1.7), c, nil, Enum.Material.Metal)
+		end
+	end
+
+	c = colorOf("ring1")
+	if c then
+		add(rHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(rs.X / 2 + 0.05, handY, 0), c, ball, Enum.Material.Metal)
+	end
+	c = colorOf("ring2")
+	if c then
+		add(lHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(-(ls.X / 2 + 0.05), handY, 0), c, ball, Enum.Material.Metal)
+	end
+
+	c = colorOf("bracelet1")
+	if c then
+		add(rHand, Vector3.new(rs.X + 0.12, 0.22, rs.Z + 0.12), CFrame.new(0, wristY, 0), c)
+	end
+	c = colorOf("bracelet2")
+	if c then
+		add(lHand, Vector3.new(ls.X + 0.12, 0.22, ls.Z + 0.12), CFrame.new(0, wristY, 0), c)
+	end
+end
+
+local function refreshVisuals(player)
+	task.spawn(applyVisuals, player)
+end
+
+---------------------------------------------------------------------
+-- 데미지 계산
+---------------------------------------------------------------------
+-- 현재 무기의 주사위와 고정 추가 데미지
+local function getWeaponRoll(data)
+	local count, sides = 1, 2 -- 맨손
+	local _, dmgBonus = equipBonus(data)
+	local flat = CombatRules.damageBonus(data.stats.str) + dmgBonus
+
+	local item = findItem(data, data.equippedUid)
+	if item then
+		local def = ItemData.items[item.id]
+		count, sides = def.dice[1], def.dice[2]
+		flat += item.enhance * ItemData.enhance.damagePerLevel
+	end
+	return count, sides, flat
+end
+
+local function jobDamageMult(data)
+	local job = jobOf(data)
+	return job and job.dmgMult or 1
+end
+
+local function rollPlayerDamage(player, data)
+	local count, sides, flat = getWeaponRoll(data)
+	local raw = CombatRules.roll(count, sides, flat) + buffTotals(player).dmg
+	return math.max(1, math.floor(raw * jobDamageMult(data)))
+end
+
+local function averageDamage(data)
+	local count, sides, flat = getWeaponRoll(data)
+	return math.floor((count * (sides + 1) / 2 + flat) * jobDamageMult(data))
+end
+
+local function hitChanceOf(player, data)
+	return math.min(0.97, CombatRules.hitChance(data.stats.dex) + buffTotals(player).hit)
+end
+
+---------------------------------------------------------------------
+-- 클라이언트 동기화
+---------------------------------------------------------------------
+local function pushState(player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+
+	local inventory = {}
+	for _, it in ipairs(data.inventory) do
+		local def = ItemData.items[it.id]
+		table.insert(inventory, {
+			uid = it.uid,
+			id = it.id,
+			name = def.name,
+			type = def.type,
+			slot = def.slot,
+			enhance = it.enhance or 0,
+			count = it.count,
+		})
+	end
+
+	local equipment = {}
+	for _, s in ipairs(ItemData.slots) do
+		equipment[s.id] = getSlotUid(data, s.id)
+	end
+
+	local count, sides, flat = getWeaponRoll(data)
+	local s = data.stats
+	local bonusHp, bonusDmg = equipBonus(data)
+	local job = jobOf(data)
+
+	local hotbar = {}
+	for i = 1, 8 do
+		hotbar[i] = data.hotbar[tostring(i)] or false
+	end
+
+	stateRemote:FireClient(player, {
+		hotbar = hotbar,
+		level = data.level,
+		exp = data.exp,
+		expNext = expToNext(data.level),
+		gold = data.gold,
+		job = data.job,
+		clan = data.clan,
+		lawful = data.lawful,
+		attackRange = job and job.attackRange or 8,
+		attack = averageDamage(data),
+		damageText = CombatRules.diceText(count, sides, flat),
+		hitChance = hitChanceOf(player, data),
+		maxHp = maxHpOf(data),
+		maxMp = maxMpOf(data),
+		mpRegen = CombatRules.mpRegen(s.wis),
+		bonusHp = bonusHp,
+		bonusDmg = bonusDmg,
+		stats = s,
+		statPoints = data.statPoints,
+		equipment = equipment,
+		pvp = pvpMode[player] == true,
+		inventory = inventory,
+	})
+end
+
+local function refreshMaxHealth(player, data, fullHeal)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local newMax = maxHpOf(data)
+		local delta = newMax - hum.MaxHealth
+		hum.MaxHealth = newMax
+		if fullHeal then
+			hum.Health = newMax
+		elseif delta > 0 then
+			hum.Health = math.min(newMax, hum.Health + delta)
+		else
+			hum.Health = math.min(newMax, hum.Health)
+		end
+	end
+
+	local r = rt(player)
+	local maxMp = maxMpOf(data)
+	if fullHeal then
+		r.mp = maxMp
+	else
+		r.mp = math.min(r.mp, maxMp)
+	end
+end
+
+---------------------------------------------------------------------
+-- 바닥 드롭 (골드 / 아이템)
+---------------------------------------------------------------------
+local function createGroundDrop(position, kind, labelText, color, attributes)
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.new(1.6, 1.6, 1.6)
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Anchored = true
+	part.CanCollide = false
+	part.CastShadow = false
+	part.Position = position + Vector3.new(math.random(-20, 20) / 10, 1, math.random(-20, 20) / 10)
+	part:SetAttribute("Kind", kind)
+	for k, v in pairs(attributes) do
+		part:SetAttribute(k, v)
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.new(0, 140, 0, 20)
+	gui.StudsOffset = Vector3.new(0, 1.8, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = part
+	gui.Parent = part
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = labelText
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 13
+	label.Parent = gui
+
+	part.Parent = groundFolder
+	Debris:AddItem(part, DROP_LIFETIME)
+end
+
+---------------------------------------------------------------------
+-- 성향(라우풀)
+---------------------------------------------------------------------
+local function addLawful(player, delta, noPush)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local old = data.lawful
+	data.lawful = math.clamp(old + delta, LAWFUL_MIN, LAWFUL_MAX)
+	if data.lawful == old then
+		return
+	end
+
+	if data.lawful <= LAWFUL_MIN and old > LAWFUL_MIN then
+		notify(player, "풀카오틱 상태가 되었습니다! 사망하면 아이템을 잃을 수 있습니다.")
+	elseif old <= LAWFUL_MIN and data.lawful > LAWFUL_MIN then
+		notify(player, "풀카오틱 상태에서 벗어났습니다.")
+	end
+	refreshNameTag(player)
+	if not noPush then
+		pushState(player)
+	end
+end
+
+---------------------------------------------------------------------
+-- 사망 처리: 경험치 손실 + 풀카오틱 아이템 손실 + PK 기록
+---------------------------------------------------------------------
+local function applyDeathPenalty(player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local loss = math.floor(expToNext(data.level) * WorldConfig.deathExpLossRate)
+	loss = math.min(loss, data.exp)
+	data.exp -= loss
+	notify(player, string.format("사망했습니다. 경험치 -%d (마을에서 부활)", loss))
+end
+
+-- 풀카오틱이면 90% 확률로 아이템 1개 (그중 10%는 2개, 그중 10%는 3개)를 바닥에 떨어뜨리거나 잃는다.
+-- 착용 중인 장비는 대상에서 제외한다.
+local function chaoticDeathLoss(player, position)
+	local data = PlayerData.Get(player)
+	if not data or data.lawful > LAWFUL_MIN then
+		return
+	end
+	if math.random() >= CHAOTIC_LOSS.chance then
+		return
+	end
+
+	local count = 1
+	if math.random() < CHAOTIC_LOSS.second then
+		count = 2
+		if math.random() < CHAOTIC_LOSS.third then
+			count = 3
+		end
+	end
+
+	local results = {}
+	for _ = 1, count do
+		local equipped = {}
+		for _, s in ipairs(ItemData.slots) do
+			local uid = getSlotUid(data, s.id)
+			if uid then
+				equipped[uid] = true
+			end
+		end
+
+		local candidates = {}
+		for _, it in ipairs(data.inventory) do
+			if not equipped[it.uid] then
+				table.insert(candidates, it)
+			end
+		end
+		if #candidates == 0 then
+			break
+		end
+
+		local item = candidates[math.random(#candidates)]
+		local def = ItemData.items[item.id]
+		local amount = item.count or 1
+		local enhance = item.enhance or 0
+		removeItem(data, item.uid)
+
+		if math.random() < CHAOTIC_LOSS.dropRatio then
+			createGroundDrop(position, "item", (def.icon or "") .. " " .. def.name, Color3.fromRGB(255, 120, 120), {
+				ItemId = item.id,
+				Amount = amount,
+				Enhance = enhance,
+			})
+			table.insert(results, def.name .. " (바닥에 떨어짐)")
+		else
+			table.insert(results, def.name .. " (소멸)")
+		end
+	end
+
+	if #results > 0 then
+		notify(player, "풀카오틱 사망 패널티: " .. table.concat(results, ", "))
+	end
+end
+
+-- 죽은 플레이어를 최근에 공격한 플레이어가 있으면 PK로 기록한다.
+-- 죽은 플레이어가 카오틱이 아니었다면 공격자의 성향이 크게 떨어진다.
+local function creditPk(victim)
+	local char = victim.Character
+	if not char then
+		return
+	end
+	local attackerId = char:GetAttribute("LastHitByPlayer")
+	local hitTime = char:GetAttribute("LastHitTime") or 0
+	if not attackerId or os.time() - hitTime > PK_CREDIT_SECONDS then
+		return
+	end
+	char:SetAttribute("LastHitByPlayer", nil)
+
+	local attacker = Players:GetPlayerByUserId(attackerId)
+	local victimData = PlayerData.Get(victim)
+	if not attacker or attacker == victim or not victimData then
+		return
+	end
+
+	if victimData.lawful >= 0 then
+		addLawful(attacker, -LAWFUL_PK_PENALTY)
+		notify(attacker, "플레이어를 처치했습니다. 성향이 하락합니다.")
+	end
+end
+
+handleDeath = function(player, position)
+	applyDeathPenalty(player)
+	chaoticDeathLoss(player, position)
+	creditPk(player)
+
+	local r = rt(player)
+	r.buffs = {}
+	pushState(player)
+end
+
+---------------------------------------------------------------------
+-- 캐릭터 준비 / 접속 / 퇴장
+---------------------------------------------------------------------
+local function setupCharacter(player, character)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local hum = character:WaitForChild("Humanoid")
+	hum.MaxHealth = maxHpOf(data)
+	hum.Health = hum.MaxHealth
+
+	local r = rt(player)
+	r.buffs = {}
+	r.mp = maxMpOf(data)
+	applyBuffEffects(player)
+
+	hum.Died:Connect(function()
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local position = root and (root.Position - Vector3.new(0, 2.5, 0)) or Vector3.new(0, 0, 0)
+		handleDeath(player, position)
+
+		-- 자동 부활이 꺼져 있으므로 직접 부활시킨다
+		task.delay(Players.RespawnTime, function()
+			if player.Parent and PlayerData.Get(player) and player.Character == character then
+				player:LoadCharacter()
+			end
+		end)
+	end)
+
+	refreshNameTag(player)
+	refreshVisuals(player)
+	pushVitals(player)
+end
+
+---------------------------------------------------------------------
+-- 소비 아이템 / 스킬 찾기
+---------------------------------------------------------------------
+local POTION_COOLDOWN = 1
+local NPC_RANGE = 18
+
+local function findSkill(job, id)
+	for _, sk in ipairs(job.skills) do
+		if sk.id == id then
+			return sk
+		end
+	end
+	return nil
+end
+
+-- 물약 사용 (인벤토리 클릭 / 단축창 "item:아이템id")
+function useConsumable(player, data, itemId)
+	local def = ItemData.items[itemId]
+	if not def or def.type ~= "consumable" or not def.use then
+		return false
+	end
+
+	local r = rt(player)
+	local now = os.clock()
+	if now - (r.lastPotion or 0) < POTION_COOLDOWN then
+		return false
+	end
+
+	local stack = nil
+	for _, it in ipairs(data.inventory) do
+		if it.id == itemId and (it.count or 0) > 0 then
+			stack = it
+			break
+		end
+	end
+	if not stack then
+		notify(player, def.name .. "이(가) 없습니다.")
+		return false
+	end
+
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not hum or not root or hum.Health <= 0 then
+		return false
+	end
+
+	r.lastPotion = now
+	if def.use.hp then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + def.use.hp)
+		CombatRules.showDamage(root, "+" .. def.use.hp, Color3.fromRGB(120, 255, 140))
+	end
+	if def.use.mp then
+		r.mp = math.min(maxMpOf(data), r.mp + def.use.mp)
+		CombatRules.showDamage(root, "+" .. def.use.mp .. " MP", Color3.fromRGB(110, 170, 255))
+	end
+
+	stack.count -= 1
+	if stack.count <= 0 then
+		removeItem(data, stack.uid)
+	end
+	pushVitals(player)
+	pushState(player)
+	return true
+end
+
+useItemRemote.OnServerEvent:Connect(function(player, uid)
+	local data = PlayerData.Get(player)
+	if not data or typeof(uid) ~= "number" then
+		return
+	end
+	local item = findItem(data, uid)
+	if item then
+		useConsumable(player, data, item.id)
+	end
+end)
+
+---------------------------------------------------------------------
+-- 캐릭터 5개: 선택 / 생성 / 삭제 / 변경
+---------------------------------------------------------------------
+-- 테스트용 시작 장비 (필요 없으면 아래 목록을 비우면 된다)
+local STARTER_GEAR = {
+	"leather_helm",
+	"copper_necklace",
+	"leather_armor",
+	"old_cloak",
+	"wooden_shield",
+	"leather_belt",
+	"leather_boots",
+	"copper_ring",
+	"copper_ring",
+	"leather_bracelet",
+	"leather_bracelet",
+}
+
+local function sendCharList(player)
+	charListRemote:FireClient(player, PlayerData.List(player))
+end
+
+-- 새 캐릭터 초기 지급: 주문서, 물약, 시작 장비, 단축창 기본 배치
+local function initNewCharacter(data)
+	addItem(data, "scroll_enhance", 3)
+	addItem(data, "potion_hp", 5)
+	addItem(data, "potion_mp", 3)
+	for _, itemId in ipairs(STARTER_GEAR) do
+		addItem(data, itemId, 1)
+	end
+
+	-- 1레벨에 쓸 수 있는 스킬은 미리 단축창에 넣어 둔다 (이후 변경은 스킬창에서)
+	local job = JobData.jobs[data.job]
+	local n = 0
+	for _, sk in ipairs(job.skills) do
+		if sk.level <= 1 and n < 6 then
+			n += 1
+			data.hotbar[tostring(n)] = sk.id
+		end
+	end
+	data.hotbar["7"] = "item:potion_hp"
+	data.hotbar["8"] = "item:potion_mp"
+end
+
+local function validSlot(slot)
+	return typeof(slot) == "number" and slot >= 1 and slot <= PlayerData.MAX_CHARS and slot % 1 == 0
+end
+
+local function onJoin(player)
+	PlayerData.Load(player)
+	rt(player)
+
+	player.CharacterAdded:Connect(function(character)
+		setupCharacter(player, character)
+	end)
+	if player.Character then
+		player.Character:Destroy() -- 선택 전에는 캐릭터가 없어야 한다
+	end
+
+	sendCharList(player)
+end
+
+Players.PlayerAdded:Connect(onJoin)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onJoin, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	PlayerData.Release(player)
+	pvpMode[player] = nil
+	runtime[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		PlayerData.Save(player)
+	end
+end)
+
+-- 클라이언트가 준비되면 호출: 캐릭터를 이미 고른 상태면 상태를, 아니면 선택 화면을 보낸다
+stateRequestRemote.OnServerEvent:Connect(function(player)
+	if PlayerData.Get(player) then
+		pushState(player)
+		pushVitals(player)
+	else
+		sendCharList(player)
+	end
+end)
+
+charCreateRemote.OnServerEvent:Connect(function(player, slot, jobId)
+	if PlayerData.Get(player) or not validSlot(slot) or typeof(jobId) ~= "string" then
+		return
+	end
+	local data = PlayerData.Create(player, slot, jobId)
+	if not data then
+		return
+	end
+	initNewCharacter(data)
+	PlayerData.Save(player)
+	sendCharList(player)
+end)
+
+charDeleteRemote.OnServerEvent:Connect(function(player, slot)
+	if PlayerData.Get(player) or not validSlot(slot) then
+		return
+	end
+	if PlayerData.Delete(player, slot) then
+		sendCharList(player)
+	end
+end)
+
+charSelectRemote.OnServerEvent:Connect(function(player, slot)
+	if PlayerData.Get(player) or not validSlot(slot) then
+		return
+	end
+	if not PlayerData.Select(player, slot) then
+		return
+	end
+
+	runtime[player] = nil
+	pvpMode[player] = nil
+	local data = PlayerData.Get(player)
+	rt(player).mp = maxMpOf(data)
+
+	player:LoadCharacter() -- CharacterAdded -> setupCharacter
+	pushState(player)
+	pushVitals(player)
+end)
+
+-- 마을(안전지대)에서만 캐릭터를 바꿀 수 있다 (전투 중 도망 방지)
+charSwitchRemote.OnServerEvent:Connect(function(player)
+	if not PlayerData.Get(player) then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or not WorldConfig.isInSafeZone(root.Position) then
+		notify(player, "캐릭터 변경은 마을 안에서만 할 수 있습니다.")
+		return
+	end
+
+	PlayerData.Deselect(player) -- 저장하고 선택 해제
+	runtime[player] = nil
+	rt(player)
+	pvpMode[player] = nil
+	if player.Character then
+		player.Character:Destroy()
+	end
+	sendCharList(player)
+end)
+
+---------------------------------------------------------------------
+-- 단축창 배치 (스킬창에서 직접 등록)
+---------------------------------------------------------------------
+hotbarSetRemote.OnServerEvent:Connect(function(player, slotIndex, entry)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	if typeof(slotIndex) ~= "number" or slotIndex < 1 or slotIndex > 8 or slotIndex % 1 ~= 0 then
+		return
+	end
+	local key = tostring(slotIndex)
+
+	if entry == nil then
+		data.hotbar[key] = nil
+	elseif typeof(entry) == "string" then
+		if entry:sub(1, 5) == "item:" then
+			local def = ItemData.items[entry:sub(6)]
+			if not def or def.type ~= "consumable" then
+				return
+			end
+		else
+			local job = jobOf(data)
+			local skill = job and findSkill(job, entry)
+			if not skill or data.level < skill.level then
+				return
+			end
+		end
+
+		-- 같은 항목은 한 칸에만 둔다
+		for k, v in pairs(data.hotbar) do
+			if v == entry then
+				data.hotbar[k] = nil
+			end
+		end
+		data.hotbar[key] = entry
+	else
+		return
+	end
+
+	pushState(player)
+end)
+
+---------------------------------------------------------------------
+-- NPC: 상점 / 치료
+---------------------------------------------------------------------
+local npcById = {}
+for _, def in ipairs(WorldConfig.npcs) do
+	npcById[def.id] = def
+end
+
+local function nearNpc(player, npcId)
+	local folder = workspace:FindFirstChild("NPCs")
+	local model = folder and folder:FindFirstChild(npcId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return model ~= nil and model.PrimaryPart ~= nil and root ~= nil
+		and (model.PrimaryPart.Position - root.Position).Magnitude <= NPC_RANGE
+end
+
+local function isEquipped(data, uid)
+	for _, s in ipairs(ItemData.slots) do
+		if getSlotUid(data, s.id) == uid then
+			return true
+		end
+	end
+	return false
+end
+
+shopBuyRemote.OnServerEvent:Connect(function(player, npcId, itemId, count)
+	local data = PlayerData.Get(player)
+	local npc = typeof(npcId) == "string" and npcById[npcId]
+	if not data or not npc or npc.kind ~= "shop" or typeof(itemId) ~= "string" or typeof(count) ~= "number" then
+		return
+	end
+	if not nearNpc(player, npcId) then
+		return
+	end
+
+	local shop = ItemData.shops[npc.shop]
+	local def = ItemData.items[itemId]
+	if not shop or not def or not table.find(shop.items, itemId) or not def.price then
+		return
+	end
+
+	count = math.clamp(math.floor(count), 1, def.stackable and 99 or 1)
+	local cost = def.price * count
+	if data.gold < cost then
+		notify(player, "골드가 부족합니다.")
+		return
+	end
+
+	data.gold -= cost
+	addItem(data, itemId, count)
+	notify(player, string.format("%s x%d 구매 (-%d 골드)", def.name, count, cost))
+	pushState(player)
+end)
+
+shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
+	local data = PlayerData.Get(player)
+	local npc = typeof(npcId) == "string" and npcById[npcId]
+	if not data or not npc or npc.kind ~= "shop" or typeof(uid) ~= "number" or typeof(count) ~= "number" then
+		return
+	end
+	if not nearNpc(player, npcId) then
+		return
+	end
+
+	local item = findItem(data, uid)
+	if not item or isEquipped(data, uid) then
+		notify(player, "착용 중인 장비는 팔 수 없습니다.")
+		return
+	end
+	local def = ItemData.items[item.id]
+	local unit = math.max(1, math.floor((def.price or 5) * 0.4))
+
+	local amount = 1
+	if def.stackable then
+		amount = math.clamp(math.floor(count), 1, item.count or 1)
+		item.count -= amount
+		if item.count <= 0 then
+			removeItem(data, uid)
+		end
+	else
+		removeItem(data, uid)
+	end
+
+	data.gold += unit * amount
+	notify(player, string.format("%s x%d 판매 (+%d 골드)", def.name, amount, unit * amount))
+	pushState(player)
+end)
+
+local PURIFY_COST = 300
+local PURIFY_GAIN = 20
+
+npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
+	local data = PlayerData.Get(player)
+	local npc = typeof(npcId) == "string" and npcById[npcId]
+	if not data or not npc or npc.kind ~= "healer" or not nearNpc(player, npcId) then
+		return
+	end
+
+	if service == "heal" then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			hum.Health = hum.MaxHealth
+			rt(player).mp = maxMpOf(data)
+			notify(player, "치료를 받았습니다.")
+			pushVitals(player)
+		end
+	elseif service == "purify" then
+		if data.lawful >= 0 then
+			notify(player, "정화는 카오틱 상태일 때만 받을 수 있습니다.")
+		elseif data.gold < PURIFY_COST then
+			notify(player, "골드가 부족합니다. (" .. PURIFY_COST .. " 골드)")
+		else
+			data.gold -= PURIFY_COST
+			addLawful(player, PURIFY_GAIN, true)
+			notify(player, "정화를 받았습니다. 성향 +" .. PURIFY_GAIN)
+			pushState(player)
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- 문파 창설 (문주만)
+---------------------------------------------------------------------
+clanCreateRemote.OnServerEvent:Connect(function(player, name)
+	local data = PlayerData.Get(player)
+	if not data or typeof(name) ~= "string" then
+		return
+	end
+
+	local job = jobOf(data)
+	if not job or not job.canCreateClan then
+		notify(player, "문파는 문주만 만들 수 있습니다.")
+		return
+	end
+	if data.clan then
+		notify(player, "이미 문파가 있습니다.")
+		return
+	end
+
+	name = name:match("^%s*(.-)%s*$")
+	local length = utf8.len(name)
+	if not length or length < CLAN_NAME_MIN or length > CLAN_NAME_MAX then
+		notify(player, "문파 이름은 " .. CLAN_NAME_MIN .. "~" .. CLAN_NAME_MAX .. "자여야 합니다.")
+		return
+	end
+	if clanNames[name] then
+		notify(player, "이미 사용 중인 문파 이름입니다.")
+		return
+	end
+
+	-- 다른 사람에게 보이는 이름이므로 Roblox 텍스트 필터를 통과해야 한다
+	local ok, filtered = pcall(function()
+		local result = TextService:FilterStringAsync(name, player.UserId, Enum.TextFilterContext.PublicChat)
+		return result:GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok or filtered ~= name then
+		notify(player, "사용할 수 없는 문파 이름입니다.")
+		return
+	end
+
+	clanNames[name] = true
+	data.clan = name
+	notify(player, "문파 [" .. name .. "]을(를) 창설했습니다!")
+	refreshNameTag(player)
+	pushState(player)
+end)
+
+---------------------------------------------------------------------
+-- 능력치 분배
+---------------------------------------------------------------------
+statRemote.OnServerEvent:Connect(function(player, statName)
+	local data = PlayerData.Get(player)
+	if not data or typeof(statName) ~= "string" then
+		return
+	end
+	if data.stats[statName] == nil or table.find(CombatRules.statNames, statName) == nil then
+		return
+	end
+	if data.statPoints <= 0 or data.stats[statName] >= CombatRules.maxStat then
+		return
+	end
+
+	data.statPoints -= 1
+	data.stats[statName] += 1
+
+	if statName == "con" or statName == "int" or statName == "wis" then
+		refreshMaxHealth(player, data, false)
+	end
+	pushState(player)
+	pushVitals(player)
+end)
+
+---------------------------------------------------------------------
+-- 장비 장착 / 해제
+---------------------------------------------------------------------
+equipRemote.OnServerEvent:Connect(function(player, uid)
+	local data = PlayerData.Get(player)
+	if not data or typeof(uid) ~= "number" then
+		return
+	end
+	local item = findItem(data, uid)
+	if not item then
+		return
+	end
+	local def = ItemData.items[item.id]
+	if not def or not def.slot then
+		return
+	end
+	-- 직업 전용 무기는 해당 직업만 장착 가능
+	if def.job and def.job ~= data.job then
+		local jobDef = JobData.jobs[def.job]
+		notify(player, (jobDef and jobDef.name or "다른 직업") .. " 전용 무기입니다.")
+		return
+	end
+
+	local group = ItemData.slotGroups[def.slot] or { def.slot }
+
+	-- 이미 착용 중이면 무시
+	for _, slot in ipairs(group) do
+		if getSlotUid(data, slot) == uid then
+			return
+		end
+	end
+
+	-- 빈 칸에 넣고, 없으면 첫 칸을 교체한다
+	local target = group[1]
+	for _, slot in ipairs(group) do
+		if not getSlotUid(data, slot) then
+			target = slot
+			break
+		end
+	end
+	setSlotUid(data, target, uid)
+
+	refreshMaxHealth(player, data, false)
+	refreshVisuals(player)
+	pushState(player)
+	pushVitals(player)
+end)
+
+unequipRemote.OnServerEvent:Connect(function(player, slot)
+	local data = PlayerData.Get(player)
+	if not data or typeof(slot) ~= "string" or not validSlots[slot] then
+		return
+	end
+	if not getSlotUid(data, slot) then
+		return
+	end
+	setSlotUid(data, slot, nil)
+
+	refreshMaxHealth(player, data, false)
+	refreshVisuals(player)
+	pushState(player)
+	pushVitals(player)
+end)
+
+---------------------------------------------------------------------
+-- 플레이어 공격 모드 토글
+---------------------------------------------------------------------
+pvpRemote.OnServerEvent:Connect(function(player)
+	pvpMode[player] = not pvpMode[player]
+	notify(player, pvpMode[player] and "플레이어 공격 모드: ON" or "플레이어 공격 모드: OFF")
+	pushState(player)
+end)
+
+---------------------------------------------------------------------
+-- 전투 유틸 (몬스터 / 플레이어 공통)
+---------------------------------------------------------------------
+local function getAttacker(player)
+	local data = PlayerData.Get(player)
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (data and hum and root) or hum.Health <= 0 then
+		return nil
+	end
+	return data, hum, root
+end
+
+-- 클라이언트가 보낸 대상이 공격 가능한지 확인한다. 가능하면 종류와 Humanoid/Root를 돌려준다.
+local function resolveTarget(player, target)
+	if typeof(target) ~= "Instance" or not target:IsA("Model") then
+		return nil
+	end
+	local tHum = target:FindFirstChildOfClass("Humanoid")
+	local tRoot = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
+	if not tHum or not tRoot or tHum.Health <= 0 then
+		return nil
+	end
+
+	local monstersFolder = workspace:FindFirstChild("Monsters")
+	if monstersFolder and target.Parent == monstersFolder then
+		return "monster", tHum, tRoot
+	end
+
+	local targetPlayer = Players:GetPlayerFromCharacter(target)
+	if targetPlayer and targetPlayer ~= player and pvpMode[player] and not WorldConfig.isInSafeZone(tRoot.Position) then
+		return "player", tHum, tRoot
+	end
+	return nil
+end
+
+-- 중심에서 radius 안에 있는 공격 가능한 대상들 (몬스터 + 공격 모드가 켜진 경우 플레이어)
+local function nearbyEnemies(player, center, radius)
+	local list = {}
+
+	local monstersFolder = workspace:FindFirstChild("Monsters")
+	if monstersFolder then
+		for _, m in ipairs(monstersFolder:GetChildren()) do
+			local h = m:FindFirstChildOfClass("Humanoid")
+			local rp = m.PrimaryPart
+			if h and rp and h.Health > 0 and (rp.Position - center).Magnitude <= radius then
+				table.insert(list, { kind = "monster", model = m, hum = h, root = rp })
+			end
+		end
+	end
+
+	if pvpMode[player] then
+		for _, other in ipairs(Players:GetPlayers()) do
+			local char = other.Character
+			local h = char and char:FindFirstChildOfClass("Humanoid")
+			local rp = char and char:FindFirstChild("HumanoidRootPart")
+			if other ~= player and h and rp and h.Health > 0 and not WorldConfig.isInSafeZone(rp.Position) then
+				if (rp.Position - center).Magnitude <= radius then
+					table.insert(list, { kind = "player", model = char, hum = h, root = rp })
+				end
+			end
+		end
+	end
+
+	return list
+end
+
+-- center 주변의 살아 있는 플레이어 (자신 포함)
+local function alliesNear(player, center, radius)
+	local list = {}
+	for _, other in ipairs(Players:GetPlayers()) do
+		local char = other.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		local rp = char and char:FindFirstChild("HumanoidRootPart")
+		if h and rp and h.Health > 0 then
+			if other == player or (rp.Position - center).Magnitude <= radius then
+				table.insert(list, other)
+			end
+		end
+	end
+	return list
+end
+
+local function dealDamage(player, victim, damage, color)
+	if victim.kind == "monster" then
+		victim.model:SetAttribute("LastHitBy", player.UserId)
+	else
+		victim.model:SetAttribute("LastHitByPlayer", player.UserId)
+		victim.model:SetAttribute("LastHitTime", os.time())
+		local reduction = victim.model:GetAttribute("DamageReduction") or 0
+		damage = math.max(1, math.floor(damage * (1 - reduction)))
+	end
+	victim.hum:TakeDamage(damage)
+	CombatRules.showDamage(victim.root, tostring(damage), color or Color3.fromRGB(255, 220, 80))
+	-- 타격 반응 (번쩍임·파편·밀려남·움찔)
+	local pRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	CombatFx.hit(victim, pRoot and pRoot.Position, color)
+end
+
+local function showTracer(from, to, color)
+	local dist = (to - from).Magnitude
+	if dist < 1 then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Size = Vector3.new(0.2, 0.2, dist)
+	part.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -dist / 2)
+	part.Parent = workspace
+	Debris:AddItem(part, 0.15)
+end
+
+-- 스킬 이펙트: 서버는 "무엇을 어디서 어디로"만 보내고, 그리는 건 각 클라이언트(SkillFx 모듈)가 한다.
+-- 렉을 줄이려고 근처(FX_RADIUS 안) 플레이어에게만 보낸다.
+local FX_RADIUS = 260
+local function fireFx(id, character, info)
+	if not character or not info or not info.from then
+		return
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local rp = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if rp and (rp.Position - info.from).Magnitude <= FX_RADIUS then
+			skillFxRemote:FireClient(other, id, character, info)
+		end
+	end
+end
+
+local function rootsOfVictims(list)
+	local out = {}
+	for _, v in ipairs(list) do
+		table.insert(out, v.root)
+	end
+	return out
+end
+
+local function rootsOfPlayers(list)
+	local out = {}
+	for _, p in ipairs(list) do
+		local rp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if rp then
+			table.insert(out, rp)
+		end
+	end
+	return out
+end
+
+-- 몬스터 상태이상 (속성 + 토큰으로 만료 처리)
+local function setMonsterStatus(model, attr, value, duration)
+	local token = (model:GetAttribute(attr .. "Token") or 0) + 1
+	model:SetAttribute(attr .. "Token", token)
+	model:SetAttribute(attr, value)
+	task.delay(duration, function()
+		if model.Parent and model:GetAttribute(attr .. "Token") == token then
+			model:SetAttribute(attr, nil)
+		end
+	end)
+end
+
+local function startDot(player, victim, damagePerSecond, duration)
+	task.spawn(function()
+		for _ = 1, duration do
+			task.wait(1)
+			if not victim.model.Parent or victim.hum.Health <= 0 then
+				break
+			end
+			dealDamage(player, victim, damagePerSecond, Color3.fromRGB(150, 220, 90))
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- 기본 공격
+---------------------------------------------------------------------
+attackRemote.OnServerEvent:Connect(function(player, target)
+	local data, _, root = getAttacker(player)
+	if not data then
+		return
+	end
+
+	local r = rt(player)
+	local now = os.clock()
+	if now - r.lastAttack < ATTACK_COOLDOWN then
+		return
+	end
+
+	-- 안전지대에서는 공격 불가
+	if WorldConfig.isInSafeZone(root.Position) then
+		return
+	end
+
+	local kind, tHum, tRoot = resolveTarget(player, target)
+	if not kind then
+		return
+	end
+
+	local job = jobOf(data)
+	local range = (job and job.attackRange or 8) + 3
+	if (tRoot.Position - root.Position).Magnitude > range then
+		return
+	end
+
+	r.lastAttack = now
+
+	-- 공격 모션: 대상 쪽으로 몸을 돌리고 직업별 동작 재생
+	local face = Vector3.new(tRoot.Position.X, root.Position.Y, tRoot.Position.Z)
+	if (face - root.Position).Magnitude > 0.5 then
+		root.CFrame = CFrame.lookAt(root.Position, face)
+	end
+	CombatFx.attack(player.Character, data.job)
+	lockMovement(player, Motions.JOB_ATTACK[data.job] or "slash", 1)
+	if range > 14 then
+		fireFx("basic:" .. tostring(data.job), player.Character, { from = root.Position, to = tRoot.Position })
+	end
+
+	local victim = { kind = kind, model = target, hum = tHum, root = tRoot }
+
+	-- 명중 판정 (민첩)
+	if math.random() > hitChanceOf(player, data) then
+		CombatRules.showDamage(tRoot, "MISS", Color3.fromRGB(200, 200, 200))
+		return
+	end
+
+	dealDamage(player, victim, rollPlayerDamage(player, data))
+end)
+
+---------------------------------------------------------------------
+-- 스킬 (F1~F8)
+---------------------------------------------------------------------
+local function skillDamage(player, data, skill)
+	local base
+	if skill.power then
+		base = CombatRules.roll(skill.power[1], skill.power[2], skill.power[3]) + math.floor(data.stats.int * 0.5)
+	else
+		local count, sides, flat = getWeaponRoll(data)
+		base = CombatRules.roll(count, sides, flat)
+	end
+	base += buffTotals(player).dmg
+	return math.max(1, math.floor(base * (skill.mult or 1) * jobDamageMult(data)))
+end
+
+local function castAttack(player, data, root, skill, target)
+	if WorldConfig.isInSafeZone(root.Position) then
+		notify(player, "안전지대에서는 공격할 수 없습니다.")
+		return false
+	end
+
+	local main = nil
+	local center = root.Position
+	local startPos = root.Position -- 돌진 전 위치 (이펙트용)
+
+	if not skill.selfAoe then
+		local kind, tHum, tRoot = resolveTarget(player, target)
+		local model = target
+
+		-- 대상을 지정하지 않았으면 사거리 안에서 가장 가까운 적을 자동으로 고른다
+		if not kind then
+			local list = nearbyEnemies(player, root.Position, skill.range)
+			table.sort(list, function(a, b)
+				return (a.root.Position - root.Position).Magnitude < (b.root.Position - root.Position).Magnitude
+			end)
+			local first = list[1]
+			if first then
+				kind, model, tHum, tRoot = first.kind, first.model, first.hum, first.root
+			end
+		end
+
+		if not kind then
+			notify(player, "대상이 없습니다.")
+			return false
+		end
+		if (tRoot.Position - root.Position).Magnitude > skill.range + 3 then
+			notify(player, "사거리 밖입니다.")
+			return false
+		end
+
+		main = { kind = kind, model = model, hum = tHum, root = tRoot }
+		center = tRoot.Position
+	end
+
+	-- 피해를 받는 대상 목록
+	local victims = {}
+	if skill.radius then
+		victims = nearbyEnemies(player, center, skill.radius)
+		if main then
+			local present = false
+			for _, v in ipairs(victims) do
+				if v.model == main.model then
+					present = true
+					break
+				end
+			end
+			if not present then
+				table.insert(victims, main)
+			end
+		end
+	elseif main then
+		victims = { main }
+	end
+
+	if #victims == 0 then
+		notify(player, "주변에 대상이 없습니다.")
+		return false
+	end
+
+	-- 돌진: 대상 바로 앞으로 이동
+	if skill.rush and main then
+		local away = root.Position - main.root.Position
+		away = Vector3.new(away.X, 0, away.Z)
+		if away.Magnitude < 0.1 then
+			away = Vector3.new(0, 0, 1)
+		end
+		local dest = main.root.Position + away.Unit * 4
+		root.CFrame = CFrame.lookAt(
+			Vector3.new(dest.X, root.Position.Y, dest.Z),
+			Vector3.new(main.root.Position.X, root.Position.Y, main.root.Position.Z)
+		)
+	end
+
+
+	-- 상태이상 / 지속 피해 (몬스터에게만 상태이상이 적용된다)
+	for _, v in ipairs(victims) do
+		if v.kind == "monster" then
+			if skill.stun then
+				setMonsterStatus(v.model, "Stunned", true, skill.stun)
+			end
+			if skill.slow then
+				setMonsterStatus(v.model, "SpeedMult", skill.slow[1], skill.slow[2])
+			end
+			if skill.weaken then
+				setMonsterStatus(v.model, "DamageMult", skill.weaken[1], skill.weaken[2])
+			end
+		end
+		if skill.dot then
+			startDot(player, v, skill.dot[1], skill.dot[2])
+		end
+	end
+
+	-- 직접 피해 (mult가 0인 스킬은 피해 없이 상태이상만)
+	if skill.mult ~= 0 then
+		local hits = skill.hits or 1
+		task.spawn(function()
+			for i = 1, hits do
+				for _, v in ipairs(victims) do
+					if v.hum.Health > 0 then
+						dealDamage(player, v, skillDamage(player, data, skill), Color3.fromRGB(255, 170, 60))
+					end
+				end
+				if i < hits then
+					task.wait(0.15)
+				end
+			end
+		end)
+	end
+
+	return true, {
+		from = root.Position,
+		start = startPos,
+		to = main and main.root.Position or root.Position,
+		radius = skill.radius,
+		targets = rootsOfVictims(victims),
+	}
+end
+
+local function castHeal(player, data, root, skill)
+	local recipients = { player }
+	if skill.radius then
+		recipients = alliesNear(player, root.Position, skill.radius)
+	end
+
+	for _, other in ipairs(recipients) do
+		local char = other.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local rp = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and rp and hum.Health > 0 then
+			local amount = CombatRules.roll(skill.heal[1], skill.heal[2], skill.heal[3]) + math.floor(data.stats.wis * 0.5)
+			hum.Health = math.min(hum.MaxHealth, hum.Health + amount)
+			CombatRules.showDamage(rp, "+" .. amount, Color3.fromRGB(120, 255, 140))
+		end
+	end
+	return true, { from = root.Position, radius = skill.radius, targets = rootsOfPlayers(recipients) }
+end
+
+local function castBuff(player, data, root, skill)
+	local recipients = { player }
+	if skill.radius then
+		recipients = alliesNear(player, root.Position, skill.radius)
+	end
+
+	local b = skill.buff
+	for _, other in ipairs(recipients) do
+		local r = rt(other)
+		r.buffs[skill.id] = {
+			name = skill.name,
+			expires = os.clock() + b.duration,
+			dmg = b.dmg,
+			hit = b.hit,
+			speed = b.speed,
+			reduction = b.reduction,
+		}
+		applyBuffEffects(other)
+		pushVitals(other)
+		if other ~= player then
+			notify(other, player.DisplayName .. "님의 " .. skill.name .. " 효과를 받았습니다.")
+		end
+	end
+	return true, { from = root.Position, radius = skill.radius, targets = rootsOfPlayers(recipients) }
+end
+
+skillRemote.OnServerEvent:Connect(function(player, slotIndex, target)
+	if typeof(slotIndex) ~= "number" then
+		return
+	end
+	local data, _, root = getAttacker(player)
+	if not data then
+		return
+	end
+
+	local job = jobOf(data)
+	if not job then
+		notify(player, "먼저 직업을 선택하세요.")
+		return
+	end
+	local entry = data.hotbar[tostring(slotIndex)]
+	if typeof(entry) ~= "string" then
+		return
+	end
+	if entry:sub(1, 5) == "item:" then
+		if useConsumable(player, data, entry:sub(6)) then
+			skillCooldownRemote:FireClient(player, slotIndex, POTION_COOLDOWN)
+		end
+		return
+	end
+	local skill = findSkill(job, entry)
+	if not skill then
+		return
+	end
+
+	local r = rt(player)
+	local now = os.clock()
+	if now - r.lastSkill < 0.3 then
+		return
+	end
+	if data.level < skill.level then
+		notify(player, skill.name .. ": Lv." .. skill.level .. " 이상 사용 가능합니다.")
+		return
+	end
+	if (r.cooldowns[skill.id] or 0) > now then
+		return
+	end
+	if r.mp < skill.mp then
+		notify(player, "MP가 부족합니다.")
+		return
+	end
+
+	local ok, fx = false, nil
+	if skill.kind == "attack" then
+		ok, fx = castAttack(player, data, root, skill, target)
+	elseif skill.kind == "heal" then
+		ok, fx = castHeal(player, data, root, skill)
+	elseif skill.kind == "buff" then
+		ok, fx = castBuff(player, data, root, skill)
+	end
+	if not ok then
+		return
+	end
+
+	-- 스킬 모션: 범위 공격은 회전, 회복·강화는 두 손 들기, 나머지는 직업 기본 공격
+	if skill.kind == "attack" then
+		if skill.selfAoe then
+			CombatFx.play(player.Character, "spin", 1.2)
+			lockMovement(player, "spin", 1.2)
+		else
+			CombatFx.attack(player.Character, data.job, 1.1)
+			lockMovement(player, Motions.JOB_ATTACK[data.job] or "slash", 1.1)
+		end
+	else
+		CombatFx.play(player.Character, "raise", 1.2)
+		lockMovement(player, "raise", 1.2)
+	end
+	if fx then
+		fireFx(skill.id, player.Character, fx)
+	end
+
+	r.lastSkill = now
+	r.mp -= skill.mp
+	r.cooldowns[skill.id] = now + skill.cooldown
+	skillCooldownRemote:FireClient(player, slotIndex, skill.cooldown)
+	pushVitals(player)
+end)
+
+---------------------------------------------------------------------
+-- 바닥 아이템 줍기
+---------------------------------------------------------------------
+pickupRemote.OnServerEvent:Connect(function(player, part)
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or part.Parent ~= groundFolder then
+		return
+	end
+
+	local data, _, root = getAttacker(player)
+	if not data then
+		return
+	end
+
+	if (part.Position - root.Position).Magnitude > PICKUP_RANGE then
+		notify(player, "너무 멉니다.")
+		return
+	end
+
+	local ownerId = part:GetAttribute("OwnerId")
+	local ownerUntil = part:GetAttribute("OwnerUntil") or 0
+	if ownerId and ownerId ~= player.UserId and os.time() < ownerUntil then
+		notify(player, "아직 주울 수 없습니다.")
+		return
+	end
+
+	local kind = part:GetAttribute("Kind")
+	if kind == "gold" then
+		local amount = part:GetAttribute("Amount") or 0
+		data.gold += amount
+		notify(player, "골드 +" .. amount)
+	elseif kind == "item" then
+		local itemId = part:GetAttribute("ItemId")
+		local def = ItemData.items[itemId]
+		if not def then
+			return
+		end
+		local item = addItem(data, itemId, part:GetAttribute("Amount") or 1)
+		local enhance = part:GetAttribute("Enhance")
+		if enhance and item and not def.stackable then
+			item.enhance = enhance
+		end
+		notify(player, "획득: " .. def.name)
+	else
+		return
+	end
+
+	part:Destroy()
+	pushState(player)
+end)
+
+---------------------------------------------------------------------
+-- 몬스터 처치: 경험치·성향은 즉시, 골드와 아이템은 바닥에 떨어진다
+---------------------------------------------------------------------
+killedEvent.Event:Connect(function(userId, monsterId, position)
+	local player = userId and Players:GetPlayerByUserId(userId)
+	local def = MonsterData[monsterId]
+	if not player or not def then
+		return
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+
+	local oldLevel = data.level
+	data.exp += def.exp
+
+	-- 레벨업
+	local gained = 0
+	while data.exp >= expToNext(data.level) do
+		data.exp -= expToNext(data.level)
+		data.level += 1
+		gained += 1
+	end
+	if gained > 0 then
+		data.statPoints += gained * CombatRules.statPointsPerLevel
+		notify(player, "레벨 업! Lv." .. data.level .. " (능력치 포인트 +" .. gained * CombatRules.statPointsPerLevel .. ")")
+		refreshMaxHealth(player, data, true)
+
+		local job = jobOf(data)
+		if job then
+			for _, skill in ipairs(job.skills) do
+				if skill.level > oldLevel and skill.level <= data.level then
+					notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+				end
+			end
+		end
+	end
+
+	local ownerUntil = os.time() + DROP_OWNER_SECONDS
+
+	-- 골드 드롭
+	local gold = math.random(def.gold[1], def.gold[2])
+	createGroundDrop(position, "gold", "💰 골드 " .. gold, Color3.fromRGB(255, 210, 60), {
+		Amount = gold,
+		OwnerId = userId,
+		OwnerUntil = ownerUntil,
+	})
+
+	-- 아이템 드롭
+	for _, drop in ipairs(def.drops) do
+		local dropId = drop.id
+		if drop.weaponTier then
+			-- 잡은 플레이어 직업의 해당 단계 무기
+			local list = data and ItemData.jobWeapons[data.job]
+			dropId = list and list[drop.weaponTier]
+		end
+		local itemDef = dropId and ItemData.items[dropId]
+		if itemDef and math.random() < drop.chance then
+			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255) or Color3.fromRGB(255, 255, 255)
+			createGroundDrop(position, "item", (itemDef.icon or "") .. " " .. itemDef.name, color, {
+				ItemId = dropId,
+				Amount = 1,
+				OwnerId = userId,
+				OwnerUntil = ownerUntil,
+			})
+		end
+	end
+
+	addLawful(player, LAWFUL_PER_KILL, true)
+	pushState(player)
+	if gained > 0 then
+		pushVitals(player)
+	end
+end)
+
+---------------------------------------------------------------------
+-- 강화 주문서 사용 (주문서 1장 소모, 무기 1개에 적용)
+---------------------------------------------------------------------
+local lastScroll = {}
+
+local function successRate(level)
+	local cfg = ItemData.enhance
+	if level < cfg.safeLevel then
+		return 1
+	end
+	return math.max(0.2, 1 - (level - cfg.safeLevel + 1) * 0.15)
+end
+
+useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
+	if typeof(scrollUid) ~= "number" or typeof(weaponUid) ~= "number" then
+		return
+	end
+
+	local now = os.clock()
+	if lastScroll[player] and now - lastScroll[player] < 0.5 then
+		return
+	end
+	lastScroll[player] = now
+
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+
+	local scroll = findItem(data, scrollUid)
+	local weapon = findItem(data, weaponUid)
+	if not scroll or ItemData.items[scroll.id].type ~= "scroll" or (scroll.count or 0) < 1 then
+		return
+	end
+	if not weapon or ItemData.items[weapon.id].type ~= "weapon" then
+		notify(player, "무기에만 사용할 수 있습니다.")
+		return
+	end
+
+	local cfg = ItemData.enhance
+	if weapon.enhance >= cfg.maxLevel then
+		notify(player, "이미 최대 강화입니다.")
+		return
+	end
+
+	-- 주문서 1장 소모
+	scroll.count -= 1
+	if scroll.count <= 0 then
+		removeItem(data, scroll.uid)
+	end
+
+	local name = ItemData.items[weapon.id].name
+	if math.random() <= successRate(weapon.enhance) then
+		weapon.enhance += 1
+		notify(player, name .. " +" .. weapon.enhance .. " 강화 성공!")
+	elseif weapon.enhance >= cfg.safeLevel then
+		-- 안전 강화 수치 이상에서 실패하면 아이템 소실
+		removeItem(data, weapon.uid)
+		refreshVisuals(player)
+		notify(player, name .. " 강화 실패... 아이템이 사라졌습니다.")
+	else
+		notify(player, "강화 실패 (아이템 유지)")
+	end
+
+	pushState(player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastScroll[player] = nil
+end)
+
+---------------------------------------------------------------------
+-- 채팅 (Enter 키) - Roblox 정책에 따라 서버에서 텍스트 필터링 후 전달
+---------------------------------------------------------------------
+local lastChat = {}
+
+chatSendRemote.OnServerEvent:Connect(function(player, text)
+	if typeof(text) ~= "string" then
+		return
+	end
+
+	local now = os.clock()
+	if lastChat[player] and now - lastChat[player] < 0.6 then
+		return
+	end
+
+	text = text:match("^%s*(.-)%s*$")
+	local length = utf8.len(text)
+	if not length or length == 0 then
+		return
+	end
+	if length > CHAT_MAX_LENGTH then
+		text = text:sub(1, utf8.offset(text, CHAT_MAX_LENGTH + 1) - 1)
+	end
+
+	lastChat[player] = now
+
+	local ok, result = pcall(function()
+		return TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
+	end)
+	if not ok then
+		warn("[Chat] 필터링 실패:", result)
+		return
+	end
+
+	for _, recipient in ipairs(Players:GetPlayers()) do
+		local okChat, filtered = pcall(function()
+			return result:GetChatForUserAsync(recipient.UserId)
+		end)
+		if okChat then
+			chatMessageRemote:FireClient(recipient, player.DisplayName, filtered)
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastChat[player] = nil
+end)
+
+---------------------------------------------------------------------
+-- 주기 처리: 버프 만료, MP 자연 회복 (1초마다, 값이 바뀐 사람에게만 알린다)
+---------------------------------------------------------------------
+task.spawn(function()
+	local tick = 0
+	while true do
+		task.wait(1)
+		tick += 1
+		local now = os.clock()
+
+		for player, r in pairs(runtime) do
+			local data = player.Parent and PlayerData.Get(player)
+			if data then
+				local changed = false
+
+				for id, b in pairs(r.buffs) do
+					if b.expires <= now then
+						r.buffs[id] = nil
+						changed = true
+					end
+				end
+				if changed then
+					applyBuffEffects(player)
+				end
+
+				if tick % 3 == 0 then
+					local maxMp = maxMpOf(data)
+					if r.mp < maxMp then
+						r.mp = math.min(maxMp, r.mp + CombatRules.mpRegen(data.stats.wis))
+						changed = true
+					end
+				end
+
+				if changed then
+					pushVitals(player)
+				end
+			end
+		end
+	end
+end)
