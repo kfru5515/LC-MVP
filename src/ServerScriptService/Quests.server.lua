@@ -1,0 +1,181 @@
+-- Script | 위치: ServerScriptService > Quests
+-- 의뢰(퀘스트) 진행. 목록은 ReplicatedStorage.QuestData.
+-- 캐릭터 데이터에 data.quest = { i = 몇 번째 의뢰, n = 진행 수 } 로 저장된다 (다른 데이터와 함께 DataStore에 저장).
+-- 목표를 채우면 추적창의 「보상 받기」로 보상을 받고 다음 의뢰로 넘어간다. (어디서든 받을 수 있음)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local QuestData = require(ReplicatedStorage:WaitForChild("QuestData"))
+local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local Api = require(script.Parent:WaitForChild("ServerApi")).waitReady()
+
+local VISIT_RANGE = 70
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local function remote(name)
+	local r = remotes:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = remotes
+	end
+	return r
+end
+local updateRemote = remote("QuestUpdate") -- S -> C (의뢰 번호, 진행 수, 완료 여부) / 모두 끝났으면 번호 = 0
+local claimRemote = remote("QuestClaim") -- C -> S
+
+local list = QuestData.main
+
+local function stateOf(data)
+	if type(data.quest) ~= "table" then
+		data.quest = { i = 1, n = 0 }
+	end
+	return data.quest
+end
+
+local function current(data)
+	local st = stateOf(data)
+	return list[st.i], st
+end
+
+local function isComplete(q, st, data)
+	if not q then
+		return false
+	end
+	if q.goal.kind == "level" then
+		return data.level >= q.goal.level
+	end
+	return st.n >= QuestData.goalCount(q)
+end
+
+local lastSent = {} -- [player] = "i:n:done"
+local function send(player, force)
+	local data = Api.getData(player)
+	if not data then
+		return
+	end
+	local q, st = current(data)
+	local done = isComplete(q, st, data)
+	local sig = (q and st.i or 0) .. ":" .. st.n .. ":" .. tostring(done)
+	if force or lastSent[player] ~= sig then
+		lastSent[player] = sig
+		updateRemote:FireClient(player, q and st.i or 0, st.n, done)
+	end
+end
+
+local function progress(player, kind, key)
+	local data = Api.getData(player)
+	if not data then
+		return
+	end
+	local q, st = current(data)
+	if not q or q.goal.kind ~= kind then
+		return
+	end
+	local g = q.goal
+	if (kind == "kill" and g.monster == key) or (kind == "talk" and g.npc == key) or (kind == "visit" and g.region == key) then
+		local goal = QuestData.goalCount(q)
+		if st.n < goal then
+			st.n += 1
+			if st.n >= goal then
+				Api.notify(player, "의뢰 달성: " .. q.title .. " (의뢰창에서 보상을 받으세요)")
+			end
+			send(player)
+		end
+	end
+end
+
+-- 몬스터 처치
+ServerStorage:WaitForChild("MonsterKilled").Event:Connect(function(userId, monsterId)
+	local player = userId and Players:GetPlayerByUserId(userId)
+	if player then
+		progress(player, "kill", monsterId)
+	end
+end)
+
+-- NPC 대화
+ServerStorage:WaitForChild("NpcTalked").Event:Connect(function(player, npcId)
+	progress(player, "talk", npcId)
+end)
+
+-- 방문 / 레벨 / 캐릭터 선택 직후 상태 전송 (1초마다, 바뀐 것만 보낸다)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local data = Api.getData(player)
+			if data then
+				local q = current(data)
+				if q and q.goal.kind == "visit" then
+					local region = WorldMap.byId[q.goal.region]
+					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if region and root then
+						local d = Vector3.new(root.Position.X - region.pos.X, 0, root.Position.Z - region.pos.Z).Magnitude
+						if d <= VISIT_RANGE then
+							progress(player, "visit", q.goal.region)
+						end
+					end
+				end
+				send(player)
+			else
+				lastSent[player] = nil -- 캐릭터 선택 화면: 다음에 고르면 다시 보낸다
+			end
+		end
+	end
+end)
+
+-- 보상 받기
+local lastClaim = {}
+claimRemote.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if lastClaim[player] and now - lastClaim[player] < 0.5 then
+		return
+	end
+	lastClaim[player] = now
+
+	local data = Api.getData(player)
+	if not data then
+		return
+	end
+	local q, st = current(data)
+	if not isComplete(q, st, data) then
+		return
+	end
+
+	-- 다음 의뢰로 먼저 넘긴다 (보상 지급 중 오류가 나도 중복 수령 방지)
+	st.i += 1
+	st.n = 0
+
+	local r = q.reward or {}
+	local names = {}
+	if r.gold then
+		data.gold += r.gold
+	end
+	for _, it in ipairs(r.items or {}) do
+		if ItemData.items[it[1]] then
+			Api.addItem(data, it[1], it[2])
+		end
+	end
+	local itemNames = {}
+	for id, def in pairs(ItemData.items) do
+		itemNames[id] = def.name
+	end
+	Api.notify(player, "의뢰 완료: " .. q.title .. " → " .. QuestData.rewardText(q, itemNames))
+	if r.exp then
+		Api.grantExp(player, data, r.exp)
+	end
+	local nextQ = list[st.i]
+	if nextQ then
+		Api.notify(player, "새 의뢰: " .. nextQ.title)
+	end
+	Api.pushState(player)
+	send(player, true)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastSent[player] = nil
+	lastClaim[player] = nil
+end)

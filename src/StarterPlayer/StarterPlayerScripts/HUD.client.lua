@@ -25,6 +25,8 @@ local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
 Motions.start()
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+Sfx.start()
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local attackRemote = remotes:WaitForChild("AttackRequest")
@@ -64,25 +66,25 @@ local PICKUP_RANGE = 7
 -- 터치 기기(키보드 없음)면 모바일 레이아웃
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
--- 무림 테마 (아이들용: 밝고 선명한 붉은 옷칠 + 금색 + 옥색)
+-- 무림 테마 (어두운 칠기 + 금장). 색은 모두 여기서 바꾼다.
 local C = {
-	bg = Color3.fromRGB(214, 188, 146), -- 하단 바 (밝은 나무)
-	panel = Color3.fromRGB(246, 238, 216), -- 창 바탕 (한지)
-	edge = Color3.fromRGB(124, 84, 50), -- 나무 테두리
-	edgeDim = Color3.fromRGB(184, 150, 108),
-	gold = Color3.fromRGB(176, 66, 38), -- 강조 (다홍 먹)
-	text = Color3.fromRGB(62, 42, 28), -- 먹색 글씨
-	textDim = Color3.fromRGB(104, 78, 54),
-	hp = Color3.fromRGB(224, 64, 64),
-	mp = Color3.fromRGB(64, 132, 230),
-	green = Color3.fromRGB(96, 160, 84),
-	btn = Color3.fromRGB(198, 86, 54), -- 다홍 버튼
-	btnOn = Color3.fromRGB(226, 156, 64), -- 선택된 탭·직업 (호박색)
-	btnText = Color3.fromRGB(255, 249, 236), -- 버튼 글씨
-	slot = Color3.fromRGB(228, 210, 172), -- 칸·줄·카드 (연한 나무)
-	inner = Color3.fromRGB(236, 224, 196), -- 로그·안쪽 바탕
-	jade = Color3.fromRGB(96, 160, 140),
-	outline = Color3.fromRGB(74, 48, 30), -- 진한 나무
+	bg = Color3.fromRGB(22, 16, 14), -- 하단 바 (먹칠)
+	panel = Color3.fromRGB(28, 21, 19), -- 창 바탕
+	edge = Color3.fromRGB(206, 162, 84), -- 금장 테두리 (금속 광택 그라데이션이 더해진다)
+	edgeDim = Color3.fromRGB(112, 86, 52),
+	gold = Color3.fromRGB(240, 198, 112), -- 강조 글씨·테두리 (밝은 금)
+	text = Color3.fromRGB(236, 224, 200), -- 상아색 글씨
+	textDim = Color3.fromRGB(166, 146, 116),
+	hp = Color3.fromRGB(214, 44, 40),
+	mp = Color3.fromRGB(38, 118, 232),
+	green = Color3.fromRGB(90, 190, 110),
+	btn = Color3.fromRGB(78, 26, 22), -- 진홍 옷칠 버튼
+	btnOn = Color3.fromRGB(150, 96, 36), -- 선택된 탭·직업 (호박)
+	btnText = Color3.fromRGB(250, 230, 184), -- 버튼 글씨
+	slot = Color3.fromRGB(42, 33, 29), -- 칸·줄·카드
+	inner = Color3.fromRGB(14, 10, 9), -- 로그·안쪽 바탕
+	jade = Color3.fromRGB(30, 96, 80),
+	outline = Color3.fromRGB(8, 6, 5), -- 글씨 테두리
 }
 
 -- 예전 능력치 창(StatsUI)이 남아 있으면 정리한다
@@ -119,14 +121,20 @@ local function corner(inst, radius)
 	make("UICorner", { CornerRadius = radius or UDim.new(0, 10) }, inst)
 end
 
--- 스킬 아이콘(한자) 색: 공격 다홍 / 회복 초록 / 강화 쪽빛
+-- 스킬 아이콘: 종류별 빛나는 타일 색(바탕)과 한자의 빛(테두리)
+--   공격 = 불길, 회복 = 비취, 강화 = 쪽빛
 local SKILL_COLOR = {
-	attack = Color3.fromRGB(190, 52, 38), -- 다홍
-	heal = Color3.fromRGB(46, 138, 70), -- 초록
-	buff = Color3.fromRGB(44, 98, 186), -- 쪽빛
+	attack = Color3.fromRGB(214, 78, 26),
+	heal = Color3.fromRGB(36, 150, 84),
+	buff = Color3.fromRGB(46, 104, 214),
+}
+local SKILL_GLOW = {
+	attack = Color3.fromRGB(255, 180, 70),
+	heal = Color3.fromRGB(150, 255, 180),
+	buff = Color3.fromRGB(140, 200, 255),
 }
 
--- 위는 밝고 아래는 살짝 어두운 광택 (맛보기 사탕 느낌)
+-- 위는 밝고 아래는 어두운 칠기 광택
 local function shine(inst)
 	if inst:FindFirstChildOfClass("UIGradient") then
 		return
@@ -135,10 +143,18 @@ local function shine(inst)
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 195, 190)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 140, 135)),
 		}),
 	}, inst)
 end
+
+-- 금속 광택: 테두리 색에 밝음/어둠 띠를 곱해 금판처럼 보이게 한다
+local METAL = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(150, 150, 150)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(245, 245, 245)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 110, 110)),
+})
 
 -- 버튼에 마우스를 올리면 커지고, 누르면 통 눌렸다 튀어오른다
 local BOUNCE = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -167,11 +183,35 @@ local function addBounce(b)
 end
 
 local function stroke(inst, color, thickness)
-	return make("UIStroke", {
+	local s = make("UIStroke", {
 		Color = color,
 		Thickness = thickness or 2,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, inst)
+	if color == C.edge or color == C.gold then
+		make("UIGradient", { Color = METAL, Rotation = 90 }, s)
+	end
+	return s
+end
+
+-- 창 네 귀퉁이 금 장식(◆)
+local function ornaments(f)
+	for _, p in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+		local o = make("TextLabel", {
+			Size = UDim2.new(0, 14, 0, 14),
+			Position = UDim2.new(p[1], 0, p[2], 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Text = "◆",
+			TextSize = 14,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.gold,
+			TextStrokeColor3 = C.outline,
+			TextStrokeTransparency = 0.3,
+			ZIndex = 30,
+		}, f)
+		o:SetAttribute("Ornament", true)
+	end
 end
 
 local function makeButton(parent, text, size, position)
@@ -181,7 +221,7 @@ local function makeButton(parent, text, size, position)
 		BackgroundColor3 = C.btn,
 		BorderSizePixel = 0,
 		TextColor3 = C.btnText,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextSize = 15,
 		Text = text,
 		TextStrokeColor3 = C.outline,
@@ -232,11 +272,32 @@ local function makePanel(title, size, position, anchor)
 		BorderSizePixel = 0,
 		Visible = false,
 	}, gui)
-	corner(f, UDim.new(0, 16))
+	corner(f, UDim.new(0, 6))
 	stroke(f, C.edge, 3)
 	shine(f)
+	ornaments(f)
+	-- 안쪽 가는 테두리 (이중 테)
+	local innerLine = make("Frame", {
+		Size = UDim2.new(1, -10, 1, -10),
+		Position = UDim2.new(0, 5, 0, 5),
+		BackgroundTransparency = 1,
+		Active = false,
+	}, f)
+	corner(innerLine, UDim.new(0, 4))
+	stroke(innerLine, C.edgeDim, 1)
+	-- 제목 띠: 진홍에서 오른쪽으로 사라지는 줄
+	local band = make("Frame", {
+		Size = UDim2.new(1, -12, 0, 28),
+		Position = UDim2.new(0, 6, 0, 3),
+		BackgroundColor3 = Color3.fromRGB(120, 28, 24),
+		BorderSizePixel = 0,
+	}, f)
+	corner(band, UDim.new(0, 4))
+	make("UIGradient", {
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) }),
+	}, band)
 	local titleLabel = makeText(f, title, UDim2.new(1, -50, 0, 26), UDim2.new(0, 12, 0, 4), {
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextSize = 18,
 		TextColor3 = C.gold,
 		TextStrokeTransparency = 1,
@@ -386,10 +447,23 @@ local bar = make("Frame", {
 	Size = UDim2.new(1, 0, 0, BAR_HEIGHT),
 	Position = UDim2.new(0, 0, 1, -BAR_HEIGHT),
 	BackgroundColor3 = C.bg,
-	BackgroundTransparency = 0.1,
+	BackgroundTransparency = 0.08,
 	BorderSizePixel = 0,
 }, gui)
-stroke(bar, C.edge, 2)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 110, 105)),
+}, bar)
+-- 위쪽 금테 (두 줄)
+for i, y in ipairs({ 0, 5 }) do
+	local trim = make("Frame", {
+		Size = UDim2.new(1, 0, 0, i == 1 and 3 or 1),
+		Position = UDim2.new(0, 0, 0, y),
+		BackgroundColor3 = i == 1 and C.edge or C.edgeDim,
+		BorderSizePixel = 0,
+	}, bar)
+	make("UIGradient", { Color = METAL }, trim)
+end
 
 -- 창이 하단 바(경험치 바)를 가리지 않도록, 화면이 작으면 창 전체를 줄인다
 local function fitPanel(panel, panelHeight)
@@ -410,7 +484,30 @@ local function makeOrb(position, color)
 		BackgroundTransparency = 1,
 	}, bar)
 	corner(holder, UDim.new(0.5, 0))
-	stroke(holder, C.gold, 4)
+	stroke(holder, C.edge, 5)
+	-- 바깥 금테 두 겤 + 위아래 장식
+	local ring = make("Frame", {
+		Size = UDim2.new(1, 12, 1, 12),
+		Position = UDim2.new(0, -6, 0, -6),
+		BackgroundTransparency = 1,
+	}, holder)
+	corner(ring, UDim.new(0.5, 0))
+	stroke(ring, C.edgeDim, 1)
+	for _, y in ipairs({ 0, 1 }) do
+		make("TextLabel", {
+			Size = UDim2.new(0, 16, 0, 16),
+			Position = UDim2.new(0.5, 0, y, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Text = "◆",
+			TextSize = 15,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.gold,
+			TextStrokeColor3 = C.outline,
+			TextStrokeTransparency = 0.2,
+			ZIndex = 6,
+		}, holder)
+	end
 	local orb = make("CanvasGroup", {
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = C.outline,
@@ -427,17 +524,17 @@ local function makeOrb(position, color)
 	shine(fill)
 	-- 사탕처럼 반짝이는 하이라이트
 	local gloss = make("Frame", {
-		Size = UDim2.new(0.55, 0, 0.28, 0),
-		Position = UDim2.new(0.18, 0, 0.1, 0),
+		Size = UDim2.new(0.5, 0, 0.22, 0),
+		Position = UDim2.new(0.25, 0, 0.08, 0),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, orb)
 	corner(gloss, UDim.new(0.5, 0))
 	local text = makeText(orb, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextSize = isMobile and 13 or 16,
 		TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeColor3 = C.outline,
@@ -478,7 +575,7 @@ shine(expFill)
 local expText = makeText(expBack, "Lv.1", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextSize = 13,
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	TextColor3 = Color3.new(1, 1, 1),
 	TextStrokeColor3 = C.outline,
 	TextStrokeTransparency = 0,
@@ -498,12 +595,168 @@ make("UIListLayout", {
 
 local btnH = isMobile and 28 or 30
 local invButton = makeButton(buttonRow, isMobile and "가방" or "인벤토리 (I)", UDim2.new(0, isMobile and 46 or 100, 0, btnH))
-local pvpButton = makeButton(buttonRow, "플레이어 공격: OFF", UDim2.new(0, isMobile and 88 or 150, 0, btnH))
+-- PK(플레이어 공격) 문장: 하단 바 가운데 위로 솟은 장식. 누르면 PK 모드 켜기/끄기
+--   꺼짐: 어두운 쇠 문장 / 켜짐: 진홍으로 달아오르고 테두리에 빛이 돈다
+local PK_SIZE = isMobile and 60 or 84
+local pkHolder = make("Frame", {
+	Name = "PkEmblem",
+	Size = UDim2.new(0, PK_SIZE * 2.6, 0, PK_SIZE),
+	Position = UDim2.new(0.5, 0, 0, -PK_SIZE - (isMobile and 0 or 4)),
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundTransparency = 1,
+	ZIndex = 20,
+}, center)
+-- 양쪽 날개 (금 띠 + 끝 장식)
+for _, side in ipairs({ -1, 1 }) do
+	local wing = make("Frame", {
+		Size = UDim2.new(0, PK_SIZE * 0.82, 0, 4),
+		Position = UDim2.new(0.5, side * PK_SIZE * 0.36, 0.62, 0),
+		AnchorPoint = Vector2.new(side == -1 and 1 or 0, 0.5),
+		BackgroundColor3 = C.edge,
+		BorderSizePixel = 0,
+		ZIndex = 20,
+	}, pkHolder)
+	make("UIGradient", {
+		Color = METAL,
+		Rotation = 90,
+		Transparency = NumberSequence.new(side == -1 and 0.6 or 0, side == -1 and 0 or 0.6),
+	}, wing)
+	make("TextLabel", {
+		Size = UDim2.new(0, 16, 0, 16),
+		Position = UDim2.new(side == -1 and 0 or 1, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "◆",
+		TextSize = 14,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.gold,
+		ZIndex = 21,
+	}, wing)
+end
+local pkGlow = make("Frame", {
+	Size = UDim2.new(0, PK_SIZE * 1.15, 0, PK_SIZE * 1.15),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = Color3.fromRGB(255, 40, 70),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ZIndex = 20,
+}, pkHolder)
+corner(pkGlow, UDim.new(0.5, 0))
+make("UIGradient", {
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+	Rotation = 90,
+}, pkGlow)
+local pkOuter = make("Frame", {
+	Size = UDim2.new(0, PK_SIZE * 0.7, 0, PK_SIZE * 0.7),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Rotation = 45,
+	BackgroundColor3 = Color3.fromRGB(36, 28, 26),
+	BorderSizePixel = 0,
+	ZIndex = 22,
+}, pkHolder)
+corner(pkOuter, UDim.new(0, 6))
+stroke(pkOuter, C.edge, 3)
+shine(pkOuter)
+local pkInner = make("Frame", {
+	Size = UDim2.new(0.72, 0, 0.72, 0),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = Color3.fromRGB(58, 50, 46),
+	BorderSizePixel = 0,
+	ZIndex = 23,
+}, pkOuter)
+corner(pkInner, UDim.new(0, 4))
+make("UIGradient", {
+	Rotation = 45,
+	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(90, 90, 90)),
+}, pkInner)
+local pkRing = make("UIStroke", {
+	Color = Color3.fromRGB(255, 150, 160),
+	Thickness = 2,
+	Transparency = 1,
+}, pkInner)
+local pkRingGrad = make("UIGradient", {
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1),
+		NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1),
+	}),
+}, pkRing)
+local pkGlyph = make("TextLabel", {
+	Size = UDim2.new(0, PK_SIZE * 0.5, 0, PK_SIZE * 0.32),
+	Position = UDim2.new(0.5, 0, 0.44, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Text = "殺",
+	TextScaled = true,
+	Font = Enum.Font.GothamBlack,
+	TextColor3 = Color3.fromRGB(140, 128, 116),
+	TextStrokeColor3 = Color3.new(0, 0, 0),
+	TextStrokeTransparency = 0.6,
+	ZIndex = 25,
+}, pkHolder)
+local pkStatus = make("TextLabel", {
+	Size = UDim2.new(0, PK_SIZE * 0.6, 0, 12),
+	Position = UDim2.new(0.5, 0, 0.7, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Text = "PK OFF",
+	TextSize = isMobile and 9 or 11,
+	Font = Enum.Font.GothamBlack,
+	TextColor3 = C.textDim,
+	TextStrokeColor3 = C.outline,
+	TextStrokeTransparency = 0.2,
+	ZIndex = 25,
+}, pkHolder)
+local pvpButton = make("TextButton", {
+	Name = "PkButton",
+	Size = UDim2.new(0, PK_SIZE * 0.86, 0, PK_SIZE * 0.86),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Text = "",
+	ZIndex = 26,
+}, pkHolder)
+corner(pvpButton, UDim.new(0.5, 0))
+
+local pkAnim = nil
+local function setPkVisual(on)
+	pkInner.BackgroundColor3 = on and Color3.fromRGB(176, 22, 44) or Color3.fromRGB(58, 50, 46)
+	pkGlyph.TextColor3 = on and Color3.fromRGB(255, 238, 226) or Color3.fromRGB(140, 128, 116)
+	pkGlyph.TextStrokeColor3 = on and Color3.fromRGB(255, 60, 90) or Color3.new(0, 0, 0)
+	pkGlyph.TextStrokeTransparency = on and 0.15 or 0.6
+	pkStatus.Text = on and "PK ON" or "PK OFF"
+	pkStatus.TextColor3 = on and Color3.fromRGB(255, 120, 130) or C.textDim
+	pkRing.Transparency = on and 0 or 1
+	if on and not pkAnim then
+		local t = 0
+		pkAnim = game:GetService("RunService").Heartbeat:Connect(function(dt)
+			t += dt
+			pkRingGrad.Rotation = (t * 200) % 360
+			pkGlow.BackgroundTransparency = 0.68 + 0.18 * math.sin(t * 4)
+		end)
+	elseif not on and pkAnim then
+		pkAnim:Disconnect()
+		pkAnim = nil
+		pkGlow.BackgroundTransparency = 1
+	end
+end
 local charButton = makeButton(buttonRow, isMobile and "캐릭터" or "캐릭터 (C)", UDim2.new(0, isMobile and 54 or 100, 0, btnH))
 local skillButton = makeButton(buttonRow, isMobile and "스킬" or "스킬 (K)", UDim2.new(0, isMobile and 42 or 90, 0, btnH))
+-- 지도 버튼: 지도 창은 WorldMapUI가 그리고, 여기서는 열기 신호만 보낸다
+local mapButton = makeButton(buttonRow, isMobile and "지도" or "지도 (M)", UDim2.new(0, isMobile and 42 or 90, 0, btnH))
+mapButton.MouseButton1Click:Connect(function()
+	local ui = script.Parent:FindFirstChild("WorldMapUI")
+	local ev = ui and ui:FindFirstChild("ToggleMap")
+	if ev then
+		ev:Fire()
+	end
+end)
 local chatButton
 if isMobile then
-	invButton.TextSize, pvpButton.TextSize, charButton.TextSize, skillButton.TextSize = 12, 11, 12, 12
+	invButton.TextSize, charButton.TextSize, skillButton.TextSize = 12, 12, 12
+	mapButton.TextSize = 12
 	chatButton = makeButton(buttonRow, "채팅", UDim2.new(0, 42, 0, btnH))
 	chatButton.TextSize = 12
 end
@@ -570,7 +823,7 @@ end
 
 notifyRemote.OnClientEvent:Connect(addLog)
 chatMessageRemote.OnClientEvent:Connect(function(name, message)
-	pushLog(string.format('<font color="#2c62ba">%s</font>: %s', escapeRich(name), escapeRich(message)))
+	pushLog(string.format('<font color="#f0c670">%s</font>: %s', escapeRich(name), escapeRich(message)))
 end)
 
 -- Enter로 채팅창을 열고, 다시 Enter로 전송한다
@@ -588,10 +841,10 @@ end)
 -- 안전지대 표시
 local safeLabel = makeText(gui, "안전지대", UDim2.new(0, 160, 0, 24), UDim2.new(1, -170, 1, -BAR_HEIGHT - 30), {
 	BackgroundColor3 = C.jade,
-	BackgroundTransparency = 0.3,
-	TextColor3 = Color3.fromRGB(44, 98, 186),
+	BackgroundTransparency = 0.25,
+	TextColor3 = Color3.fromRGB(170, 255, 220),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	Visible = false,
 })
 corner(safeLabel, UDim.new(0, 4))
@@ -603,7 +856,7 @@ end
 local buffLabel = makeText(gui, "", UDim2.new(0, 300, 0, 44), UDim2.new(1, -310, 1, -BAR_HEIGHT - 52), {
 	TextXAlignment = Enum.TextXAlignment.Right,
 	TextYAlignment = Enum.TextYAlignment.Bottom,
-	TextColor3 = Color3.fromRGB(46, 128, 64),
+	TextColor3 = Color3.fromRGB(140, 230, 160),
 	TextSize = 12,
 	TextStrokeTransparency = 0.5,
 	TextWrapped = true,
@@ -660,7 +913,25 @@ for i = 1, 8 do
 		AutoButtonColor = true,
 	}, hotbar)
 	corner(b, UDim.new(0, 4))
-	stroke(b, C.edge, 1)
+	stroke(b, C.edge, 1.5)
+	shine(b)
+
+	-- 스킬이면 종류별 빛나는 바탕 타일
+	local tile = make("Frame", {
+		Size = UDim2.new(1, -4, 1, -4),
+		Position = UDim2.new(0, 2, 0, 2),
+		BorderSizePixel = 0,
+		Visible = false,
+	}, b)
+	corner(tile, UDim.new(0, 3))
+	make("UIGradient", {
+		Rotation = 60,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(170, 170, 170)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 40, 40)),
+		}),
+	}, tile)
 
 	local icon = make("TextLabel", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -683,7 +954,7 @@ for i = 1, 8 do
 		BackgroundTransparency = 1,
 		Text = "F" .. i,
 		TextSize = 10,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextColor3 = C.gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 3,
@@ -694,7 +965,7 @@ for i = 1, 8 do
 		BackgroundTransparency = 1,
 		Text = "",
 		TextSize = 11,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextColor3 = C.text,
 		TextStrokeTransparency = 0.4,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -711,13 +982,13 @@ for i = 1, 8 do
 	corner(cover, UDim.new(0, 4))
 	local coverText = makeText(cover, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.GothamBold,
 		TextSize = 13,
 		ZIndex = 5,
 	})
 
 	hotSlots[i] = {
-		button = b, icon = icon, image = image, countLabel = countLabel,
+		button = b, icon = icon, image = image, countLabel = countLabel, tile = tile,
 		cover = cover, coverText = coverText,
 		entry = nil, skill = nil, itemId = nil, count = 0, coverShown = "",
 	}
@@ -780,6 +1051,7 @@ local function refreshHotbar()
 		slot.image.Visible = false
 		slot.icon.Text = ""
 		slot.countLabel.Text = ""
+		slot.tile.Visible = false
 
 		if entry then
 			local def
@@ -798,9 +1070,18 @@ local function refreshHotbar()
 					slot.image.Visible = true
 				else
 					slot.icon.Text = def.icon or "?"
-					slot.icon.TextColor3 = (slot.skill and SKILL_COLOR[slot.skill.kind]) or C.text
-					slot.icon.TextStrokeColor3 = C.panel
-					slot.icon.TextStrokeTransparency = 0.3
+					if slot.skill then
+						-- 스킬: 빛나는 타일 + 흰 한자에 색 번짐
+						slot.tile.BackgroundColor3 = SKILL_COLOR[slot.skill.kind] or C.btn
+						slot.tile.Visible = true
+						slot.icon.TextColor3 = Color3.fromRGB(255, 246, 228)
+						slot.icon.TextStrokeColor3 = SKILL_GLOW[slot.skill.kind] or C.gold
+						slot.icon.TextStrokeTransparency = 0.1
+					else
+						slot.icon.TextColor3 = C.text
+						slot.icon.TextStrokeColor3 = C.outline
+						slot.icon.TextStrokeTransparency = 0.3
+					end
 				end
 			end
 		end
@@ -852,7 +1133,7 @@ stroke(targetFrame, C.edge, 1)
 
 local targetName = makeText(targetFrame, "", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 2), {
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 })
 local targetBack = make("Frame", {
 	Size = UDim2.new(1, -16, 0, 16),
@@ -884,7 +1165,7 @@ switchButton.MouseButton1Click:Connect(function()
 end)
 
 local levelLabel = makeText(charPanel, "", UDim2.new(1, -20, 0, 18), UDim2.new(0, 12, 0, 30), {
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	TextSize = 14,
 })
 local pointsLabel = makeText(charPanel, "", UDim2.new(1, -20, 0, 18), UDim2.new(0, 12, 0, 48), {
@@ -892,7 +1173,7 @@ local pointsLabel = makeText(charPanel, "", UDim2.new(1, -20, 0, 18), UDim2.new(
 	TextSize = 12,
 })
 local lawfulLabel = makeText(charPanel, "", UDim2.new(0, 150, 0, 18), UDim2.new(1, -162, 0, 48), {
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	TextSize = 12,
 	TextXAlignment = Enum.TextXAlignment.Right,
 })
@@ -1084,7 +1365,7 @@ make("UIGridLayout", {
 
 local goldLabel = makeText(invPanel, "골드: 0", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -30), {
 	TextColor3 = C.gold,
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.GothamBold,
 	TextSize = 14,
 })
 
@@ -1180,7 +1461,7 @@ function rebuildSkills()
 	end)
 
 	makeText(skillList, "스킬", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 0), {
-		LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.FredokaOne, TextSize = 13,
+		LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.GothamBold, TextSize = 13,
 	})
 
 	for _, sk in ipairs(currentJob.skills) do
@@ -1189,12 +1470,29 @@ function rebuildSkills()
 		row.AutoButtonColor = unlocked
 		stroke(row, pendingEntry == sk.id and C.gold or C.edgeDim, pendingEntry == sk.id and 2 or 1)
 
-		makeText(row, sk.icon or "?", UDim2.new(0, 36, 1, 0), UDim2.new(0, 2, 0, 0), {
-			TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center,
-			TextColor3 = SKILL_COLOR[sk.kind] or C.gold, TextStrokeColor3 = C.panel, TextStrokeTransparency = 0.3,
+		local tile = make("Frame", {
+			Size = UDim2.new(0, 38, 0, 38),
+			Position = UDim2.new(0, 2, 0.5, -19),
+			BackgroundColor3 = unlocked and (SKILL_COLOR[sk.kind] or C.btn) or Color3.fromRGB(70, 64, 60),
+			BorderSizePixel = 0,
+		}, row)
+		corner(tile, UDim.new(0, 4))
+		stroke(tile, C.edge, 1)
+		make("UIGradient", {
+			Rotation = 60,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(170, 170, 170)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 40, 40)),
+			}),
+		}, tile)
+		makeText(tile, sk.icon or "?", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+			TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = Color3.fromRGB(255, 246, 228),
+			TextStrokeColor3 = SKILL_GLOW[sk.kind] or C.gold, TextStrokeTransparency = unlocked and 0.1 or 0.8,
 		})
 		makeText(row, sk.name .. (unlocked and "" or "  (Lv." .. sk.level .. ")"), UDim2.new(1, -46, 0, 18), UDim2.new(0, 42, 0, 2), {
-			Font = Enum.Font.FredokaOne, TextSize = 13, TextColor3 = unlocked and C.text or C.textDim,
+			Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = unlocked and C.text or C.textDim,
 		})
 		makeText(row, string.format("MP %d · 재사용 %d초 · %s", sk.mp, sk.cooldown, sk.desc or ""), UDim2.new(1, -46, 0, 26), UDim2.new(0, 42, 0, 20), {
 			TextSize = 11, TextColor3 = C.textDim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
@@ -1215,7 +1513,7 @@ function rebuildSkills()
 			if first then
 				first = false
 				makeText(skillList, "소비 아이템", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 0), {
-					LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.FredokaOne, TextSize = 13,
+					LayoutOrder = nextOrder(), TextColor3 = C.gold, Font = Enum.Font.GothamBold, TextSize = 13,
 				})
 			end
 			local entry = "item:" .. itemId
@@ -1233,6 +1531,19 @@ function rebuildSkills()
 end
 
 -- 단축창 칸 사용 / (스킬창이 열려 있고 선택한 항목이 있으면) 등록
+-- 내 캐릭터를 대상 쪽으로 돌린다 (내 캐릭터는 내가 움직여야 부드럽게 보인다)
+local function faceToward(pos)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local flat = Vector3.new(pos.X, root.Position.Y, pos.Z)
+	if (flat - root.Position).Magnitude > 0.5 then
+		root.CFrame = CFrame.lookAt(root.Position, flat)
+	end
+end
+
 function useSlot(index)
 	if skillPanel.Visible and pendingEntry ~= nil then
 		hotbarSetRemote:FireServer(index, pendingEntry or nil)
@@ -1248,6 +1559,9 @@ function useSlot(index)
 	local t = nil
 	if target and target.Parent then
 		t = target
+		if target.PrimaryPart then
+			faceToward(target.PrimaryPart.Position)
+		end
 	end
 	skillRemote:FireServer(index, t)
 end
@@ -1275,7 +1589,7 @@ local npcList = make("ScrollingFrame", {
 }, npcPanel)
 make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, npcList)
 local npcGold = makeText(npcPanel, "", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -28), {
-	TextColor3 = C.gold, Font = Enum.Font.FredokaOne,
+	TextColor3 = C.gold, Font = Enum.Font.GothamBold,
 })
 
 local npcById = {}
@@ -1336,7 +1650,7 @@ local function rebuildNpc()
 			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
 				makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
 			end
-			makeText(row, def.name, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.FredokaOne })
+			makeText(row, def.name, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.GothamBold })
 			local affordable = lastState.gold >= def.price
 			makeText(row, def.price .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
 				TextSize = 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
@@ -1368,7 +1682,7 @@ local function rebuildNpc()
 					makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
 				end
 				local title = def.name .. ((item.enhance or 0) > 0 and (" +" .. item.enhance) or "") .. (item.count and (" x" .. item.count) or "")
-				makeText(row, title, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.FredokaOne })
+				makeText(row, title, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.GothamBold })
 				makeText(row, "개당 " .. unit .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), { TextSize = 12, TextColor3 = C.gold })
 				local sell1 = rowButton(row, item.count and "x1" or "판매", 46, 6)
 				sell1.MouseButton1Click:Connect(function()
@@ -1621,8 +1935,7 @@ stateRemote.OnClientEvent:Connect(function(state)
 	local ratio = math.clamp(state.exp / state.expNext, 0, 1)
 	expFill.Size = UDim2.new(ratio, 0, 1, 0)
 	expText.Text = string.format("Lv.%d   %.2f%%", state.level, ratio * 100)
-	pvpButton.Text = pvpOn and "플레이어 공격: ON" or "플레이어 공격: OFF"
-	pvpButton.BackgroundColor3 = pvpOn and C.hp or C.btn
+	setPkVisual(pvpOn)
 	refreshHotbar()
 
 	-- 선택해 둔 주문서가 사라졌으면 선택 해제
@@ -1689,6 +2002,7 @@ end)
 ---------------------------------------------------------------------
 local function toggleInventory()
 	invPanel.Visible = not invPanel.Visible
+	Sfx.play2D("click")
 	if invPanel.Visible then
 		rebuildInventory()
 	else
@@ -1698,6 +2012,7 @@ end
 
 local function toggleCharacter()
 	charPanel.Visible = not charPanel.Visible
+	Sfx.play2D("click")
 	if charPanel.Visible then
 		if lastState and charDirty then
 			refreshCharPanel()
@@ -1708,6 +2023,7 @@ end
 
 local function toggleSkills()
 	skillPanel.Visible = not skillPanel.Visible
+	Sfx.play2D("click")
 	pendingEntry = nil
 	updateSkillHint()
 	if skillPanel.Visible then
@@ -1756,7 +2072,7 @@ do
 end
 
 local selTitle = makeText(selBox, "캐릭터 선택", UDim2.new(1, 0, 0, 38), UDim2.new(0, 0, 0, 8), {
-	Font = Enum.Font.FredokaOne, TextSize = 26, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+	Font = Enum.Font.GothamBold, TextSize = 26, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
 })
 
 local listView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1 }, selBox)
@@ -1783,7 +2099,7 @@ for i = 1, 5 do
 	stroke(card, C.edgeDim, 2)
 
 	makeText(card, "슬롯 " .. i, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 6), {
-		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.gold, TextSize = 16, Font = Enum.Font.FredokaOne,
+		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.gold, TextSize = 16, Font = Enum.Font.GothamBold,
 	})
 	local info = makeText(card, "", UDim2.new(1, -10, 0, 120), UDim2.new(0, 5, 0, 36), {
 		TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14,
@@ -1920,7 +2236,7 @@ for i, id in ipairs(JobData.order) do
 		makeWeaponIcon(card, starter, UDim2.new(1, -20, 0, 100), UDim2.new(0, 10, 0, 4))
 	end
 	makeText(card, job.name, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 108), {
-		TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.FredokaOne, TextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBold, TextSize = 20,
 		TextColor3 = C.text, TextStrokeTransparency = 1,
 	})
 	makeText(card, job.role, UDim2.new(1, -6, 0, 18), UDim2.new(0, 3, 0, 136), {
@@ -1933,7 +2249,7 @@ for i, id in ipairs(JobData.order) do
 			local st = c:FindFirstChildOfClass("UIStroke")
 			st.Color = otherId == id and C.gold or C.outline
 			st.Thickness = otherId == id and 4 or 2
-			c.BackgroundColor3 = otherId == id and Color3.fromRGB(250, 218, 140) or C.slot -- 고른 직업은 밝은 꿀색
+			c.BackgroundColor3 = otherId == id and C.btnOn or C.slot -- 고른 직업은 호박색
 		end
 		if jobPlayers[id] then
 			jobPlayers[id]() -- 고른 직업의 공격 동작
@@ -2107,6 +2423,27 @@ local FKEYS = {
 	[Enum.KeyCode.F5] = 5, [Enum.KeyCode.F6] = 6, [Enum.KeyCode.F7] = 7, [Enum.KeyCode.F8] = 8,
 }
 
+-- 창 단축키 (I 인벤토리 / C 캐릭터 / K 스킬)
+-- I는 로블록스 기본 카메라의 확대 키(I/O)라서, 카메라가 먼저 키를 가져가면 창이 안 열릴 때가 있다.
+-- ContextActionService에 카메라보다 높은 우선순위로 등록해서 우리가 먼저 받고, 카메라로는 넘기지 않는다(Sink).
+-- (채팅 등 글자 입력 중에는 ContextActionService가 알아서 호출하지 않는다)
+local ContextActionService = game:GetService("ContextActionService")
+local PANEL_KEYS = {
+	[Enum.KeyCode.I] = function() toggleInventory() end,
+	[Enum.KeyCode.C] = function() toggleCharacter() end,
+	[Enum.KeyCode.K] = function() toggleSkills() end,
+}
+ContextActionService:BindActionAtPriority("LC_PanelKeys", function(_, state, input)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Sink
+	end
+	local f = PANEL_KEYS[input.KeyCode]
+	if f and not charSelectModal.Visible then
+		f()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 100, Enum.KeyCode.I, Enum.KeyCode.C, Enum.KeyCode.K)
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
@@ -2121,18 +2458,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.X then
 		target = nil
 		pickupTarget = nil
-	elseif input.KeyCode == Enum.KeyCode.I then
-		toggleInventory()
-	elseif input.KeyCode == Enum.KeyCode.C then
-		toggleCharacter()
-	elseif input.KeyCode == Enum.KeyCode.K then
-		toggleSkills()
 	end
 end)
 
 -- 접근 / 공격 / 줍기 (0.2초마다)
 task.spawn(function()
 	local lastSend = 0
+	local approaching = false
 	while true do
 		task.wait(0.2)
 
@@ -2167,9 +2499,18 @@ task.spawn(function()
 						target = nil -- 너무 멀어지면 자동 해제
 					elseif dist > attackRange - 1 then
 						hum:MoveTo(pos)
-					elseif os.clock() - lastSend >= 0.9 then
-						lastSend = os.clock()
-						attackRemote:FireServer(target)
+						approaching = true
+					else
+						-- 사거리에 들어오면 걷기를 멈춘다 (안 멈추면 몬스터 쪽으로 계속 파고들어 덜덜 떨린다)
+						if approaching then
+							approaching = false
+							hum:MoveTo(root.Position)
+						end
+						if os.clock() - lastSend >= 0.9 then
+							lastSend = os.clock()
+							faceToward(pos)
+							attackRemote:FireServer(target)
+						end
 					end
 				end
 			end
@@ -2239,50 +2580,3 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------------
--- 역참 창: 역참에서 E(또는 터치)를 누르면 목적지 목록이 뜬다
----------------------------------------------------------------------
-do
-	local stationPanel = makePanel("역참 · 어디로 갈까요?", UDim2.new(0, 320, 0, 400), UDim2.new(0.5, 0, 0.42, 0), Vector2.new(0.5, 0.5))
-	fitPanel(stationPanel, 400)
-	local stationList = make("ScrollingFrame", {
-		Size = UDim2.new(1, -16, 1, -46),
-		Position = UDim2.new(0, 8, 0, 38),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(),
-	}, stationPanel)
-	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, stationList)
-	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 8) }, stationList)
-
-	task.spawn(function()
-		local openRemote = remotes:WaitForChild("StationOpen")
-		local travelRemote = remotes:WaitForChild("StationTravel")
-		openRemote.OnClientEvent:Connect(function(fromId, list)
-			for _, c in ipairs(stationList:GetChildren()) do
-				if c:IsA("GuiObject") then
-					c:Destroy()
-				end
-			end
-			for i, d in ipairs(list) do
-				if d.id ~= fromId then
-					local b = makeButton(stationList, "", UDim2.new(1, 0, 0, 40))
-					b.LayoutOrder = i
-					makeText(b, d.name, UDim2.new(0.6, -10, 1, 0), UDim2.new(0, 12, 0, 0), {
-						Font = Enum.Font.FredokaOne, TextSize = 16, TextColor3 = C.btnText,
-					})
-					makeText(b, d.level, UDim2.new(0.4, -10, 1, 0), UDim2.new(0.6, 0, 0, 0), {
-						TextSize = 13, TextColor3 = C.btnText, TextXAlignment = Enum.TextXAlignment.Right,
-					})
-					b.MouseButton1Click:Connect(function()
-						travelRemote:FireServer(fromId, d.id)
-						stationPanel.Visible = false
-					end)
-				end
-			end
-			stationPanel.Visible = true
-		end)
-	end)
-end

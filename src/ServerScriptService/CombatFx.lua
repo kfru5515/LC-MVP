@@ -4,7 +4,6 @@
 -- 신호(CombatMotion)를 보내고, 각자의 화면에서 CombatMotionClient가 관절을 움직인다.
 -- 번쩍임(HitFlash)과 데미지 숫자의 부드러운 움직임은 클라이언트 CombatFxClient가 맡는다.
 
-local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
@@ -43,39 +42,23 @@ function CombatFx.attack(character, jobId, speed)
 end
 
 
--- 맞은 자리에 파편이 튀는 효과
-local function burst(root, color)
-	local att = Instance.new("Attachment")
-	att.Parent = root
-	local pe = Instance.new("ParticleEmitter")
-	pe.Rate = 0
-	pe.Lifetime = NumberRange.new(0.2, 0.35)
-	pe.Speed = NumberRange.new(10, 18)
-	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.LightEmission = 1
-	pe.Color = ColorSequence.new(color)
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
-	pe.Drag = 6
-	pe.Parent = att
-	pe:Emit(14)
-	Debris:AddItem(att, 0.6)
+-- 번쩍임 + 파편은 클라이언트(CombatFxClient)가 그린다.
+-- 예전에는 매 타격마다 서버가 Highlight와 ParticleEmitter를 새로 만들었는데,
+-- Highlight 생성/삭제가 렌더링 순간 렉(화면 끊김)을 만들어서 클라이언트가 미리 만든 것을 돌려 쓰도록 바꿈.
+local hitFxRemote = ReplicatedStorage:FindFirstChild("HitFx")
+if not hitFxRemote then
+	hitFxRemote = Instance.new("RemoteEvent")
+	hitFxRemote.Name = "HitFx"
+	hitFxRemote.Parent = ReplicatedStorage
 end
 
--- 하얕게 번쩍 (클라이언트가 HitFlash를 보고 서서히 사라지게 한다)
-local function flash(model)
-	local old = model:FindFirstChild("HitFlash")
-	if old then
-		old:Destroy()
+local function sendHitFx(model, root, color)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local rp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if rp and (rp.Position - root.Position).Magnitude <= MOTION_RADIUS then
+			hitFxRemote:FireClient(p, model, root, color)
+		end
 	end
-	local h = Instance.new("Highlight")
-	h.Name = "HitFlash"
-	h.FillColor = Color3.new(1, 1, 1)
-	h.FillTransparency = 0.15
-	h.OutlineTransparency = 1
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h:SetAttribute("HitFlash", true)
-	h.Parent = model
-	Debris:AddItem(h, 0.3)
 end
 
 -- 타격 반응. victim = { kind = "monster"|"player", model, root }, fromPos = 때린 쪽 위치
@@ -83,8 +66,7 @@ function CombatFx.hit(victim, fromPos, color)
 	if not victim or not victim.model or not victim.root or not victim.model.Parent then
 		return
 	end
-	flash(victim.model)
-	burst(victim.root, color or Color3.fromRGB(255, 230, 140))
+	sendHitFx(victim.model, victim.root, color or Color3.fromRGB(255, 230, 140))
 
 	if victim.kind == "monster" then
 		-- 몬스터(고정된 큐브): 때린 반대쪽으로 살짝 밀려난다

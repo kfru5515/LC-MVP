@@ -7,6 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local npcOpenRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NpcOpen")
 
+-- NPC와 대화했을 때 다른 서버 스크립트(의뢰 등)에 알리는 신호: (player, npcId)
+local ServerStorage = game:GetService("ServerStorage")
+local talkedEvent = ServerStorage:FindFirstChild("NpcTalked")
+if not talkedEvent then
+	talkedEvent = Instance.new("BindableEvent")
+	talkedEvent.Name = "NpcTalked"
+	talkedEvent.Parent = ServerStorage
+end
+
 local folder = Instance.new("Folder")
 folder.Name = "NPCs"
 folder.Parent = workspace
@@ -85,6 +94,7 @@ for _, def in ipairs(WorldConfig.npcs) do
 	prompt.Parent = torso
 	prompt.Triggered:Connect(function(player)
 		npcOpenRemote:FireClient(player, def.id)
+		talkedEvent:Fire(player, def.id)
 	end)
 
 	model.Parent = folder

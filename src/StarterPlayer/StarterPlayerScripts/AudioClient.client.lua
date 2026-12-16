@@ -1,0 +1,135 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > AudioClient
+-- 게임 상황에 맞춰 배경음악과 효과음을 튼다. (소리 목록은 ReplicatedStorage.Sfx)
+--   배경음악 : 낙양성 안(안전지대) = town, 밖 = field
+--   공격      : 모션 신호(CombatMotion)가 오면 휘두르는 순간에 직업별 소리
+--   타격      : HitFx(몬스터 맞음), hurt 모션(플레이어 맞음)
+--   스킬      : SkillFx 신호
+--   상태      : 레벨업(징), 골드 증가(동전), 아이템 획득, 사망
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+Sfx.start()
+
+local player = Players.LocalPlayer
+
+local function rootOf(model)
+	return typeof(model) == "Instance" and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart) or nil
+end
+
+---------------------------------------------------------------------
+-- 공격 모션 → 휘두르는 소리 (모션 안에서 실제로 내리치는 시점에 맞춰 튼다)
+---------------------------------------------------------------------
+local SWING = {
+	slash = { "slash", 0.17 },
+	thrust = { "thrust", 0.24 },
+	bow = { "bow", 0.41 },
+	fan = { "fan", 0.22 },
+	strum = { "strum", 0.12 },
+	spin = { "spin", 0.12 },
+	hurt = { "hurt", 0 },
+}
+
+ReplicatedStorage:WaitForChild("CombatMotion").OnClientEvent:Connect(function(character, key, speed)
+	local s = SWING[key]
+	local root = rootOf(character)
+	if not s or not root then
+		return
+	end
+	speed = typeof(speed) == "number" and speed or 1
+	local pitch = 0.95 + math.random() * 0.1
+	task.delay(s[2] / speed, function()
+		if root.Parent then
+			Sfx.play3D(s[1], root.Position, pitch)
+		end
+	end)
+end)
+
+-- 몬스터가 맞음
+ReplicatedStorage:WaitForChild("HitFx").OnClientEvent:Connect(function(model, root)
+	if typeof(model) ~= "Instance" or Players:GetPlayerFromCharacter(model) then
+		return -- 플레이어는 hurt 모션 소리로 처리
+	end
+	if typeof(root) == "Instance" and root:IsA("BasePart") then
+		Sfx.play3D("hit", root.Position, 0.9 + math.random() * 0.25)
+	end
+end)
+
+-- 스킬
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+remotes:WaitForChild("SkillFx").OnClientEvent:Connect(function(id, character, info)
+	if typeof(id) ~= "string" or id:sub(1, 6) == "basic:" then
+		return -- 기본 공격은 모션 소리로 충분
+	end
+	local pos = typeof(info) == "table" and typeof(info.from) == "Vector3" and info.from or nil
+	local root = rootOf(character)
+	pos = pos or (root and root.Position)
+	if not pos then
+		return
+	end
+	if id:sub(1, 3) == "mu_" then
+		Sfx.play3D("song", pos)
+	else
+		Sfx.play3D("cast", pos, 0.9 + math.random() * 0.2)
+	end
+end)
+
+---------------------------------------------------------------------
+-- 내 상태 변화: 레벨업 / 골드 / 아이템
+---------------------------------------------------------------------
+local last = nil
+remotes:WaitForChild("StateUpdate").OnClientEvent:Connect(function(state)
+	if typeof(state) ~= "table" then
+		return
+	end
+	local now = {
+		level = state.level or 0,
+		gold = state.gold or 0,
+		items = typeof(state.inventory) == "table" and #state.inventory or 0,
+		name = state.name or state.charName,
+		job = state.job,
+	}
+	-- 캐릭터가 바뀌면(선택·교체) 비교하지 않는다
+	if last and last.name == now.name and last.job == now.job then
+		if now.level > last.level then
+			Sfx.play2D("levelup")
+		elseif now.items > last.items then
+			Sfx.play2D("pickup")
+		elseif now.gold > last.gold then
+			Sfx.play2D("coin")
+		end
+	end
+	last = now
+end)
+
+-- 사망
+local function watchCharacter(char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if hum then
+		hum.Died:Connect(function()
+			Sfx.play2D("death")
+		end)
+	end
+end
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+player.CharacterAdded:Connect(watchCharacter)
+
+---------------------------------------------------------------------
+-- 배경음악: 성 안/밖
+---------------------------------------------------------------------
+task.spawn(function()
+	while true do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			Sfx.setBgm(WorldConfig.isInSafeZone(root.Position) and "town" or "field")
+		else
+			Sfx.setBgm("town") -- 캐릭터 선택 화면
+		end
+		task.wait(1)
+	end
+end)

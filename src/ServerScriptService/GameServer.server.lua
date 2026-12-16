@@ -25,8 +25,11 @@ local WEAPON_HOLD = {
 	forward = CFrame.new(),
 	up = CFrame.Angles(math.rad(90), 0, 0),
 	down = CFrame.Angles(math.rad(-90), 0, 0),
-	fan = CFrame.Angles(math.rad(55), 0, 0) * CFrame.Angles(0, 0, math.rad(90)), -- 앞·위로 비스듬히, 부채 면이 앞을 보게
+	fan = CFrame.Angles(math.rad(45), 0, 0), -- 날이 앞·위 45도. 팔을 앞으로 뻗으면 부채 면이 정면을 본다
 }
+-- hold = "chest" (현악기, R15): 왼손에 붙여 배 앞에 가로로 받친다. 줄이 앞·위를 향한다.
+-- (Motions.strum의 왼팔 자세에서 악기가 배 앞 가로가 되도록 관절 계산으로 구한 값)
+local WEAPON_ZITHER = CFrame.new(1.165, -0.012, -0.514, -0.1227, 0.0223, 0.9922, -0.9658, 0.2276, -0.1246, -0.2286, -0.9735, -0.0064)
 -- hold = "chest" (현악기): 몸통 기준 위치. 가슴 앞에 가로로, 줄이 앞·위를 향하게
 local WEAPON_CHEST = CFrame.new(0, -0.5, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
 local WEAPON_CHEST_R6 = CFrame.new(0, -0.2, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
@@ -513,10 +516,16 @@ local function applyVisuals(player)
 		add(lHand, Vector3.new(0.2, 1.8, 1.4), CFrame.new(-(ls.X / 2 + 0.15), handY, -0.2), c)
 	end
 
+	-- 무기 든 자세 (클라이언트 Motions.HOLD): 부채·현악기는 걸을 때도 팔을 고정한다
+	character:SetAttribute("HoldPose", nil)
+
 	c = colorOf("weapon")
 	if c then
 		local weaponItem = findItem(data, getSlotUid(data, "weapon"))
 		local def = weaponItem and ItemData.items[weaponItem.id]
+		if def and r15 and (def.hold == "fan" or def.hold == "chest") then
+			character:SetAttribute("HoldPose", def.hold)
+		end
 		local template = def and def.model and WeaponModels:FindFirstChild(def.model)
 		local grip = template and template.PrimaryPart and template.PrimaryPart:FindFirstChild("Grip")
 		if grip then
@@ -524,10 +533,14 @@ local function applyVisuals(player)
 			local model = template:Clone()
 			local root = model.PrimaryPart
 			local holder, target
-			if def.hold == "chest" then
-				-- 현악기: 가슴 앞에 가로로 띄워 둔다 (손 동작과 상관없이 고정)
+			if def.hold == "chest" and r15 then
+				-- 현악기: 왼손으로 받쳐 든다 (연주 모션에서 왼팔이 들려 악기가 가슴 앞에 온다)
+				holder = lHand
+				target = lHand.CFrame * WEAPON_ZITHER
+			elseif def.hold == "chest" then
+				-- R6: 팔 관절이 단순해 가슴 앞에 가로로 고정
 				holder = torso
-				target = torso.CFrame * (r15 and WEAPON_CHEST or WEAPON_CHEST_R6)
+				target = torso.CFrame * WEAPON_CHEST_R6
 			elseif def.hold == "bow" then
 				-- 활: 왼손에 세워 든다 (오른손은 시위를 당긴다)
 				holder = lHand
@@ -1662,11 +1675,9 @@ attackRemote.OnServerEvent:Connect(function(player, target)
 
 	r.lastAttack = now
 
-	-- 공격 모션: 대상 쪽으로 몸을 돌리고 직업별 동작 재생
-	local face = Vector3.new(tRoot.Position.X, root.Position.Y, tRoot.Position.Z)
-	if (face - root.Position).Magnitude > 0.5 then
-		root.CFrame = CFrame.lookAt(root.Position, face)
-	end
+	-- 공격 모션: 직업별 동작 재생
+	-- (대상 쪽으로 몸 돌리기는 클라이언트 HUD가 한다. 서버가 플레이어 캐릭터의 CFrame을 바꾸면
+	--  클라이언트 위치가 강제로 덮어써져 화면이 툭 끊기기 때문)
 	CombatFx.attack(player.Character, data.job)
 	lockMovement(player, Motions.JOB_ATTACK[data.job] or "slash", 1)
 	if range > 14 then
@@ -2000,23 +2011,12 @@ pickupRemote.OnServerEvent:Connect(function(player, part)
 end)
 
 ---------------------------------------------------------------------
--- 몬스터 처치: 경험치·성향은 즉시, 골드와 아이템은 바닥에 떨어진다
+-- 경험치 지급 + 레벨업 (몬스터 처치, 의뢰 보상에서 공용)
 ---------------------------------------------------------------------
-killedEvent.Event:Connect(function(userId, monsterId, position)
-	local player = userId and Players:GetPlayerByUserId(userId)
-	local def = MonsterData[monsterId]
-	if not player or not def then
-		return
-	end
-	local data = PlayerData.Get(player)
-	if not data then
-		return
-	end
-
+local function grantExp(player, data, amount)
 	local oldLevel = data.level
-	data.exp += def.exp
+	data.exp += amount
 
-	-- 레벨업
 	local gained = 0
 	while data.exp >= expToNext(data.level) do
 		data.exp -= expToNext(data.level)
@@ -2037,6 +2037,37 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 			end
 		end
 	end
+	return gained
+end
+
+-- 다른 서버 스크립트(의뢰 등)가 쓸 수 있게 기능을 공개한다 (ServerScriptService.ServerApi)
+do
+	local Api = require(script.Parent:WaitForChild("ServerApi"))
+	Api.getData = PlayerData.Get
+	Api.addItem = addItem
+	Api.grantExp = grantExp
+	Api.notify = notify
+	Api.pushState = function(player)
+		pushState(player)
+	end
+	Api.ready = true
+end
+
+---------------------------------------------------------------------
+-- 몬스터 처치: 경험치·성향은 즉시, 골드와 아이템은 바닥에 떨어진다
+---------------------------------------------------------------------
+killedEvent.Event:Connect(function(userId, monsterId, position)
+	local player = userId and Players:GetPlayerByUserId(userId)
+	local def = MonsterData[monsterId]
+	if not player or not def then
+		return
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+
+	local gained = grantExp(player, data, def.exp)
 
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 
@@ -2151,8 +2182,49 @@ end)
 ---------------------------------------------------------------------
 local lastChat = {}
 
+-- 개발용 명령어 (Studio 테스트에서만 동작, 실제 서버에서는 무시되어 일반 채팅으로 처리)
+--   /레벨 20   (또는 /lv 20) : 레벨을 20으로. 오른 만큼 능력치 포인트도 받는다
+--   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+local function devCommand(player, text)
+	if not IS_STUDIO then
+		return false
+	end
+	local cmd, arg = text:match("^/(%S+)%s+(%d+)$")
+	if not cmd then
+		return false
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return true
+	end
+	local n = tonumber(arg)
+	if cmd == "레벨" or cmd == "lv" or cmd == "level" then
+		local oldLevel = data.level
+		local newLevel = math.clamp(n, 1, 99)
+		data.level = newLevel
+		data.exp = 0
+		if newLevel > oldLevel then
+			data.statPoints += (newLevel - oldLevel) * CombatRules.statPointsPerLevel
+		end
+		refreshMaxHealth(player, data, true)
+		notify(player, "[개발] 레벨 " .. oldLevel .. " → " .. newLevel)
+	elseif cmd == "골드" or cmd == "gold" then
+		data.gold = n
+		notify(player, "[개발] 골드 " .. n)
+	else
+		return false
+	end
+	pushState(player)
+	pushVitals(player)
+	return true
+end
+
 chatSendRemote.OnServerEvent:Connect(function(player, text)
 	if typeof(text) ~= "string" then
+		return
+	end
+	if devCommand(player, text:match("^%s*(.-)%s*$")) then
 		return
 	end
 

@@ -1,0 +1,134 @@
+-- ModuleScript | 위치: ReplicatedStorage > QuestData
+-- 의뢰(퀘스트) 목록. 위에서부터 차례로 하나씩 진행하는 주 의뢰 줄기(강호 입문)다.
+-- 목표(goal) 종류:
+--   { kind = "kill",  monster = "몬스터id", count = 마리수 }
+--   { kind = "talk",  npc = "NPC id" }          (WorldConfig.npcs의 id)
+--   { kind = "visit", region = "지역id" }      (WorldMap.regions의 id, 마을 근처 70스터드 안으로 가면 완료)
+--   { kind = "level", level = 레벨 }
+-- 보상(reward): exp, gold, items = { {"아이템id", 개수}, ... }
+-- 새 의뢰는 목록 끝에 추가하면 된다. (중간에 끼워 넣으면 진행 중인 캐릭터의 번호가 밀린다)
+
+local QuestData = {}
+
+QuestData.main = {
+	{
+		id = "q_guide", title = "강호의 첫걸음",
+		desc = "스폰 옆의 안내인 장삼에게 말을 걸어 보자.",
+		goal = { kind = "talk", npc = "guide" },
+		reward = { exp = 20, gold = 50 },
+	},
+	{
+		id = "q_dogs", title = "성 밖의 들개",
+		desc = "낙양성 밖에 들개가 들끓는다. 성문을 나가 들개를 퇴치하자.",
+		goal = { kind = "kill", monster = "wild_dog", count = 5 },
+		reward = { exp = 60, gold = 80, items = { { "potion_hp", 3 } } },
+	},
+	{
+		id = "q_smith", title = "대장장이의 부탁",
+		desc = "동쪽 연무장의 대장장이 마철산이 사람을 찾는다.",
+		goal = { kind = "talk", npc = "smith" },
+		reward = { exp = 40, gold = 50, items = { { "scroll_enhance", 1 } } },
+	},
+	{
+		id = "q_bandit", title = "산적 소탕",
+		desc = "길목을 막고 행인을 터는 산적들을 혼내 주자.",
+		goal = { kind = "kill", monster = "bandit", count = 6 },
+		reward = { exp = 140, gold = 150, items = { { "scroll_enhance", 1 } } },
+	},
+	{
+		id = "q_boar", title = "날뛰는 멧돼지",
+		desc = "멧돼지가 밭을 망친다. 낙양 동쪽 사냥터의 멧돼지를 잡자.",
+		goal = { kind = "kill", monster = "boar", count = 5 },
+		reward = { exp = 220, gold = 200, items = { { "potion_hp", 5 } } },
+	},
+	{
+		id = "q_lv5", title = "수련의 시간",
+		desc = "몸을 더 단련하자. 레벨 5에 도달하면 문파들을 둘러볼 수 있다.",
+		goal = { kind = "level", level = 5 },
+		reward = { gold = 200, items = { { "scroll_enhance", 2 }, { "potion_mp", 3 } } },
+	},
+	{
+		id = "q_shaolin", title = "소림사 참배",
+		desc = "동쪽 숭산 기슭의 소림사를 찾아가 보자.",
+		goal = { kind = "visit", region = "shaolin" },
+		reward = { exp = 180, gold = 150 },
+	},
+	{
+		id = "q_wudang", title = "무당산의 원숭이",
+		desc = "무당파 앞 산길에서 원숭이들이 순례자의 짐을 훔친다.",
+		goal = { kind = "kill", monster = "monkey", count = 6 },
+		reward = { exp = 420, gold = 300, items = { { "potion_hp", 5 } } },
+	},
+	{
+		id = "q_wolf", title = "화산의 늑대 무리",
+		desc = "화산 기슭에 늑대 무리가 나타났다. 늑대 8마리를 퇴치하자.",
+		goal = { kind = "kill", monster = "wolf", count = 8 },
+		reward = { exp = 650, gold = 450, items = { { "scroll_enhance", 2 } } },
+	},
+	{
+		id = "q_lv10", title = "이류 무인",
+		desc = "레벨 10에 도달해 강호에 이름을 알리자.",
+		goal = { kind = "level", level = 10 },
+		reward = { gold = 500, items = { { "scroll_enhance", 3 }, { "potion_mp", 5 } } },
+	},
+	{
+		id = "q_chief", title = "산적 두목 토벌",
+		desc = "종남산 아래에 산적 두목들이 진을 쳤다. 두목 3명을 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "bandit_chief", count = 3 },
+		reward = { exp = 1100, gold = 800, items = { { "scroll_enhance", 2 } } },
+	},
+	{
+		id = "q_hengshan", title = "북악의 눈보라",
+		desc = "황하를 건너 북악 항산으로 가자.",
+		goal = { kind = "visit", region = "hengshan_n" },
+		reward = { exp = 600, gold = 400 },
+	},
+	{
+		id = "q_snowwolf", title = "설랑 사냥",
+		desc = "항산의 설랑 6마리를 잡아 눈길을 열자.",
+		goal = { kind = "kill", monster = "snow_wolf", count = 6 },
+		reward = { exp = 1800, gold = 1000, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "q_lv15", title = "일류 고수의 길",
+		desc = "레벨 15에 도달하자. 이제 강호 어디든 갈 수 있다.",
+		goal = { kind = "level", level = 15 },
+		reward = { gold = 1500, items = { { "scroll_enhance", 5 } } },
+	},
+}
+
+function QuestData.goalCount(q)
+	return q.goal.kind == "kill" and q.goal.count or 1
+end
+
+-- 진행 표시 문장 (클라이언트 추적창용)
+function QuestData.goalText(q, n, names)
+	local g = q.goal
+	if g.kind == "kill" then
+		return string.format("%s 처치 %d / %d", names.monster[g.monster] or g.monster, math.min(n, g.count), g.count)
+	elseif g.kind == "talk" then
+		return string.format("%s에게 말 걸기", names.npc[g.npc] or g.npc)
+	elseif g.kind == "visit" then
+		return string.format("%s 방문", names.region[g.region] or g.region)
+	elseif g.kind == "level" then
+		return string.format("레벨 %d 달성", g.level)
+	end
+	return ""
+end
+
+function QuestData.rewardText(q, itemNames)
+	local r = q.reward or {}
+	local parts = {}
+	if r.exp then
+		table.insert(parts, "경험치 " .. r.exp)
+	end
+	if r.gold then
+		table.insert(parts, "골드 " .. r.gold)
+	end
+	for _, it in ipairs(r.items or {}) do
+		table.insert(parts, (itemNames[it[1]] or it[1]) .. " x" .. it[2])
+	end
+	return table.concat(parts, ", ")
+end
+
+return QuestData

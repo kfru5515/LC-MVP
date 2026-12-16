@@ -15,6 +15,7 @@ local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local killedEvent = ServerStorage:WaitForChild("MonsterKilled")
 local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
+local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
 
 local LEASH_RANGE = 45 -- 스폰 위치에서 이만큼 벗어나면 복귀
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
@@ -112,21 +113,24 @@ local function nearestAny(position)
 	return best
 end
 
--- 수평으로 목표를 향해 이동 (높이는 유지, 안전지대 안으로는 들어가지 않음)
-local function moveToward(root, targetPos, speed, dt)
+-- 수평으로 목표를 향해 이동 (안전지대 안으로는 들어가지 않음)
+-- 매 프레임(Heartbeat) 조금씩 움직여 부드럽게 보이게 한다. 땅 높이는 AI 틱마다 갱신한 값(m.groundY)으로 따라간다.
+local function stepToward(m, dt)
+	local root, goal = m.root, m.goal
 	local pos = root.Position
-	local flat = Vector3.new(targetPos.X - pos.X, 0, targetPos.Z - pos.Z)
-	local dist = flat.Magnitude
-	if dist < 0.1 then
+	local flat = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
+	local dist = flat.Magnitude - (m.stopDist or 0)
+	if dist < 0.05 then
 		return
 	end
 	local dir = flat.Unit
-	local newPos = pos + dir * math.min(speed * dt, dist)
+	local newPos = pos + dir * math.min(m.speed * dt, dist)
 	if WorldConfig.isInSafeZone(newPos) then
 		return
 	end
-	-- 언덕을 오르내릴 때 땅에 붙어 다닌다
-	newPos = Vector3.new(newPos.X, groundHeightAt(newPos) + root.Size.Y / 2, newPos.Z)
+	local targetY = (m.groundY or (pos.Y - root.Size.Y / 2)) + root.Size.Y / 2
+	local y = pos.Y + (targetY - pos.Y) * math.min(1, dt * 10)
+	newPos = Vector3.new(newPos.X, y, newPos.Z)
 	root.CFrame = CFrame.lookAt(newPos, newPos + dir)
 end
 
@@ -145,6 +149,9 @@ local function createMonster(id, position)
 	root.Position = position
 	root.Parent = model
 	model.PrimaryPart = root
+	model:SetAttribute("MonsterId", id)
+	-- 짐승·사람 모양 외형 (히트박스는 투명해진다). 실패하면 예전처럼 색 상자로 남는다
+	MonsterLooks.build(model, root, id, def)
 
 	local hum = Instance.new("Humanoid")
 	hum.MaxHealth = def.hp
@@ -220,6 +227,16 @@ for _, spawnPoint in ipairs(spawnFolder:GetChildren()) do
 	end
 end
 
+-- 이동만 매 프레임 처리 (판단은 아래 AI 루프가 TICK마다)
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	dt = math.min(dt, 0.1)
+	for model, m in pairs(active) do
+		if m.goal and m.root.Parent then
+			stepToward(m, dt)
+		end
+	end
+end)
+
 task.spawn(function()
 	while true do
 		task.wait(TICK)
@@ -228,6 +245,8 @@ task.spawn(function()
 		local now = os.clock()
 		for model, m in pairs(active) do
 			local def, root, home = m.def, m.root, m.home
+
+			m.goal = nil
 
 			-- 기절 중이면 아무것도 하지 않는다 (스킬로 설정되는 Stunned 속성)
 			if model:GetAttribute("Stunned") then
@@ -264,10 +283,13 @@ task.spawn(function()
 						end
 					end
 				else
-					moveToward(root, target.pos, speed, TICK)
+					m.goal, m.speed, m.stopDist = target.pos, speed, def.attackRange * 0.8
 				end
 			elseif not atHome then
-				moveToward(root, home, speed, TICK)
+				m.goal, m.speed, m.stopDist = home, speed, 0
+			end
+			if m.goal then
+				m.groundY = groundHeightAt(pos)
 			end
 		end
 	end

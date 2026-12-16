@@ -1,0 +1,274 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > QuestUI
+-- 의뢰 추적창 (오른쪽 위). 지금 의뢰의 내용·진행·보상과, 목적지 방향·거리를 보여 준다.
+-- 목적지는 LocalPlayer 속성 QuestTarget(Vector3)으로도 알려 주어 지도(WorldMapUI)에 표시된다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local QuestData = require(ReplicatedStorage:WaitForChild("QuestData"))
+local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local updateRemote = remotes:WaitForChild("QuestUpdate")
+local claimRemote = remotes:WaitForChild("QuestClaim")
+
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- 이름표 (몬스터·NPC·지역·아이템)
+local names = { monster = {}, npc = {}, region = {} }
+for id, d in pairs(MonsterData) do
+	names.monster[id] = d.name
+end
+for _, n in ipairs(WorldConfig.npcs) do
+	names.npc[n.id] = n.name
+end
+for _, r in ipairs(WorldMap.regions) do
+	names.region[r.id] = r.name
+end
+local itemNames = {}
+for id, d in pairs(ItemData.items) do
+	itemNames[id] = d.name
+end
+
+local C = {
+	panel = Color3.fromRGB(24, 18, 16),
+	edge = Color3.fromRGB(206, 162, 84),
+	gold = Color3.fromRGB(240, 198, 112),
+	text = Color3.fromRGB(236, 224, 200),
+	textDim = Color3.fromRGB(166, 146, 116),
+	green = Color3.fromRGB(130, 230, 150),
+	btn = Color3.fromRGB(150, 96, 36),
+	btnText = Color3.fromRGB(255, 240, 200),
+}
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+
+local gui = make("ScreenGui", { Name = "QuestUI", ResetOnSpawn = false, DisplayOrder = 2 }, player:WaitForChild("PlayerGui"))
+local W = isMobile and 210 or 260
+
+local panel = make("Frame", {
+	Size = UDim2.new(0, W, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	Position = UDim2.new(1, -W - 10, 0, isMobile and 8 or 12),
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.12,
+	BorderSizePixel = 0,
+	Visible = false,
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 6) }, panel)
+local st = make("UIStroke", { Color = C.edge, Thickness = 2 }, panel)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(140, 140, 140)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 230, 230)),
+	}),
+}, st)
+make("UIPadding", {
+	PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+	PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8),
+}, panel)
+make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
+
+local function label(order, size, color, bold, wrap)
+	return make("TextLabel", {
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Text = "",
+		TextSize = size,
+		Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+		TextColor3 = color,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = wrap or false,
+		RichText = true,
+	}, panel)
+end
+
+-- 제목 줄 (접기 버튼 포함)
+local header = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1 }, panel)
+local headerText = make("TextLabel", {
+	Size = UDim2.new(1, -24, 1, 0),
+	BackgroundTransparency = 1,
+	Text = "◆ 의뢰",
+	TextSize = 12,
+	Font = Enum.Font.GothamBold,
+	TextColor3 = C.textDim,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+local foldBtn = make("TextButton", {
+	Size = UDim2.new(0, 20, 0, 18),
+	Position = UDim2.new(1, -20, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "−",
+	TextSize = 16,
+	Font = Enum.Font.GothamBold,
+	TextColor3 = C.gold,
+}, header)
+
+local titleLabel = label(2, isMobile and 14 or 16, C.gold, true)
+local descLabel = label(3, isMobile and 11 or 12, C.textDim, false, true)
+local goalLabel = label(4, isMobile and 13 or 14, C.text, true)
+local hintLabel = label(5, isMobile and 11 or 12, Color3.fromRGB(150, 200, 255), false)
+local rewardLabel = label(6, isMobile and 11 or 12, C.textDim, false, true)
+local claimBtn = make("TextButton", {
+	LayoutOrder = 7,
+	Size = UDim2.new(1, 0, 0, isMobile and 28 or 30),
+	BackgroundColor3 = C.btn,
+	Text = "보상 받기",
+	TextSize = 15,
+	Font = Enum.Font.GothamBold,
+	TextColor3 = C.btnText,
+	Visible = false,
+}, panel)
+make("UICorner", { CornerRadius = UDim.new(0, 5) }, claimBtn)
+make("UIStroke", { Color = C.gold, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, claimBtn)
+
+local folded = false
+local function applyFold()
+	for _, l in ipairs({ descLabel, rewardLabel }) do
+		l.Visible = not folded
+	end
+	foldBtn.Text = folded and "+" or "−"
+end
+foldBtn.MouseButton1Click:Connect(function()
+	folded = not folded
+	applyFold()
+end)
+if isMobile then
+	folded = true
+	applyFold()
+end
+
+---------------------------------------------------------------------
+-- 목적지 계산
+---------------------------------------------------------------------
+local function huntSpotsOf(monsterId)
+	local spots = {}
+	for _, r in ipairs(WorldMap.regions) do
+		for _, h in ipairs(r.hunt or {}) do
+			for _, m in ipairs(h.monsters) do
+				if m == monsterId then
+					table.insert(spots, h.at)
+					break
+				end
+			end
+		end
+	end
+	return spots
+end
+
+local function targetOf(q, from)
+	local g = q.goal
+	if g.kind == "visit" then
+		local r = WorldMap.byId[g.region]
+		return r and r.pos
+	elseif g.kind == "talk" then
+		for _, n in ipairs(WorldConfig.npcs) do
+			if n.id == g.npc then
+				return WorldConfig.townCenter + n.offset
+			end
+		end
+	elseif g.kind == "kill" then
+		local best, bd = nil, math.huge
+		for _, p in ipairs(huntSpotsOf(g.monster)) do
+			local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(from.X, 0, from.Z)).Magnitude
+			if d < bd then
+				best, bd = p, d
+			end
+		end
+		return best
+	end
+	return nil
+end
+
+local DIRS = { "북", "북동", "동", "남동", "남", "남서", "서", "북서" }
+local function directionText(from, to)
+	local dx, dz = to.X - from.X, to.Z - from.Z
+	local dist = math.sqrt(dx * dx + dz * dz)
+	if dist < 25 then
+		return "목적지 근처"
+	end
+	-- -Z = 북쪽, +X = 동쪽
+	local ang = math.deg(math.atan2(dx, -dz)) % 360
+	local dir = DIRS[math.floor((ang + 22.5) / 45) % 8 + 1]
+	return string.format("→ %s쪽으로 약 %d보", dir, math.floor(dist / 3 + 0.5))
+end
+
+---------------------------------------------------------------------
+-- 상태 반영
+---------------------------------------------------------------------
+local cur = { i = 0, n = 0, done = false }
+
+local function refresh()
+	local q = QuestData.main[cur.i]
+	if not q then
+		if cur.i == 0 and panel.Visible then
+			titleLabel.Text = "모든 의뢰를 마쳤다"
+			descLabel.Text = "새 의뢰를 준비 중이다."
+			goalLabel.Text = ""
+			hintLabel.Text = ""
+			rewardLabel.Text = ""
+			claimBtn.Visible = false
+		end
+		player:SetAttribute("QuestTarget", nil)
+		return
+	end
+	titleLabel.Text = q.title
+	descLabel.Text = q.desc
+	local gt = QuestData.goalText(q, cur.n, names)
+	goalLabel.Text = cur.done and ('<font color="#82e696">[완료] ' .. gt .. "</font>") or ("• " .. gt)
+	rewardLabel.Text = "보상: " .. QuestData.rewardText(q, itemNames)
+	claimBtn.Visible = cur.done
+end
+
+updateRemote.OnClientEvent:Connect(function(i, n, done)
+	local wasDone = cur.done
+	local oldI = cur.i
+	cur.i, cur.n, cur.done = i, n, done
+	panel.Visible = true
+	refresh()
+	if done and not wasDone and oldI == i then
+		Sfx.play2D("coin")
+	end
+end)
+
+claimBtn.MouseButton1Click:Connect(function()
+	if cur.done then
+		claimRemote:FireServer()
+		Sfx.play2D("levelup", 1.25)
+	end
+end)
+
+-- 방향·거리 안내 + 지도 표시용 목적지 (0.5초마다)
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local q = QuestData.main[cur.i]
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if q and root and not cur.done then
+			local t = targetOf(q, root.Position)
+			player:SetAttribute("QuestTarget", t)
+			hintLabel.Text = t and directionText(root.Position, t) or ""
+		else
+			player:SetAttribute("QuestTarget", nil)
+			hintLabel.Text = ""
+		end
+		hintLabel.Visible = hintLabel.Text ~= ""
+	end
+end)

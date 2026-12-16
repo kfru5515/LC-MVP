@@ -110,36 +110,51 @@ do
 end
 
 ---------------------------------------------------------------------
--- 도사: 부채를 왼쪽 가슴 앞으로 모았다가 오른쪽으로 크게 휘두르며 손목 튕기기
+-- 도사: 부채를 왼쪽 가슴 앞으로 모았다가 오른쪽으로 활짝 펼친 뒤, 대상 쪽으로 내뻗으며 손목을 꺾어 바람을 보낸다
+-- (부채는 오른손에 날이 앞·위 45도로 든다. 팔을 앞으로 뻗으면 부채 면이 정면을 본다.
+--  모든 자세는 _MotionBench로 정지 화면을 찍어 부채가 얼굴·몸을 뚫지 않는지 확인한 값)
 ---------------------------------------------------------------------
 do
 	local gather = {
 		Root = { 0, 0, 0, 0, -0.1, 0 },
-		Waist = { 0, 28, 0 },
-		Neck = { 0, -18, 0 },
-		RightShoulder = { 75, 0, -50 },
-		RightElbow = { 80, 0, 0 },
-		RightWrist = { 0, 0, -20 },
-		LeftShoulder = { 35, 0, 30 },
-		LeftElbow = { 100, 0, 0 },
-		LeftWrist = { 0, 0, 20 },
+		Waist = { 0, 30, 0 },
+		Neck = { 0, -15, 0 },
+		RightShoulder = { 50, 0, -45 },
+		RightElbow = { 95, 0, 0 },
+		LeftShoulder = { 20, 0, -20 },
+		LeftElbow = { 40, 0, 0 },
 	}
-	local sweep = with(gather, {
+	local spread = {
 		Root = { 0, 0, 0, 0, -0.2, 0 },
-		Waist = { 0, -28, 0 },
-		Neck = { 0, 20, 0 },
-		RightShoulder = { 88, 0, 45 },
-		RightElbow = { 10, 0, 0 },
-		RightWrist = { 0, 0, 35 },
-		RightHip = { 12, 0, 0 },
+		Waist = { 0, -20, 0 },
+		Neck = { 0, 10, 0 },
+		RightShoulder = { 80, 0, 55 },
+		RightElbow = { 8, 0, 0 },
+		LeftShoulder = { 20, 0, -45 },
+		LeftElbow = { 30, 0, 0 },
+		RightHip = { 10, 0, 0 },
 		LeftHip = { -10, 0, 0 },
-	})
+	}
+	local thrust = {
+		Root = { 0, 0, 0, 0, -0.3, 0 },
+		Waist = { 0, 8, 0 },
+		Neck = { 0, -5, 0 },
+		RightShoulder = { 75, 0, 8 },
+		RightElbow = { 4, 0, 0 },
+		RightWrist = { -45, 0, 0 },
+		LeftShoulder = { -10, 0, -40 },
+		LeftElbow = { 20, 0, 0 },
+		RightHip = { 25, 0, 0 },
+		RightKnee = { -28, 0, 0 },
+		LeftHip = { -14, 0, 0 },
+	}
 	list.fan = {
 		{ t = 0, pose = {} },
-		{ t = 0.16, ease = "out", pose = gather },
-		{ t = 0.32, ease = "in", pose = sweep },
-		{ t = 0.42, ease = "out", pose = with(sweep, { Waist = { 0, -32, 0 }, RightShoulder = { 92, 0, 55 }, RightWrist = { 0, 0, 42 } }) },
-		{ t = 0.75, ease = "inout", pose = {} },
+		{ t = 0.14, ease = "out", pose = gather },
+		{ t = 0.28, ease = "in", pose = spread },
+		{ t = 0.4, ease = "out", pose = thrust },
+		{ t = 0.52, ease = "out", pose = with(thrust, { RightWrist = { -58, 0, 0 } }) },
+		{ t = 0.82, ease = "inout", pose = {} },
 	}
 end
 
@@ -199,22 +214,31 @@ do
 end
 
 ---------------------------------------------------------------------
--- 악사: 가슴 앞 현악기 위로 두 손을 올리고 줄을 두 번 튕긴 뒤, 오른손을 밖으로 펼치기
+-- 악사: 왼손으로 받친 현악기 줄 위를 오른손으로 두 번 튕긴 뒤, 오른손을 밖으로 펼치기
+-- (악기는 왼손에 붙어 배 앞에 가로로 놓인다. 왼팔 각도와 오른손 위치는 관절 계산(FK)으로
+--  왼손이 악기 왼쪽 끝 아래를, 오른손이 줄 바로 위를 짚도록 맞춘 값)
 ---------------------------------------------------------------------
 do
-	local play = {
-		Waist = { 0, 0, 6 },
+	local hold = {
 		Neck = { -15, 0, 0 },
-		RightShoulder = { 45, 0, -25 },
-		RightElbow = { 75, 0, 0 },
-		LeftShoulder = { 45, 0, 25 },
-		LeftElbow = { 75, 0, 0 },
+		LeftShoulder = { 24, 0, 12 },
+		LeftElbow = { 16, 0, 0 },
 	}
-	local pluck = with(play, { RightElbow = { 90, 0, 0 }, RightWrist = { -30, 0, 0 } })
-	local flourish = with(play, {
-		Waist = { 0, -15, -6 },
+	local play = with(hold, {
+		RightShoulder = { 86, 0, -30 },
+		RightElbow = { 8, 0, 0 },
+		RightWrist = { -15, 0, 0 },
+	})
+	local pluck = with(hold, {
+		RightShoulder = { 76, 0, -42 },
+		RightElbow = { 8, 0, 0 },
+		RightWrist = { -45, 0, 0 },
+	})
+	local flourish = with(hold, {
+		Root = { 0, 0, 0, 0, -0.15, 0 },
+		Waist = { 0, -15, 0 },
 		Neck = { 5, -10, 0 },
-		RightShoulder = { 80, 0, 55 },
+		RightShoulder = { 95, 0, 70 },
 		RightElbow = { 10, 0, 0 },
 		RightWrist = { 0, 0, 30 },
 	})
@@ -325,8 +349,33 @@ function Motions.length(key)
 	return m and m[#m].t or 0
 end
 
+---------------------------------------------------------------------
+-- 무기 든 자세 (걷거나 서 있을 때도 유지)
+-- 캐릭터 속성 HoldPose(서버가 무기를 달 때 설정)가 있으면, 여기 적힌 관절은 걷기 애니메이션 대신
+-- 이 자세로 고정된다. (걷을 때 팔을 흔들면 부채·악기가 휘청거려서)
+-- 공격 모션은 이 자세에서 시작해서 이 자세로 돌아온다.
+---------------------------------------------------------------------
+Motions.HOLD = {
+	-- 도사: 오른손 부채를 가슴 옆에 펼쳐 들고, 왼손은 뒷집
+	fan = {
+		RightShoulder = { 10, 0, 5 },
+		RightElbow = { 60, 0, 0 },
+		RightWrist = { -40, 0, 0 },
+		LeftShoulder = { -15, 0, -5 },
+		LeftElbow = { 70, 0, 0 },
+		LeftWrist = { 0, 0, 0 },
+	},
+	-- 악사: 왼손으로 악기를 배 앞에 가로로 받친다
+	chest = {
+		LeftShoulder = { 24, 0, 12 },
+		LeftElbow = { 16, 0, 0 },
+		LeftWrist = { 0, 0, 0 },
+	},
+}
+
 -- t초 시점의 관절별 CFrame
-function Motions.sample(key, t)
+-- rest: 키프레임에 없는 관절의 기본 자세 (무기 든 자세). 없으면 0(기본 자세)
+function Motions.sample(key, t, rest)
 	local m = list[key]
 	if not m then
 		return {}
@@ -349,9 +398,16 @@ function Motions.sample(key, t)
 	for n in pairs(b.pose) do
 		names[n] = true
 	end
+	if rest then
+		for n in pairs(rest) do
+			names[n] = true
+		end
+	end
 	for n in pairs(names) do
 		-- 회전은 최단 경로로 섞는다 (각도 숫자를 따로 섞으면 무기가 엉뚱한 쪽으로 휘돌아 몸을 통과한다)
-		out[n] = toCF(a.pose[n]):Lerp(toCF(b.pose[n]), alpha)
+		local pa = a.pose[n] or (rest and rest[n])
+		local pb = b.pose[n] or (rest and rest[n])
+		out[n] = toCF(pa):Lerp(toCF(pb), alpha)
 	end
 	return out
 end
@@ -363,6 +419,10 @@ local active = {} -- [model] = { key, start, speed }
 local jointCache = setmetatable({}, { __mode = "k" })
 local touched = {} -- 지난 프레임에 움직인 관절 (다음 프레임 전에 원래대로)
 
+local function isJoint(d)
+	return d:IsA("Motor6D") or d:IsA("AnimationConstraint")
+end
+
 local function jointsOf(model)
 	local j = jointCache[model]
 	if j then
@@ -370,11 +430,24 @@ local function jointsOf(model)
 	end
 	j = {}
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") or d:IsA("AnimationConstraint") then
+		if isJoint(d) then
 			j[d.Name] = d
 		end
 	end
 	jointCache[model] = j
+	-- 캐릭터는 관절이 하나씩 만들어지므로(아바타 적용 등), 관절이 더 생기면 다시 찾는다
+	local added, removed
+	local function changed(d)
+		if isJoint(d) then
+			if jointCache[model] == j then
+				jointCache[model] = nil
+			end
+			added:Disconnect()
+			removed:Disconnect()
+		end
+	end
+	added = model.DescendantAdded:Connect(changed)
+	removed = model.DescendantRemoving:Connect(changed)
 	return j
 end
 
@@ -405,6 +478,32 @@ function Motions.start()
 		table.clear(touched)
 	end)
 	-- 2) 애니메이터가 돈 뒤: 모션 자세를 그 위에 곱한다
+	--    무기 든 자세(HOLD)에 있는 관절은 애니메이터 값을 버리고 그 자세로 덮어쓴다
+	local holdCache = {} -- [holdName] = { joint = CFrame }
+	local function holdOf(model)
+		local name = model:GetAttribute("HoldPose")
+		local pose = name and Motions.HOLD[name]
+		if not pose then
+			return nil, nil
+		end
+		local c = holdCache[name]
+		if not c then
+			c = {}
+			for j, v in pairs(pose) do
+				c[j] = toCF(v)
+			end
+			holdCache[name] = c
+		end
+		return pose, c
+	end
+	local function setJoint(joint, cf, replace)
+		local base = joint.Transform
+		if touched[joint] == nil then
+			touched[joint] = base
+		end
+		joint.Transform = replace and cf or cf * base
+	end
+	local Players = game:GetService("Players")
 	RunService.PreSimulation:Connect(function()
 		local now = os.clock()
 		for model, a in pairs(active) do
@@ -418,14 +517,27 @@ function Motions.start()
 				continue
 			end
 			local joints = jointsOf(model)
-			for name, cf in pairs(Motions.sample(a.key, t)) do
+			local holdPose = holdOf(model)
+			for name, cf in pairs(Motions.sample(a.key, t, holdPose)) do
 				local joint = joints[name]
 				if joint then
-					local base = joint.Transform
-					if touched[joint] == nil then
-						touched[joint] = base
+					setJoint(joint, cf, holdPose ~= nil and holdPose[name] ~= nil)
+				end
+			end
+		end
+		-- 공격 중이 아닌 캐릭터: 무기 든 자세 유지
+		for _, p in ipairs(Players:GetPlayers()) do
+			local char = p.Character
+			if char and not active[char] then
+				local _, cfs = holdOf(char)
+				if cfs then
+					local joints = jointsOf(char)
+					for name, cf in pairs(cfs) do
+						local joint = joints[name]
+						if joint then
+							setJoint(joint, cf, true)
+						end
 					end
-					joint.Transform = cf * base
 				end
 			end
 		end

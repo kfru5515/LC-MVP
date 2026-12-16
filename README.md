@@ -18,9 +18,13 @@
 | 성향·PK | 라우풀 -100~100, 풀카오틱 사망 시 아이템 손실, PK 기록, 정화 NPC |
 | 성장 | 레벨·능력치(힘/민첩/체력/지능/지혜), 장비 12칸, 강화 주문서(안전 강화 이후 소실 위험) |
 | 캐릭터 | 계정당 5슬롯, DataStore 저장 |
-| 월드 | 3000×2400 스터드 필드: 낙양(중심 마을), 구파일방·오대세가 본거지, 오악 사냥터, 황하·장강·태호 |
-| 이동 | 지역별 역참 순간이동, 문파 본거지 입구(점령전용 별도 플레이스 연결 예정) |
-| UI | 한지·나무 테마 HUD, 직업 선택 카드(3D 캐릭터 미리보기), 인벤토리·상점·스킬창·단축창(F1~F8) |
+| 월드 | 3000×2400 스터드 필드: 낙양성(성벽·4성문·정전·상점가·연무장·정원으로 된 시작 마을), 구파일방·오대세가 본거지, 오악 사냥터, 황하·장강·태호, 필드 나무·바위 약 1,000개 |
+| 이동 | 강호 지도(M), 문파 본거지 입구(점령전용 별도 플레이스 연결 예정) |
+| UI | 어두운 칠기+금장 테마 HUD, 가운데 PK 문장 버튼, 직업 선택 카드(3D 캐릭터 미리보기), 인벤토리(I)·캐릭터(C)·스킬(K)·지도(M)·상점·단축창(F1~F8) |
+| 의뢰 | 14단계 주 의뢰(대화·처치·방문·레벨), 오른쪽 위 추적창(방향·거리 안내), 지도에 목적지 표시, 어디서나 보상 수령 |
+| 몬스터 | 종류별 파트 조립 외형(네발짐승·사람형·뱀·전갈), 움직일 때 다리·꼬리 흔들림(클라이언트), 매 프레임 부드러운 이동 |
+| 사운드 | 오디오 API(AudioPlayer/Emitter) 기반 지역별 BGM(성 안/밖 교차), 직업별 공격음·타격음·스킬·레벨업 징·줍기 소리 |
+| 개발용 | Studio 테스트 전용 채팅 명령 `/레벨 20`, `/골드 5000` |
 
 ## 폴더 구조 (Rojo)
 
@@ -32,7 +36,9 @@ src/
 │  ├─ MonsterData.lua          # 몬스터 능력치·드롭
 │  ├─ CombatRules.lua          # 데미지·명중·HP/MP 공식
 │  ├─ WorldConfig.lua          # 마을·NPC 설정
-│  ├─ WorldMap.lua             # 필드 월드 지역·강·호수·역참 데이터
+│  ├─ WorldMap.lua             # 필드 월드 지역·강·호수 데이터
+│  ├─ QuestData.lua            # 의뢰(퀘스트) 목록
+│  ├─ Sfx.lua                  # 효과음·배경음악 (오디오 API, 클라이언트)
 │  ├─ Motions.lua              # 코드 기반 전투 모션 엔진
 │  └─ SkillFx.lua              # 스킬 이펙트 (클라이언트에서 실행)
 ├─ ServerScriptService/        # 서버 전용
@@ -40,19 +46,27 @@ src/
 │  ├─ PlayerData.lua           # DataStore 저장/불러오기 (5슬롯)
 │  ├─ MonsterSpawner.server.lua# 몬스터 생성·AI·리스폰
 │  ├─ CombatFx.lua             # 모션 신호·타격 반응
-│  ├─ Stations.server.lua      # 역참 순간이동·본거지 입구
+│  ├─ Quests.server.lua        # 의뢰 진행·보상
+│  ├─ ServerApi.lua            # GameServer 기능을 다른 서버 스크립트에 공개
+│  ├─ MonsterLooks.lua         # 몬스터 외형 조립
 │  ├─ Npcs.server.lua          # 마을 NPC
 │  └─ Town.server.lua          # 안전지대·부활 지점
 └─ StarterPlayer/StarterPlayerScripts/   # 클라이언트
    ├─ HUD.client.lua           # 전체 UI
+   ├─ QuestUI.client.lua       # 의뢰 추적창
+   ├─ WorldMapUI.client.lua    # 강호 지도 (M)
+   ├─ AudioClient.client.lua   # 상황별 BGM·효과음
+   ├─ MonsterAnim.client.lua   # 몬스터 걷기 흔들림
    ├─ StatsUI.client.lua
    ├─ CombatMotionClient.client.lua
    ├─ CombatFxClient.client.lua
    └─ SkillFxClient.client.lua
 tools/                          # Studio 편집 모드 전용 개발 도구 (ServerStorage)
-├─ _WorldBuilder.lua            # 지형·길·강·건물·역참·스폰 생성
+├─ _WorldBuilder.lua            # 지형·길·강·건물·스폰 생성
 ├─ _Nature.lua                  # 지형 재질 칠하기, 산 재생성(능선 노이즈)
-└─ _PoseFK.lua                  # 관절 FK 계산으로 모션·무기 각도 검증
+├─ _PoseFK.lua                  # 관절 FK 계산으로 모션·무기 각도 검증
+├─ _MotionBench.lua             # 모션 키프레임을 정지 자세로 늘어놓고 무기 위치 확인
+└─ _CastleBuilder.lua           # 낙양성(성벽·전각·지붕) 생성 도구
 ```
 
 ## 개발 환경
