@@ -1,12 +1,25 @@
 -- ModuleScript | 위치: ReplicatedStorage > SkillFx
 -- 스킬 이펙트 (클라이언트 전용). 서버가 Remotes.SkillFx로 (스킬id, 시전자 캐릭터, 정보)를 보내면 여기서 그린다.
 -- 정보: from(시전 위치), start(돌진 전 위치), to(대상 위치), radius(범위), targets(대상 HumanoidRootPart 목록)
--- 모바일·저사양(LOW)에서는 조각과 입자 수를 절반으로 줄이고, 멀리 있는 이펙트는 그리지 않는다.
+-- 모바일·저사양(LOW)에서는 입자 수를 절반으로 줄이고 빛·화면 흔들림을 생략하며, 멀리 있는 이펙트는 그리지 않는다.
+-- 텍스처(FxTextures)가 있으면 칼날 궤적·법진·번개·불꽃 등을 이미지로 그리고, 없으면 기본 도형으로 대신한다.
 
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+
+local okTex, IMG = pcall(function()
+	return require(script.Parent:WaitForChild("FxTextures", 5))
+end)
+if not okTex or type(IMG) ~= "table" then
+	IMG = {}
+end
+local function has(name)
+	return type(IMG[name]) == "string" and IMG[name] ~= ""
+end
 
 local SkillFx = {}
 
@@ -30,8 +43,22 @@ local C = {
 	pink = Color3.fromRGB(255, 140, 200),
 	ink = Color3.fromRGB(170, 30, 20),
 	paper = Color3.fromRGB(238, 206, 110),
+	white = Color3.fromRGB(255, 255, 255),
 }
 SkillFx.colors = C
+
+local BUILTIN = {
+	spark = "rbxasset://textures/particles/sparkles_main.dds",
+	smoke = "rbxasset://textures/particles/smoke_main.dds",
+	fire = "rbxasset://textures/particles/fire_main.dds",
+}
+
+local function tex(name, fallback)
+	if has(name) then
+		return IMG[name]
+	end
+	return BUILTIN[fallback or name] or BUILTIN.spark
+end
 
 local folder
 local function getFolder()
@@ -69,6 +96,12 @@ local function part(size, color, cf, shape, material)
 	return p
 end
 
+local function anchor(pos)
+	local a = part(Vector3.new(0.2, 0.2, 0.2), Color3.new(), CFrame.new(pos))
+	a.Transparency = 1
+	return a
+end
+
 local function tween(inst, t, props, style, dir)
 	local tw = TweenService:Create(inst, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
 	tw:Play()
@@ -88,6 +121,8 @@ local function fadeGui(root, t)
 			tween(x, t, { Transparency = 1 })
 		elseif x:IsA("TextLabel") then
 			tween(x, t, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		elseif x:IsA("ImageLabel") then
+			tween(x, t, { ImageTransparency = 1 })
 		elseif x:IsA("Frame") and x.BackgroundTransparency < 1 then
 			tween(x, t, { BackgroundTransparency = 1 })
 		end
@@ -98,11 +133,79 @@ local function flat(v, y)
 	return Vector3.new(v.X, y, v.Z)
 end
 
+local function nearLocal(pos, dist)
+	local ch = Players.LocalPlayer and Players.LocalPlayer.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	return hrp ~= nil and (hrp.Position - pos).Magnitude <= dist
+end
+
 ---------------------------------------------------------------------
--- 기본 도형
+-- 화면 연출 (내 근처에서 터질 때만): 흔들림, 번쩍임, 순간 빛
 ---------------------------------------------------------------------
--- 바닥에 눕힌 SurfaceGui 판 (원·문양을 그리는 캔버스)
-local function flatGui(cf, radius)
+local shakeMag, shakeEnd, shakeLen = 0, 0, 0.001
+RunService:BindToRenderStep("SkillFxShake", Enum.RenderPriority.Camera.Value + 1, function()
+	local now = os.clock()
+	if now >= shakeEnd or shakeMag <= 0 then
+		return
+	end
+	local k = (shakeEnd - now) / shakeLen
+	local m = shakeMag * k * k
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CFrame = cam.CFrame * CFrame.Angles(
+			math.rad((math.random() - 0.5) * m),
+			math.rad((math.random() - 0.5) * m),
+			math.rad((math.random() - 0.5) * m * 0.5)
+		)
+	end
+end)
+
+local function shake(pos, mag, t)
+	if LOW or not nearLocal(pos, 40) then
+		return
+	end
+	local now = os.clock()
+	if mag >= shakeMag * math.max(0, (shakeEnd - now) / shakeLen) then
+		shakeMag, shakeLen, shakeEnd = mag, t, now + t
+	end
+end
+
+local screenCC
+local function screenFlash(pos, color, strength)
+	if not nearLocal(pos, 45) then
+		return
+	end
+	if not screenCC or not screenCC.Parent then
+		screenCC = Instance.new("ColorCorrectionEffect")
+		screenCC.Name = "SkillFxFlash"
+		screenCC.Parent = Lighting
+	end
+	strength = strength or 0.25
+	screenCC.TintColor = Color3.new(1, 1, 1):Lerp(color, 0.35)
+	screenCC.Brightness = strength
+	screenCC.Contrast = strength * 0.4
+	tween(screenCC, 0.35, { TintColor = Color3.new(1, 1, 1), Brightness = 0, Contrast = 0 })
+end
+
+local function lightFlash(pos, color, range, bright, t)
+	if LOW then
+		return
+	end
+	local a = anchor(pos)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range or 14
+	l.Brightness = bright or 3
+	l.Shadows = false
+	l.Parent = a
+	tween(l, t or 0.3, { Brightness = 0 })
+	Debris:AddItem(a, (t or 0.3) + 0.1)
+end
+
+---------------------------------------------------------------------
+-- 이미지 판 (바닥·공중에 눕힌 SurfaceGui) / 빌보드
+---------------------------------------------------------------------
+local function flatGui(cf, radius, brightness)
 	local p = part(Vector3.new(radius * 2, 0.1, radius * 2), Color3.new(), cf)
 	p.Transparency = 1
 	local g = Instance.new("SurfaceGui")
@@ -110,13 +213,55 @@ local function flatGui(cf, radius)
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	g.PixelsPerStud = PPS
 	g.LightInfluence = 0
-	g.Brightness = 2.5
+	g.Brightness = brightness or 2.5
 	g.Parent = p
 	local root = Instance.new("Frame")
 	root.Size = UDim2.fromScale(1, 1)
 	root.BackgroundTransparency = 1
 	root.Parent = g
-	return p, root
+	return p, root, g
+end
+
+local function imageIn(parent, image, color, transparency, scale, rot)
+	local i = Instance.new("ImageLabel")
+	i.AnchorPoint = Vector2.new(0.5, 0.5)
+	i.Position = UDim2.fromScale(0.5, 0.5)
+	i.Size = UDim2.fromScale(scale or 1, scale or 1)
+	i.BackgroundTransparency = 1
+	i.Image = image
+	i.ImageColor3 = color
+	i.ImageTransparency = transparency or 0
+	i.Rotation = rot or 0
+	i.Parent = parent
+	return i
+end
+
+-- 판 하나에 이미지 한 장 (바닥·공중 어디든 cf의 XZ 평면)
+local function flatImage(cf, radius, image, color, transparency, brightness)
+	local p, root, g = flatGui(cf, radius, brightness)
+	-- 판이 작아도 이미지가 뭉개지지 않게 해상도를 크기에 맞춘다
+	g.PixelsPerStud = math.clamp(math.floor(256 / math.max(radius, 1)), 8, 64)
+	local img = imageIn(root, image, color, transparency)
+	return p, img, root
+end
+
+local function billboard(pos, size, image, color, transparency, brightness)
+	local a = anchor(pos)
+	local b = Instance.new("BillboardGui")
+	b.Size = UDim2.new(size, 0, size, 0)
+	b.LightInfluence = 0
+	b.Brightness = brightness or 3
+	b.Parent = a
+	local i = Instance.new("ImageLabel")
+	i.Size = UDim2.fromScale(1, 1)
+	i.BackgroundTransparency = 1
+	i.Image = image
+	i.ImageColor3 = color
+	i.ImageTransparency = transparency or 0
+	i.Parent = b
+	local sc = Instance.new("UIScale")
+	sc.Parent = i
+	return a, i, sc, b
 end
 
 local function circleIn(parent, scale, color, thick, fill)
@@ -139,9 +284,122 @@ local function circleIn(parent, scale, color, thick, fill)
 	return c
 end
 
+---------------------------------------------------------------------
+-- 입자
+---------------------------------------------------------------------
+local function emit(pos, color, count, o)
+	o = o or {}
+	if LOW then
+		count = math.ceil(count * 0.5)
+	end
+	if count <= 0 then
+		return
+	end
+	local life = o.life or 0.35
+	local size = o.size or 0.6
+	local p = anchor(pos)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = o.texture or tex(o.tex or "spark")
+	if typeof(color) == "ColorSequence" then
+		e.Color = color
+	else
+		e.Color = ColorSequence.new(color)
+	end
+	e.LightEmission = o.light or 1
+	e.LightInfluence = o.lightInfluence or 0
+	if o.grow then
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(1, size) })
+	else
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	end
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, o.alpha or 0), NumberSequenceKeypoint.new(1, 1) })
+	local sp = o.speed or 18
+	e.Speed = NumberRange.new(sp * 0.5, sp)
+	e.SpreadAngle = o.spread or Vector2.new(180, 180)
+	e.Lifetime = NumberRange.new(life, life * 1.6)
+	e.Drag = o.drag or 5
+	e.Acceleration = o.accel or Vector3.zero
+	if o.streak then
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.Rotation = NumberRange.new(0, 0)
+	else
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-90, 90)
+	end
+	if o.dir then
+		e.EmissionDirection = o.dir
+	end
+	e.Rate = 0
+	e.Parent = p
+	e:Emit(count)
+	Debris:AddItem(p, life * 1.6 + 0.3)
+end
+
+-- 날카로운 불티 (속도 방향으로 늘어난 섬광)
+local function sparks(pos, color, count, speed)
+	if has("spark") then
+		emit(pos, color, count, { tex = "spark", streak = true, size = 0.9, speed = speed or 40, life = 0.28, drag = 7 })
+	else
+		emit(pos, color, count, { speed = speed or 22 })
+	end
+end
+
+local function smoke(pos, color, n, size)
+	emit(pos, color, n or 10, {
+		tex = "smoke", light = 0, lightInfluence = 1, size = size or 3, grow = true, speed = 4, life = 0.9,
+		accel = Vector3.new(0, 3, 0), alpha = 0.35, drag = 1,
+	})
+end
+
+local function flames(pos, n, scale)
+	scale = scale or 1
+	local col = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 170)),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 140, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 40, 20)),
+	})
+	emit(pos, col, n or 18, {
+		texture = has("flame") and IMG.flame or BUILTIN.fire, size = 2.4 * scale, grow = false, speed = 10 * scale,
+		life = 0.5, accel = Vector3.new(0, 14, 0), drag = 3,
+	})
+end
+
+---------------------------------------------------------------------
+-- 기본 도형 연출
+---------------------------------------------------------------------
+-- 섬광 (별 모양 플레어 + 둥근 광휘 + 불티 + 순간 빛)
+local function burst(pos, color, power)
+	power = power or 1
+	if has("flare") then
+		local a, img, sc = billboard(pos, 4 * power, IMG.flare, Color3.new(1, 1, 1):Lerp(color, 0.5), 0, 4)
+		sc.Scale = 0.35
+		img.Rotation = math.random(0, 45)
+		tween(sc, 0.18, { Scale = 1.3 })
+		tween(img, 0.24, { ImageTransparency = 1, Rotation = img.Rotation + 25 })
+		Debris:AddItem(a, 0.3)
+	end
+	if has("glow") then
+		local a, img, sc = billboard(pos, 6 * power, IMG.glow, color, 0.25, 3)
+		sc.Scale = 0.5
+		tween(sc, 0.3, { Scale = 1.2 })
+		tween(img, 0.35, { ImageTransparency = 1 })
+		Debris:AddItem(a, 0.4)
+	end
+	sparks(pos, color, math.floor(12 * power), 30 + 12 * power)
+	lightFlash(pos, color, 10 + 6 * power, 2 + power, 0.25)
+end
+
 -- 퍼져 나가는 충격파 고리
 local function ring(pos, r, color, t, thick)
 	t = t or 0.5
+	if has("ring") then
+		local p, img = flatImage(CFrame.new(pos), r, IMG.ring, color, 0, 3)
+		p.Size = Vector3.new(r * 0.3, 0.1, r * 0.3)
+		tween(p, t, { Size = Vector3.new(r * 2.2, 0.1, r * 2.2) }, Enum.EasingStyle.Quart)
+		tween(img, t, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Debris:AddItem(p, t + 0.1)
+		return
+	end
 	local p, root = flatGui(CFrame.new(pos), r)
 	p.Size = Vector3.new(r * 0.3, 0.1, r * 0.3)
 	circleIn(root, 1, color, thick or 0.5, 0.75)
@@ -150,9 +408,51 @@ local function ring(pos, r, color, t, thick)
 	Debris:AddItem(p, t + 0.1)
 end
 
--- 바닥 문양 (원 두 겹 + 팔괘 사각 + 가운데 한자), 돌면서 커졌다가 사라진다
+local function glyphLabel(parent, text, color, scale)
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Position = UDim2.fromScale(0.5, 0.5)
+	l.Size = UDim2.fromScale(scale or 0.4, scale or 0.4)
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.TextScaled = true
+	l.TextColor3 = color
+	l.Font = Enum.Font.Antique
+	l.Parent = parent
+	return l
+end
+
+-- 바닥 법진 (팔괘 문양 + 가운데 한자), 돌면서 커졌다가 사라진다
 local function seal(pos, r, color, text, t)
 	t = t or 1.4
+	if has("seal") then
+		local p, img, root = flatImage(CFrame.new(pos), r, IMG.seal, color, 0, 3)
+		if has("glow") then
+			local under = imageIn(root, IMG.glow, color, 0.55, 1.25)
+			under.ZIndex = 0
+			task.delay(t * 0.6, function()
+				tween(under, t * 0.4, { ImageTransparency = 1 })
+			end)
+		end
+		if text then
+			glyphLabel(root, text, Color3.new(1, 1, 1):Lerp(color, 0.6), 0.22)
+		end
+		p.Size = Vector3.new(r * 0.6, 0.1, r * 0.6)
+		tween(p, 0.3, { Size = Vector3.new(r * 2, 0.1, r * 2) }, Enum.EasingStyle.Back)
+		tween(p, t, { CFrame = p.CFrame * CFrame.Angles(0, math.rad(120), 0) }, Enum.EasingStyle.Linear)
+		task.delay(t * 0.6, function()
+			fadeGui(root, t * 0.4)
+		end)
+		Debris:AddItem(p, t + 0.1)
+		if not LOW then
+			emit(pos + Vector3.new(0, 0.3, 0), color, 10, {
+				tex = "glow", size = 0.5, speed = 3, life = 0.9, accel = Vector3.new(0, 6, 0), drag = 1,
+				spread = Vector2.new(70, 70), dir = Enum.NormalId.Top,
+			})
+		end
+		lightFlash(pos + Vector3.new(0, 1, 0), color, r * 1.6, 2, t * 0.6)
+		return
+	end
 	local p, root = flatGui(CFrame.new(pos), r)
 	circleIn(root, 1, color, 0.35, 0.85)
 	circleIn(root, 0.82, color, 0.16)
@@ -170,16 +470,7 @@ local function seal(pos, r, color, text, t)
 		s.Parent = q
 	end
 	if text then
-		local l = Instance.new("TextLabel")
-		l.AnchorPoint = Vector2.new(0.5, 0.5)
-		l.Position = UDim2.fromScale(0.5, 0.5)
-		l.Size = UDim2.fromScale(0.4, 0.4)
-		l.BackgroundTransparency = 1
-		l.Text = text
-		l.TextScaled = true
-		l.TextColor3 = color
-		l.Font = Enum.Font.GothamBlack
-		l.Parent = root
+		glyphLabel(root, text, color, 0.4)
 	end
 	p.Size = Vector3.new(r * 1.1, 0.1, r * 1.1)
 	tween(p, 0.25, { Size = Vector3.new(r * 2, 0.1, r * 2) }, Enum.EasingStyle.Back)
@@ -190,84 +481,50 @@ local function seal(pos, r, color, text, t)
 	Debris:AddItem(p, t + 0.1)
 end
 
--- 공중에 떠오르는 큰 한자 (스킬 이름 글자)
+-- 공중에 떠오르는 큰 한자 (스킬 이름 글자) + 뒤에 은은한 광휘
 local function glyph(pos, text, color, size)
 	size = size or 3.5
-	local a = part(Vector3.new(0.2, 0.2, 0.2), color, CFrame.new(pos))
-	a.Transparency = 1
+	local a = anchor(pos)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.new(size, 0, size, 0)
 	b.LightInfluence = 0
-	b.Brightness = 2
+	b.Brightness = 2.5
 	b.Parent = a
+	if has("glow") then
+		local g = Instance.new("ImageLabel")
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.fromScale(0.5, 0.5)
+		g.Size = UDim2.fromScale(1.8, 1.8)
+		g.BackgroundTransparency = 1
+		g.Image = IMG.glow
+		g.ImageColor3 = color
+		g.ImageTransparency = 0.45
+		g.Parent = b
+		task.delay(0.6, function()
+			tween(g, 0.5, { ImageTransparency = 1 })
+		end)
+	end
 	local l = Instance.new("TextLabel")
 	l.Size = UDim2.fromScale(1, 1)
 	l.BackgroundTransparency = 1
 	l.Text = text
 	l.TextScaled = true
-	l.TextColor3 = color
-	l.TextStrokeColor3 = Color3.fromRGB(60, 30, 15)
-	l.TextStrokeTransparency = 0.2
-	l.Font = Enum.Font.GothamBlack
+	l.TextColor3 = Color3.new(1, 1, 1):Lerp(color, 0.55)
+	l.TextStrokeColor3 = Color3.fromRGB(50, 24, 12)
+	l.TextStrokeTransparency = 0.15
+	l.Font = Enum.Font.Antique
 	l.Parent = b
 	local sc = Instance.new("UIScale")
-	sc.Scale = 0.3
+	sc.Scale = 1.8
 	sc.Parent = l
-	tween(sc, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	l.TextTransparency = 1
+	tween(sc, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+	tween(l, 0.12, { TextTransparency = 0 })
 	tween(a, 1.1, { CFrame = a.CFrame + Vector3.new(0, 2, 0) })
 	task.delay(0.6, function()
 		tween(l, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
 	end)
 	Debris:AddItem(a, 1.2)
-end
-
-local TEX = {
-	spark = "rbxasset://textures/particles/sparkles_main.dds",
-	smoke = "rbxasset://textures/particles/smoke_main.dds",
-	fire = "rbxasset://textures/particles/fire_main.dds",
-}
-
--- 입자 한 번 터뜨리기
-local function emit(pos, color, count, o)
-	o = o or {}
-	if LOW then
-		count = math.ceil(count * 0.5)
-	end
-	local life = o.life or 0.35
-	local size = o.size or 0.6
-	local p = part(Vector3.new(0.2, 0.2, 0.2), color, CFrame.new(pos))
-	p.Transparency = 1
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = TEX[o.tex or "spark"]
-	e.Color = ColorSequence.new(color)
-	e.LightEmission = o.light or 1
-	if o.grow then
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(1, size) })
-	else
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
-	end
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, o.alpha or 0), NumberSequenceKeypoint.new(1, 1) })
-	local sp = o.speed or 18
-	e.Speed = NumberRange.new(sp * 0.5, sp)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Lifetime = NumberRange.new(life, life * 1.6)
-	e.Drag = o.drag or 5
-	e.Acceleration = o.accel or Vector3.zero
-	e.Rotation = NumberRange.new(0, 360)
-	e.RotSpeed = NumberRange.new(-90, 90)
-	e.Rate = 0
-	e.Parent = p
-	e:Emit(count)
-	Debris:AddItem(p, life * 1.6 + 0.3)
-end
-
-local function smoke(pos, color, n)
-	emit(pos, color, n or 10, { tex = "smoke", light = 0, size = 3, grow = true, speed = 4, life = 0.9, accel = Vector3.new(0, 3, 0), alpha = 0.35, drag = 1 })
-end
-
-local function fireBurst(pos)
-	emit(pos, C.fire, 16, { tex = "fire", size = 2.2, speed = 9, life = 0.45, accel = Vector3.new(0, 10, 0), drag = 3 })
-	emit(pos, Color3.fromRGB(255, 220, 120), 10, { speed = 20 })
 end
 
 -- 몸에서 피어오르는 기운 (버프)
@@ -277,40 +534,134 @@ local function aura(char, color, t)
 		return
 	end
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = TEX.spark
+	e.Texture = tex("glow", "spark")
 	e.Color = ColorSequence.new(color)
 	e.LightEmission = 1
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
 	e.Speed = NumberRange.new(2, 5)
 	e.Acceleration = Vector3.new(0, 7, 0)
 	e.SpreadAngle = Vector2.new(60, 60)
 	e.Lifetime = NumberRange.new(0.6, 0.9)
-	e.Rate = LOW and 8 or 22
+	e.Rate = LOW and 8 or 24
 	pcall(function()
 		e.Shape = Enum.ParticleEmitterShape.Cylinder
 		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 		e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	end)
 	e.Parent = hrp
+	-- 몸을 감싸는 은은한 빛
+	local h = Instance.new("Highlight")
+	h.FillColor = color
+	h.OutlineColor = color
+	h.FillTransparency = 0.75
+	h.OutlineTransparency = 0.4
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Parent = char
+	tween(h, t, { FillTransparency = 1, OutlineTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	task.delay(t, function()
 		e.Enabled = false
 	end)
 	Debris:AddItem(e, t + 1)
+	Debris:AddItem(h, t + 0.05)
 end
 
--- 바닥에서 솟는 빛기둥
+-- 바닥에서 솟는 빛기둥 (원기둥 + 부드러운 빛 Beam + 오르는 입자)
 local function pillar(pos, color, h, r, t)
 	local p = part(Vector3.new(h, r * 0.4, r * 0.4), color, CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-	p.Transparency = 0.3
-	tween(p, t * 0.3, { Size = Vector3.new(h, r * 2, r * 2) }, Enum.EasingStyle.Back)
+	p.Transparency = 0.45
+	tween(p, t * 0.3, { Size = Vector3.new(h, r * 1.4, r * 1.4) }, Enum.EasingStyle.Back)
 	task.delay(t * 0.3, function()
 		tween(p, t * 0.7, { Transparency = 1, Size = Vector3.new(h, r * 0.2, r * 0.2) })
 	end)
 	Debris:AddItem(p, t + 0.1)
+	if has("glow") then
+		local base = anchor(pos)
+		local a0 = Instance.new("Attachment")
+		a0.Parent = base
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, h * 1.2, 0)
+		a1.Parent = base
+		local bm = Instance.new("Beam")
+		bm.Attachment0 = a0
+		bm.Attachment1 = a1
+		bm.Texture = IMG.glow
+		bm.TextureMode = Enum.TextureMode.Stretch
+		bm.TextureLength = 1
+		bm.FaceCamera = true
+		bm.LightEmission = 1
+		bm.LightInfluence = 0
+		bm.Brightness = 4
+		bm.Color = ColorSequence.new(color)
+		bm.Width0 = r * 3.2
+		bm.Width1 = r * 1.6
+		bm.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		bm.Parent = base
+		task.spawn(function()
+			local t0 = os.clock()
+			while bm.Parent do
+				local k = (os.clock() - t0) / t
+				if k >= 1 then
+					break
+				end
+				local tr = math.clamp(k * 1.2, 0, 1)
+				bm.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1 + 0.9 * tr), NumberSequenceKeypoint.new(1, 1) })
+				RunService.Heartbeat:Wait()
+			end
+			base:Destroy()
+		end)
+	end
+	emit(pos + Vector3.new(0, 0.5, 0), color, 16, {
+		tex = "glow", size = 0.6, speed = 6, life = 0.8, accel = Vector3.new(0, 18, 0), drag = 1,
+		spread = Vector2.new(25, 25), dir = Enum.NormalId.Top,
+	})
+	lightFlash(pos + Vector3.new(0, 2, 0), color, 18, 3, t)
 end
 
--- 지그재그 번개
+-- 번개 (텍스처 Beam, 없으면 지그재그 조각)
 local function bolt(a, b, color)
+	if has("bolt") then
+		local base = anchor(a)
+		local a0 = Instance.new("Attachment")
+		a0.Parent = base
+		local a1 = Instance.new("Attachment")
+		a1.WorldPosition = b
+		a1.Parent = base
+		local beams = {}
+		for i, w in ipairs({ 5.5, 2.2 }) do
+			local bm = Instance.new("Beam")
+			bm.Attachment0 = a0
+			bm.Attachment1 = a1
+			bm.Texture = IMG.bolt
+			bm.TextureMode = Enum.TextureMode.Stretch
+			bm.FaceCamera = true
+			bm.LightEmission = 1
+			bm.LightInfluence = 0
+			bm.Brightness = i == 1 and 3 or 6
+			bm.Color = ColorSequence.new(i == 1 and color or Color3.new(1, 1, 1):Lerp(color, 0.3))
+			bm.Width0 = w
+			bm.Width1 = w
+			bm.Segments = 1
+			bm.Parent = base
+			beams[i] = bm
+		end
+		task.spawn(function()
+			for f = 1, 4 do
+				for _, bm in ipairs(beams) do
+					bm.CurveSize0 = (math.random() - 0.5) * 6
+					bm.CurveSize1 = (math.random() - 0.5) * 6
+					bm.Transparency = NumberSequence.new(f == 4 and 0.6 or 0)
+				end
+				task.wait(0.05)
+			end
+			for _, bm in ipairs(beams) do
+				bm.Transparency = NumberSequence.new(1)
+			end
+			base:Destroy()
+		end)
+		burst(b, color, 1.4)
+		lightFlash(b + Vector3.new(0, 3, 0), color, 30, 5, 0.35)
+		return
+	end
 	local segs = LOW and 4 or 7
 	local pts = { a }
 	for i = 1, segs - 1 do
@@ -326,12 +677,49 @@ local function bolt(a, b, color)
 		end)
 	end
 	emit(b, color, 14, { speed = 22 })
+	lightFlash(b + Vector3.new(0, 3, 0), color, 26, 4, 0.3)
 end
 
--- 두 점 사이 잔상 (돌진)
+-- 두 점 사이 잔상 (돌진) — 빛 띠 Beam
 local function streak(a, b, color, width, t)
 	local len = (b - a).Magnitude
 	if len < 0.5 then
+		return
+	end
+	if has("trail") then
+		local base = anchor(a)
+		local a0 = Instance.new("Attachment")
+		a0.Parent = base
+		local a1 = Instance.new("Attachment")
+		a1.WorldPosition = b
+		a1.Parent = base
+		local bm = Instance.new("Beam")
+		bm.Attachment0 = a0
+		bm.Attachment1 = a1
+		bm.Texture = IMG.trail
+		bm.TextureMode = Enum.TextureMode.Stretch
+		bm.FaceCamera = true
+		bm.LightEmission = 1
+		bm.LightInfluence = 0
+		bm.Brightness = 4
+		bm.Color = ColorSequence.new(color)
+		bm.Width0 = width * 0.4
+		bm.Width1 = width * 2.2
+		bm.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.05) })
+		bm.Parent = base
+		task.spawn(function()
+			local t0 = os.clock()
+			while base.Parent do
+				local k = (os.clock() - t0) / t
+				if k >= 1 then
+					break
+				end
+				bm.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9 + 0.1 * k), NumberSequenceKeypoint.new(1, 0.05 + 0.95 * k) })
+				bm.Width1 = width * 2.2 * (1 - k * 0.7)
+				RunService.Heartbeat:Wait()
+			end
+			base:Destroy()
+		end)
 		return
 	end
 	local s = part(Vector3.new(width, width * 0.5, len), color, CFrame.lookAt((a + b) / 2, b))
@@ -339,8 +727,9 @@ local function streak(a, b, color, width, t)
 	fadeOut(s, t, { Size = Vector3.new(0.05, 0.05, len) })
 end
 
--- 칼날 궤적 (호를 조각으로 나눠 빠르게 이어 그린다). cf의 XZ 평면, 앞(-Z)을 중심으로 sweep 도
-local function slash(cf, color, r, sweep, t, n)
+-- 칼날 궤적. cf의 XZ 평면, 앞(-Z) 쪽으로 sweep 도 휘두른다.
+-- 텍스처가 있으면 초승달 이미지 두 겹(밝은 심 + 색 번짐)을 휘두르는 방향으로 돌리며 지운다.
+local function slashSegments(cf, color, r, sweep, t, n)
 	n = n or (LOW and 6 or 11)
 	local total = math.rad(sweep)
 	local a0 = -total / 2
@@ -359,28 +748,141 @@ local function slash(cf, color, r, sweep, t, n)
 	end
 end
 
+local function slashImage(cf, color, r, sweep, t, flip)
+	-- 이미지의 초승달은 위쪽(앞)을 향한다. 판을 앞쪽으로 휘두르듯 돌린다.
+	local dir = flip and -1 or 1
+	local swing = math.rad(math.clamp(sweep, 60, 200) * 0.35) * dir
+	local startCF = cf * CFrame.Angles(0, swing, 0)
+	local endCF = cf * CFrame.Angles(0, -swing * 0.6, 0)
+	local layers = {
+		{ scale = 1.0, col = color, tr = 0.15, bright = 3 },
+		{ scale = 0.9, col = Color3.new(1, 1, 1):Lerp(color, 0.25), tr = 0, bright = 5 },
+	}
+	for _, L in ipairs(layers) do
+		local rr = r * L.scale
+		local p, img = flatImage(startCF, rr, IMG.slash, L.col, 1, L.bright)
+		if flip then
+			img.Rotation = 0
+			-- 좌우 반전: 가로 크기를 음수로 줄 수 없으니 이미지를 180도 돌린 판을 뒤집어 쓴다
+			p.CFrame = startCF * CFrame.Angles(0, 0, math.pi)
+		end
+		local target = flip and (endCF * CFrame.Angles(0, 0, math.pi)) or endCF
+		tween(img, 0.05, { ImageTransparency = L.tr })
+		tween(p, t * 0.45, { CFrame = target, Size = Vector3.new(rr * 2.15, 0.1, rr * 2.15) }, Enum.EasingStyle.Quart)
+		task.delay(t * 0.3, function()
+			tween(img, t * 0.7, { ImageTransparency = 1 })
+		end)
+		Debris:AddItem(p, t + 0.1)
+	end
+end
+
+local function slash(cf, color, r, sweep, t, n, flip)
+	if has("slash") and sweep < 300 then
+		slashImage(cf, color, r, sweep, t, flip)
+	else
+		slashSegments(cf, color, r, sweep, t, n)
+	end
+end
+
+-- 회오리 (바람·회전베기)
+local function swirl(pos, r, color, t, spin)
+	if not has("wind") then
+		return
+	end
+	local p, img = flatImage(CFrame.new(pos), r, IMG.wind, color, 0.1, 3)
+	p.Size = Vector3.new(r, 0.1, r)
+	tween(p, t, { Size = Vector3.new(r * 2.4, 0.1, r * 2.4), CFrame = p.CFrame * CFrame.Angles(0, math.rad(spin or 300), 0) }, Enum.EasingStyle.Quad)
+	task.delay(t * 0.4, function()
+		tween(img, t * 0.6, { ImageTransparency = 1 })
+	end)
+	Debris:AddItem(p, t + 0.1)
+end
+
+-- 땅 갈라짐 (어두운 금 + 흙먼지 + 튀는 돌)
+local function crack(pos, r, t)
+	t = t or 1.6
+	if has("crack") then
+		local p, img = flatImage(CFrame.new(pos) * CFrame.Angles(0, math.random() * 6.28, 0), r, IMG.crack, Color3.fromRGB(46, 32, 22), 0.05, 1)
+		local g = p:FindFirstChildOfClass("SurfaceGui")
+		g.LightInfluence = 1
+		p.Size = Vector3.new(r, 0.1, r)
+		tween(p, 0.12, { Size = Vector3.new(r * 2, 0.1, r * 2) }, Enum.EasingStyle.Quart)
+		task.delay(t * 0.6, function()
+			tween(img, t * 0.4, { ImageTransparency = 1 })
+		end)
+		Debris:AddItem(p, t + 0.1)
+	end
+	if LOW then
+		return
+	end
+	for _ = 1, 7 do
+		local s = 0.4 + math.random() * 0.7
+		local rock = part(Vector3.new(s, s, s), Color3.fromRGB(120, 104, 86), CFrame.new(pos) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), nil, Enum.Material.Slate)
+		local a = math.random() * math.pi * 2
+		local d = r * (0.5 + math.random() * 0.7)
+		local peak = pos + Vector3.new(math.cos(a) * d * 0.5, 2.5 + math.random() * 3, math.sin(a) * d * 0.5)
+		local land = pos + Vector3.new(math.cos(a) * d, -0.2, math.sin(a) * d)
+		tween(rock, 0.22, { CFrame = CFrame.new(peak) * CFrame.Angles(math.random() * 6, math.random() * 6, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(0.22, function()
+			tween(rock, 0.25, { CFrame = CFrame.new(land) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.6, function()
+				fadeOut(rock, 0.4, { Size = Vector3.new(0.05, 0.05, 0.05) })
+			end)
+		end)
+	end
+end
+
+-- 반구 보호막
+local function dome(pos, r, color, t)
+	local s = part(Vector3.new(r * 0.5, r * 0.5, r * 0.5), color, CFrame.new(pos), Enum.PartType.Ball, Enum.Material.ForceField)
+	s.Transparency = 0.2
+	tween(s, 0.3, { Size = Vector3.new(r * 2, r * 2, r * 2) }, Enum.EasingStyle.Back)
+	task.delay(t * 0.5, function()
+		fadeOut(s, t * 0.5)
+	end)
+end
+
 -- 날아가는 물체 (화살·부적·음표 구슬). 도착하면 onHit(위치)
-local function projectile(from, to, speed, head, trailColor, onHit, spin)
+local function projectile(from, to, speed, head, trailColor, onHit, spin, glowSize)
 	local dist = (to - from).Magnitude
 	local dur = math.max(0.06, dist / speed)
 	local rot = CFrame.lookAt(from, from + ((to - from).Magnitude > 0.01 and (to - from) or Vector3.new(0, 0, -1))).Rotation
 	head.CFrame = rot + from
 	if trailColor then
 		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(0, 0.15, 0)
+		a0.Position = Vector3.new(0, 0.25, 0)
 		a0.Parent = head
 		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(0, -0.15, 0)
+		a1.Position = Vector3.new(0, -0.25, 0)
 		a1.Parent = head
 		local tr = Instance.new("Trail")
 		tr.Attachment0 = a0
 		tr.Attachment1 = a1
 		tr.Color = ColorSequence.new(trailColor)
 		tr.LightEmission = 1
-		tr.Lifetime = 0.18
+		tr.Lifetime = 0.22
 		tr.FaceCamera = true
-		tr.Transparency = NumberSequence.new(0.2, 1)
+		tr.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		tr.Transparency = NumberSequence.new(0.1, 1)
+		if has("trail") then
+			tr.Texture = IMG.trail
+			tr.TextureMode = Enum.TextureMode.Stretch
+		end
 		tr.Parent = head
+		if has("glow") and glowSize then
+			local b = Instance.new("BillboardGui")
+			b.Size = UDim2.new(glowSize, 0, glowSize, 0)
+			b.LightInfluence = 0
+			b.Brightness = 3
+			b.Parent = head
+			local i = Instance.new("ImageLabel")
+			i.Size = UDim2.fromScale(1, 1)
+			i.BackgroundTransparency = 1
+			i.Image = IMG.glow
+			i.ImageColor3 = trailColor
+			i.ImageTransparency = 0.2
+			i.Parent = b
+		end
 	end
 	task.spawn(function()
 		local t0 = os.clock()
@@ -399,7 +901,7 @@ local function projectile(from, to, speed, head, trailColor, onHit, spin)
 		end
 		head.Transparency = 1
 		for _, d in ipairs(head:GetChildren()) do
-			if d:IsA("SurfaceGui") then
+			if d:IsA("SurfaceGui") or d:IsA("BillboardGui") then
 				d.Enabled = false
 			end
 		end
@@ -411,7 +913,8 @@ local function projectile(from, to, speed, head, trailColor, onHit, spin)
 end
 
 local function arrow(color)
-	return part(Vector3.new(0.14, 0.14, 2.4), color, CFrame.new())
+	local p = part(Vector3.new(0.14, 0.14, 2.6), Color3.new(1, 1, 1):Lerp(color, 0.5), CFrame.new())
+	return p
 end
 
 -- 부적 (노란 종이에 붉은 한자)
@@ -430,7 +933,7 @@ local function talisman(text)
 		l.Text = text
 		l.TextScaled = true
 		l.TextColor3 = C.ink
-		l.Font = Enum.Font.GothamBlack
+		l.Font = Enum.Font.Antique
 		l.Parent = g
 	end
 	return p
@@ -439,10 +942,20 @@ end
 -- 앞으로 날아가며 커지는 음파 고리
 local function travelRing(from, to, color, r)
 	local rot = CFrame.lookAt(from, to).Rotation * CFrame.Angles(math.rad(-90), 0, 0)
+	local t = math.max(0.12, (to - from).Magnitude / 60)
+	if has("ring") then
+		local p, img = flatImage(rot + from, r, IMG.ring, color, 0.05, 3)
+		p.Size = Vector3.new(r, 0.1, r)
+		tween(p, t, { CFrame = rot + to, Size = Vector3.new(r * 2.6, 0.1, r * 2.6) }, Enum.EasingStyle.Linear)
+		task.delay(t * 0.5, function()
+			tween(img, t * 0.6, { ImageTransparency = 1 })
+		end)
+		Debris:AddItem(p, t + 0.2)
+		return
+	end
 	local p, root = flatGui(rot + from, r)
 	p.Size = Vector3.new(r, 0.1, r)
 	circleIn(root, 1, color, 0.3, 0.8)
-	local t = math.max(0.12, (to - from).Magnitude / 60)
 	tween(p, t, { CFrame = rot + to, Size = Vector3.new(r * 2.4, 0.1, r * 2.4) }, Enum.EasingStyle.Linear)
 	task.delay(t * 0.5, function()
 		fadeGui(root, t * 0.6)
@@ -452,13 +965,19 @@ end
 
 local NOTE = { "♪", "♫", "♬" }
 local function notes(pos, color, n)
+	if has("note") then
+		emit(pos, color, n * 2, {
+			tex = "note", size = 0.9, speed = 4, life = 1.1, accel = Vector3.new(0, 4, 0), drag = 1.5,
+			spread = Vector2.new(80, 80), dir = Enum.NormalId.Top, light = 0.6,
+		})
+		return
+	end
 	if LOW then
 		n = math.ceil(n / 2)
 	end
 	for _ = 1, n do
 		local start = pos + Vector3.new(math.random(-20, 20) / 10, math.random(0, 15) / 10, math.random(-20, 20) / 10)
-		local a = part(Vector3.new(0.2, 0.2, 0.2), color, CFrame.new(start))
-		a.Transparency = 1
+		local a = anchor(start)
 		local b = Instance.new("BillboardGui")
 		b.Size = UDim2.new(1.4, 0, 1.4, 0)
 		b.LightInfluence = 0
@@ -483,16 +1002,16 @@ end
 
 -- 하늘에서 쏟아지는 화살비
 local function arrowRain(center, r, color)
-	local n = LOW and 7 or 16
+	local n = LOW and 8 or 20
 	for _ = 1, n do
-		task.delay(math.random() * 0.7, function()
+		task.delay(math.random() * 0.8, function()
 			local ang = math.random() * math.pi * 2
 			local d = math.sqrt(math.random()) * r
 			local hit = groundAt(center + Vector3.new(math.cos(ang) * d, 0, math.sin(ang) * d))
-			local top = hit + Vector3.new(-4, 24, 2)
-			projectile(top, hit, 110, arrow(color), color, function(p)
+			local top = hit + Vector3.new(-4, 26, 2)
+			projectile(top, hit, 120, arrow(color), color, function(p)
 				if not LOW then
-					emit(p, color, 5, { speed = 10 })
+					sparks(p, color, 5, 24)
 				end
 			end)
 		end)
@@ -510,9 +1029,9 @@ local function eachTarget(info, fn)
 	end
 end
 
-local function hitAll(info, color, count, o)
+local function hitAll(info, color, power)
 	eachTarget(info, function(p)
-		emit(p, color, count or 10, o)
+		burst(p, color, power or 0.8)
 	end)
 end
 
@@ -528,7 +1047,9 @@ end
 
 local function buff(info, color, text)
 	glyph(info.from + Vector3.new(0, 4.5, 0), text, color, 3.5)
-	ring(groundAt(info.from), info.radius or 4, color, 0.6, 0.4)
+	local g = groundAt(info.from)
+	ring(g, info.radius or 4, color, 0.6, 0.4)
+	seal(g, 3.2, color, nil, 1.1)
 	local any = false
 	eachTarget(info, function(_, t)
 		any = true
@@ -546,7 +1067,7 @@ end
 
 local function shootTo(from, to, color, onHit, delay)
 	task.delay(delay or 0, function()
-		projectile(from, to, 150, arrow(color), color, onHit)
+		projectile(from, to, 160, arrow(color), color, onHit, nil, 1.6)
 	end)
 end
 
@@ -559,7 +1080,7 @@ local function throw(info, text, color, onHit, size)
 	if size then
 		head.Size = head.Size * size
 	end
-	projectile(info.from + Vector3.new(0, 1.2, 0), info.to + Vector3.new(0, 0.6, 0), 75, head, color, onHit, 14)
+	projectile(info.from + Vector3.new(0, 1.2, 0), info.to + Vector3.new(0, 0.6, 0), 75, head, color, onHit, 14, 2.2 * (size or 1))
 end
 
 local P = {}
@@ -568,126 +1089,175 @@ local RELEASE = 0.36 -- 활 모션에서 시위를 놓는 시점 (화살이 이�
 -- 검객 ------------------------------------------------------------
 P.sw_strike = function(info)
 	task.delay(0.08, function()
-		slash(strikeCF(info, -35), C.sword, 4.5, 150, 0.3)
-		emit(info.to, C.sword, 14)
+		slash(strikeCF(info, -35), C.sword, 4.8, 150, 0.32)
+		burst(info.to, C.sword, 1)
 	end)
 end
 P.sw_combo = function(info)
 	for i, tilt in ipairs({ -35, 35, 0 }) do
 		task.delay(0.05 + 0.15 * (i - 1), function()
-			slash(strikeCF(info, tilt), C.sword, 4.2, 140, 0.25)
-			hitAll(info, C.sword, 8)
+			slash(strikeCF(info, tilt), C.sword, 4.4, 140, 0.26, nil, i == 2)
+			hitAll(info, C.sword, i == 3 and 1.1 or 0.7)
+			if i == 3 then
+				shake(info.from, 1.2, 0.18)
+			end
 		end)
 	end
 end
 P.sw_spin = function(info)
 	local r = info.radius or 9
-	slash(CFrame.new(info.from + Vector3.new(0, 0.3, 0)), C.sword, r * 0.7, 360, 0.35, LOW and 10 or 20)
-	ring(groundAt(info.from), r, C.sword, 0.45, 0.5)
+	local g = groundAt(info.from)
+	local cf = CFrame.new(info.from + Vector3.new(0, 0.3, 0))
+	if has("slash") then
+		for k = 0, 1 do
+			slashImage(cf * CFrame.Angles(0, k * math.pi, 0), C.sword, r * 0.7, 180, 0.38)
+		end
+	else
+		slashSegments(cf, C.sword, r * 0.7, 360, 0.35, LOW and 10 or 20)
+	end
+	swirl(g + Vector3.new(0, 0.2, 0), r * 0.6, C.sword, 0.45, -420)
+	ring(g, r, C.sword, 0.45, 0.5)
 	task.delay(0.1, function()
-		hitAll(info, C.sword, 8)
+		hitAll(info, C.sword, 0.8)
 	end)
+	shake(info.from, 1, 0.2)
 end
 P.sw_charge = function(info)
 	local s = info.start or info.from
-	streak(s + Vector3.new(0, 0.5, 0), info.from + Vector3.new(0, 0.5, 0), C.sword, 1.4, 0.35)
+	streak(s + Vector3.new(0, 1, 0), info.from + Vector3.new(0, 1, 0), C.sword, 1.6, 0.4)
+	emit(s + Vector3.new(0, 0.5, 0), Color3.fromRGB(200, 190, 170), 8, { tex = "smoke", light = 0, lightInfluence = 1, size = 2.5, grow = true, speed = 3, life = 0.6, alpha = 0.5, drag = 2 })
 	task.delay(0.05, function()
-		slash(strikeCF(info, -50), C.gold, 5, 160, 0.3)
-		hitAll(info, C.gold, 16)
-		ring(groundAt(info.to), 4, C.gold, 0.4, 0.4)
+		slash(strikeCF(info, -50), C.gold, 5.4, 160, 0.32)
+		hitAll(info, C.gold, 1.3)
+		ring(groundAt(info.to), 4.5, C.gold, 0.4, 0.4)
+		shake(info.to, 1.6, 0.22)
 	end)
 end
 P.sw_burst = function(info)
 	local r = info.radius or 12
 	local g = groundAt(info.from)
-	seal(g, r, C.gold, "氣", 1.2)
-	pillar(g, C.gold, 14, 2.5, 0.7)
+	seal(g, r, C.gold, "氣", 1.3)
+	pillar(g, C.gold, 16, 2.6, 0.8)
+	screenFlash(info.from, C.gold, 0.22)
 	task.delay(0.2, function()
 		ring(g, r, C.gold, 0.5, 0.8)
-		hitAll(info, C.gold, 14)
+		task.delay(0.08, function()
+			ring(g, r * 0.7, C.white, 0.4, 0.5)
+		end)
+		hitAll(info, C.gold, 1.2)
+		crack(g, r * 0.35, 1.4)
+		shake(info.from, 2.4, 0.35)
 	end)
 end
-P.sw_guard = function(info) buff(info, C.sky, "守") end
-P.sw_spirit = function(info) buff(info, C.red, "鬪") end
+P.sw_guard = function(info)
+	buff(info, C.sky, "守")
+	dome(info.from, 4, C.sky, 0.9)
+end
+P.sw_spirit = function(info)
+	buff(info, C.red, "鬪")
+	flames(groundAt(info.from) + Vector3.new(0, 0.5, 0), 10, 0.6)
+end
 P.sw_wall = function(info)
 	buff(info, C.gold, "鐵")
-	pillar(groundAt(info.from), C.gold, 7, 2.2, 0.6)
+	pillar(groundAt(info.from), C.gold, 8, 2.2, 0.6)
+	dome(info.from, 4.5, C.gold, 1)
 end
 
 -- 궁수 ------------------------------------------------------------
 P.ar_aim = function(info)
-	shoot(info, C.gold, function(p) emit(p, C.gold, 14, { speed = 22 }) end, RELEASE)
+	shoot(info, C.gold, function(p)
+		burst(p, C.gold, 1.3)
+		ring(groundAt(p), 2.5, C.gold, 0.3, 0.3)
+	end, RELEASE)
 end
 P.ar_rapid = function(info)
 	for i = 0, 2 do
-		shoot(info, C.sword, function(p) emit(p, C.sword, 8) end, RELEASE + i * 0.15)
+		shoot(info, C.sword, function(p)
+			burst(p, C.sword, 0.6)
+		end, RELEASE + i * 0.13)
 	end
 end
 P.ar_poison = function(info)
 	shoot(info, C.poison, function(p)
-		smoke(p, C.poison, 8)
-		emit(p, C.poison, 10)
+		smoke(p, C.poison, 10, 3.5)
+		burst(p, C.poison, 0.8)
+		emit(p, C.poison, 10, { tex = "glow", size = 0.5, speed = 6, life = 0.9, accel = Vector3.new(0, 4, 0), drag = 2 })
 	end, RELEASE)
 end
 P.ar_trap = function(info)
 	shoot(info, C.cyan, function(p)
-		seal(groundAt(p), 3.5, C.cyan, "縛", 1.6)
-		emit(p, C.cyan, 10)
+		seal(groundAt(p), 3.8, C.cyan, "縛", 1.6)
+		burst(p, C.cyan, 0.8)
 	end, RELEASE)
 end
 P.ar_multi = function(info)
 	local from = info.from + Vector3.new(0, 1, 0)
 	local r = info.radius or 8
-	for i = 1, 5 do
+	for i = 1, 6 do
 		local dest = info.to + Vector3.new(0, 0.5, 0)
 		if i > 1 then
 			local a = math.random() * math.pi * 2
 			dest += Vector3.new(math.cos(a), 0, math.sin(a)) * (math.random() * r * 0.8)
 		end
-		shootTo(from, dest, C.gold, function(p) emit(p, C.gold, 6) end, RELEASE + 0.03 * i)
+		shootTo(from, dest, C.gold, function(p)
+			burst(p, C.gold, 0.5)
+		end, RELEASE + 0.03 * i)
 	end
 end
 P.ar_storm = function(info)
 	local r = info.radius or 12
-	seal(groundAt(info.to), r, C.gold, "雨", 1.4)
+	seal(groundAt(info.to), r, C.gold, "雨", 1.6)
 	task.delay(RELEASE, arrowRain, info.to, r, C.gold)
+	task.delay(RELEASE + 0.5, function()
+		ring(groundAt(info.to), r, C.gold, 0.5, 0.6)
+		shake(info.to, 1.2, 0.3)
+	end)
 end
-P.ar_wind = function(info) buff(info, C.wind, "風") end
+P.ar_wind = function(info)
+	buff(info, C.wind, "風")
+	swirl(groundAt(info.from) + Vector3.new(0, 0.3, 0), 3.5, C.wind, 0.8, 360)
+end
 P.ar_focus = function(info) buff(info, C.gold, "集") end
 
 -- 도사 ------------------------------------------------------------
 P.ta_fire = function(info)
 	throw(info, "炎", C.fire, function(p)
-		fireBurst(p)
-		ring(groundAt(p), 3, C.fire, 0.35, 0.4)
+		flames(p, 22, 1)
+		burst(p, C.fire, 1.4)
+		smoke(p + Vector3.new(0, 1, 0), Color3.fromRGB(70, 55, 45), 6, 3)
+		ring(groundAt(p), 3.5, C.fire, 0.35, 0.4)
+		shake(p, 1, 0.18)
 	end)
 end
 P.ta_bolt = function(info)
 	throw(info, "雷", C.thunder, function(p)
 		local g = groundAt(p)
-		bolt(g + Vector3.new(0, 24, 0), g, C.thunder)
+		bolt(g + Vector3.new(0, 28, 0), g, C.thunder)
 		ring(g, info.radius or 6, C.thunder, 0.4, 0.5)
-		hitAll(info, C.thunder, 8)
+		hitAll(info, C.thunder, 0.8)
+		shake(g, 1.6, 0.25)
 	end)
 end
 P.ta_curse = function(info)
 	throw(info, "呪", C.purple, function(p)
-		smoke(p, C.purple, 10)
-		emit(p, C.purple, 10)
+		smoke(p, Color3.fromRGB(80, 30, 110), 12, 3.5)
+		burst(p, C.purple, 1)
+		glyph(p + Vector3.new(0, 3, 0), "呪", C.purple, 2.6)
 	end)
 end
 P.ta_weak = function(info)
-	seal(groundAt(info.to), 3.5, C.purple, "弱", 1.4)
+	seal(groundAt(info.to), 3.8, C.purple, "弱", 1.4)
 	smoke(info.to, Color3.fromRGB(90, 40, 120), 8)
 end
 P.ta_bind = function(info)
-	seal(groundAt(info.to), 3.5, C.cyan, "鎖", 2)
-	emit(info.to, C.cyan, 12)
+	seal(groundAt(info.to), 3.8, C.cyan, "鎖", 2)
+	burst(info.to, C.cyan, 0.9)
 end
 P.ta_storm = function(info)
 	local r = info.radius or 14
 	local g = groundAt(info.from)
-	seal(g, r, C.thunder, "霆", 1.6)
+	seal(g, r, C.thunder, "霆", 1.8)
+	screenFlash(info.from, C.thunder, 0.2)
 	local spots = {}
 	eachTarget(info, function(p)
 		table.insert(spots, p)
@@ -699,47 +1269,67 @@ P.ta_storm = function(info)
 	for i, p in ipairs(spots) do
 		task.delay(0.15 + i * 0.12, function()
 			local gp = groundAt(p)
-			bolt(gp + Vector3.new(0, 24, 0), gp, C.thunder)
+			bolt(gp + Vector3.new(0, 28, 0), gp, C.thunder)
+			shake(gp, 1.2, 0.15)
 		end)
 	end
 end
 P.ta_heal = function(info)
 	local g = groundAt(info.from)
-	pillar(g, C.heal, 10, 1.6, 0.8)
-	emit(info.from, C.heal, 14, { speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
+	pillar(g, C.heal, 10, 1.6, 0.9)
+	seal(g, 3.5, C.heal, nil, 1.2)
 	glyph(info.from + Vector3.new(0, 4.5, 0), "癒", C.heal, 3)
 end
 P.ta_ward = function(info)
-	seal(groundAt(info.from), info.radius or 14, C.gold, "界", 1.6)
+	local r = info.radius or 14
+	seal(groundAt(info.from), r, C.gold, "界", 1.8)
+	dome(info.from, r * 0.6, C.gold, 1.4)
 	buff(info, C.gold, "界")
 end
 
 -- 문주 ------------------------------------------------------------
 P.ma_bash = function(info)
 	task.delay(0.1, function()
-		ring(groundAt(info.to), 4.5, C.earth, 0.35, 0.6)
-		emit(info.to, C.earth, 16, { speed = 22 })
-		smoke(groundAt(info.to), Color3.fromRGB(200, 180, 150), 6)
+		local g = groundAt(info.to)
+		ring(g, 5, C.earth, 0.35, 0.6)
+		crack(g, 4, 1.6)
+		burst(info.to, C.earth, 1.2)
+		smoke(g, Color3.fromRGB(200, 180, 150), 8, 3)
+		shake(info.to, 2, 0.25)
 	end)
 end
 P.ma_awe = function(info)
 	local g = groundAt(info.from)
-	glyph(info.from + Vector3.new(0, 5, 0), "威", C.red, 5)
+	glyph(info.from + Vector3.new(0, 5, 0), "威", C.red, 5.5)
 	ring(g, info.radius or 12, C.red, 0.6, 0.8)
+	task.delay(0.1, function()
+		ring(g, (info.radius or 12) * 0.7, C.gold, 0.5, 0.5)
+	end)
 	smoke(g, Color3.fromRGB(120, 30, 25), 10)
-	hitAll(info, C.red, 8)
+	hitAll(info, C.red, 0.8)
+	screenFlash(info.from, C.red, 0.18)
+	shake(info.from, 1.8, 0.3)
 end
 P.ma_command = function(info) buff(info, C.gold, "令") end
 P.ma_unity = function(info) buff(info, C.sky, "結") end
-P.ma_banner = function(info) buff(info, C.red, "旗") end
+P.ma_banner = function(info)
+	buff(info, C.red, "旗")
+	pillar(groundAt(info.from), C.red, 9, 1.4, 0.7)
+end
 P.ma_charge = function(info)
 	buff(info, C.red, "戰")
 	ring(groundAt(info.from), info.radius or 16, C.gold, 0.7, 0.6)
+	shake(info.from, 1, 0.2)
 end
-P.ma_resolve = function(info) buff(info, C.gold, "堅") end
+P.ma_resolve = function(info)
+	buff(info, C.gold, "堅")
+	dome(info.from, 4, C.gold, 0.9)
+end
 P.ma_rally = function(info)
 	buff(info, C.heal, "振")
-	hitAll(info, C.heal, 10, { speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
+	eachTarget(info, function(p)
+		emit(p, C.heal, 10, { tex = "glow", size = 0.5, speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
+	end)
 end
 
 -- 악사 ------------------------------------------------------------
@@ -748,11 +1338,11 @@ P.mu_wave = function(info)
 	local to = info.to + Vector3.new(0, 1, 0)
 	for i = 0, 2 do
 		task.delay(i * 0.08, function()
-			travelRing(from, to, C.cyan, 1.1)
+			travelRing(from, to, C.cyan, 1.2)
 		end)
 	end
 	task.delay(math.max(0.12, (to - from).Magnitude / 60), function()
-		emit(to, C.cyan, 10)
+		burst(to, C.cyan, 0.9)
 		notes(to, C.cyan, 3)
 	end)
 end
@@ -763,42 +1353,58 @@ P.mu_discord = function(info)
 			ring(g, info.radius or 10, C.purple, 0.5, 0.4)
 		end)
 	end
+	swirl(g + Vector3.new(0, 0.3, 0), (info.radius or 10) * 0.5, C.purple, 0.6, -360)
 	notes(info.from + Vector3.new(0, 1, 0), C.purple, 6)
-	hitAll(info, C.purple, 8)
+	hitAll(info, C.purple, 0.7)
 end
 P.mu_sleep = function(info)
 	local ball = part(Vector3.new(0.6, 0.6, 0.6), C.sky, CFrame.new(), Enum.PartType.Ball)
 	projectile(info.from + Vector3.new(0, 1.2, 0), info.to + Vector3.new(0, 1, 0), 55, ball, C.sky, function(p)
 		glyph(p + Vector3.new(0, 3, 0), "眠", Color3.fromRGB(170, 185, 255), 3)
 		notes(p, C.sky, 3)
-	end)
+		emit(p, C.sky, 8, { tex = "glow", size = 0.6, speed = 2, life = 1.2, accel = Vector3.new(0, 2, 0), drag = 1 })
+	end, nil, 2.2)
 end
 P.mu_heal = function(info)
 	buffSong(info, C.heal, "和")
-	hitAll(info, C.heal, 10, { speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
+	eachTarget(info, function(p)
+		emit(p, C.heal, 10, { tex = "glow", size = 0.5, speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
+	end)
 end
 P.mu_might = function(info) buffSong(info, C.red, "力") end
-P.mu_swift = function(info) buffSong(info, C.wind, "疾") end
-P.mu_guard = function(info) buffSong(info, C.sky, "護") end
+P.mu_swift = function(info)
+	buffSong(info, C.wind, "疾")
+	swirl(groundAt(info.from) + Vector3.new(0, 0.3, 0), 3.2, C.wind, 0.7, 360)
+end
+P.mu_guard = function(info)
+	buffSong(info, C.sky, "護")
+	dome(info.from, 4, C.sky, 0.9)
+end
 P.mu_grand = function(info)
 	local r = info.radius or 16
 	local g = groundAt(info.from)
-	seal(g, r, C.pink, "樂", 1.6)
+	seal(g, r, C.pink, "樂", 1.8)
+	screenFlash(info.from, C.pink, 0.18)
 	for i, col in ipairs({ C.pink, C.gold, C.cyan }) do
 		task.delay(i * 0.15, function()
 			ring(g, r, col, 0.6, 0.5)
 		end)
 	end
 	notes(info.from + Vector3.new(0, 1.5, 0), C.pink, 10)
-	hitAll(info, C.pink, 10)
+	hitAll(info, C.pink, 0.9)
+	shake(info.from, 1.2, 0.3)
 end
 
 -- 원거리 기본 공격 ----------------------------------------------------
 P["basic:archer"] = function(info)
-	shoot(info, Color3.fromRGB(255, 230, 160), function(p) emit(p, C.gold, 5, { speed = 12 }) end, RELEASE + 0.04)
+	shoot(info, Color3.fromRGB(255, 230, 160), function(p)
+		burst(p, C.gold, 0.5)
+	end, RELEASE + 0.04)
 end
 P["basic:taoist"] = function(info)
-	throw(info, "符", C.gold, function(p) emit(p, C.gold, 6, { speed = 12 }) end, 0.7)
+	throw(info, "符", C.gold, function(p)
+		burst(p, C.gold, 0.6)
+	end, 0.7)
 end
 P["basic:musician"] = function(info)
 	travelRing(info.from + Vector3.new(0, 1, 0), info.to + Vector3.new(0, 1, 0), C.cyan, 0.8)
@@ -845,6 +1451,25 @@ function SkillFx.start()
 		table.insert(list, world)
 	end
 	groundParams.FilterDescendantsInstances = list
+	-- 텍스처를 미리 받아 두어 첫 사용 때 깜빡이지 않게
+	task.spawn(function()
+		local list2 = {}
+		for _, id in pairs(IMG) do
+			if type(id) == "string" and id ~= "" then
+				local d = Instance.new("Decal")
+				d.Texture = id
+				table.insert(list2, d)
+			end
+		end
+		if #list2 > 0 then
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync(list2)
+			end)
+		end
+	end)
 end
+
+-- 테스트용: Studio에서 위치를 직접 주고 연출만 볼 때
+SkillFx._debug = { burst = burst, slash = slash, seal = seal, ring = ring, bolt = bolt, pillar = pillar, crack = crack }
 
 return SkillFx

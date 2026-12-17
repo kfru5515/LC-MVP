@@ -67,7 +67,12 @@ tools/                          # Studio 편집 모드 전용 개발 도구 (Ser
 ├─ _PoseFK.lua                  # 관절 FK 계산으로 모션·무기 각도 검증
 ├─ _MotionBench.lua             # 모션 키프레임을 정지 자세로 늘어놓고 무기 위치 확인
 ├─ _CastleBuilder.lua           # 낙양성(성벽·전각·지붕) 생성 도구
-└─ _GraphicsPass.lua            # 조명·색감·재질 정리, 등롱 가로등·꽃잎 이펙트 (재실행 가능)
+├─ _GraphicsPass.lua            # 조명·색감·재질·지형색 정리, 등롱 가로등·꽃잎 이펙트 (재실행 가능)
+├─ _SectBuilder.lua             # 문파·세가 본거지: 이중 처마 본전, 우진각 지붕, 패루, 탑, 석등·향로
+└─ texgen/                      # 이펙트·배경 텍스처 생성 스크립트 (Python, 결과는 assets/)
+assets/
+├─ fx/                          # 칼날 궤적·법진·번개·불꽃·충격파 등 스킬 이펙트 텍스처
+└─ bg/                          # 먼 산 수묵 실루엣·안개
 ```
 
 ## 개발 환경
