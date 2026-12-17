@@ -66,7 +66,8 @@ tools/                          # Studio 편집 모드 전용 개발 도구 (Ser
 ├─ _Nature.lua                  # 지형 재질 칠하기, 산 재생성(능선 노이즈)
 ├─ _PoseFK.lua                  # 관절 FK 계산으로 모션·무기 각도 검증
 ├─ _MotionBench.lua             # 모션 키프레임을 정지 자세로 늘어놓고 무기 위치 확인
-└─ _CastleBuilder.lua           # 낙양성(성벽·전각·지붕) 생성 도구
+├─ _CastleBuilder.lua           # 낙양성(성벽·전각·지붕) 생성 도구
+└─ _GraphicsPass.lua            # 조명·색감·재질 정리, 등롱 가로등·꽃잎 이펙트 (재실행 가능)
 ```
 
 ## 개발 환경
