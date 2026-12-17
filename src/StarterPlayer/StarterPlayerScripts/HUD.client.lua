@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
@@ -2348,11 +2349,12 @@ updateSkillHint()
 ---------------------------------------------------------------------
 charSelectModal = make("Frame", {
 	Size = UDim2.new(1, 0, 1, 0),
-	BackgroundColor3 = Color3.fromRGB(46, 32, 22),
-	BackgroundTransparency = 0.1,
+	BackgroundColor3 = Color3.fromRGB(10, 7, 5),
+	BackgroundTransparency = 0,
 	BorderSizePixel = 0,
 	Visible = true,
 	Active = true,
+	ZIndex = 50, -- 하단 바·창들 위에 덮어 클릭이 새지 않게
 }, gui)
 
 local selBox = make("Frame", {
@@ -2375,11 +2377,113 @@ do
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 end
 
+-- 배경: 낙양성 위를 천천히 도는 카메라 + 가장자리가 어두운 비네트 (세계가 비쳐 보인다)
+-- 선택 화면이 떠 있는 동안 하단 바·퀘스트창·지도는 숨긴다 (닫히면 숨겼던 것만 되돌린다)
+local hudHidden = {}
+local function hideHud(on)
+	if on then
+		for _, c in ipairs(gui:GetChildren()) do
+			if c:IsA("GuiObject") and c ~= charSelectModal and c.Visible then
+				c.Visible = false
+				hudHidden[c] = true
+			end
+		end
+	else
+		for c in pairs(hudHidden) do
+			c.Visible = true
+		end
+		table.clear(hudHidden)
+	end
+	for _, n in ipairs({ "QuestUI", "WorldMapUI" }) do
+		local g = playerGui:FindFirstChild(n)
+		if g and g:IsA("ScreenGui") then
+			g.Enabled = not on
+		end
+	end
+end
 make("UIGradient", {
 	Rotation = 90,
-	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.25), NumberSequenceKeypoint.new(1, 0) }),
-	Color = ColorSequence.new(Color3.fromRGB(60, 50, 44), Color3.fromRGB(255, 255, 255)),
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(0.28, 0.62),
+		NumberSequenceKeypoint.new(0.72, 0.62),
+		NumberSequenceKeypoint.new(1, 0.05),
+	}),
 }, charSelectModal)
+do
+	local side = make("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(10, 7, 5),
+		BorderSizePixel = 0,
+		ZIndex = 0,
+		Active = false,
+	}, charSelectModal)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.3, 1),
+			NumberSequenceKeypoint.new(0.7, 1),
+			NumberSequenceKeypoint.new(1, 0.1),
+		}),
+	}, side)
+	-- 무협 제목
+	local title = makeText(selBox, "武  林", UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 0, -66), {
+		Font = Enum.Font.GothamBlack, TextSize = 40, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeColor3 = C.outline, TextStrokeTransparency = 0.2,
+	})
+	make("UIGradient", { Color = METAL, Rotation = 90 }, title)
+	makeText(selBox, "강호에 발을 들이다", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, -24), {
+		TextSize = 14, TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeColor3 = C.outline, TextStrokeTransparency = 0.4,
+	})
+	-- 시네마틱 카메라 (캐릭터가 없는 동안)
+	local FOCUS = Vector3.new(-38, 12, 2)
+	local cineConn
+	local function startCine()
+		if cineConn then
+			return
+		end
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(FOCUS, 8)
+			end)
+		end)
+		hideHud(true)
+		local cam = workspace.CurrentCamera
+		local t0 = os.clock()
+		cineConn = RunService.RenderStepped:Connect(function()
+			cam.CameraType = Enum.CameraType.Scriptable
+			local a = math.rad(40) + (os.clock() - t0) * 0.03
+			local pos = FOCUS + Vector3.new(math.cos(a) * 150, 60, math.sin(a) * 150)
+			cam.CFrame = CFrame.lookAt(pos, FOCUS - Vector3.new(0, 6, 0))
+			cam.FieldOfView = 55
+		end)
+	end
+	local function stopCine()
+		if cineConn then
+			cineConn:Disconnect()
+			cineConn = nil
+			hideHud(false)
+			local cam = workspace.CurrentCamera
+			cam.CameraType = Enum.CameraType.Custom
+			cam.FieldOfView = 70
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				cam.CameraSubject = hum
+			end
+		end
+	end
+	charSelectModal:GetPropertyChangedSignal("Visible"):Connect(function()
+		if charSelectModal.Visible then
+			startCine()
+		else
+			stopCine()
+		end
+	end)
+	if charSelectModal.Visible then
+		startCine()
+	end
+end
 dropShadow(selBox)
 ornaments(selBox)
 local selTitle = makeText(selBox, "캐릭터 선택", UDim2.new(1, 0, 0, 38), UDim2.new(0, 0, 0, 8), {
@@ -2402,6 +2506,7 @@ local jobView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTranspar
 
 local slotCards = {}
 local createSlot = nil
+local makeJobPortrait -- 아래에서 만든다 (슬롯 카드 초상화에도 쓴다)
 
 local function showJobView(slot)
 	createSlot = slot
@@ -2412,24 +2517,65 @@ end
 
 for i = 1, 5 do
 	local card = make("Frame", {
-		Size = UDim2.new(0, 118, 0, 280),
-		Position = UDim2.new(0, 14 + (i - 1) * 126, 0, 56),
+		Size = UDim2.new(0, 118, 0, 336),
+		Position = UDim2.new(0, 14 + (i - 1) * 126, 0, 60),
 		BackgroundColor3 = C.slot,
 		BorderSizePixel = 0,
 	}, listView)
-	corner(card, UDim.new(0, 14))
-	stroke(card, C.edgeDim, 2)
+	corner(card, UDim.new(0, 12))
+	local cst = stroke(card, C.edgeDim, 2)
+	make("UIGradient", { Color = METAL, Rotation = 90 }, cst)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 104, 96)),
+	}, card)
+	if not isMobile then
+		hoverGlow(card)
+	end
+	-- 직업 색 띠 (위쪽)
+	local accent = make("Frame", {
+		Size = UDim2.new(1, -16, 0, 3),
+		Position = UDim2.new(0, 8, 0, 0),
+		BackgroundColor3 = C.edgeDim,
+		BorderSizePixel = 0,
+	}, card)
+	corner(accent, UDim.new(0, 2))
 
-	makeText(card, "슬롯 " .. i, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 6), {
-		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.gold, TextSize = 16, Font = Enum.Font.GothamBold,
+	makeText(card, "슬롯 " .. i, UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 6), {
+		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.gold, TextSize = 14, Font = Enum.Font.GothamBold,
 	})
-	local info = makeText(card, "", UDim2.new(1, -10, 0, 120), UDim2.new(0, 5, 0, 36), {
-		TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14,
+	-- 초상화 자리: 어두운 감실 + 바닥 빛
+	local holder = make("Frame", {
+		Size = UDim2.new(1, -12, 0, 170),
+		Position = UDim2.new(0, 6, 0, 30),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, card)
+	corner(holder, UDim.new(0, 10))
+	stroke(holder, C.outline, 1)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 18, 16)),
+			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(70, 46, 30)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 96, 44)),
+		}),
+	}, holder)
+	local plus = makeText(holder, "+", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, -6), {
+		TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBold, TextSize = 64,
+		TextColor3 = C.edgeDim, TextTransparency = 0.35,
 	})
-	local startBtn = makeButton(card, "시작", UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 0, 170))
-	local deleteBtn = makeButton(card, "삭제", UDim2.new(1, -20, 0, 28), UDim2.new(0, 10, 0, 214))
-	deleteBtn.TextSize = 12
-	local createBtn = makeButton(card, "+ 새 캐릭터", UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 110))
+	local info = makeText(card, "", UDim2.new(1, -10, 0, 64), UDim2.new(0, 5, 0, 204), {
+		TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+		TextSize = 13, RichText = true,
+	})
+	local startBtn = makeButton(card, "입  장", UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 0, 270))
+	startBtn.TextSize = 16
+	local deleteBtn = makeButton(card, "삭제", UDim2.new(1, -40, 0, 22), UDim2.new(0, 20, 0, 308))
+	deleteBtn.TextSize = 11
+	deleteBtn.BackgroundColor3 = C.slot
+	local createBtn = makeButton(card, "+ 새 캐릭터", UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 270))
 
 	local confirmUntil = 0
 	startBtn.MouseButton1Click:Connect(function()
@@ -2456,7 +2602,7 @@ for i = 1, 5 do
 		showJobView(i)
 	end)
 
-	slotCards[i] = { info = info, startBtn = startBtn, deleteBtn = deleteBtn, createBtn = createBtn }
+	slotCards[i] = { info = info, startBtn = startBtn, deleteBtn = deleteBtn, createBtn = createBtn, holder = holder, plus = plus, accent = accent }
 end
 
 charListRemote.OnClientEvent:Connect(function(list)
@@ -2466,18 +2612,31 @@ charListRemote.OnClientEvent:Connect(function(list)
 	npcPanel.Visible = false
 	for _, entry in ipairs(list) do
 		local card = slotCards[entry.slot]
+		if card.portrait then
+			card.portrait:Destroy()
+			card.portrait = nil
+		end
 		if entry.empty then
 			card.info.Text = "비어 있음"
 			card.info.TextColor3 = C.textDim
+			card.plus.Visible = true
+			card.accent.BackgroundColor3 = C.edgeDim
 			card.startBtn.Visible, card.deleteBtn.Visible, card.createBtn.Visible = false, false, true
 		else
 			local job = JobData.jobs[entry.job]
-			local text = string.format("%s\nLv.%d\n%s", job and job.name or "?", entry.level, job and job.role or "")
+			local style = Costumes.STYLE[entry.job]
+			local text = string.format('<font size="17" color="#F0C670"><b>%s</b></font>\n<b>Lv.%d</b>  <font color="#A69274">%s</font>',
+				job and job.name or "?", entry.level, job and job.role or "")
 			if entry.clan then
-				text = text .. "\n[" .. entry.clan .. "]"
+				text = text .. "\n<font color=\"#5AC08C\">[" .. entry.clan .. "]</font>"
 			end
 			card.info.Text = text
 			card.info.TextColor3 = C.text
+			card.plus.Visible = false
+			card.accent.BackgroundColor3 = style and style.trim or C.gold
+			if makeJobPortrait then
+				card.portrait = makeJobPortrait(card.holder, entry.job, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+			end
 			card.startBtn.Visible, card.deleteBtn.Visible, card.createBtn.Visible = true, true, false
 		end
 	end
@@ -2485,12 +2644,13 @@ charListRemote.OnClientEvent:Connect(function(list)
 	listView.Visible = true
 	jobView.Visible = false
 	charSelectModal.Visible = true
+	hideHud(true)
 end)
 
 -- 직업 미리보기 캐릭터 (ReplicatedStorage.JobPreviews): 직업 옷을 입고 무기를 든 모습을 카드에 그린다.
 -- 돌려주는 함수를 부르면 그 직업의 공격 동작을 한 번 재생한다.
 local JobPreviews = ReplicatedStorage:WaitForChild("JobPreviews", 10)
-local function makeJobPortrait(parent, jobId, size, position)
+makeJobPortrait = function(parent, jobId, size, position)
 	local template = JobPreviews and JobPreviews:FindFirstChild(jobId)
 	if not template then
 		return nil
@@ -2537,12 +2697,54 @@ task.spawn(function()
 	end
 end)
 local jobCards = {}
-local jobInfo = makeText(jobView, "직업을 눌러 설명을 확인하세요.", UDim2.new(1, -40, 0, 120), UDim2.new(0, 20, 0, 228), {
-	TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 16,
+local jobPanel = make("Frame", {
+	Size = UDim2.new(1, -28, 0, 146),
+	Position = UDim2.new(0, 14, 0, 226),
+	BackgroundColor3 = C.inner,
+	BackgroundTransparency = 0.2,
+	BorderSizePixel = 0,
+}, jobView)
+corner(jobPanel, UDim.new(0, 10))
+make("UIGradient", { Color = METAL, Rotation = 90 }, stroke(jobPanel, C.edgeDim, 1.5))
+local bigHolder = make("Frame", {
+	Size = UDim2.new(0, 130, 1, -12),
+	Position = UDim2.new(0, 6, 0, 6),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+}, jobPanel)
+corner(bigHolder, UDim.new(0, 8))
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 18, 16)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 46, 30)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 104, 48)),
+	}),
+}, bigHolder)
+local bigHint = makeText(bigHolder, "?", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
+	TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBold, TextSize = 52, TextColor3 = C.edgeDim,
 })
-local confirmJob = makeButton(jobView, "이 직업으로 생성", UDim2.new(0, 170, 0, 36), UDim2.new(0.5, 10, 1, -48))
+local bigPortrait = nil
+local jobInfo = makeText(jobPanel, "직업을 눌러 설명을 확인하세요.", UDim2.new(1, -156, 1, -16), UDim2.new(0, 146, 0, 8), {
+	TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 16, RichText = true, LineHeight = 1.15,
+})
+-- 큰 미리보기는 천천히 돈다
+RunService.RenderStepped:Connect(function()
+	if bigPortrait and bigPortrait.Parent and jobView.Visible and charSelectModal.Visible then
+		local wm = bigPortrait:FindFirstChildOfClass("WorldModel")
+		local rig = wm and wm:FindFirstChildOfClass("Model")
+		if rig then
+			rig:PivotTo(CFrame.Angles(0, os.clock() * 0.7, 0))
+		end
+	end
+end)
+local function esc(s)
+	return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+local confirmJob = makeButton(jobView, "이 직업으로 생성", UDim2.new(0, 170, 0, 36), UDim2.new(0.5, 10, 1, -50))
 confirmJob.Visible = false
-local backJob = makeButton(jobView, "뒤로", UDim2.new(0, 100, 0, 36), UDim2.new(0.5, -120, 1, -48))
+local backJob = makeButton(jobView, "뒤로", UDim2.new(0, 100, 0, 36), UDim2.new(0.5, -120, 1, -50))
 
 for i, id in ipairs(JobData.order) do
 	local job = JobData.jobs[id]
@@ -2579,13 +2781,22 @@ for i, id in ipairs(JobData.order) do
 		end
 		local names = {}
 		for _, sk in ipairs(job.skills) do
-			table.insert(names, sk.name)
+			table.insert(names, esc(sk.name))
 		end
-		local lines = { job.name .. " - " .. job.role, job.desc, "", "스킬: " .. table.concat(names, ", ") }
+		local lines = {
+			string.format('<font size="20" color="#F0C670"><b>%s</b></font>  <font color="#A69274">%s</font>', esc(job.name), esc(job.role)),
+			esc(job.desc),
+			'<font color="#F0C670">스킬</font>  ' .. table.concat(names, '<font color="#705634"> · </font>'),
+		}
 		if job.canCreateClan then
-			table.insert(lines, "※ 문파를 만들 수 있는 유일한 직업 (대신 공격력이 약함)")
+			table.insert(lines, '<font color="#5AC08C">※ 문파를 만들 수 있는 유일한 직업 (대신 공격력이 약함)</font>')
 		end
 		jobInfo.Text = table.concat(lines, "\n")
+		if bigPortrait then
+			bigPortrait:Destroy()
+		end
+		bigPortrait = makeJobPortrait(bigHolder, id, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+		bigHint.Visible = bigPortrait == nil
 		confirmJob.Visible = true
 	end)
 end

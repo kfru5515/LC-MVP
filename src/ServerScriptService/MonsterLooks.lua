@@ -1,8 +1,10 @@
 -- ModuleScript | 위치: ServerScriptService > MonsterLooks
 -- 몬스터 외형: 투명한 히트박스(HumanoidRootPart) 안에 파트를 조립해 짐승·사람 모양을 만든다.
+-- 둥근 몸은 SpecialMesh(구) 타원체로 만들어 각진 상자 느낌을 없앤다.
 -- 모든 파트는 히트박스에 용접되어 같이 움직인다. (물리 계산 없음: Massless, CanCollide=false)
 -- 다리·꼬리처럼 흔들리는 부분은 Weld(이름 "Swing")로 붙이고 속성을 달아 둔다:
 --   Amp(흔들 각도, 도) / Phase(박자 0~1) / Axis("X" 앞뒤, "Y" 좌우)
+-- 흔들리는 파트에 붙은 부속(정강이·발·소매 등)은 그 파트에 용접되어 같이 흔들린다.
 -- 클라이언트 MonsterAnim이 움직일 때만 이 값으로 흔들어 준다.
 -- 새 몬스터 외형은 LOOKS 표에 함수를 추가하면 된다. (없으면 네발 짐승 기본형)
 
@@ -10,35 +12,64 @@ local M = {}
 
 local SM = Enum.Material.SmoothPlastic
 local FAB = Enum.Material.Fabric
+local METAL = Enum.Material.Metal
+local WOOD = Enum.Material.Wood
+local LEATHER = Enum.Material.Leather
 local BLACK = Color3.fromRGB(20, 16, 14)
 local WHITE = Color3.fromRGB(240, 236, 226)
+local IVORY = Color3.fromRGB(232, 222, 196)
 local RED = Color3.fromRGB(190, 40, 34)
+local PINK = Color3.fromRGB(200, 120, 120)
+local STEEL = Color3.fromRGB(196, 202, 210)
+
+local function shade(c, k)
+	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
+end
+M.shade = shade
 
 -- 조립 도구: root 기준 좌표(로컬, -Z가 앞, 바닥 = -s/2)
+-- shape: nil(상자) | "ell"(타원체) | "cyl"(세로 원기둥, Y축) | Enum.PartType 값
+-- 원기둥은 Part.Shape=Cylinder(길이가 X축)를 Z축으로 90도 돌려 세운다. 부속을 붙일 때는 돌리기 전 좌표(길이 = Y)를 쓴다.
+local CYLROT = CFrame.Angles(0, 0, math.rad(90))
+local NOROT = CFrame.new()
+
 local function kit(model, root)
 	local K = {}
+	local cyl = setmetatable({}, { __mode = "k" })
+	local function frame(p)
+		return cyl[p] and p.CFrame * CYLROT:Inverse() or p.CFrame
+	end
 	local function base(name, size, color, mat, shape)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Size = size
 		p.Color = color
 		p.Material = mat or SM
-		if shape then
+		if shape == "ell" then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		elseif shape == "cyl" then
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(size.Y, size.X, size.Z)
+			cyl[p] = true
+		elseif shape then
 			p.Shape = shape
 		end
 		p.Anchored = false
 		p.CanCollide = false
 		p.CanTouch = false
+		p.CanQuery = false
 		p.Massless = true
 		p.CastShadow = false
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		return p
 	end
-	-- 고정 파트
+	-- 고정 파트 (히트박스에 용접)
 	function K.part(name, size, cf, color, mat, shape)
 		local p = base(name, size, color, mat, shape)
-		p.CFrame = root.CFrame * cf
+		p.CFrame = root.CFrame * cf * (cyl[p] and CYLROT or NOROT)
 		local w = Instance.new("WeldConstraint")
 		w.Part0 = root
 		w.Part1 = p
@@ -46,12 +77,27 @@ local function kit(model, root)
 		p.Parent = model
 		return p
 	end
+	function K.ell(name, size, cf, color, mat)
+		return K.part(name, size, cf, color, mat, "ell")
+	end
 	function K.ball(name, d, cf, color, mat)
 		return K.part(name, Vector3.new(d, d, d), cf, color, mat, Enum.PartType.Ball)
+	end
+	-- 다른 파트(흔들리는 파트 등)에 붙는 부속: cf는 그 파트 기준
+	function K.on(parent, name, size, cf, color, mat, shape)
+		local p = base(name, size, color, mat, shape)
+		p.CFrame = frame(parent) * cf * (cyl[p] and CYLROT or NOROT)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = parent
+		w.Part1 = p
+		w.Parent = p
+		p.Parent = model
+		return p
 	end
 	-- 흔들리는 파트: pivot(관절 위치) 에서 offset 만큼 떨어진 곳에 달린다
 	function K.swing(name, size, pivot, offset, color, amp, phase, axis, mat, shape)
 		local p = base(name, size, color, mat, shape)
+		offset = offset * (cyl[p] and CYLROT or NOROT)
 		local w = Instance.new("Weld")
 		w.Name = "Swing"
 		w.Part0 = root
@@ -66,9 +112,26 @@ local function kit(model, root)
 		p.Parent = model
 		return p
 	end
-	function K.eyes(headCF, spread, d, color)
+	-- 눈: 흰자 + 홍채 + 동공 + 반사광. glow면 홍채가 빛난다
+	function K.eyes(headCF, spread, d, iris, glow, parent)
+		local add = parent and function(...)
+			return K.on(parent, ...)
+		end or K.part
+		local rel = parent and (frame(parent):Inverse() * root.CFrame) or CFrame.new()
 		for _, sx in ipairs({ -1, 1 }) do
-			K.ball("Eye", d, headCF * CFrame.new(sx * spread, 0, 0), color or BLACK)
+			local c = rel * headCF * CFrame.new(sx * spread, 0, 0)
+			if iris then
+				add("EyeWhite", Vector3.new(d, d * 0.85, d * 0.6), c, IVORY, SM, "ell")
+				local ir = add("Iris", Vector3.new(d * 0.66, d * 0.66, d * 0.4), c * CFrame.new(0, 0, -d * 0.16), iris, glow and Enum.Material.Neon or SM, "ell")
+				add("Pupil", Vector3.new(d * 0.32, d * (glow and 0.5 or 0.34), d * 0.3), c * CFrame.new(0, 0, -d * 0.26), BLACK, SM, "ell")
+				add("Glint", Vector3.new(d * 0.14, d * 0.14, d * 0.1), c * CFrame.new(-sx * d * 0.14, d * 0.16, -d * 0.31), WHITE, Enum.Material.Neon, "ell")
+				if glow then
+					ir.Transparency = 0.05
+				end
+			else
+				add("Eye", Vector3.new(d, d, d * 0.7), c, BLACK, SM, "ell")
+				add("Glint", Vector3.new(d * 0.25, d * 0.25, d * 0.15), c * CFrame.new(-sx * d * 0.15, d * 0.18, -d * 0.3), WHITE, Enum.Material.Neon, "ell")
+			end
 		end
 	end
 	return K
@@ -79,7 +142,7 @@ M.kit = kit
 -- 네발 짐승 기본형
 ---------------------------------------------------------------------
 -- o: { L, H, W (몸통 비율), leg, legW, head, snout, ears = "point"|"round", tail = "up"|"bushy"|"short"|"long",
---      color, belly, nose, eye, tusks, stripes, mane }
+--      color, belly, nose, eye(홍채 색), glow, tusks, stripes, mane, hump, ruff, fangs, brow, paws, tailTip }
 local function quadruped(K, s, o)
 	local L, H, Wd = s * o.L, s * o.H, s * o.W
 	local legLen = s * o.leg
@@ -87,55 +150,116 @@ local function quadruped(K, s, o)
 	local bottom = -s / 2
 	local bodyY = bottom + legLen + H / 2
 	local body = CFrame.new(0, bodyY, 0)
-	K.part("Body", Vector3.new(Wd, H, L), body, o.color)
+	local col = o.color
+	local dark = shade(col, 0.72)
+
+	-- 몸통: 가슴·배·엉덩이 타원체를 겹쳐 굴곡을 만든다
+	K.ell("Body", Vector3.new(Wd, H * 0.95, L * 0.8), body, col)
+	K.ell("Chest", Vector3.new(Wd * 1.1, H * 1.12, L * 0.52), body * CFrame.new(0, H * 0.06, -L * 0.24), col)
+	K.ell("Haunch", Vector3.new(Wd * 1.04, H * 1.02, L * 0.46), body * CFrame.new(0, H * 0.04, L * 0.27), col)
+	K.ell("Back", Vector3.new(Wd * 0.7, H * 0.4, L * 0.85), body * CFrame.new(0, H * 0.32, 0), dark)
 	if o.belly then
-		K.part("Belly", Vector3.new(Wd * 0.8, H * 0.3, L * 0.8), body * CFrame.new(0, -H * 0.38, 0), o.belly)
+		K.ell("Belly", Vector3.new(Wd * 0.82, H * 0.5, L * 0.7), body * CFrame.new(0, -H * 0.24, -L * 0.04), o.belly)
 	end
-	if o.mane then
-		K.part("Mane", Vector3.new(Wd * 1.12, H * 1.1, L * 0.35), body * CFrame.new(0, H * 0.05, -L * 0.33), o.mane)
+	if o.hump then
+		K.ell("Hump", Vector3.new(Wd * 0.95, H * 0.7, L * 0.38), body * CFrame.new(0, H * 0.42, -L * 0.2), o.hump)
 	end
 	if o.stripes then
-		for i = -2, 2 do
-			K.part("Stripe", Vector3.new(Wd * 1.04, H * 0.55, L * 0.06), body * CFrame.new(0, H * 0.24, i * L * 0.18), o.stripes)
+		for i = -3, 3 do
+			local z = i * L * 0.13
+			local st = K.ell("Stripe", Vector3.new(Wd * (1.07 - math.abs(i) * 0.01), H * 0.78, L * 0.045), body * CFrame.new(0, H * 0.2, z) * CFrame.Angles(math.rad(i % 2 == 0 and 12 or -10), 0, 0), o.stripes)
+			st.Name = "Stripe" .. i
 		end
 	end
+	if o.mane then
+		-- 목덜미부터 등까지 이어지는 갈기 (톱니)
+		for i = 0, 5 do
+			local z = -L * 0.5 + i * L * 0.13
+			K.part("ManeSpike", Vector3.new(Wd * 0.18, H * (0.32 - i * 0.03), L * 0.14), body * CFrame.new(0, H * 0.55 - i * H * 0.03, z) * CFrame.Angles(math.rad(-20), 0, 0), o.mane, FAB, Enum.PartType.Wedge)
+		end
+	end
+
+	-- 목
+	local neckCF = body * CFrame.new(0, H * 0.3, -L * 0.46) * CFrame.Angles(math.rad(-35), 0, 0)
+	K.ell("Neck", Vector3.new(Wd * 0.68, H * 0.75, L * 0.42), neckCF, col)
+	if o.ruff then
+		K.ell("Ruff", Vector3.new(Wd * 0.92, H * 0.95, L * 0.3), body * CFrame.new(0, H * 0.18, -L * 0.42), o.ruff)
+	end
+
 	-- 머리
 	local hs = s * o.head
-	local headCF = body * CFrame.new(0, H * 0.3, -L / 2 - hs * 0.3)
-	K.part("Head", Vector3.new(hs * 0.9, hs * 0.85, hs), headCF, o.color)
+	local headCF = body * CFrame.new(0, H * 0.58, -L / 2 - hs * 0.22)
+	K.ell("Head", Vector3.new(hs * 0.95, hs * 0.82, hs * 0.95), headCF, col)
+	K.ell("Cheek", Vector3.new(hs * 1.0, hs * 0.48, hs * 0.55), headCF * CFrame.new(0, -hs * 0.18, -hs * 0.05), o.cheek or col)
 	local sn = s * (o.snout or 0.16)
-	local snoutCF = headCF * CFrame.new(0, -hs * 0.18, -hs * 0.5 - sn * 0.4)
-	K.part("Snout", Vector3.new(hs * 0.5, hs * 0.42, sn), snoutCF, o.belly or o.color)
-	K.part("Nose", Vector3.new(hs * 0.22, hs * 0.16, hs * 0.08), snoutCF * CFrame.new(0, hs * 0.13, -sn / 2), o.nose or BLACK)
-	K.eyes(headCF * CFrame.new(0, hs * 0.12, -hs * 0.5), hs * 0.24, hs * 0.16, o.eye)
+	local snoutCF = headCF * CFrame.new(0, -hs * 0.14, -hs * 0.34 - sn * 0.3)
+	K.ell("Snout", Vector3.new(hs * 0.5, hs * 0.4, hs * 0.3 + sn * 1.1), snoutCF, o.muzzle or o.belly or col)
+	K.ell("Jaw", Vector3.new(hs * 0.4, hs * 0.18, hs * 0.25 + sn * 0.9), snoutCF * CFrame.new(0, -hs * 0.18, sn * 0.1), o.belly or dark)
+	K.ell("Nose", Vector3.new(hs * 0.24, hs * 0.15, hs * 0.13), snoutCF * CFrame.new(0, hs * 0.12, -hs * 0.14 - sn * 0.52), o.nose or BLACK)
+	K.part("Mouth", Vector3.new(hs * 0.44, hs * 0.025, sn * 1.2), snoutCF * CFrame.new(0, -hs * 0.11, sn * 0.1), BLACK)
+	if o.fangs then
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("Fang", Vector3.new(hs * 0.06, hs * 0.14, hs * 0.06), snoutCF * CFrame.new(sx * hs * 0.13, -hs * 0.17, -sn * 0.55) * CFrame.Angles(0, 0, math.rad(180)), IVORY, SM, Enum.PartType.Wedge)
+		end
+	end
+	if o.brow then
+		for _, sx in ipairs({ -1, 1 }) do
+			K.ell("Brow", Vector3.new(hs * 0.3, hs * 0.1, hs * 0.14), headCF * CFrame.new(sx * hs * 0.24, hs * 0.26, -hs * 0.4) * CFrame.Angles(0, 0, math.rad(sx * 14)), dark)
+		end
+	end
+	K.eyes(headCF * CFrame.new(0, hs * 0.14, -hs * 0.4), hs * 0.25, hs * 0.2, o.eye or Color3.fromRGB(120, 80, 40), o.glow)
 	if o.tusks then
 		for _, sx in ipairs({ -1, 1 }) do
-			K.part("Tusk", Vector3.new(hs * 0.08, hs * 0.3, hs * 0.08), snoutCF * CFrame.new(sx * hs * 0.24, hs * 0.05, -sn * 0.3) * CFrame.Angles(math.rad(-25), 0, sx * math.rad(-15)), WHITE)
+			local t1 = K.part("Tusk", Vector3.new(hs * 0.09, hs * 0.26, hs * 0.09), snoutCF * CFrame.new(sx * hs * 0.24, -hs * 0.02, -sn * 0.35) * CFrame.Angles(math.rad(-20), 0, sx * math.rad(-20)), IVORY, SM, "cyl")
+			K.on(t1, "TuskTip", Vector3.new(hs * 0.07, hs * 0.2, hs * 0.07), CFrame.new(0, hs * 0.18, 0) * CFrame.Angles(math.rad(-30), 0, 0), IVORY, SM, "cyl")
 		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
 		if o.ears == "round" then
-			K.ball("Ear", hs * 0.3, headCF * CFrame.new(sx * hs * 0.36, hs * 0.42, hs * 0.1), o.color)
+			local e = K.ell("Ear", Vector3.new(hs * 0.32, hs * 0.3, hs * 0.12), headCF * CFrame.new(sx * hs * 0.36, hs * 0.38, hs * 0.08), col)
+			K.on(e, "EarInner", Vector3.new(hs * 0.2, hs * 0.18, hs * 0.06), CFrame.new(0, -hs * 0.02, -hs * 0.04), o.earInner or dark, SM, "ell")
 		else
-			local e = K.part("Ear", Vector3.new(hs * 0.12, hs * 0.38, hs * 0.26), headCF * CFrame.new(sx * hs * 0.3, hs * 0.55, hs * 0.12) * CFrame.Angles(0, 0, sx * math.rad(-12)), o.color)
-			e.Shape = Enum.PartType.Wedge
+			local e = K.part("Ear", Vector3.new(hs * 0.1, hs * 0.42, hs * 0.28), headCF * CFrame.new(sx * hs * 0.28, hs * 0.52, hs * 0.1) * CFrame.Angles(0, 0, sx * math.rad(-14)), col, SM, Enum.PartType.Wedge)
+			K.on(e, "EarInner", Vector3.new(hs * 0.05, hs * 0.3, hs * 0.18), CFrame.new(0, -hs * 0.04, -hs * 0.02), o.earInner or PINK, SM, Enum.PartType.Wedge)
 		end
 	end
-	-- 다리 4개 (대각선끼리 같은 박자)
+
+	-- 다리 4개: 허벅지(흔들림) + 정강이 + 발 (대각선끼리 같은 박자)
+	local total = legLen + H * 0.35
+	local upLen = total * 0.55
+	local lowLen = total * 0.5
 	for i, p in ipairs({ { -1, -1, 0 }, { 1, -1, 0.5 }, { -1, 1, 0.5 }, { 1, 1, 0 } }) do
-		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.6), bodyY - H * 0.3, p[2] * (L / 2 - legW * 0.8))
-		K.swing("Leg" .. i, Vector3.new(legW, legLen + H * 0.3, legW), hip, CFrame.new(0, -(legLen + H * 0.3) / 2, 0), o.color, 28, p[3], "X")
+		local hind = p[2] == 1
+		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.55), bodyY - H * 0.12, p[2] * (L / 2 - legW * 1.0))
+		local thigh = K.swing("Leg" .. i, Vector3.new(legW * 1.6, upLen * 1.1, legW * (hind and 2.3 or 1.7)), hip, CFrame.new(0, -upLen / 2, 0), col, 28, p[3], "X", SM, "ell")
+		local shin = K.on(thigh, "Shin", Vector3.new(legW * 0.95, lowLen, legW * 0.95), CFrame.new(0, -upLen / 2 - lowLen / 2 + upLen * 0.1, hind and legW * 0.25 or 0), o.legColor or col, SM, "cyl")
+		local paw = K.on(shin, "Paw", Vector3.new(legW * 1.35, legW * 0.6, legW * 1.7), CFrame.new(0, -lowLen / 2 + legW * 0.2, -legW * 0.3), o.paws or dark, SM, "ell")
+		if o.claws then
+			for c = -1, 1 do
+				K.on(paw, "Claw", Vector3.new(legW * 0.12, legW * 0.12, legW * 0.35), CFrame.new(c * legW * 0.4, -legW * 0.12, -legW * 0.82), IVORY, SM, "ell")
+			end
+		end
 	end
+
 	-- 꼬리
-	local tailBase = body * CFrame.new(0, H * 0.3, L / 2)
+	local tailBase = body * CFrame.new(0, H * 0.32, L / 2 - s * 0.02)
 	if o.tail == "short" then
-		K.ball("Tail", s * 0.12, tailBase, o.color)
+		K.ell("Tail", Vector3.new(s * 0.12, s * 0.12, s * 0.16), tailBase, col)
 	elseif o.tail == "bushy" then
-		K.swing("Tail", Vector3.new(s * 0.16, s * 0.16, s * 0.42), tailBase, CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, s * 0.2), o.tailColor or o.color, 14, 0.25, "Y")
+		local t = K.swing("Tail", Vector3.new(s * 0.2, s * 0.2, s * 0.5), tailBase, CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, s * 0.24), o.tailColor or col, 14, 0.25, "Y", SM, "ell")
+		K.on(t, "TailTip", Vector3.new(s * 0.15, s * 0.15, s * 0.22), CFrame.new(0, 0, s * 0.24), o.tailTip or o.belly or col, SM, "ell")
 	elseif o.tail == "long" then
-		K.swing("Tail", Vector3.new(s * 0.08, s * 0.08, s * 0.6), tailBase, CFrame.Angles(math.rad(-20), 0, 0) * CFrame.new(0, 0, s * 0.3), o.tailColor or o.color, 18, 0.25, "Y")
+		local t = K.swing("Tail", Vector3.new(s * 0.1, s * 0.1, s * 0.36), tailBase, CFrame.Angles(math.rad(-15), 0, 0) * CFrame.new(0, 0, s * 0.17), o.tailColor or col, 18, 0.25, "Y", SM, "ell")
+		local t2 = K.on(t, "Tail2", Vector3.new(s * 0.09, s * 0.09, s * 0.34), CFrame.new(0, 0, s * 0.16) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, s * 0.15), o.tailColor or col, SM, "ell")
+		K.on(t2, "TailTip", Vector3.new(s * 0.1, s * 0.1, s * 0.16), CFrame.new(0, 0, s * 0.16), o.tailTip or BLACK, SM, "ell")
+		if o.stripes then
+			for k = -1, 1 do
+				K.on(t, "TailStripe", Vector3.new(s * 0.11, s * 0.11, s * 0.03), CFrame.new(0, 0, k * s * 0.1), o.stripes, SM, "ell")
+			end
+		end
 	else
-		K.swing("Tail", Vector3.new(s * 0.08, s * 0.08, s * 0.34), tailBase, CFrame.Angles(math.rad(40), 0, 0) * CFrame.new(0, 0, s * 0.16), o.tailColor or o.color, 20, 0.25, "Y")
+		local t = K.swing("Tail", Vector3.new(s * 0.1, s * 0.1, s * 0.36), tailBase, CFrame.Angles(math.rad(40), 0, 0) * CFrame.new(0, 0, s * 0.17), o.tailColor or col, 20, 0.25, "Y", SM, "ell")
+		K.on(t, "TailTip", Vector3.new(s * 0.08, s * 0.08, s * 0.14), CFrame.new(0, 0, s * 0.18), o.tailTip or dark, SM, "ell")
 	end
 	return headCF, body
 end
@@ -143,7 +267,26 @@ end
 ---------------------------------------------------------------------
 -- 사람형 (산적·두목·강시·원숭이)
 ---------------------------------------------------------------------
--- o: { skin, cloth, pants, belt, hat, hatColor, weapon, scale(몸 비율), armsForward, tail, beard, shoulder }
+-- o: { skin, cloth, trim, pants, belt, hat, hatColor, weapon("club"|"dao"), armsForward, hop, tail, beard,
+--      shoulder, armor, mask, cape, ape, eye, glow, hair }
+local function weapon(K, hand, k, kind)
+	if kind == "club" then
+		local shaft = K.on(hand, "Weapon", Vector3.new(0.3 * k, 2.4 * k, 0.3 * k), CFrame.new(0, 0, -1.0 * k) * CFrame.Angles(math.rad(-90), 0, 0), Color3.fromRGB(104, 72, 44), WOOD, "cyl")
+		local head = K.on(shaft, "ClubHead", Vector3.new(0.55 * k, 0.9 * k, 0.55 * k), CFrame.new(0, 1.1 * k, 0), Color3.fromRGB(90, 62, 38), WOOD, "cyl")
+		for a = 0, 5 do
+			K.on(head, "Stud", Vector3.new(0.16 * k, 0.16 * k, 0.16 * k), CFrame.Angles(0, math.rad(a * 60), 0) * CFrame.new(0, (a % 2 - 0.5) * 0.4 * k, -0.28 * k), Color3.fromRGB(70, 70, 76), METAL, "ell")
+		end
+		K.on(shaft, "Wrap", Vector3.new(0.34 * k, 0.5 * k, 0.34 * k), CFrame.new(0, -0.9 * k, 0), Color3.fromRGB(60, 44, 32), LEATHER, "cyl")
+	else
+		-- 도(刀): 손잡이 + 코등이 + 휜 칼날
+		local grip = K.on(hand, "Weapon", Vector3.new(0.22 * k, 0.75 * k, 0.22 * k), CFrame.new(0, -0.05 * k, -0.15 * k) * CFrame.Angles(math.rad(-90), 0, 0), Color3.fromRGB(50, 30, 24), LEATHER, "cyl")
+		K.on(grip, "Guard", Vector3.new(0.6 * k, 0.1 * k, 0.4 * k), CFrame.new(0, 0.42 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "ell")
+		local blade = K.on(grip, "Blade", Vector3.new(0.08 * k, 2.2 * k, 0.4 * k), CFrame.new(0, 1.55 * k, 0.03 * k), STEEL, METAL)
+		K.on(blade, "BladeTip", Vector3.new(0.08 * k, 0.55 * k, 0.4 * k), CFrame.new(0, 1.37 * k, 0) * CFrame.Angles(0, math.rad(90), 0), STEEL, METAL, Enum.PartType.Wedge)
+		K.on(blade, "Edge", Vector3.new(0.09 * k, 2.2 * k, 0.06 * k), CFrame.new(0, 0, -0.2 * k), WHITE, Enum.Material.Neon).Transparency = 0.6
+	end
+end
+
 local function humanoid(K, s, o)
 	local k = s / 5 -- 기준 크기 5에 맞춘 비율
 	local bottom = -s / 2
@@ -151,67 +294,139 @@ local function humanoid(K, s, o)
 	local torsoH = 1.9 * k
 	local torsoY = bottom + legLen + torsoH / 2
 	local torso = CFrame.new(0, torsoY, 0)
-	K.part("Torso", Vector3.new(1.9 * k, torsoH, 1.0 * k), torso, o.cloth, FAB)
-	if o.belt then
-		K.part("Belt", Vector3.new(1.95 * k, 0.3 * k, 1.05 * k), torso * CFrame.new(0, -torsoH * 0.32, 0), o.belt, FAB)
+	if o.ape then
+		torso = torso * CFrame.new(0, -0.2 * k, 0) * CFrame.Angles(math.rad(-18), 0, 0)
 	end
-	if o.shoulder then
+	local trim = o.trim or shade(o.cloth, 0.6)
+
+	-- 몸통: 상체 + 허리 (둥글게)
+	if o.ape then
+		K.ell("Torso", Vector3.new(2.0 * k, torsoH * 1.1, 1.4 * k), torso, o.cloth, FAB)
+		K.ell("Chest", Vector3.new(1.3 * k, torsoH * 0.7, 0.6 * k), torso * CFrame.new(0, -0.1 * k, -0.45 * k), o.skin)
+	else
+		K.part("Torso", Vector3.new(1.9 * k, torsoH, 1.0 * k), torso, o.cloth, FAB)
+		K.ell("Shoulders", Vector3.new(2.2 * k, 0.7 * k, 1.1 * k), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
+		-- 교령 (V자 깃)
 		for _, sx in ipairs({ -1, 1 }) do
-			K.part("Pauldron", Vector3.new(0.9 * k, 0.45 * k, 1.2 * k), torso * CFrame.new(sx * 1.05 * k, torsoH * 0.42, 0), o.shoulder, Enum.Material.Metal)
+			K.part("Collar", Vector3.new(0.3 * k, torsoH * 0.9, 0.06 * k), torso * CFrame.new(sx * 0.26 * k, 0.05 * k, -0.53 * k) * CFrame.Angles(0, 0, math.rad(sx * -24)), trim, FAB)
+		end
+		-- 도포 자락 (허리 아래 앞뒤)
+		for _, z in ipairs({ -1, 1 }) do
+			K.part("RobeSkirt", Vector3.new(1.95 * k, 1.15 * k, 0.08 * k), torso * CFrame.new(0, -torsoH / 2 - 0.5 * k, z * 0.52 * k) * CFrame.Angles(math.rad(z * -6), 0, 0), o.cloth, FAB)
+			K.part("RobeHem", Vector3.new(2.0 * k, 0.14 * k, 0.1 * k), torso * CFrame.new(0, -torsoH / 2 - 1.04 * k, z * 0.58 * k) * CFrame.Angles(math.rad(z * -6), 0, 0), trim, FAB)
 		end
 	end
-	local headCF = torso * CFrame.new(0, torsoH / 2 + 0.6 * k, 0)
-	K.part("Head", Vector3.new(1.05 * k, 1.1 * k, 1.05 * k), headCF, o.skin)
-	K.eyes(headCF * CFrame.new(0, 0.12 * k, -0.53 * k), 0.24 * k, 0.16 * k, o.eye)
-	if o.beard then
-		K.part("Beard", Vector3.new(0.9 * k, 0.5 * k, 0.2 * k), headCF * CFrame.new(0, -0.4 * k, -0.5 * k), o.beard)
+	if o.belt then
+		K.part("Belt", Vector3.new(2.0 * k, 0.32 * k, 1.1 * k), torso * CFrame.new(0, -torsoH * 0.34, 0), o.belt, LEATHER)
+		K.part("Buckle", Vector3.new(0.36 * k, 0.28 * k, 0.06 * k), torso * CFrame.new(0, -torsoH * 0.34, -0.57 * k), Color3.fromRGB(200, 160, 70), METAL)
 	end
-	if o.hat == "band" then
-		K.part("Headband", Vector3.new(1.1 * k, 0.22 * k, 1.1 * k), headCF * CFrame.new(0, 0.3 * k, 0), o.hatColor or RED, FAB)
-	elseif o.hat == "qing" then
-		-- 청나라 관모 + 이마의 부적
-		K.part("Hat", Vector3.new(1.3 * k, 0.35 * k, 1.3 * k), headCF * CFrame.new(0, 0.62 * k, 0), BLACK, FAB)
-		K.part("HatTop", Vector3.new(0.8 * k, 0.4 * k, 0.8 * k), headCF * CFrame.new(0, 0.95 * k, 0), BLACK, FAB)
-		K.ball("HatButton", 0.3 * k, headCF * CFrame.new(0, 1.2 * k, 0), RED)
-		K.part("Talisman", Vector3.new(0.5 * k, 1.0 * k, 0.04 * k), headCF * CFrame.new(0, -0.05 * k, -0.56 * k), Color3.fromRGB(240, 210, 80), FAB)
-	elseif o.hat == "straw" then
-		local h = K.part("Hat", Vector3.new(0.4 * k, 2.2 * k, 2.2 * k), headCF * CFrame.new(0, 0.6 * k, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(196, 168, 100), FAB)
-		h.Shape = Enum.PartType.Cylinder
-	end
-	-- 팔 (강시는 앞으로 뻗은 채 고정)
-	for i, sx in ipairs({ -1, 1 }) do
-		local shoulder = torso * CFrame.new(sx * 1.25 * k, torsoH * 0.38, 0)
-		local armLen = 1.8 * k
-		if o.armsForward then
-			K.part("Arm", Vector3.new(0.55 * k, 0.55 * k, armLen), shoulder * CFrame.new(0, 0, -armLen / 2 + 0.2 * k), o.cloth, FAB)
-			K.part("Hand", Vector3.new(0.5 * k, 0.5 * k, 0.4 * k), shoulder * CFrame.new(0, 0, -armLen), o.skin)
-		else
-			local arm = K.swing("Arm" .. i, Vector3.new(0.6 * k, armLen, 0.6 * k), shoulder, CFrame.new(0, -armLen / 2 + 0.2 * k, 0), o.cloth, 24, i == 1 and 0.5 or 0, "X", FAB)
-			if i == 2 and o.weapon then
-				-- 오른손 무기 (칼날이 앞으로)
-				local hand = arm.CFrame * CFrame.new(0, -armLen / 2, 0)
-				local blade = Instance.new("Part")
-				blade.Name = "Weapon"
-				blade.Size = Vector3.new(0.15 * k, 0.4 * k, (o.weapon == "club" and 2.0 or 2.6) * k)
-				blade.Color = o.weapon == "club" and Color3.fromRGB(110, 76, 46) or Color3.fromRGB(200, 204, 210)
-				blade.Material = o.weapon == "club" and Enum.Material.Wood or Enum.Material.Metal
-				blade.Anchored, blade.CanCollide, blade.CanTouch, blade.Massless, blade.CastShadow = false, false, false, true, false
-				blade.CFrame = hand * CFrame.new(0, 0, -blade.Size.Z / 2 + 0.2 * k)
-				local w = Instance.new("WeldConstraint")
-				w.Part0, w.Part1 = arm, blade
-				w.Parent = blade
-				blade.Parent = arm.Parent
+	if o.armor then
+		-- 찰갑: 가슴에 비늘 판 줄
+		for row = 0, 2 do
+			for col = -2, 2 do
+				K.part("Lamellar", Vector3.new(0.34 * k, 0.32 * k, 0.06 * k), torso * CFrame.new(col * 0.33 * k, torsoH * 0.22 - row * 0.3 * k, -0.54 * k), (row + col) % 2 == 0 and o.armor or shade(o.armor, 0.8), METAL)
 			end
 		end
 	end
-	-- 다리
+	if o.shoulder then
+		for _, sx in ipairs({ -1, 1 }) do
+			local pd = K.ell("Pauldron", Vector3.new(1.0 * k, 0.6 * k, 1.25 * k), torso * CFrame.new(sx * 1.08 * k, torsoH * 0.44, 0) * CFrame.Angles(0, 0, math.rad(sx * -20)), o.shoulder, METAL)
+			K.on(pd, "PauldronRim", Vector3.new(1.04 * k, 0.14 * k, 1.29 * k), CFrame.new(0, -0.18 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "ell")
+		end
+	end
+	if o.cape then
+		K.part("Cape", Vector3.new(2.0 * k, 2.6 * k, 0.08 * k), torso * CFrame.new(0, -0.4 * k, 0.6 * k) * CFrame.Angles(math.rad(8), 0, 0), o.cape, FAB)
+	end
+
+	-- 머리
+	local headCF = torso * CFrame.new(0, torsoH / 2 + 0.62 * k, o.ape and -0.3 * k or 0)
+	K.part("Neck", Vector3.new(0.5 * k, 0.4 * k, 0.5 * k), torso * CFrame.new(0, torsoH / 2 + 0.12 * k, 0), o.skin, SM, "cyl")
+	if o.ape then
+		K.ell("Head", Vector3.new(1.15 * k, 1.1 * k, 1.05 * k), headCF, o.cloth, FAB)
+		K.ell("Face", Vector3.new(0.85 * k, 0.8 * k, 0.5 * k), headCF * CFrame.new(0, -0.05 * k, -0.35 * k), o.skin)
+		K.ell("Muzzle", Vector3.new(0.6 * k, 0.4 * k, 0.4 * k), headCF * CFrame.new(0, -0.3 * k, -0.52 * k), shade(o.skin, 0.9))
+		for _, sx in ipairs({ -1, 1 }) do
+			K.ell("Ear", Vector3.new(0.18 * k, 0.36 * k, 0.32 * k), headCF * CFrame.new(sx * 0.58 * k, 0.05 * k, 0), o.skin)
+		end
+		K.eyes(headCF * CFrame.new(0, 0.12 * k, -0.58 * k), 0.2 * k, 0.2 * k, Color3.fromRGB(150, 90, 30))
+	else
+		K.part("Head", Vector3.new(1.05 * k, 1.1 * k, 1.05 * k), headCF, o.skin)
+		K.eyes(headCF * CFrame.new(0, 0.1 * k, -0.52 * k), 0.24 * k, 0.2 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("Brow", Vector3.new(0.3 * k, 0.07 * k, 0.06 * k), headCF * CFrame.new(sx * 0.24 * k, 0.28 * k, -0.53 * k) * CFrame.Angles(0, 0, math.rad(sx * 16)), o.hair or BLACK)
+		end
+		K.part("MouthLine", Vector3.new(0.3 * k, 0.05 * k, 0.04 * k), headCF * CFrame.new(0, -0.28 * k, -0.53 * k), shade(o.skin, 0.55))
+		K.part("Hair", Vector3.new(1.1 * k, 0.32 * k, 1.1 * k), headCF * CFrame.new(0, 0.45 * k, 0.03 * k), o.hair or BLACK)
+		K.part("HairBack", Vector3.new(1.1 * k, 0.8 * k, 0.2 * k), headCF * CFrame.new(0, 0.12 * k, 0.48 * k), o.hair or BLACK)
+		if o.mask then
+			K.part("Mask", Vector3.new(1.1 * k, 0.48 * k, 1.1 * k), headCF * CFrame.new(0, -0.27 * k, 0), o.mask, FAB)
+			K.part("MaskTail", Vector3.new(0.18 * k, 0.7 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.4 * k, 0.6 * k) * CFrame.Angles(math.rad(15), 0, math.rad(-10)), o.mask, FAB)
+		end
+	end
+	if o.beard then
+		K.ell("Beard", Vector3.new(0.7 * k, 0.75 * k, 0.3 * k), headCF * CFrame.new(0, -0.6 * k, -0.46 * k), o.beard, FAB)
+		K.part("Moustache", Vector3.new(0.6 * k, 0.1 * k, 0.08 * k), headCF * CFrame.new(0, -0.2 * k, -0.55 * k), o.beard)
+	end
+	if o.hat == "band" then
+		K.part("Headband", Vector3.new(1.12 * k, 0.22 * k, 1.12 * k), headCF * CFrame.new(0, 0.28 * k, 0), o.hatColor or RED, FAB)
+		K.part("BandTail", Vector3.new(0.14 * k, 0.8 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, 0, 0.6 * k) * CFrame.Angles(math.rad(25), 0, math.rad(-12)), o.hatColor or RED, FAB)
+		K.ell("Topknot", Vector3.new(0.45 * k, 0.45 * k, 0.45 * k), headCF * CFrame.new(0, 0.7 * k, 0.05 * k), o.hair or BLACK)
+	elseif o.hat == "qing" then
+		-- 청나라 관모 + 이마의 부적
+		K.part("Hat", Vector3.new(1.35 * k, 0.18 * k, 1.35 * k), headCF * CFrame.new(0, 0.55 * k, 0), BLACK, FAB, "cyl")
+		K.part("HatTop", Vector3.new(1.0 * k, 0.45 * k, 1.0 * k), headCF * CFrame.new(0, 0.82 * k, 0), Color3.fromRGB(40, 30, 50), FAB, "cyl")
+		K.ball("HatButton", 0.3 * k, headCF * CFrame.new(0, 1.1 * k, 0), RED)
+		local tal = K.part("Talisman", Vector3.new(0.5 * k, 1.05 * k, 0.04 * k), headCF * CFrame.new(0, -0.08 * k, -0.57 * k), Color3.fromRGB(240, 210, 80), FAB)
+		for j = 0, 3 do
+			K.on(tal, "Glyph", Vector3.new(j % 2 == 0 and 0.3 * k or 0.06 * k, 0.05 * k, 0.02 * k), CFrame.new(0, 0.3 * k - j * 0.18 * k, -0.025 * k), RED, Enum.Material.Neon)
+		end
+		K.on(tal, "GlyphV", Vector3.new(0.05 * k, 0.75 * k, 0.02 * k), CFrame.new(0, 0, -0.025 * k), RED, Enum.Material.Neon)
+	elseif o.hat == "straw" then
+		for j = 0, 2 do
+			K.part("Hat", Vector3.new(2.4 * k - j * 0.75 * k, 0.12 * k, 2.4 * k - j * 0.75 * k), headCF * CFrame.new(0, 0.55 * k + j * 0.14 * k, 0), Color3.fromRGB(196, 168, 100), WOOD, "cyl")
+		end
+	end
+
+	-- 팔: 위팔(흔들림) + 넓은 소매 끝 + 손 (강시는 앞으로 뻗은 채 고정)
+	local armLen = (o.ape and 2.3 or 1.8) * k
+	for i, sx in ipairs({ -1, 1 }) do
+		local shoulder = torso * CFrame.new(sx * 1.2 * k, torsoH * 0.38, 0)
+		if o.armsForward then
+			K.part("Arm", Vector3.new(0.6 * k, 0.6 * k, armLen), shoulder * CFrame.new(0, 0, -armLen / 2 + 0.2 * k), o.cloth, FAB)
+			K.part("Sleeve", Vector3.new(0.95 * k, 1.1 * k, 0.6 * k), shoulder * CFrame.new(0, -0.15 * k, -armLen + 0.25 * k), o.cloth, FAB)
+			K.part("Cuff", Vector3.new(1.0 * k, 1.15 * k, 0.12 * k), shoulder * CFrame.new(0, -0.15 * k, -armLen - 0.05 * k), trim, FAB)
+			local hand = K.ell("Hand", Vector3.new(0.45 * k, 0.4 * k, 0.5 * k), shoulder * CFrame.new(0, 0, -armLen - 0.3 * k), o.skin)
+			for n = -1, 1 do
+				K.on(hand, "Nail", Vector3.new(0.06 * k, 0.06 * k, 0.4 * k), CFrame.new(n * 0.13 * k, 0, -0.38 * k), Color3.fromRGB(60, 70, 50))
+			end
+		else
+			local arm = K.swing("Arm" .. i, Vector3.new(0.62 * k, armLen, 0.62 * k), shoulder, CFrame.new(0, -armLen / 2 + 0.2 * k, 0), o.cloth, 24, i == 1 and 0.5 or 0, "X", FAB, o.ape and "ell" or nil)
+			if not o.ape then
+				K.on(arm, "Sleeve", Vector3.new(0.85 * k, armLen * 0.45, 0.85 * k), CFrame.new(0, -armLen * 0.25, 0), o.cloth, FAB, "cyl")
+				K.on(arm, "Cuff", Vector3.new(0.9 * k, 0.14 * k, 0.9 * k), CFrame.new(0, -armLen * 0.47, 0), trim, FAB, "cyl")
+			end
+			local hand = K.on(arm, "Hand", Vector3.new(0.45 * k, 0.48 * k, 0.45 * k), CFrame.new(0, -armLen / 2 - 0.12 * k, 0), o.skin, SM, "ell")
+			if i == 2 and o.weapon then
+				weapon(K, hand, k, o.weapon)
+			end
+		end
+	end
+	-- 다리: 바지 + 장화
 	for i, sx in ipairs({ -1, 1 }) do
 		local hip = torso * CFrame.new(sx * 0.48 * k, -torsoH / 2, 0)
-		K.swing("Leg" .. i, Vector3.new(0.75 * k, legLen, 0.75 * k), hip, CFrame.new(0, -legLen / 2, 0), o.pants or o.cloth, o.hop and 6 or 28, i == 1 and 0.5 or 0, "X", FAB)
+		local leg = K.swing("Leg" .. i, Vector3.new(0.78 * k, legLen, 0.78 * k), hip, CFrame.new(0, -legLen / 2, 0), o.pants or o.cloth, o.hop and 6 or 28, i == 1 and 0.5 or 0, "X", FAB, o.ape and "ell" or nil)
+		if not o.ape then
+			K.on(leg, "Boot", Vector3.new(0.84 * k, 0.7 * k, 0.95 * k), CFrame.new(0, -legLen / 2 + 0.35 * k, -0.06 * k), o.boot or Color3.fromRGB(36, 28, 24), LEATHER)
+			K.on(leg, "Wrap", Vector3.new(0.86 * k, 0.16 * k, 0.86 * k), CFrame.new(0, -legLen / 2 + 0.78 * k, 0), IVORY, FAB)
+		else
+			K.on(leg, "Foot", Vector3.new(0.6 * k, 0.3 * k, 0.9 * k), CFrame.new(0, -legLen / 2 + 0.1 * k, -0.2 * k), o.skin, SM, "ell")
+		end
 	end
 	if o.tail then
-		K.swing("Tail", Vector3.new(0.2 * k, 0.2 * k, 1.8 * k), torso * CFrame.new(0, -torsoH * 0.35, 0.5 * k), CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, 0.9 * k), o.cloth, 20, 0.25, "Y")
+		local t = K.swing("Tail", Vector3.new(0.22 * k, 0.22 * k, 1.4 * k), torso * CFrame.new(0, -torsoH * 0.35, 0.55 * k), CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, 0.7 * k), o.cloth, 20, 0.25, "Y", FAB, "ell")
+		K.on(t, "TailCurl", Vector3.new(0.2 * k, 0.2 * k, 1.0 * k), CFrame.new(0, 0, 0.6 * k) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, 0, 0.45 * k), o.cloth, FAB, "ell")
 	end
+	return headCF, torso
 end
 
 ---------------------------------------------------------------------
@@ -219,51 +434,87 @@ end
 ---------------------------------------------------------------------
 local function snake(K, s, o)
 	local bottom = -s / 2
-	local n = 7
+	local n = 12
+	local len = s * 1.6
 	for i = 1, n do
 		local t = (i - 1) / (n - 1)
-		local d = s * (0.34 - t * 0.2)
-		local z = -s * 0.5 + t * s * 1.3
-		K.swing("Seg" .. i, Vector3.new(d, d, d), CFrame.new(0, bottom + d / 2, -s * 0.5), CFrame.new(0, 0, z + s * 0.5), (i % 2 == 0) and (o.color2 or o.color) or o.color, 10 + t * 14, t * 1.5, "Y", SM, Enum.PartType.Ball)
+		local d = s * (0.3 - t * 0.2)
+		local z = -s * 0.45 + t * len
+		local wave = math.sin(t * math.pi * 2) * s * 0.12
+		local seg = K.swing("Seg" .. i, Vector3.new(d, d * 0.8, d * 1.5), CFrame.new(0, bottom + d * 0.4, -s * 0.5), CFrame.new(wave, 0, z + s * 0.5), o.color, 8 + t * 14, t * 1.5, "Y", SM, "ell")
+		K.on(seg, "BellyScale", Vector3.new(d * 0.8, d * 0.4, d * 1.4), CFrame.new(0, -d * 0.22, 0), o.belly or IVORY, SM, "ell")
+		if i % 2 == 0 and i < n then
+			K.on(seg, "Pattern", Vector3.new(d * 0.55, d * 0.3, d * 0.7), CFrame.new(0, d * 0.32, 0) * CFrame.Angles(0, math.rad(45), 0), o.color2 or BLACK, SM)
+		end
 	end
-	-- 머리 (살짝 든 채)
-	local headCF = CFrame.new(0, bottom + s * 0.42, -s * 0.72)
-	K.part("Head", Vector3.new(s * 0.34, s * 0.22, s * 0.42), headCF, o.color)
-	K.eyes(headCF * CFrame.new(0, s * 0.06, -s * 0.12), s * 0.12, s * 0.08, Color3.fromRGB(240, 200, 40))
-	K.part("Tongue", Vector3.new(s * 0.05, s * 0.02, s * 0.16), headCF * CFrame.new(0, -s * 0.05, -s * 0.28), RED)
-	K.part("Neck", Vector3.new(s * 0.22, s * 0.3, s * 0.22), CFrame.new(0, bottom + s * 0.26, -s * 0.58) * CFrame.Angles(math.rad(-30), 0, 0), o.color)
+	-- 머리 (고개를 든 채)
+	local neck = CFrame.new(0, bottom + s * 0.3, -s * 0.6) * CFrame.Angles(math.rad(-40), 0, 0)
+	K.ell("Neck", Vector3.new(s * 0.26, s * 0.24, s * 0.46), neck, o.color)
+	K.ell("NeckBelly", Vector3.new(s * 0.2, s * 0.2, s * 0.42), neck * CFrame.new(0, -s * 0.05, -s * 0.02), o.belly or IVORY)
+	local headCF = CFrame.new(0, bottom + s * 0.52, -s * 0.82)
+	K.ell("Head", Vector3.new(s * 0.36, s * 0.2, s * 0.44), headCF, o.color)
+	K.ell("HeadTop", Vector3.new(s * 0.3, s * 0.08, s * 0.36), headCF * CFrame.new(0, s * 0.08, 0.01), o.color2 or shade(o.color, 0.7))
+	K.ell("Jaw", Vector3.new(s * 0.28, s * 0.08, s * 0.36), headCF * CFrame.new(0, -s * 0.07, s * 0.01), o.belly or IVORY)
+	for _, sx in ipairs({ -1, 1 }) do
+		local c = headCF * CFrame.new(sx * s * 0.14, s * 0.05, -s * 0.08)
+		K.ell("Eye", Vector3.new(s * 0.08, s * 0.08, s * 0.08), c, Color3.fromRGB(240, 200, 40), Enum.Material.Neon)
+		K.part("Slit", Vector3.new(s * 0.012, s * 0.065, s * 0.02), c * CFrame.new(sx * s * 0.035, 0, -s * 0.025), BLACK)
+	end
+	local tongue = K.part("Tongue", Vector3.new(s * 0.03, s * 0.015, s * 0.16), headCF * CFrame.new(0, -s * 0.04, -s * 0.28), RED)
+	for _, sx in ipairs({ -1, 1 }) do
+		K.on(tongue, "Fork", Vector3.new(s * 0.02, s * 0.012, s * 0.06), CFrame.new(sx * s * 0.012, 0, -s * 0.1) * CFrame.Angles(0, math.rad(sx * 25), 0), RED)
+	end
 end
 
 local function scorpion(K, s, o)
 	local bottom = -s / 2
-	local bodyY = bottom + s * 0.22
+	local bodyY = bottom + s * 0.24
 	local body = CFrame.new(0, bodyY, 0)
-	K.part("Body", Vector3.new(s * 0.55, s * 0.22, s * 0.7), body, o.color)
-	K.part("Head", Vector3.new(s * 0.4, s * 0.18, s * 0.25), body * CFrame.new(0, 0, -s * 0.45), o.color)
-	K.eyes(body * CFrame.new(0, s * 0.1, -s * 0.55), s * 0.08, s * 0.06, BLACK)
-	-- 집게
-	for i, sx in ipairs({ -1, 1 }) do
-		local sh = body * CFrame.new(sx * s * 0.25, 0, -s * 0.45)
-		K.swing("Claw" .. i, Vector3.new(s * 0.1, s * 0.1, s * 0.4), sh, CFrame.Angles(0, sx * math.rad(-25), 0) * CFrame.new(0, 0, -s * 0.2), o.color, 12, i * 0.5, "Y")
-		K.part("Pincer", Vector3.new(s * 0.22, s * 0.12, s * 0.22), sh * CFrame.new(sx * s * 0.17, 0, -s * 0.45), o.color2 or o.color)
+	local col, col2 = o.color, o.color2 or shade(o.color, 0.7)
+	-- 등딱지: 마디 판이 겹친 몸
+	for i = 0, 3 do
+		local z = -s * 0.22 + i * s * 0.16
+		K.ell("Plate" .. i, Vector3.new(s * (0.58 - i * 0.04), s * 0.2, s * 0.24), body * CFrame.new(0, s * 0.02, z), i % 2 == 0 and col or shade(col, 0.88))
+		K.ell("PlateEdge" .. i, Vector3.new(s * (0.6 - i * 0.04), s * 0.08, s * 0.06), body * CFrame.new(0, s * 0.06, z + s * 0.1), col2)
 	end
-	-- 다리 6개
-	for i = 1, 3 do
+	K.ell("Underside", Vector3.new(s * 0.5, s * 0.12, s * 0.66), body * CFrame.new(0, -s * 0.06, 0), col2)
+	local headCF = body * CFrame.new(0, 0, -s * 0.42)
+	K.ell("Head", Vector3.new(s * 0.42, s * 0.18, s * 0.28), headCF, col)
+	for _, sx in ipairs({ -1, 1 }) do
+		K.ell("Eye", Vector3.new(s * 0.06, s * 0.06, s * 0.06), headCF * CFrame.new(sx * s * 0.05, s * 0.08, -s * 0.06), BLACK)
+		K.ell("Glint", Vector3.new(s * 0.02, s * 0.02, s * 0.02), headCF * CFrame.new(sx * s * 0.05 - s * 0.01, s * 0.1, -s * 0.085), WHITE, Enum.Material.Neon)
+		K.part("Mandible", Vector3.new(s * 0.04, s * 0.04, s * 0.1), headCF * CFrame.new(sx * s * 0.06, -s * 0.04, -s * 0.15) * CFrame.Angles(0, math.rad(sx * 20), 0), col2)
+	end
+	-- 집게: 팔(흔들림) + 아래팔 + 집게 두 갈래
+	for i, sx in ipairs({ -1, 1 }) do
+		local sh = headCF * CFrame.new(sx * s * 0.18, 0, -s * 0.02)
+		local arm = K.swing("Claw" .. i, Vector3.new(s * 0.1, s * 0.1, s * 0.32), sh, CFrame.Angles(0, sx * math.rad(-35), 0) * CFrame.new(0, 0, -s * 0.16), col, 12, i * 0.5, "Y", SM, "ell")
+		local fore = K.on(arm, "Forearm", Vector3.new(s * 0.11, s * 0.11, s * 0.3), CFrame.new(0, s * 0.03, -s * 0.15) * CFrame.Angles(0, sx * math.rad(55), 0) * CFrame.new(0, 0, -s * 0.13), col, SM, "ell")
+		local pincer = K.on(fore, "Pincer", Vector3.new(s * 0.2, s * 0.14, s * 0.26), CFrame.new(0, 0, -s * 0.2), col2, SM, "ell")
+		K.on(pincer, "FingerA", Vector3.new(s * 0.06, s * 0.06, s * 0.22), CFrame.new(-sx * s * 0.04, 0, -s * 0.18) * CFrame.Angles(0, sx * math.rad(12), 0), col2, SM, "ell")
+		K.on(pincer, "FingerB", Vector3.new(s * 0.05, s * 0.05, s * 0.18), CFrame.new(sx * s * 0.05, 0, -s * 0.16) * CFrame.Angles(0, sx * math.rad(-14), 0), shade(col2, 0.8), SM, "ell")
+	end
+	-- 다리 8개: 위로 꺾였다가 땅을 짚는다
+	for i = 1, 4 do
 		for j, sx in ipairs({ -1, 1 }) do
-			local hip = body * CFrame.new(sx * s * 0.26, 0, -s * 0.2 + (i - 1) * s * 0.22)
-			K.swing("Leg" .. i .. j, Vector3.new(s * 0.36, s * 0.05, s * 0.05), hip, CFrame.Angles(0, 0, sx * math.rad(-35)) * CFrame.new(sx * s * 0.16, 0, 0), o.color2 or o.color, 20, ((i + j) % 2) * 0.5, "Y")
+			local hip = body * CFrame.new(sx * s * 0.24, 0, -s * 0.18 + (i - 1) * s * 0.13)
+			local upper = K.swing("Leg" .. i .. j, Vector3.new(s * 0.26, s * 0.045, s * 0.045), hip, CFrame.Angles(0, sx * math.rad((i - 2.5) * 14), sx * math.rad(-30)) * CFrame.new(sx * s * 0.12, 0, 0), col2, 18, ((i + j) % 2) * 0.5, "Y", SM, "ell")
+			local knee = CFrame.new(sx * s * 0.12, 0, 0)
+			K.on(upper, "LegLow", Vector3.new(s * 0.04, s * 0.26, s * 0.04), knee * CFrame.Angles(0, 0, sx * math.rad(-10)) * CFrame.new(0, -s * 0.12, 0), col2, SM, "cyl")
 		end
 	end
-	-- 꼬리 (뒤에서 위로 돌아 올라간다)
-	local prev = body * CFrame.new(0, 0, s * 0.35)
-	for i = 1, 5 do
-		local ang = math.rad(i * 34)
-		local seg = prev * CFrame.Angles(ang / i * 1.0, 0, 0)
-		seg = prev * CFrame.Angles(math.rad(34), 0, 0) * CFrame.new(0, 0, s * 0.13)
-		K.ball("Tail" .. i, s * (0.2 - i * 0.015), seg, o.color)
-		prev = seg * CFrame.new(0, 0, s * 0.1)
+	-- 꼬리: 뒤에서 등 위로 말려 올라간다
+	local prev = body * CFrame.new(0, s * 0.04, s * 0.3)
+	for i = 1, 6 do
+		prev = prev * CFrame.Angles(math.rad(-30), 0, 0) * CFrame.new(0, 0, s * 0.12)
+		local d = s * (0.17 - i * 0.012)
+		K.ell("Tail" .. i, Vector3.new(d, d, s * 0.16), prev, i % 2 == 0 and col or shade(col, 0.88))
+		prev = prev * CFrame.new(0, 0, s * 0.02)
 	end
-	K.part("Stinger", Vector3.new(s * 0.08, s * 0.2, s * 0.08), prev * CFrame.new(0, -s * 0.05, 0) * CFrame.Angles(math.rad(40), 0, 0), BLACK)
+	local bulb = prev * CFrame.Angles(math.rad(-30), 0, 0) * CFrame.new(0, 0, s * 0.1)
+	K.ell("Venom", Vector3.new(s * 0.14, s * 0.13, s * 0.18), bulb, Color3.fromRGB(150, 60, 40))
+	K.part("Stinger", Vector3.new(s * 0.04, s * 0.16, s * 0.04), bulb * CFrame.new(0, -s * 0.04, -s * 0.12) * CFrame.Angles(math.rad(-60), 0, 0), BLACK, SM, "cyl")
+	K.ell("VenomGlow", Vector3.new(s * 0.03, s * 0.03, s * 0.03), bulb * CFrame.new(0, -s * 0.1, -s * 0.2), Color3.fromRGB(120, 255, 90), Enum.Material.Neon)
 end
 
 ---------------------------------------------------------------------
@@ -271,53 +522,73 @@ end
 ---------------------------------------------------------------------
 local LOOKS = {
 	wild_dog = function(K, s, d)
-		quadruped(K, s, { L = 0.9, H = 0.36, W = 0.36, leg = 0.34, head = 0.38, snout = 0.2, ears = "point", tail = "up", color = d.color, belly = Color3.fromRGB(190, 160, 120) })
+		quadruped(K, s, { L = 0.9, H = 0.34, W = 0.34, leg = 0.36, head = 0.36, snout = 0.2, ears = "point", tail = "up", color = d.color, belly = Color3.fromRGB(196, 168, 128), muzzle = Color3.fromRGB(196, 168, 128), fangs = true, brow = true, eye = Color3.fromRGB(150, 96, 40), tailTip = Color3.fromRGB(196, 168, 128) })
 	end,
 	wolf = function(K, s, d)
-		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.34, leg = 0.36, head = 0.36, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(200, 200, 205), eye = Color3.fromRGB(230, 180, 40) })
+		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.34, leg = 0.38, head = 0.36, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(205, 205, 210), ruff = Color3.fromRGB(150, 150, 156), muzzle = Color3.fromRGB(205, 205, 210), fangs = true, brow = true, claws = true, eye = Color3.fromRGB(230, 180, 40), glow = true, tailTip = Color3.fromRGB(70, 70, 76) })
 	end,
 	snow_wolf = function(K, s, d)
-		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.34, leg = 0.36, head = 0.36, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = WHITE, eye = Color3.fromRGB(80, 170, 255), nose = Color3.fromRGB(60, 60, 70) })
+		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.34, leg = 0.38, head = 0.36, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = WHITE, ruff = WHITE, muzzle = WHITE, fangs = true, brow = true, claws = true, eye = Color3.fromRGB(80, 190, 255), glow = true, nose = Color3.fromRGB(60, 60, 70), earInner = Color3.fromRGB(190, 200, 215), tailTip = WHITE })
 	end,
 	boar = function(K, s, d)
-		quadruped(K, s, { L = 0.9, H = 0.46, W = 0.5, leg = 0.24, legW = 0.14, head = 0.42, snout = 0.16, ears = "point", tail = "short", color = d.color, mane = Color3.fromRGB(70, 50, 38), tusks = true, nose = Color3.fromRGB(150, 100, 90) })
+		quadruped(K, s, { L = 0.9, H = 0.48, W = 0.5, leg = 0.22, legW = 0.14, head = 0.44, snout = 0.18, ears = "point", tail = "short", color = d.color, mane = Color3.fromRGB(58, 40, 30), tusks = true, brow = true, nose = Color3.fromRGB(160, 110, 100), muzzle = shade(d.color, 1.15), paws = Color3.fromRGB(40, 30, 26), eye = Color3.fromRGB(150, 40, 30), earInner = Color3.fromRGB(90, 60, 50) })
 	end,
 	bear = function(K, s, d)
-		quadruped(K, s, { L = 0.85, H = 0.48, W = 0.52, leg = 0.28, legW = 0.18, head = 0.38, snout = 0.14, ears = "round", tail = "short", color = d.color, belly = Color3.fromRGB(90, 70, 52) })
+		quadruped(K, s, { L = 0.85, H = 0.5, W = 0.54, leg = 0.28, legW = 0.19, head = 0.4, snout = 0.15, ears = "round", tail = "short", color = d.color, belly = Color3.fromRGB(86, 66, 50), hump = shade(d.color, 1.12), muzzle = Color3.fromRGB(140, 110, 84), claws = true, brow = true, eye = Color3.fromRGB(110, 60, 30), earInner = Color3.fromRGB(110, 84, 66) })
 	end,
 	tiger = function(K, s, d)
-		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.38, leg = 0.32, legW = 0.14, head = 0.36, snout = 0.14, ears = "round", tail = "long", color = d.color, belly = WHITE, stripes = BLACK, eye = Color3.fromRGB(240, 200, 40), tailColor = d.color })
+		quadruped(K, s, { L = 0.98, H = 0.36, W = 0.38, leg = 0.32, legW = 0.15, head = 0.38, snout = 0.14, ears = "round", tail = "long", color = d.color, belly = WHITE, stripes = BLACK, muzzle = WHITE, fangs = true, brow = true, claws = true, eye = Color3.fromRGB(240, 200, 40), glow = true, tailColor = d.color, earInner = WHITE, paws = Color3.fromRGB(240, 226, 200) })
 	end,
 	bandit = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(214, 170, 130), cloth = Color3.fromRGB(96, 84, 70), pants = Color3.fromRGB(60, 52, 44), belt = Color3.fromRGB(40, 30, 24), hat = "band", weapon = "club" })
+		humanoid(K, s, { skin = Color3.fromRGB(214, 170, 130), cloth = Color3.fromRGB(96, 84, 70), trim = Color3.fromRGB(60, 50, 40), pants = Color3.fromRGB(60, 52, 44), belt = Color3.fromRGB(40, 30, 24), hat = "band", hatColor = Color3.fromRGB(150, 40, 34), mask = Color3.fromRGB(40, 34, 30), weapon = "club" })
 	end,
 	bandit_chief = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(200, 150, 110), cloth = Color3.fromRGB(110, 34, 30), pants = Color3.fromRGB(40, 30, 26), belt = Color3.fromRGB(200, 160, 60), hat = "band", hatColor = BLACK, weapon = "sword", beard = BLACK, shoulder = Color3.fromRGB(80, 80, 86) })
+		humanoid(K, s, { skin = Color3.fromRGB(200, 150, 110), cloth = Color3.fromRGB(110, 34, 30), trim = Color3.fromRGB(200, 160, 60), pants = Color3.fromRGB(40, 30, 26), belt = Color3.fromRGB(50, 36, 28), hat = "band", hatColor = BLACK, weapon = "dao", beard = BLACK, shoulder = Color3.fromRGB(80, 80, 86), armor = Color3.fromRGB(96, 96, 104), cape = Color3.fromRGB(60, 20, 18), eye = Color3.fromRGB(150, 40, 30) })
 	end,
 	mounted_bandit = function(K, s, d)
-		-- 말 + 말 탄 도적 (말은 네발, 사람은 말 등 위)
-		local _, body = quadruped(K, s, { L = 1.0, H = 0.34, W = 0.3, leg = 0.42, legW = 0.1, head = 0.3, snout = 0.26, ears = "point", tail = "bushy", color = Color3.fromRGB(110, 76, 50), tailColor = BLACK, mane = Color3.fromRGB(40, 28, 20) })
+		-- 말 + 말 탄 도적
+		local _, body = quadruped(K, s, { L = 1.0, H = 0.34, W = 0.3, leg = 0.44, legW = 0.1, head = 0.32, snout = 0.2, ears = "point", tail = "bushy", color = Color3.fromRGB(110, 76, 50), tailColor = Color3.fromRGB(40, 28, 20), tailTip = Color3.fromRGB(30, 22, 16), mane = Color3.fromRGB(40, 28, 20), paws = Color3.fromRGB(40, 30, 26), muzzle = Color3.fromRGB(90, 62, 42), eye = Color3.fromRGB(60, 36, 20) })
 		local k = s / 5
-		local seat = body * CFrame.new(0, s * 0.17 + 0.95 * k * 0.6, s * 0.05)
-		K.part("RiderTorso", Vector3.new(1.6 * k, 1.7 * k, 0.9 * k), seat * CFrame.new(0, 0.5 * k, 0), Color3.fromRGB(80, 60, 44), FAB)
-		local head = seat * CFrame.new(0, 1.85 * k, 0)
+		local H = s * 0.34
+		-- 안장 + 안장 천
+		K.ell("SaddleCloth", Vector3.new(s * 0.36, s * 0.1, s * 0.34), body * CFrame.new(0, H * 0.42, s * 0.02), Color3.fromRGB(150, 34, 30), FAB)
+		K.ell("Saddle", Vector3.new(s * 0.24, s * 0.1, s * 0.24), body * CFrame.new(0, H * 0.55, s * 0.02), Color3.fromRGB(70, 44, 30), LEATHER)
+		local seat = body * CFrame.new(0, H * 0.6 + 0.2 * k, s * 0.02)
+		local torso = seat * CFrame.new(0, 0.95 * k, 0)
+		K.part("RiderTorso", Vector3.new(1.6 * k, 1.7 * k, 0.9 * k), torso, Color3.fromRGB(80, 60, 44), FAB)
+		K.part("RiderBelt", Vector3.new(1.65 * k, 0.28 * k, 0.95 * k), torso * CFrame.new(0, -0.55 * k, 0), Color3.fromRGB(40, 30, 24), LEATHER)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("RiderCollar", Vector3.new(0.26 * k, 1.5 * k, 0.06 * k), torso * CFrame.new(sx * 0.22 * k, 0.05 * k, -0.47 * k) * CFrame.Angles(0, 0, math.rad(sx * -24)), Color3.fromRGB(50, 38, 28), FAB)
+			-- 말 옆구리로 내린 다리
+			K.part("RiderLeg", Vector3.new(0.6 * k, 1.6 * k, 0.7 * k), seat * CFrame.new(sx * (s * 0.17 + 0.3 * k), -0.4 * k, -0.2 * k) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(50, 42, 36), FAB)
+			K.part("RiderBoot", Vector3.new(0.66 * k, 0.6 * k, 0.85 * k), seat * CFrame.new(sx * (s * 0.17 + 0.3 * k), -1.2 * k, -0.35 * k), Color3.fromRGB(30, 24, 20), LEATHER)
+			K.ell("RiderArm", Vector3.new(0.55 * k, 1.5 * k, 0.55 * k), torso * CFrame.new(sx * 1.0 * k, 0.1 * k, -0.35 * k) * CFrame.Angles(math.rad(-50), 0, 0), Color3.fromRGB(80, 60, 44), FAB)
+		end
+		local head = torso * CFrame.new(0, 1.45 * k, 0)
 		K.part("RiderHead", Vector3.new(0.95 * k, 1.0 * k, 0.95 * k), head, Color3.fromRGB(205, 160, 120))
-		K.eyes(head * CFrame.new(0, 0.1 * k, -0.48 * k), 0.22 * k, 0.14 * k)
-		local hat = K.part("RiderHat", Vector3.new(0.3 * k, 2.0 * k, 2.0 * k), head * CFrame.new(0, 0.55 * k, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(70, 50, 30), FAB)
-		hat.Shape = Enum.PartType.Cylinder
-		K.part("Spear", Vector3.new(0.15 * k, 0.15 * k, 5 * k), seat * CFrame.new(1.0 * k, 0.6 * k, -1.2 * k) * CFrame.Angles(math.rad(10), 0, 0), Color3.fromRGB(120, 86, 56), Enum.Material.Wood)
+		K.eyes(head * CFrame.new(0, 0.1 * k, -0.48 * k), 0.22 * k, 0.18 * k, Color3.fromRGB(60, 40, 30))
+		K.part("RiderMask", Vector3.new(1.0 * k, 0.42 * k, 1.0 * k), head * CFrame.new(0, -0.27 * k, 0), Color3.fromRGB(110, 30, 28), FAB)
+		for j = 0, 2 do
+			K.part("RiderHat", Vector3.new(2.3 * k - j * 0.7 * k, 0.12 * k, 2.3 * k - j * 0.7 * k), head * CFrame.new(0, 0.52 * k + j * 0.13 * k, 0), Color3.fromRGB(90, 66, 40), WOOD, "cyl")
+		end
+		-- 창: 자루 + 창날 + 붉은 술
+		local spear = K.part("Spear", Vector3.new(0.14 * k, 5.4 * k, 0.14 * k), torso * CFrame.new(1.15 * k, 0.3 * k, -1.2 * k) * CFrame.Angles(math.rad(-75), 0, 0), Color3.fromRGB(120, 86, 56), WOOD, "cyl")
+		K.on(spear, "SpearHead", Vector3.new(0.08 * k, 0.8 * k, 0.3 * k), CFrame.new(0, 3.0 * k, 0), STEEL, METAL, Enum.PartType.Wedge)
+		K.on(spear, "Tassel", Vector3.new(0.3 * k, 0.4 * k, 0.3 * k), CFrame.new(0, 2.5 * k, 0), RED, FAB, "ell")
+		-- 고삐
+		K.part("Rein", Vector3.new(0.05 * k, 0.05 * k, s * 0.5), body * CFrame.new(0, H * 0.9, -s * 0.36) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(50, 34, 24), LEATHER)
 	end,
 	jiangshi = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(170, 190, 180), cloth = Color3.fromRGB(40, 50, 90), pants = Color3.fromRGB(30, 36, 70), belt = Color3.fromRGB(180, 140, 50), hat = "qing", armsForward = true, hop = true, eye = Color3.fromRGB(200, 40, 40) })
+		humanoid(K, s, { skin = Color3.fromRGB(170, 192, 178), cloth = Color3.fromRGB(40, 50, 92), trim = Color3.fromRGB(190, 150, 60), pants = Color3.fromRGB(30, 36, 70), belt = Color3.fromRGB(180, 140, 50), hat = "qing", armsForward = true, hop = true, eye = Color3.fromRGB(230, 40, 40), glow = true, boot = Color3.fromRGB(20, 20, 26) })
 	end,
 	monkey = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(230, 190, 150), cloth = d.color, tail = true })
+		humanoid(K, s, { skin = Color3.fromRGB(226, 170, 140), cloth = d.color, tail = true, ape = true })
 	end,
 	snake = function(K, s, d)
-		snake(K, s, { color = d.color, color2 = Color3.fromRGB(150, 180, 70) })
+		snake(K, s, { color = d.color, color2 = Color3.fromRGB(40, 70, 30), belly = Color3.fromRGB(200, 210, 140) })
 	end,
 	scorpion = function(K, s, d)
-		scorpion(K, s, { color = d.color, color2 = Color3.fromRGB(120, 80, 40) })
+		scorpion(K, s, { color = d.color, color2 = Color3.fromRGB(110, 70, 36) })
 	end,
 }
 
@@ -335,6 +606,13 @@ function M.build(model, root, id, def)
 	if not ok then
 		warn("[MonsterLooks]", id, err)
 		return false
+	end
+	-- 큰 파트만 그림자를 드리운다 (발밑에 그림자가 생겨 땅에 붙어 보인다)
+	local s = def.size
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= root and p.Size.Magnitude > s * 0.45 then
+			p.CastShadow = true
+		end
 	end
 	root.Transparency = 1
 	return true
