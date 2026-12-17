@@ -129,16 +129,16 @@ local function peaksOf(m, seed)
 	local key = tostring(m.at) .. seed
 	if peakCache[key] then return peakCache[key] end
 	local rnd = Random.new(math.floor(seed * 1000) + 17)
-	local list = { { x = m.at.X + rnd:NextNumber(-0.08, 0.08) * m.radius, z = m.at.Z + rnd:NextNumber(-0.08, 0.08) * m.radius, h = 1, w = 0.34 } }
+	local list = { { x = m.at.X + rnd:NextNumber(-0.08, 0.08) * m.radius, z = m.at.Z + rnd:NextNumber(-0.08, 0.08) * m.radius, h = 1, w = 0.2 } }
 	local n = m.peaks or 6
 	for i = 1, n do
 		local a = (i / n) * math.pi * 2 + rnd:NextNumber(-0.4, 0.4)
-		local d = rnd:NextNumber(0.22, 0.58) * m.radius
+		local d = rnd:NextNumber(0.2, 0.55) * m.radius
 		table.insert(list, {
 			x = m.at.X + math.cos(a) * d,
 			z = m.at.Z + math.sin(a) * d,
-			h = rnd:NextNumber(0.42, 0.8) * (1 - d / m.radius * 0.5),
-			w = rnd:NextNumber(0.16, 0.26),
+			h = rnd:NextNumber(0.55, 0.92) * (1 - d / m.radius * 0.45),
+			w = rnd:NextNumber(0.09, 0.15),
 		})
 	end
 	peakCache[key] = list
@@ -153,12 +153,12 @@ local function mh(m, seed, x, z)
 	local wx = x + math.noise(x / 110, z / 110, seed + 0.5) * warp
 	local wz = z + math.noise(x / 110 + 9.1, z / 110, seed + 2.5) * warp
 	-- 산자락
-	local base = (1 - d0) ^ 1.7 * 0.32
+	local base = (1 - d0) ^ 1.5 * 0.3
 	-- 봉우리들 (부드러운 최대값으로 합쳐 골짜기가 생기게)
 	local acc = 0
 	for _, p in ipairs(peaksOf(m, seed)) do
 		local pd = math.sqrt((wx - p.x) ^ 2 + (wz - p.z) ^ 2) / (p.w * m.radius)
-		local v = p.h * math.exp(-(pd ^ 1.35))
+		local v = p.h * math.exp(-(pd ^ 1.1))
 		acc += v ^ 6
 	end
 	local peaks = acc ^ (1 / 6)

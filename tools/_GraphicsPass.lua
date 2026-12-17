@@ -65,12 +65,12 @@ function GraphicsPass.lighting()
 	Lighting.ShadowSoftness = 0.25
 
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
-	atmo.Density = 0.33
-	atmo.Offset = 0.18
-	atmo.Color = Color3.fromRGB(226, 206, 180)
-	atmo.Decay = Color3.fromRGB(118, 104, 128)
+	atmo.Density = 0.3
+	atmo.Offset = 0.12
+	atmo.Color = Color3.fromRGB(222, 208, 190)
+	atmo.Decay = Color3.fromRGB(132, 124, 140)
 	atmo.Glare = 0.45
-	atmo.Haze = 1.4
+	atmo.Haze = 1.0
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect", Lighting)
 	bloom.Intensity = 0.6
@@ -90,6 +90,30 @@ function GraphicsPass.lighting()
 	local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
 	if dof then
 		dof.Enabled = false -- 모바일 부담 + 전투 시 시야 흐림 방지
+	end
+end
+
+-- 지형 색: 풀은 조금 더 생기 있게, 흙은 밝고 덜 얼룩지게
+function GraphicsPass.terrain()
+	local T = workspace.Terrain
+	local c = Color3.fromRGB
+	T:SetMaterialColor(Enum.Material.Grass, c(112, 140, 72))
+	T:SetMaterialColor(Enum.Material.LeafyGrass, c(80, 112, 58))
+	T:SetMaterialColor(Enum.Material.Ground, c(142, 126, 96))
+	T:SetMaterialColor(Enum.Material.Mud, c(118, 102, 80))
+	T:SetMaterialColor(Enum.Material.Rock, c(124, 120, 114))
+	T:SetMaterialColor(Enum.Material.Slate, c(92, 94, 100))
+	T:SetMaterialColor(Enum.Material.Pavement, c(150, 144, 130))
+	-- 시작 지점 받침은 보이지 않게 (광장 바닥과 높이 맞춤)
+	local spawn = workspace:FindFirstChild("SpawnLocation")
+	if spawn then
+		spawn.Transparency = 1
+		spawn.Position = Vector3.new(spawn.Position.X, -0.04, spawn.Position.Z)
+		for _, d in spawn:GetChildren() do
+			if d:IsA("Decal") then
+				d.Transparency = 1
+			end
+		end
 	end
 end
 
@@ -367,6 +391,7 @@ function GraphicsPass.run()
 	local castle = world:WaitForChild("낙양성") :: Model
 	local rec = ChangeHistoryService:TryBeginRecording("LC GraphicsPass")
 	GraphicsPass.lighting()
+	GraphicsPass.terrain()
 	local c = GraphicsPass.castle(castle)
 	local v = GraphicsPass.villages(world:WaitForChild("Villages"), world:FindFirstChild("Bridges"))
 	local n = GraphicsPass.nature(workspace:WaitForChild("Nature"))
