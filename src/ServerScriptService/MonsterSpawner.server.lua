@@ -160,25 +160,69 @@ local function createMonster(id, position)
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = model
 
-	-- 머리 위 이름/HP 표시
+	-- 머리 위 이름판: 등급 색 이름 + 금테 HP 바 (가까이 있을 때만 보인다)
+	local tier = def.drops and def.drops[1] and def.drops[1].weaponTier or 1
+	local nameColor = tier >= 3 and Color3.fromRGB(255, 146, 112) or tier == 2 and Color3.fromRGB(246, 214, 130) or Color3.fromRGB(236, 230, 214)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, 120, 0, 30)
-	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.5, 0)
+	gui.Name = "NamePlate"
+	gui.Size = UDim2.new(0, 130, 0, 34)
+	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.6, 0)
 	gui.AlwaysOnTop = true
+	gui.MaxDistance = 150
+	gui.LightInfluence = 0
 	gui.Adornee = root
 	gui.Parent = model
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 1, 0)
+	label.Size = UDim2.new(1, 0, 0, 18)
 	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
+	label.TextColor3 = nameColor
+	label.TextStrokeColor3 = Color3.fromRGB(10, 6, 4)
+	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
+	label.Text = def.name
 	label.Parent = gui
 
+	local bar = Instance.new("Frame")
+	bar.Name = "HpBar"
+	bar.Size = UDim2.new(0.8, 0, 0, 9)
+	bar.Position = UDim2.new(0.1, 0, 0, 21)
+	bar.BackgroundColor3 = Color3.fromRGB(18, 12, 10)
+	bar.BackgroundTransparency = 0.1
+	bar.BorderSizePixel = 0
+	bar.Parent = gui
+	Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 4)
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.fromRGB(150, 116, 60)
+	edge.Thickness = 1
+	edge.Parent = bar
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = Color3.fromRGB(206, 44, 38)
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+	local shine = Instance.new("UIGradient")
+	shine.Rotation = 90
+	shine.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 130, 130))
+	shine.Parent = fill
+	local hpText = Instance.new("TextLabel")
+	hpText.Size = UDim2.new(1, 0, 1, 0)
+	hpText.BackgroundTransparency = 1
+	hpText.TextColor3 = Color3.new(1, 1, 1)
+	hpText.TextStrokeTransparency = 0.3
+	hpText.Font = Enum.Font.GothamBold
+	hpText.TextSize = 9
+	hpText.ZIndex = 2
+	hpText.Parent = bar
+
 	local function refresh()
-		label.Text = string.format("%s  %d/%d", def.name, math.max(0, math.ceil(hum.Health)), def.hp)
+		local r = math.clamp(hum.Health / def.hp, 0, 1)
+		fill.Size = UDim2.new(r, 0, 1, 0)
+		fill.BackgroundColor3 = r > 0.5 and Color3.fromRGB(206, 44, 38) or r > 0.25 and Color3.fromRGB(222, 110, 36) or Color3.fromRGB(150, 24, 24)
+		hpText.Text = string.format("%d / %d", math.max(0, math.ceil(hum.Health)), def.hp)
 	end
 	refresh()
 	hum.HealthChanged:Connect(refresh)
