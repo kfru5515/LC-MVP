@@ -24,6 +24,7 @@ local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
+local Costumes = require(ReplicatedStorage:WaitForChild("Costumes"))
 Motions.start()
 local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
 Sfx.start()
@@ -194,24 +195,81 @@ local function stroke(inst, color, thickness)
 	return s
 end
 
--- 창 네 귀퉁이 금 장식(◆)
+-- 창 네 귀퉁이 금 장식: ㄱ자 금 꺾쇠 두 줄 + 모서리 마름모
 local function ornaments(f)
 	for _, p in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		local o = make("TextLabel", {
-			Size = UDim2.new(0, 14, 0, 14),
-			Position = UDim2.new(p[1], 0, p[2], 0),
+		local sx, sy = p[1] == 0 and 1 or -1, p[2] == 0 and 1 or -1
+		for k, len in ipairs({ 22, 12 }) do
+			local inset = (k - 1) * 5 - 3
+			for _, horiz in ipairs({ true, false }) do
+				local bar = make("Frame", {
+					Size = horiz and UDim2.new(0, len, 0, k == 1 and 3 or 1) or UDim2.new(0, k == 1 and 3 or 1, 0, len),
+					Position = UDim2.new(p[1], sx * inset, p[2], sy * inset),
+					AnchorPoint = Vector2.new(p[1], p[2]),
+					BackgroundColor3 = k == 1 and C.gold or C.edgeDim,
+					BorderSizePixel = 0,
+					ZIndex = 30,
+				}, f)
+				bar:SetAttribute("Ornament", true)
+				if k == 1 then
+					make("UIGradient", { Color = METAL, Rotation = horiz and 90 or 0 }, bar)
+				end
+			end
+		end
+		local gem = make("Frame", {
+			Size = UDim2.new(0, 8, 0, 8),
+			Position = UDim2.new(p[1], sx * -3, p[2], sy * -3),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = 45,
+			BackgroundColor3 = C.gold,
+			BorderSizePixel = 0,
+			ZIndex = 31,
+		}, f)
+		gem:SetAttribute("Ornament", true)
+		make("UIStroke", { Color = C.outline, Thickness = 1 }, gem)
+	end
+end
+
+-- 창 바깥으로 번지는 그림자 (테두리 바깥에만 그려지는 두꺼운 반투명 선 두 겹)
+local function dropShadow(f)
+	for i, t in ipairs({ { 6, 0.55 }, { 14, 0.82 } }) do
+		local ring = make("Frame", {
+			Name = "Shadow" .. i,
+			Size = UDim2.new(1, 2 * t[1] - 2, 1, 2 * t[1] - 2),
+			Position = UDim2.new(0.5, 0, 0.5, 4),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,
-			Text = "◆",
-			TextSize = 14,
-			Font = Enum.Font.GothamBold,
-			TextColor3 = C.gold,
-			TextStrokeColor3 = C.outline,
-			TextStrokeTransparency = 0.3,
-			ZIndex = 30,
+			Active = false,
+			ZIndex = 0,
 		}, f)
-		o:SetAttribute("Ornament", true)
+		corner(ring, UDim.new(0, 10 + t[1]))
+		local st = make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = t[1], Transparency = t[2] }, ring)
+		make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new(0.35, 0),
+		}, st)
 	end
+end
+
+-- 마우스를 올리면 테두리 위에 금빛 고리가 떠오른다 (원래 테두리는 건드리지 않는다)
+local function hoverGlow(b)
+	local ring = make("Frame", {
+		Name = "HoverGlow",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Active = false,
+	}, b)
+	local c = b:FindFirstChildOfClass("UICorner")
+	if c then
+		corner(ring, c.CornerRadius)
+	end
+	local st = make("UIStroke", { Color = C.gold, Thickness = 2, Transparency = 1 }, ring)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(st, TweenInfo.new(0.15), { Transparency = 0.15 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(st, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	end)
 end
 
 local function makeButton(parent, text, size, position)
@@ -227,9 +285,23 @@ local function makeButton(parent, text, size, position)
 		TextStrokeColor3 = C.outline,
 		TextStrokeTransparency = 0.35,
 	}, parent)
-	corner(b, UDim.new(0, 12))
-	stroke(b, C.outline, 2)
+	corner(b, UDim.new(0, 8))
+	local st = stroke(b, C.edgeDim, 1.5)
+	make("UIGradient", { Color = METAL, Rotation = 90 }, st)
 	shine(b)
+	if not isMobile then
+		hoverGlow(b)
+	end
+	local hl = make("Frame", {
+		Name = "Highlight",
+		Size = UDim2.new(1, -12, 0, 1),
+		Position = UDim2.new(0, 6, 0, 2),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		Active = false,
+	}, b)
+	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, hl)
 	return b
 end
 
@@ -273,6 +345,7 @@ local function makePanel(title, size, position, anchor)
 		Visible = false,
 	}, gui)
 	corner(f, UDim.new(0, 6))
+	dropShadow(f)
 	stroke(f, C.edge, 3)
 	shine(f)
 	ornaments(f)
@@ -296,16 +369,56 @@ local function makePanel(title, size, position, anchor)
 	make("UIGradient", {
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) }),
 	}, band)
-	local titleLabel = makeText(f, title, UDim2.new(1, -50, 0, 26), UDim2.new(0, 12, 0, 4), {
+	-- 제목 아래 금줄 (양끝이 사라지는 금속 띠)
+	local underline = make("Frame", {
+		Size = UDim2.new(1, -24, 0, 2),
+		Position = UDim2.new(0, 12, 0, 32),
+		BackgroundColor3 = C.edge,
+		BorderSizePixel = 0,
+	}, f)
+	make("UIGradient", {
+		Color = METAL,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1) }),
+	}, underline)
+	local titleGem = make("Frame", {
+		Size = UDim2.new(0, 8, 0, 8),
+		Position = UDim2.new(0, 17, 0, 17),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Rotation = 45,
+		BackgroundColor3 = C.gold,
+		BorderSizePixel = 0,
+	}, f)
+	make("UIStroke", { Color = C.outline, Thickness = 1 }, titleGem)
+	local titleLabel = makeText(f, title, UDim2.new(1, -64, 0, 26), UDim2.new(0, 28, 0, 4), {
 		Font = Enum.Font.GothamBold,
 		TextSize = 18,
 		TextColor3 = C.gold,
-		TextStrokeTransparency = 1,
+		TextStrokeColor3 = C.outline,
+		TextStrokeTransparency = 0.4,
 	})
-	local close = makeButton(f, "X", UDim2.new(0, 28, 0, 24), UDim2.new(1, -34, 0, 6))
-	close.BackgroundColor3 = C.hp
+	local close = makeButton(f, "✕", UDim2.new(0, 24, 0, 24), UDim2.new(1, -32, 0, 5))
+	close.BackgroundColor3 = Color3.fromRGB(130, 30, 26)
+	close.TextSize = 13
+	corner(close, UDim.new(0.5, 0))
 	close.MouseButton1Click:Connect(function()
 		f.Visible = false
+	end)
+	-- 열릴 때 아래에서 살짝 떠오르며 나타난다
+	local rest, tw = nil, nil
+	f:GetPropertyChangedSignal("Visible"):Connect(function()
+		if tw then
+			tw:Cancel()
+			tw = nil
+			if rest then
+				f.Position = rest
+			end
+		end
+		if f.Visible then
+			rest = f.Position
+			f.Position = rest + UDim2.new(0, 0, 0, 18)
+			tw = TweenService:Create(f, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = rest })
+			tw:Play()
+		end
 	end)
 	return f, titleLabel
 end
@@ -440,20 +553,34 @@ end
 ---------------------------------------------------------------------
 -- 하단 바
 ---------------------------------------------------------------------
-local BAR_HEIGHT = isMobile and 118 or 170
+local BAR_HEIGHT = isMobile and 118 or 156
 local ORB = isMobile and 64 or 84
 
 local bar = make("Frame", {
 	Size = UDim2.new(1, 0, 0, BAR_HEIGHT),
 	Position = UDim2.new(0, 0, 1, -BAR_HEIGHT),
 	BackgroundColor3 = C.bg,
-	BackgroundTransparency = 0.08,
+	BackgroundTransparency = 0.04,
 	BorderSizePixel = 0,
 }, gui)
 make("UIGradient", {
 	Rotation = 90,
-	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 110, 105)),
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 220)),
+		ColorSequenceKeypoint.new(0.18, Color3.fromRGB(190, 170, 160)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 64, 62)),
+	}),
 }, bar)
+-- 하단 바 가운데가 은은하게 밝은 칠기 광
+local barSheen = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(120, 40, 30),
+	BackgroundTransparency = 0.82,
+	BorderSizePixel = 0,
+}, bar)
+make("UIGradient", {
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+}, barSheen)
 -- 위쪽 금테 (두 줄)
 for i, y in ipairs({ 0, 5 }) do
 	local trim = make("Frame", {
@@ -477,6 +604,19 @@ local function fitPanel(panel, panelHeight)
 end
 
 local function makeOrb(position, color)
+	-- 뒤에서 은은하게 번지는 색 후광
+	local halo = make("Frame", {
+		Size = UDim2.new(0, ORB + 26, 0, ORB + 26),
+		Position = position + UDim2.new(0, -13, 0, -13),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+	}, bar)
+	corner(halo, UDim.new(0.5, 0))
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 0.7) }),
+	}, halo)
 	-- 바깥 테두리(금색) + 안쪽은 둥글게 잘리는 CanvasGroup
 	local holder = make("Frame", {
 		Size = UDim2.new(0, ORB, 0, ORB),
@@ -522,6 +662,13 @@ local function makeOrb(position, color)
 		BorderSizePixel = 0,
 	}, orb)
 	shine(fill)
+	-- 액체 수면: 채움 윗변을 따라 밝은 선
+	make("Frame", {
+		Size = UDim2.new(1, 0, 0, 3),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+	}, fill)
 	-- 사탕처럼 반짝이는 하이라이트
 	local gloss = make("Frame", {
 		Size = UDim2.new(0.5, 0, 0.22, 0),
@@ -546,6 +693,45 @@ end
 
 local orbY = (BAR_HEIGHT - ORB) / 2
 local hpFill, hpText = makeOrb(UDim2.new(0, 6, 0, orbY), C.hp)
+-- 체력 30% 이하: 화면 가장자리 붉은 맥동
+do
+	local vignette = make("Frame", {
+		Name = "LowHpVignette",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 0,
+		Active = false,
+	}, gui)
+	for _, d in ipairs({ { 0, 0, 1, 0.18, 90, false }, { 0, 0.82, 1, 0.18, 90, true }, { 0, 0, 0.12, 1, 0, false }, { 0.88, 0, 0.12, 1, 0, true } }) do
+		local e = make("Frame", {
+			Position = UDim2.new(d[1], 0, d[2], 0),
+			Size = UDim2.new(d[3], 0, d[4], 0),
+			BackgroundColor3 = Color3.fromRGB(170, 0, 10),
+			BorderSizePixel = 0,
+			Active = false,
+		}, vignette)
+		make("UIGradient", { Rotation = d[5], Transparency = NumberSequence.new(d[6] and 1 or 0.35, d[6] and 0.35 or 1) }, e)
+	end
+	local pulse
+	hpFill:GetPropertyChangedSignal("Size"):Connect(function()
+		local low = hpFill.Size.Y.Scale < 0.3 and hpFill.Size.Y.Scale > 0
+		vignette.Visible = low
+		if low and not pulse then
+			local t = 0
+			pulse = game:GetService("RunService").Heartbeat:Connect(function(dt)
+				t += dt
+				local a = 0.35 + 0.35 * (0.5 + 0.5 * math.sin(t * 5))
+				for _, e in ipairs(vignette:GetChildren()) do
+					e.BackgroundTransparency = a
+				end
+			end)
+		elseif not low and pulse then
+			pulse:Disconnect()
+			pulse = nil
+		end
+	end)
+end
 local mpFill, mpText = makeOrb(
 	isMobile and UDim2.new(0, 6 + ORB + 6, 0, orbY) or UDim2.new(1, -280, 0, 40),
 	C.mp
@@ -572,6 +758,39 @@ local expFill = make("Frame", {
 }, expBack)
 corner(expFill, UDim.new(0.5, 0))
 shine(expFill)
+for i = 1, 9 do
+	make("Frame", {
+		Size = UDim2.new(0, 1, 1, -6),
+		Position = UDim2.new(i / 10, 0, 0, 3),
+		BackgroundColor3 = C.edgeDim,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, expBack)
+end
+local expShimmer = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+}, expFill)
+corner(expShimmer, UDim.new(0.5, 0))
+local expShimmerGrad = make("UIGradient", {
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.3),
+		NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1),
+	}),
+	Offset = Vector2.new(-1, 0),
+}, expShimmer)
+task.spawn(function()
+	while expShimmer.Parent do
+		expShimmerGrad.Offset = Vector2.new(-1, 0)
+		local t = TweenService:Create(expShimmerGrad, TweenInfo.new(1.6, Enum.EasingStyle.Sine), { Offset = Vector2.new(1, 0) })
+		t:Play()
+		t.Completed:Wait()
+		task.wait(2.5)
+	end
+end)
 local expText = makeText(expBack, "Lv.1", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextSize = 13,
@@ -579,6 +798,7 @@ local expText = makeText(expBack, "Lv.1", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0,
 	TextColor3 = Color3.new(1, 1, 1),
 	TextStrokeColor3 = C.outline,
 	TextStrokeTransparency = 0,
+	ZIndex = 3,
 })
 
 -- 버튼 줄 (가운데에 플레이어 공격 버튼)
@@ -746,6 +966,14 @@ local charButton = makeButton(buttonRow, isMobile and "캐릭터" or "캐릭터 
 local skillButton = makeButton(buttonRow, isMobile and "스킬" or "스킬 (K)", UDim2.new(0, isMobile and 42 or 90, 0, btnH))
 -- 지도 버튼: 지도 창은 WorldMapUI가 그리고, 여기서는 열기 신호만 보낸다
 local mapButton = makeButton(buttonRow, isMobile and "지도" or "지도 (M)", UDim2.new(0, isMobile and 42 or 90, 0, btnH))
+if not isMobile then
+	for _, pair in ipairs({ { invButton, "囊", "인벤토리 (I)" }, { charButton, "人", "캐릭터 (C)" }, { skillButton, "技", "스킬 (K)" }, { mapButton, "圖", "지도 (M)" } }) do
+		local b = pair[1]
+		b.RichText = true
+		b.Text = string.format('<font color="#f0c670">%s</font>  %s', pair[2], pair[3])
+		b.Size = b.Size + UDim2.new(0, 18, 0, 0)
+	end
+end
 mapButton.MouseButton1Click:Connect(function()
 	local ui = script.Parent:FindFirstChild("WorldMapUI")
 	local ev = ui and ui:FindFirstChild("ToggleMap")
@@ -766,11 +994,16 @@ local logFrame = make("Frame", {
 	Position = UDim2.new(0, 0, 0, isMobile and 52 or 58),
 	Size = UDim2.new(1, 0, 1, isMobile and -52 or -58),
 	BackgroundColor3 = C.inner,
-	BackgroundTransparency = 0.3,
+	BackgroundTransparency = 0.6,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 }, center)
-corner(logFrame, UDim.new(0, 4))
+corner(logFrame, UDim.new(0, 6))
+make("UIStroke", { Color = C.edgeDim, Thickness = 1, Transparency = 0.35 }, logFrame)
+make("UIGradient", {
+	Rotation = 90,
+	Transparency = NumberSequence.new(0.2, 0),
+}, logFrame)
 
 local logLabel = makeText(logFrame, "", UDim2.new(1, -12, 1, -34), UDim2.new(0, 6, 0, 3), {
 	TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -793,7 +1026,9 @@ local chatBox = make("TextBox", {
 	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
 }, logFrame)
-corner(chatBox, UDim.new(0, 4))
+corner(chatBox, UDim.new(0, 6))
+make("UIStroke", { Color = C.edgeDim, Thickness = 1, Transparency = 0.5 }, chatBox)
+make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, chatBox)
 
 local MAX_LOG_LINES = isMobile and 3 or 4
 if isMobile then
@@ -839,15 +1074,20 @@ chatBox.FocusLost:Connect(function(enterPressed)
 end)
 
 -- 안전지대 표시
-local safeLabel = makeText(gui, "안전지대", UDim2.new(0, 160, 0, 24), UDim2.new(1, -170, 1, -BAR_HEIGHT - 30), {
+local safeLabel = makeText(gui, '<font color="#f0c670">安</font>  안전지대', UDim2.new(0, 160, 0, 26), UDim2.new(1, -170, 1, -BAR_HEIGHT - 32), {
 	BackgroundColor3 = C.jade,
-	BackgroundTransparency = 0.25,
-	TextColor3 = Color3.fromRGB(170, 255, 220),
+	BackgroundTransparency = 0.15,
+	TextColor3 = Color3.fromRGB(190, 255, 230),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	Font = Enum.Font.GothamBold,
+	RichText = true,
+	TextStrokeColor3 = C.outline,
+	TextStrokeTransparency = 0.5,
 	Visible = false,
 })
-corner(safeLabel, UDim.new(0, 4))
+corner(safeLabel, UDim.new(0, 13))
+stroke(safeLabel, C.edge, 1.5)
+shine(safeLabel)
 if isMobile then
 	safeLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 28)
 end
@@ -980,6 +1220,28 @@ for i = 1, 8 do
 		ZIndex = 4,
 	}, b)
 	corner(cover, UDim.new(0, 4))
+	cover.BackgroundTransparency = 0.65
+	-- 재사용 대기: 아래에서 위로 줄어드는 어두운 막
+	local sweep = make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 4,
+	}, b)
+	corner(sweep, UDim.new(0, 4))
+	-- 준비 완료 번쩍임
+	local ready = make("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = C.gold,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, b)
+	corner(ready, UDim.new(0, 4))
 	local coverText = makeText(cover, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.GothamBold,
@@ -989,7 +1251,7 @@ for i = 1, 8 do
 
 	hotSlots[i] = {
 		button = b, icon = icon, image = image, countLabel = countLabel, tile = tile,
-		cover = cover, coverText = coverText,
+		cover = cover, coverText = coverText, sweep = sweep, ready = ready,
 		entry = nil, skill = nil, itemId = nil, count = 0, coverShown = "",
 	}
 end
@@ -1089,20 +1351,34 @@ local function refreshHotbar()
 end
 
 -- 0.1초마다 재사용 대기 표시 갱신 (표시가 바뀔 때만 속성을 건드린다)
+local cooldownTotal = {} -- [단축창 항목] = 재사용 대기 전체 시간
 local function updateHotbarCooldowns()
 	local now = os.clock()
 	for _, slot in ipairs(hotSlots) do
 		local text = ""
+		local frac = 0
 		if slot.itemId and slot.count <= 0 then
 			text = "0"
 		elseif slot.entry then
 			local left = (cooldownByEntry[slot.entry] or 0) - now
 			if left > 0 then
 				text = tostring(math.ceil(left))
+				frac = math.clamp(left / (cooldownTotal[slot.entry] or left), 0, 1)
 			end
 		end
 
+		if frac > 0 then
+			slot.sweep.Visible = true
+			slot.sweep.Size = UDim2.new(1, 0, frac, 0)
+		elseif slot.sweep.Visible then
+			slot.sweep.Visible = false
+		end
 		if text ~= slot.coverShown then
+			-- 숫자가 사라지면(재사용 가능) 금빛으로 한 번 번쩍
+			if text == "" and slot.coverShown ~= "" and slot.coverShown ~= "0" then
+				slot.ready.BackgroundTransparency = 0.25
+				TweenService:Create(slot.ready, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
+			end
 			slot.coverShown = text
 			slot.cover.Visible = text ~= ""
 			slot.coverText.Text = text
@@ -1114,6 +1390,7 @@ skillCooldownRemote.OnClientEvent:Connect(function(slotIndex, seconds)
 	local entry = lastState and lastState.hotbar[slotIndex]
 	if entry then
 		cooldownByEntry[entry] = os.clock() + seconds
+		cooldownTotal[entry] = seconds
 	end
 end)
 
@@ -1129,7 +1406,9 @@ local targetFrame = make("Frame", {
 	Visible = false,
 }, gui)
 corner(targetFrame, UDim.new(0, 6))
-stroke(targetFrame, C.edge, 1)
+stroke(targetFrame, C.edge, 2)
+shine(targetFrame)
+ornaments(targetFrame)
 
 local targetName = makeText(targetFrame, "", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 2), {
 	TextXAlignment = Enum.TextXAlignment.Center,
@@ -1141,11 +1420,36 @@ local targetBack = make("Frame", {
 	BackgroundColor3 = C.outline,
 	BorderSizePixel = 0,
 }, targetFrame)
+corner(targetBack, UDim.new(0, 4))
+stroke(targetBack, C.edgeDim, 1)
+-- 맞은 만큼 잠시 남았다가 줄어드는 밝은 막대
+local targetGhost = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(255, 220, 160),
+	BorderSizePixel = 0,
+}, targetBack)
+corner(targetGhost, UDim.new(0, 4))
 local targetFill = make("Frame", {
 	Size = UDim2.new(1, 0, 1, 0),
 	BackgroundColor3 = C.hp,
 	BorderSizePixel = 0,
 }, targetBack)
+corner(targetFill, UDim.new(0, 4))
+shine(targetFill)
+do
+	local ghostTween
+	targetFill:GetPropertyChangedSignal("Size"):Connect(function()
+		local s = targetFill.Size
+		if s.X.Scale >= targetGhost.Size.X.Scale then
+			if ghostTween then ghostTween:Cancel() end
+			targetGhost.Size = s
+			return
+		end
+		if ghostTween then ghostTween:Cancel() end
+		ghostTween = TweenService:Create(targetGhost, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.25), { Size = s })
+		ghostTween:Play()
+	end)
+end
 local targetText = makeText(targetBack, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextSize = 12,
@@ -2071,9 +2375,27 @@ do
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 end
 
+make("UIGradient", {
+	Rotation = 90,
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+	Color = ColorSequence.new(Color3.fromRGB(60, 50, 44), Color3.fromRGB(255, 255, 255)),
+}, charSelectModal)
+dropShadow(selBox)
+ornaments(selBox)
 local selTitle = makeText(selBox, "캐릭터 선택", UDim2.new(1, 0, 0, 38), UDim2.new(0, 0, 0, 8), {
 	Font = Enum.Font.GothamBold, TextSize = 26, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+	TextStrokeColor3 = C.outline, TextStrokeTransparency = 0.3,
 })
+for _, side in ipairs({ -1, 1 }) do
+	local line = make("Frame", {
+		Size = UDim2.new(0.3, 0, 0, 2),
+		Position = UDim2.new(0.5, side * 150, 0, 27),
+		AnchorPoint = Vector2.new(side == -1 and 1 or 0, 0.5),
+		BackgroundColor3 = C.edge,
+		BorderSizePixel = 0,
+	}, selBox)
+	make("UIGradient", { Color = METAL, Transparency = NumberSequence.new(side == -1 and 1 or 0, side == -1 and 0 or 1) }, line)
+end
 
 local listView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1 }, selBox)
 local jobView = make("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false }, selBox)
@@ -2185,6 +2507,7 @@ local function makeJobPortrait(parent, jobId, size, position)
 	local rig = template:Clone()
 	rig:PivotTo(CFrame.new())
 	rig.Parent = world
+	Costumes.apply(rig, jobId, rig)
 	local cf, ext = rig:GetBoundingBox()
 	local cam = make("Camera", { FieldOfView = 30 }, vp)
 	local dir = Vector3.new(0.35, 0.12, -1).Unit -- 캐릭터 앞쪽 살짝 오른쪽 위에서
