@@ -123,23 +123,53 @@ local function ridge(x, z, f, seed)
 	return n * n
 end
 
+-- 산 모양: 넓은 산자락 + 여러 개의 뾰족한 봉우리(중국 산수화식 군봉) + 능선 침식
+local peakCache = {}
+local function peaksOf(m, seed)
+	local key = tostring(m.at) .. seed
+	if peakCache[key] then return peakCache[key] end
+	local rnd = Random.new(math.floor(seed * 1000) + 17)
+	local list = { { x = m.at.X + rnd:NextNumber(-0.08, 0.08) * m.radius, z = m.at.Z + rnd:NextNumber(-0.08, 0.08) * m.radius, h = 1, w = 0.34 } }
+	local n = m.peaks or 6
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2 + rnd:NextNumber(-0.4, 0.4)
+		local d = rnd:NextNumber(0.22, 0.58) * m.radius
+		table.insert(list, {
+			x = m.at.X + math.cos(a) * d,
+			z = m.at.Z + math.sin(a) * d,
+			h = rnd:NextNumber(0.42, 0.8) * (1 - d / m.radius * 0.5),
+			w = rnd:NextNumber(0.16, 0.26),
+		})
+	end
+	peakCache[key] = list
+	return list
+end
+
 local function mh(m, seed, x, z)
 	local dx, dz = x - m.at.X, z - m.at.Z
 	local d0 = math.sqrt(dx * dx + dz * dz) / m.radius
 	if d0 >= 1 then return 0 end
-	local warp = m.radius * 0.22
-	local wx = dx + math.noise(x / 120, z / 120, seed + 0.5) * warp
-	local wz = dz + math.noise(x / 120 + 9.1, z / 120, seed + 2.5) * warp
-	local d = math.min(1, math.sqrt(wx * wx + wz * wz) / m.radius)
-	local base = (1 - d) ^ 1.45
-	local r = ridge(x, z, 1 / 130, seed) * 0.5 + ridge(x, z, 1 / 55, seed + 3.3) * 0.32 + ridge(x, z, 1 / 22, seed + 7.7) * 0.18
-	local h = m.height * base * (0.35 + 0.95 * r)
-	h *= smooth(0, 0.28, 1 - d0)
+	local warp = m.radius * 0.18
+	local wx = x + math.noise(x / 110, z / 110, seed + 0.5) * warp
+	local wz = z + math.noise(x / 110 + 9.1, z / 110, seed + 2.5) * warp
+	-- 산자락
+	local base = (1 - d0) ^ 1.7 * 0.32
+	-- 봉우리들 (부드러운 최대값으로 합쳐 골짜기가 생기게)
+	local acc = 0
+	for _, p in ipairs(peaksOf(m, seed)) do
+		local pd = math.sqrt((wx - p.x) ^ 2 + (wz - p.z) ^ 2) / (p.w * m.radius)
+		local v = p.h * math.exp(-(pd ^ 1.35))
+		acc += v ^ 6
+	end
+	local peaks = acc ^ (1 / 6)
+	local r = ridge(x, z, 1 / 120, seed) * 0.45 + ridge(x, z, 1 / 48, seed + 3.3) * 0.35 + ridge(x, z, 1 / 19, seed + 7.7) * 0.2
+	local h = m.height * math.max(base, peaks) * (0.62 + 0.5 * r)
+	h *= smooth(0, 0.22, 1 - d0)
 	if m.sharp then -- 화산: 깎아지른 단애 (계단식 절벽)
-		local step = 20
+		local step = 18
 		local t = h / step
 		local fl = math.floor(t)
-		h = (fl + smooth(0.45, 1, t - fl)) * step
+		h = (fl + smooth(0.4, 1, t - fl)) * step
 	end
 	return h
 end
@@ -157,7 +187,7 @@ function N.mountain(id, mask)
 	local seed = seedOf(id)
 	local R = m.radius
 	local TOP = m.height * 1.3
-	local H = math.ceil((TOP + 12) / 4) * 4
+	local H = math.ceil((m.height * 1.7 + 12) / 4) * 4 -- 예전(더 높던) 지형까지 비우도록 여유
 	local x0 = math.floor((m.at.X - R) / 4) * 4
 	local x1 = math.ceil((m.at.X + R) / 4) * 4
 	local z0 = math.floor((m.at.Z - R) / 4) * 4
