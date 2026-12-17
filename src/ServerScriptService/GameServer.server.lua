@@ -16,6 +16,7 @@ local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
 local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels")
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
+local Costumes = require(ReplicatedStorage:WaitForChild("Costumes"))
 
 -- 무기를 드는 방향 (ItemData의 hold 값). 손 기준 회전.
 --   forward: 날 끝이 앞으로 (검·창)
@@ -428,6 +429,8 @@ local function applyVisuals(player)
 	local folder = Instance.new("Folder")
 	folder.Name = "EquipVisuals"
 	folder.Parent = character
+	-- 직업 복식 (도포·깃·허리띠·소매·머리 장식)
+	Costumes.apply(character, data.job, folder)
 
 	local function add(bodyPart, size, offset, color, shape, material)
 		if not bodyPart then
@@ -479,7 +482,11 @@ local function applyVisuals(player)
 
 	local c = colorOf("armor")
 	if c then
-		add(torso, Vector3.new(ts.X + 0.12, ts.Y + 0.02, ts.Z + 0.12), CFrame.new(), c)
+		-- 갑옷: 가슴판 + 양 어깨 견갑 (도포 위에 걸친다)
+		add(torso, Vector3.new(ts.X * 0.82, ts.Y * 0.62, 0.16), CFrame.new(0, ts.Y * 0.12, -(ts.Z / 2 + 0.16)), c, nil, Enum.Material.Metal)
+		for _, side in ipairs({ -1, 1 }) do
+			add(torso, Vector3.new(ts.X * 0.42, 0.28, ts.Z + 0.36), CFrame.new(side * ts.X * 0.48, ts.Y / 2 + 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * -18)), c, nil, Enum.Material.Metal)
+		end
 	end
 
 	c = colorOf("helmet")
