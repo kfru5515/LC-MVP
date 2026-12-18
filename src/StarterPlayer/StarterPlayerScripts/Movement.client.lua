@@ -1,0 +1,511 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > Movement
+-- 경공(輕功): 질주 · 보법(대시) · 이단 점프 + 기력(氣) 바
+--   PC     : 왼쪽 Shift 누르고 있기 = 질주 / Q = 보법 / 공중에서 Space 한 번 더 = 이단 점프
+--   모바일 : 오른쪽의 "疾"(질주 켜기/끄기) · "閃"(보법) 버튼 / 공중에서 점프 버튼 한 번 더 = 이단 점프
+-- 기력은 서버가 관리한다 (Player 속성 "Stamina"). 질주 속도도 서버가 WalkSpeed로 정한다.
+-- 보법·이단 점프는 반응이 빨라야 해서 내 화면에서 바로 움직이고, 서버에는 기력 소모만 알린다.
+-- 질주 중인 다른 플레이어(캐릭터 속성 "Sprinting")에게도 잔상 꼬리를 그려 준다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Movement")
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local DASH_COST = 22
+local DASH_COOLDOWN = 0.85
+local DASH_SPEED = 95 -- 스터드/초
+local DASH_TIME = 0.17
+local DJUMP_COST = 16
+local DJUMP_POWER = 56
+local FOV_BASE, FOV_SPRINT = 70, 80
+
+local GOLD = Color3.fromRGB(240, 198, 112)
+local WIND = Color3.fromRGB(226, 236, 240)
+
+local function stamina()
+	return player:GetAttribute("Stamina") or 100
+end
+
+local function getHum()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if hum and root and hum.Health > 0 then
+		return hum, root, char
+	end
+end
+
+local function canAct(hum)
+	-- 공격 모션 중(서버가 WalkSpeed 0으로 묶음)에는 쓸 수 없다
+	return hum.WalkSpeed > 0 and hum.PlatformStand == false and hum.Sit == false
+end
+
+---------------------------------------------------------------------
+-- 연출 도구
+---------------------------------------------------------------------
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "MovementFx"
+fxFolder.Parent = workspace
+
+-- 바닥에 퍼지는 바람 고리
+local function ring(pos, color, size, life)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Shape = Enum.PartType.Cylinder
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0.35
+	p.Size = Vector3.new(0.15, 1, 1)
+	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+	p.Parent = fxFolder
+	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, size, size),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, life + 0.05)
+end
+
+-- 흙먼지 한 번
+local function dustPuff(pos, n)
+	local a = Instance.new("Attachment")
+	a.WorldPosition = pos
+	a.Parent = workspace.Terrain
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(196, 178, 150))
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 2.6) })
+	e.Lifetime = NumberRange.new(0.4, 0.7)
+	e.Speed = NumberRange.new(3, 7)
+	e.SpreadAngle = Vector2.new(70, 20)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Drag = 4
+	e.Rate = 0
+	e.LightInfluence = 1
+	e.Parent = a
+	e:Emit(n or 8)
+	Debris:AddItem(a, 1)
+end
+
+-- 잔상: 캐릭터 겉모습을 반투명하게 복제해 그 자리에 남기고 사라지게 한다
+local function afterimage(char, color)
+	local g = Instance.new("Model")
+	g.Name = "Afterimage"
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 0.9 then
+			local ok, c = pcall(function()
+				return d:Clone()
+			end)
+			if ok and c then
+				-- 모양(SpecialMesh)만 남기고 용접·얼굴·소리 등은 버린다
+				for _, ch in ipairs(c:GetChildren()) do
+					if not ch:IsA("SpecialMesh") then
+						ch:Destroy()
+					end
+				end
+				c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = true, false, false, false, false
+				c.Massless = true
+				c.CFrame = d.CFrame
+				c.Color = color
+				c.Material = Enum.Material.Neon
+				c.Transparency = 0.55
+				if c:IsA("MeshPart") then
+					c.TextureID = ""
+				end
+				c.Parent = g
+				TweenService:Create(c, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+			end
+		end
+	end
+	g.Parent = fxFolder
+	Debris:AddItem(g, 0.35)
+end
+
+---------------------------------------------------------------------
+-- 질주
+---------------------------------------------------------------------
+local sprintWanted = false
+local function setSprint(on)
+	if on and stamina() < 6 then
+		on = false
+	end
+	if on == sprintWanted then
+		return
+	end
+	sprintWanted = on
+	remote:FireServer("sprint", on)
+end
+
+-- 기력이 바닥나면 서버가 질주를 끈다. 다시 켜려면 Shift를 떼었다 누른다.
+player:GetAttributeChangedSignal("Stamina"):Connect(function()
+	if sprintWanted and stamina() <= 0 then
+		sprintWanted = false
+	end
+end)
+
+ContextActionService:BindActionAtPriority("LC_Sprint", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		setSprint(true)
+	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+		setSprint(false)
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 50, Enum.KeyCode.LeftShift)
+
+---------------------------------------------------------------------
+-- 보법 (대시)
+---------------------------------------------------------------------
+local dashReadyAt = 0
+local function dash()
+	local hum, root, char = getHum()
+	if not hum or not canAct(hum) then
+		return
+	end
+	local now = os.clock()
+	if now < dashReadyAt or stamina() < DASH_COST then
+		return
+	end
+	dashReadyAt = now + DASH_COOLDOWN
+	remote:FireServer("dash")
+
+	local dir = hum.MoveDirection
+	if dir.Magnitude < 0.1 then
+		dir = root.CFrame.LookVector
+	end
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+
+	-- 수평 속도만 묶는다 (중력은 그대로)
+	local att = Instance.new("Attachment")
+	att.Parent = root
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	lv.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+	lv.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+	lv.PlaneVelocity = Vector2.new(dir.X * DASH_SPEED, dir.Z * DASH_SPEED)
+	lv.MaxForce = 1e6
+	lv.Parent = root
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+
+	local feet = root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.2, 0)
+	ring(feet, WIND, 9, 0.3)
+	dustPuff(feet, 10)
+	afterimage(char, GOLD)
+	task.delay(DASH_TIME * 0.5, function()
+		if char.Parent then
+			afterimage(char, GOLD)
+		end
+	end)
+	task.delay(DASH_TIME, function()
+		lv:Destroy()
+		att:Destroy()
+		if char.Parent then
+			afterimage(char, WIND)
+			-- 끝나고 미끄러지지 않게 수평 속도를 줄인다
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, v.Y, v.Z * 0.3)
+		end
+	end)
+	-- 화면 순간 확대
+	local cam = workspace.CurrentCamera
+	if cam then
+		local base = cam.FieldOfView
+		cam.FieldOfView = base + 6
+	end
+end
+
+ContextActionService:BindActionAtPriority("LC_Dash", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		dash()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 50, Enum.KeyCode.Q)
+
+---------------------------------------------------------------------
+-- 이단 점프 (공중에서 한 번 더)
+---------------------------------------------------------------------
+local airborneSince = nil
+local doubleUsed = false
+local function hookCharacter(char)
+	local hum = char:WaitForChild("Humanoid")
+	doubleUsed = false
+	airborneSince = nil
+	hum.StateChanged:Connect(function(_, new)
+		if new == Enum.HumanoidStateType.Jumping or new == Enum.HumanoidStateType.Freefall then
+			airborneSince = airborneSince or os.clock()
+		elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running or new == Enum.HumanoidStateType.RunningNoPhysics then
+			if airborneSince and os.clock() - airborneSince > 0.35 then
+				local root = char:FindFirstChild("HumanoidRootPart")
+				if root then
+					dustPuff(root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.2, 0), 6)
+				end
+			end
+			airborneSince = nil
+			doubleUsed = false
+		end
+	end)
+end
+
+UserInputService.JumpRequest:Connect(function()
+	local hum, root, char = getHum()
+	if not hum or doubleUsed or not airborneSince then
+		return
+	end
+	if os.clock() - airborneSince < 0.18 or not canAct(hum) or hum.JumpPower <= 0 and hum.JumpHeight <= 0 then
+		return
+	end
+	if stamina() < DJUMP_COST then
+		return
+	end
+	doubleUsed = true
+	remote:FireServer("djump")
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X * 1.15, DJUMP_POWER, v.Z * 1.15)
+	hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	ring(root.Position - Vector3.new(0, 2.5, 0), GOLD, 7, 0.35)
+	afterimage(char, GOLD)
+end)
+
+if player.Character then
+	task.spawn(hookCharacter, player.Character)
+end
+player.CharacterAdded:Connect(function(char)
+	sprintWanted = false
+	hookCharacter(char)
+end)
+
+---------------------------------------------------------------------
+-- 질주 연출: 시야 넓히기 + 꼬리(Trail) + 발밑 먼지 — 모든 질주 중인 캐릭터
+---------------------------------------------------------------------
+local trails = setmetatable({}, { __mode = "k" }) -- [char] = { trail, emitter }
+
+local function ensureTrail(char)
+	local t = trails[char]
+	if t and t.trail.Parent then
+		return t
+	end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local a0 = Instance.new("Attachment")
+	a0.Name = "SprintTrailTop"
+	a0.Position = Vector3.new(0, 0.9, 0.4)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Name = "SprintTrailBottom"
+	a1.Position = Vector3.new(0, -1.4, 0.4)
+	a1.Parent = root
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.22
+	trail.MinLength = 0.1
+	trail.FaceCamera = true
+	trail.LightEmission = 0.6
+	trail.Color = ColorSequence.new(GOLD, WIND)
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
+	trail.Enabled = false
+	trail.Parent = root
+	local feet = Instance.new("Attachment")
+	feet.Name = "SprintDust"
+	feet.Position = Vector3.new(0, -2.8, 0.6)
+	feet.Parent = root
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(200, 184, 156))
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.8) })
+	e.Lifetime = NumberRange.new(0.35, 0.55)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(40, 40)
+	e.Rate = 22
+	e.Drag = 3
+	e.Enabled = false
+	e.Parent = feet
+	t = { trail = trail, emitter = e }
+	trails[char] = t
+	return t
+end
+
+local fov = FOV_BASE
+RunService.RenderStepped:Connect(function(dt)
+	-- 모든 플레이어 캐릭터의 질주 꼬리
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local char = plr.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			local on = char:GetAttribute("Sprinting") == true and hum.MoveDirection.Magnitude > 0.1
+			local t = trails[char] or (on and ensureTrail(char))
+			if t then
+				t.trail.Enabled = on
+				t.emitter.Enabled = on and hum.FloorMaterial ~= Enum.Material.Air
+			end
+		end
+	end
+	-- 내 시야: 질주하면 넓어지고, 보법 직후 튄 값도 부드럽게 돌아온다
+	local cam = workspace.CurrentCamera
+	local hum = getHum()
+	if cam and hum and cam.CameraType == Enum.CameraType.Custom then
+		local char = player.Character
+		local running = char:GetAttribute("Sprinting") == true and hum.MoveDirection.Magnitude > 0.1
+		local goal = running and FOV_SPRINT or FOV_BASE
+		local cur = cam.FieldOfView
+		if math.abs(cur - fov) > 0.5 then
+			fov = cur -- 보법이 순간적으로 넓힌 값
+		end
+		fov += (goal - fov) * math.min(1, dt * 6)
+		cam.FieldOfView = fov
+	end
+end)
+
+---------------------------------------------------------------------
+-- 기력(氣) 바 + 모바일 버튼
+---------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "MovementUI"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 1
+gui.IgnoreGuiInset = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local BAR_HEIGHT = isMobile and 118 or 156
+local holder = Instance.new("Frame")
+holder.Name = "Stamina"
+holder.AnchorPoint = Vector2.new(0.5, 1)
+holder.Position = UDim2.new(0.5, 0, 1, -(BAR_HEIGHT + 58)) -- 하단 바 위 PK 마름모보다 위
+holder.Size = UDim2.new(0, 240, 0, 22)
+holder.BackgroundTransparency = 1
+holder.Parent = gui
+
+local glyph = Instance.new("TextLabel")
+glyph.BackgroundTransparency = 1
+glyph.Size = UDim2.new(0, 22, 1, 0)
+glyph.Font = Enum.Font.GothamBlack
+glyph.Text = "氣"
+glyph.TextSize = 16
+glyph.TextColor3 = GOLD
+glyph.TextStrokeTransparency = 0.3
+glyph.Parent = holder
+
+local track = Instance.new("Frame")
+track.Position = UDim2.new(0, 26, 0.5, -4)
+track.Size = UDim2.new(1, -26, 0, 8)
+track.BackgroundColor3 = Color3.fromRGB(16, 12, 10)
+track.BackgroundTransparency = 0.15
+track.BorderSizePixel = 0
+track.Parent = holder
+Instance.new("UICorner", track).CornerRadius = UDim.new(0, 4)
+local edge = Instance.new("UIStroke")
+edge.Color = Color3.fromRGB(150, 116, 60)
+edge.Thickness = 1
+edge.Parent = track
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(1, 0, 1, 0)
+fill.BackgroundColor3 = Color3.new(1, 1, 1)
+fill.BorderSizePixel = 0
+fill.Parent = track
+Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new(Color3.fromRGB(60, 170, 140), Color3.fromRGB(240, 210, 120))
+grad.Parent = fill
+
+local hint = Instance.new("TextLabel")
+hint.BackgroundTransparency = 1
+hint.AnchorPoint = Vector2.new(0.5, 1)
+hint.Position = UDim2.new(0.5, 0, 0, -2)
+hint.Size = UDim2.new(0, 360, 0, 16)
+hint.Font = Enum.Font.GothamMedium
+hint.TextSize = 12
+hint.TextColor3 = Color3.fromRGB(236, 224, 200)
+hint.TextStrokeTransparency = 0.3
+hint.Text = isMobile and "疾 질주 · 閃 보법 · 공중에서 점프 = 이단 점프" or "Shift 질주 · Q 보법 · 공중에서 Space = 이단 점프"
+hint.Visible = false
+hint.Parent = holder
+
+local shownAlpha = 0
+local fullSince = 0
+local function setAlpha(a)
+	glyph.TextTransparency = 1 - a
+	glyph.TextStrokeTransparency = 1 - a * 0.7
+	track.BackgroundTransparency = 1 - a * 0.85
+	edge.Transparency = 1 - a
+	fill.BackgroundTransparency = 1 - a
+end
+setAlpha(0)
+
+RunService.Heartbeat:Connect(function(dt)
+	local max = player:GetAttribute("StaminaMax") or 100
+	local ratio = math.clamp(stamina() / max, 0, 1)
+	fill.Size = fill.Size:Lerp(UDim2.new(ratio, 0, 1, 0), math.min(1, dt * 12))
+	local hum = getHum()
+	local now = os.clock()
+	if ratio < 0.999 then
+		fullSince = now
+	end
+	local want = (hum and now - fullSince < 1.2) and 1 or 0
+	shownAlpha += (want - shownAlpha) * math.min(1, dt * 6)
+	setAlpha(shownAlpha)
+	-- 기력이 모자라면 붉게 깜빡인다
+	if ratio < 0.22 then
+		fill.BackgroundColor3 = Color3.fromRGB(255, 140 + 60 * math.sin(now * 12), 120)
+	else
+		fill.BackgroundColor3 = Color3.new(1, 1, 1)
+	end
+end)
+
+-- 처음 들어왔을 때 조작법을 잠깐 보여 준다
+player.CharacterAdded:Connect(function()
+	hint.Visible = true
+	hint.TextTransparency = 0
+	fullSince = os.clock() + 5
+	task.delay(7, function()
+		TweenService:Create(hint, TweenInfo.new(1), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.wait(1)
+		hint.Visible = false
+	end)
+end)
+
+if isMobile then
+	local function roundButton(text, pos)
+		local b = Instance.new("TextButton")
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = pos
+		b.Size = UDim2.new(0, 58, 0, 58)
+		b.BackgroundColor3 = Color3.fromRGB(78, 26, 22)
+		b.BackgroundTransparency = 0.15
+		b.Font = Enum.Font.GothamBlack
+		b.Text = text
+		b.TextSize = 24
+		b.TextColor3 = GOLD
+		b.AutoButtonColor = true
+		b.Parent = gui
+		Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+		local st = Instance.new("UIStroke")
+		st.Color = GOLD
+		st.Thickness = 2
+		st.Parent = b
+		return b, st
+	end
+	local sprintBtn, sprintStroke = roundButton("疾", UDim2.new(1, -150, 1, -(BAR_HEIGHT + 60)))
+	local dashBtn = roundButton("閃", UDim2.new(1, -78, 1, -(BAR_HEIGHT + 96)))
+	sprintBtn.Activated:Connect(function()
+		setSprint(not sprintWanted)
+	end)
+	dashBtn.Activated:Connect(dash)
+	RunService.Heartbeat:Connect(function()
+		sprintStroke.Thickness = sprintWanted and 4 or 2
+		sprintBtn.BackgroundColor3 = sprintWanted and Color3.fromRGB(150, 96, 36) or Color3.fromRGB(78, 26, 22)
+		local visible = player.Character ~= nil
+		sprintBtn.Visible, dashBtn.Visible = visible, visible
+	end)
+end

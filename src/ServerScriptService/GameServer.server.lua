@@ -44,7 +44,16 @@ local PICKUP_RANGE = 12
 local DROP_OWNER_SECONDS = 10 -- 처치한 사람만 줍을 수 있는 시간
 local DROP_LIFETIME = 90 -- 바닥에 남아 있는 시간
 local CHAT_MAX_LENGTH = 80
-local BASE_WALKSPEED = 16
+local BASE_WALKSPEED = 20
+-- 경공(질주·보법·이단 점프): 기력(氣)을 써서 빨리 움직인다
+local STAMINA_MAX = 100
+local SPRINT_BONUS = 12 -- 질주 중 추가 이동 속도
+local SPRINT_DRAIN = 16 -- 질주 중 초당 기력 소모
+local STAMINA_REGEN = 32 -- 쉬는 동안 초당 기력 회복
+local REGEN_DELAY = 0.7 -- 마지막으로 기력을 쓴 뒤 회복이 시작되기까지
+local DASH_COST = 22
+local DASH_COOLDOWN = 0.85
+local DJUMP_COST = 16
 
 -- 성향(라우풀) 규칙: -100(풀카오틱) ~ 100(풀라우풀). 아래 수치는 임시 값이다.
 local LAWFUL_MIN, LAWFUL_MAX = -100, 100
@@ -103,6 +112,7 @@ local skillCooldownRemote = newRemote("SkillCooldown") -- S -> C (슬롯 번호,
 local notifyRemote = newRemote("Notify") -- S -> C (메시지)
 local chatMessageRemote = newRemote("ChatMessage") -- S -> C (이름, 메시지)
 local skillFxRemote = newRemote("SkillFx") -- S -> C (스킬id, 시전자 캐릭터, 연출 정보) / 근처 플레이어에게만
+local movementRemote = newRemote("Movement") -- C -> S ("sprint", 켜기/끄기) / ("dash") / ("djump")
 
 local killedEvent = Instance.new("BindableEvent")
 killedEvent.Name = "MonsterKilled" -- MonsterSpawner가 (userId, monsterId, 위치)로 호출
@@ -277,7 +287,8 @@ local function applyBuffEffects(player)
 		if r.moveLockUntil and os.clock() < r.moveLockUntil then
 			hum.WalkSpeed = 0 -- 공격 모션 중에는 멈춰 있는다
 		else
-			hum.WalkSpeed = BASE_WALKSPEED + totals.speed
+			local sprint = (r.sprinting and (r.stamina or STAMINA_MAX) > 0) and SPRINT_BONUS or 0
+			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint
 		end
 	end
 	char:SetAttribute("DamageReduction", totals.reduction)
@@ -918,6 +929,11 @@ local function setupCharacter(player, character)
 	local r = rt(player)
 	r.buffs = {}
 	r.mp = maxMpOf(data)
+	r.stamina = STAMINA_MAX
+	r.sprinting = false
+	player:SetAttribute("Stamina", STAMINA_MAX)
+	player:SetAttribute("StaminaMax", STAMINA_MAX)
+	character:SetAttribute("Sprinting", false)
 	applyBuffEffects(player)
 
 	hum.Died:Connect(function()
@@ -2308,6 +2324,79 @@ task.spawn(function()
 
 				if changed then
 					pushVitals(player)
+				end
+			end
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- 경공: 질주(Shift) / 보법(Q) / 이단 점프 — 기력은 서버가 관리하고 Player 속성 "Stamina"로 알려 준다
+---------------------------------------------------------------------
+local function useStamina(r, amount)
+	r.stamina = math.max(0, (r.stamina or STAMINA_MAX) - amount)
+	r.staminaUsedAt = os.clock()
+end
+
+local function setSprint(player, on)
+	local r = rt(player)
+	on = on and (r.stamina or STAMINA_MAX) > 5
+	if r.sprinting == on then
+		return
+	end
+	r.sprinting = on
+	local char = player.Character
+	if char then
+		char:SetAttribute("Sprinting", on)
+	end
+	applyBuffEffects(player)
+end
+
+movementRemote.OnServerEvent:Connect(function(player, action, value)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or not PlayerData.Get(player) then
+		return
+	end
+	local r = rt(player)
+	local now = os.clock()
+	if action == "sprint" then
+		setSprint(player, value == true)
+	elseif action == "dash" then
+		if (r.moveLockUntil and now < r.moveLockUntil) or now < (r.dashReadyAt or 0) then
+			return
+		end
+		r.dashReadyAt = now + DASH_COOLDOWN * 0.8 -- 지연을 감안해 조금 너그럽게
+		useStamina(r, DASH_COST)
+	elseif action == "djump" then
+		useStamina(r, DJUMP_COST)
+	end
+end)
+
+task.spawn(function()
+	local last = os.clock()
+	while true do
+		task.wait(0.1)
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		for _, player in ipairs(Players:GetPlayers()) do
+			local r = runtime[player]
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if r and hum and r.stamina then
+				local moving = hum.MoveDirection.Magnitude > 0.1 and hum.WalkSpeed > 0
+				if r.sprinting and moving then
+					useStamina(r, SPRINT_DRAIN * dt)
+					if r.stamina <= 0 then
+						setSprint(player, false)
+					end
+				elseif now - (r.staminaUsedAt or 0) > REGEN_DELAY and r.stamina < STAMINA_MAX then
+					r.stamina = math.min(STAMINA_MAX, r.stamina + STAMINA_REGEN * dt)
+				end
+				local shown = math.floor(r.stamina + 0.5)
+				if player:GetAttribute("Stamina") ~= shown then
+					player:SetAttribute("Stamina", shown)
 				end
 			end
 		end
