@@ -4,7 +4,9 @@
 -- 모든 파트는 히트박스에 용접되어 같이 움직인다. (물리 계산 없음: Massless, CanCollide=false)
 -- 다리·꼬리처럼 흔들리는 부분은 Weld(이름 "Swing")로 붙이고 속성을 달아 둔다:
 --   Amp(흔들 각도, 도) / Phase(박자 0~1) / Axis("X" 앞뒤, "Y" 좌우)
--- 흔들리는 파트에 붙은 부속(정강이·발·소매 등)은 그 파트에 용접되어 같이 흔들린다.
+-- 흔들리는 파트에 붙은 부속(발·소매 등)은 그 파트에 용접되어 같이 흔들린다.
+-- 관절: K.swingOn 으로 흔들리는 파트에 또 흔들리는 파트(정강이·아래팔)를 단다. Mode "bend" 면
+--   한쪽으로만 굽는다(무릎·팔꿈치). 관절 자리에는 공(Joint)을 넣어 이음매를 둥글게 깎는다.
 -- 클라이언트 MonsterAnim이 움직일 때만 이 값으로 흔들어 준다.
 -- 새 몬스터 외형은 LOOKS 표에 함수를 추가하면 된다. (없으면 네발 짐승 기본형)
 
@@ -109,6 +111,29 @@ local function kit(model, root)
 		w:SetAttribute("Axis", axis or "X")
 		w.Parent = p
 		p.CFrame = root.CFrame * pivot * offset
+		p.Parent = model
+		return p
+	end
+	-- 관절로 이어진 파트: parent(흔들리는 파트) 기준 pivot에서 굽는다
+	-- mode "bend": 한 방향으로만 굽는다 (무릎·팔꿈치). amp 부호가 굽는 방향
+	function K.swingOn(parent, name, size, pivot, offset, color, amp, phase, axis, mat, shape, mode)
+		local p = base(name, size, color, mat, shape)
+		offset = offset * (cyl[p] and CYLROT or NOROT)
+		local rel = cyl[parent] and CYLROT:Inverse() or NOROT -- parent의 실제 CFrame 기준으로 바꾼다
+		local w = Instance.new("Weld")
+		w.Name = "Swing"
+		w.Part0 = parent
+		w.Part1 = p
+		w.C0 = rel * pivot
+		w.C1 = offset:Inverse()
+		w:SetAttribute("Amp", amp)
+		w:SetAttribute("Phase", phase)
+		w:SetAttribute("Axis", axis or "X")
+		if mode then
+			w:SetAttribute("Mode", mode)
+		end
+		w.Parent = p
+		p.CFrame = frame(parent) * pivot * offset
 		p.Parent = model
 		return p
 	end
@@ -225,20 +250,36 @@ local function quadruped(K, s, o)
 		end
 	end
 
-	-- 다리 4개: 허벅지(흔들림) + 정강이 + 발 (대각선끼리 같은 박자)
-	-- 허벅지 위쪽은 몸통 속에 묻혀 시작해서 몸과 다리가 이어져 보이게
-	local total = legLen + H * 0.45
-	local upLen = total * 0.55
-	local lowLen = total * 0.5
+	-- 다리 4개: 허벅지(엉덩이 관절) → 무릎 → 정강이(무릎 관절) → 발목 → 발 (대각선끼리 같은 박자)
+	-- 허벅지 위쪽은 몸통 속에 묻혀 시작해서 몸과 다리가 이어져 보이게.
+	-- 앞다리는 팔꿈치가 뒤로, 뒷다리는 무릎이 앞으로 꺾인 지그재그 자세. 걸을 때 발을 들며 무릎이 굽는다.
+	local total = legLen + H * 0.45 -- 엉덩이 관절에서 땅까지
+	local upLen = total * 0.52
 	for i, p in ipairs({ { -1, -1, 0 }, { 1, -1, 0.5 }, { -1, 1, 0.5 }, { 1, 1, 0 } }) do
 		local hind = p[2] == 1
-		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.6), bodyY - H * 0.05, p[2] * (L / 2 - legW * 1.1))
-		local thigh = K.swing("Leg" .. i, Vector3.new(legW * 1.45, upLen * 1.2, legW * (hind and 2.0 or 1.55)), hip, CFrame.new(0, -upLen / 2, 0), col, 28, p[3], "X", SM, "ell")
-		local shin = K.on(thigh, "Shin", Vector3.new(legW * 0.95, lowLen, legW * 0.95), CFrame.new(0, -upLen / 2 - lowLen / 2 + upLen * 0.1, hind and legW * 0.25 or 0), o.legColor or col, SM, "cyl")
-		local paw = K.on(shin, "Paw", Vector3.new(legW * 1.25, legW * 0.55, legW * 1.6), CFrame.new(0, -lowLen / 2 + legW * 0.2, -legW * 0.3), o.paws or dark, SM, "ell")
+		local rest = math.rad(hind and 16 or -8) -- 허벅지 기울기 (+ = 무릎이 앞으로)
+		-- 꺾인 자세에서도 발바닥이 땅에 닿도록 정강이 길이를 맞춘다
+		local lowLen = (total - upLen * 0.98 * math.cos(rest) - legW * 0.4) / math.cos(rest * 0.9) + legW * 0.15
+		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.6), bodyY - H * 0.05, p[2] * (L / 2 - legW * 1.1)) * CFrame.Angles(rest, 0, 0)
+		-- 어깨·엉덩이 근육: 다리가 몸에서 자연스럽게 뻗어 나오게
+		K.ell(hind and "HipMuscle" or "ShoulderMuscle", Vector3.new(legW * 1.3, H * 0.5, legW * (hind and 2.1 or 1.7)), CFrame.new(p[1] * (Wd / 2 - legW * 0.75), bodyY - H * 0.08, p[2] * (L / 2 - legW * 1.1)), col)
+		local thigh = K.swing("Leg" .. i, Vector3.new(legW * 1.35, upLen * 1.15, legW * (hind and 1.85 or 1.45)), hip, CFrame.new(0, -upLen / 2, 0), col, 26, p[3], "X", SM, "ell")
+		-- 무릎: 관절 공 + 정강이 (무릎 아래는 반대로 꺾여 발이 몸 아래로 온다)
+		local kneeAt = CFrame.new(0, -upLen * 0.48, 0)
+		K.on(thigh, "Knee", Vector3.new(legW * 0.94, legW * 0.94, legW * 0.94), kneeAt, o.legColor or col, SM, "ell")
+		local shin = K.swingOn(thigh, "Shin", Vector3.new(legW * 0.86, lowLen, legW * 0.86), kneeAt * CFrame.Angles(-rest * 1.9, 0, 0), CFrame.new(0, -lowLen / 2, 0), o.legColor or col, hind and -34 or 38, p[3] + 0.25, "X", SM, "cyl", "bend")
+		-- 발목 + 발 (발은 땅과 평평하게 되돌린다)
+		local ankle = CFrame.new(0, -lowLen / 2 + legW * 0.15, 0)
+		K.on(shin, "Ankle", Vector3.new(legW * 0.8, legW * 0.8, legW * 0.8), ankle, o.legColor or col, SM, "ell")
+		local paw = K.on(shin, "Paw", Vector3.new(legW * 1.25, legW * 0.55, legW * 1.6), ankle * CFrame.Angles(rest * 0.9, 0, 0) * CFrame.new(0, -legW * 0.12, -legW * 0.32), o.paws or dark, SM, "ell")
 		if o.claws then
 			for c = -1, 1 do
 				K.on(paw, "Claw", Vector3.new(legW * 0.12, legW * 0.12, legW * 0.35), CFrame.new(c * legW * 0.4, -legW * 0.12, -legW * 0.82), IVORY, SM, "ell")
+			end
+		else
+			-- 발가락 (발끝을 둥글게 나눈다)
+			for c = -1, 1 do
+				K.on(paw, "Toe", Vector3.new(legW * 0.38, legW * 0.34, legW * 0.5), CFrame.new(c * legW * 0.36, -legW * 0.04, -legW * 0.6), o.paws or dark, SM, "ell")
 			end
 		end
 	end
@@ -300,33 +341,47 @@ local function humanoid(K, s, o)
 		torso = torso * CFrame.new(0, -0.2 * k, 0) * CFrame.Angles(math.rad(-18), 0, 0)
 	end
 	local trim = o.trim or shade(o.cloth, 0.6)
+	local TW, TD = 1.9 * k, 1.12 * k -- 몸통 너비·두께 (타원)
+	-- 타원 몸통 앞면의 z (x만큼 옆으로 갔을 때): 장식을 몸에 붙이는 데 쓴다
+	local function front(x, inset)
+		local t = math.clamp(x / (TW / 2), -0.98, 0.98)
+		return -(TD / 2) * math.sqrt(1 - t * t) - (inset or 0)
+	end
 
-	-- 몸통: 상체 + 허리 (둥글게)
+	-- 몸통: 가슴 + 배 + 골반 타원체를 겹쳐 둥글게 (상자 몸통 없음)
 	if o.ape then
 		K.ell("Torso", Vector3.new(2.0 * k, torsoH * 1.1, 1.4 * k), torso, o.cloth, FAB)
 		K.ell("Chest", Vector3.new(1.3 * k, torsoH * 0.7, 0.6 * k), torso * CFrame.new(0, -0.1 * k, -0.45 * k), o.skin)
 	else
-		K.part("Torso", Vector3.new(1.9 * k, torsoH, 1.0 * k), torso, o.cloth, FAB)
-		K.ell("Shoulders", Vector3.new(2.2 * k, 0.7 * k, 1.1 * k), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
-		-- 교령 (V자 깃)
+		K.ell("Torso", Vector3.new(TW, torsoH * 1.08, TD), torso * CFrame.new(0, 0.05 * k, 0), o.cloth, FAB)
+		K.ell("Chest", Vector3.new(TW * 1.02, torsoH * 0.6, TD * 1.04), torso * CFrame.new(0, torsoH * 0.2, -0.02 * k), o.cloth, FAB)
+		K.ell("Waist", Vector3.new(TW * 0.9, torsoH * 0.55, TD * 0.92), torso * CFrame.new(0, -torsoH * 0.3, 0), o.cloth, FAB)
+		K.ell("Shoulders", Vector3.new(2.3 * k, 0.72 * k, 1.12 * k), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
+		-- 교령 (V자 깃): 가슴 곡면을 따라 붙인다
 		for _, sx in ipairs({ -1, 1 }) do
-			K.part("Collar", Vector3.new(0.3 * k, torsoH * 0.9, 0.06 * k), torso * CFrame.new(sx * 0.26 * k, 0.05 * k, -0.53 * k) * CFrame.Angles(0, 0, math.rad(sx * -24)), trim, FAB)
+			K.part("Collar", Vector3.new(0.28 * k, torsoH * 0.82, 0.06 * k), torso * CFrame.new(sx * 0.24 * k, 0.1 * k, front(0.24 * k, -0.02 * k)) * CFrame.Angles(0, sx * math.rad(-12), math.rad(sx * -24)), trim, FAB)
 		end
-		-- 도포 자락 (허리 아래 앞뒤)
-		for _, z in ipairs({ -1, 1 }) do
-			K.part("RobeSkirt", Vector3.new(1.95 * k, 1.15 * k, 0.08 * k), torso * CFrame.new(0, -torsoH / 2 - 0.5 * k, z * 0.52 * k) * CFrame.Angles(math.rad(z * -6), 0, 0), o.cloth, FAB)
-			K.part("RobeHem", Vector3.new(2.0 * k, 0.14 * k, 0.1 * k), torso * CFrame.new(0, -torsoH / 2 - 1.04 * k, z * 0.58 * k) * CFrame.Angles(math.rad(z * -6), 0, 0), trim, FAB)
+		-- 도포 자락: 허리에서 퍼지는 치맛자락 10장 (둥글게 돌려 붙인다)
+		local hemY = -torsoH / 2 - 0.5 * k
+		for j = 0, 9 do
+			local a = j / 10 * math.pi * 2
+			local cx, cz = math.sin(a) * TW * 0.47, -math.cos(a) * TD * 0.5
+			local panel = torso * CFrame.new(cx, hemY, cz) * CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(-9), 0, 0)
+			K.part("RobeSkirt", Vector3.new(0.66 * k, 1.15 * k, 0.07 * k), panel, o.cloth, FAB)
+			K.part("RobeHem", Vector3.new(0.68 * k, 0.13 * k, 0.09 * k), panel * CFrame.new(0, -0.52 * k, 0), trim, FAB)
 		end
 	end
 	if o.belt then
-		K.part("Belt", Vector3.new(2.0 * k, 0.32 * k, 1.1 * k), torso * CFrame.new(0, -torsoH * 0.34, 0), o.belt, LEATHER)
-		K.part("Buckle", Vector3.new(0.36 * k, 0.28 * k, 0.06 * k), torso * CFrame.new(0, -torsoH * 0.34, -0.57 * k), Color3.fromRGB(200, 160, 70), METAL)
+		K.ell("Belt", Vector3.new(TW * 0.98, 0.34 * k, TD * 1.02), torso * CFrame.new(0, -torsoH * 0.34, 0), o.belt, LEATHER)
+		K.part("Buckle", Vector3.new(0.36 * k, 0.28 * k, 0.06 * k), torso * CFrame.new(0, -torsoH * 0.34, -TD * 0.5 - 0.02 * k), Color3.fromRGB(200, 160, 70), METAL, "ell")
 	end
 	if o.armor then
-		-- 찰갑: 가슴에 비늘 판 줄
+		-- 찰갑: 가슴 곡면을 따라 비늘 판 줄
 		for row = 0, 2 do
 			for col = -2, 2 do
-				K.part("Lamellar", Vector3.new(0.34 * k, 0.32 * k, 0.06 * k), torso * CFrame.new(col * 0.33 * k, torsoH * 0.22 - row * 0.3 * k, -0.54 * k), (row + col) % 2 == 0 and o.armor or shade(o.armor, 0.8), METAL)
+				local x = col * 0.33 * k
+				local turn = math.asin(math.clamp(x / (TW / 2), -0.9, 0.9)) * 0.8
+				K.part("Lamellar", Vector3.new(0.34 * k, 0.32 * k, 0.06 * k), torso * CFrame.new(x, torsoH * 0.22 - row * 0.3 * k, front(x, 0.02 * k)) * CFrame.Angles(0, -turn, 0), (row + col) % 2 == 0 and o.armor or shade(o.armor, 0.8), METAL)
 			end
 		end
 	end
@@ -337,12 +392,15 @@ local function humanoid(K, s, o)
 		end
 	end
 	if o.cape then
-		K.part("Cape", Vector3.new(2.0 * k, 2.6 * k, 0.08 * k), torso * CFrame.new(0, -0.4 * k, 0.6 * k) * CFrame.Angles(math.rad(8), 0, 0), o.cape, FAB)
+		-- 망토: 어깨에서 늘어지는 두 폭 (등 곡면을 따라)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("Cape", Vector3.new(1.0 * k, 2.6 * k, 0.08 * k), torso * CFrame.new(sx * 0.45 * k, -0.4 * k, TD * 0.52) * CFrame.Angles(math.rad(8), sx * math.rad(-12), 0), o.cape, FAB)
+		end
 	end
 
-	-- 머리
+	-- 머리 (둥근 머리 + 턱)
 	local headCF = torso * CFrame.new(0, torsoH / 2 + 0.62 * k, o.ape and -0.3 * k or 0)
-	K.part("Neck", Vector3.new(0.5 * k, 0.4 * k, 0.5 * k), torso * CFrame.new(0, torsoH / 2 + 0.12 * k, 0), o.skin, SM, "cyl")
+	K.part("Neck", Vector3.new(0.48 * k, 0.5 * k, 0.48 * k), torso * CFrame.new(0, torsoH / 2 + 0.16 * k, 0), o.skin, SM, "cyl")
 	if o.ape then
 		K.ell("Head", Vector3.new(1.15 * k, 1.1 * k, 1.05 * k), headCF, o.cloth, FAB)
 		K.ell("Face", Vector3.new(0.85 * k, 0.8 * k, 0.5 * k), headCF * CFrame.new(0, -0.05 * k, -0.35 * k), o.skin)
@@ -352,33 +410,42 @@ local function humanoid(K, s, o)
 		end
 		K.eyes(headCF * CFrame.new(0, 0.12 * k, -0.58 * k), 0.2 * k, 0.2 * k, Color3.fromRGB(150, 90, 30))
 	else
-		K.part("Head", Vector3.new(1.05 * k, 1.1 * k, 1.05 * k), headCF, o.skin)
-		K.eyes(headCF * CFrame.new(0, 0.1 * k, -0.52 * k), 0.24 * k, 0.2 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
+		local HZ = 0.5 * k -- 얼굴 앞면
+		K.ell("Head", Vector3.new(1.0 * k, 1.16 * k, 1.04 * k), headCF, o.skin)
+		K.ell("Jaw", Vector3.new(0.82 * k, 0.5 * k, 0.86 * k), headCF * CFrame.new(0, -0.32 * k, -0.06 * k), o.skin)
+		K.ell("Nose", Vector3.new(0.16 * k, 0.24 * k, 0.16 * k), headCF * CFrame.new(0, -0.08 * k, -HZ * 0.98), shade(o.skin, 0.94))
 		for _, sx in ipairs({ -1, 1 }) do
-			K.part("Brow", Vector3.new(0.3 * k, 0.07 * k, 0.06 * k), headCF * CFrame.new(sx * 0.24 * k, 0.28 * k, -0.53 * k) * CFrame.Angles(0, 0, math.rad(sx * 16)), o.hair or BLACK)
+			K.ell("Ear", Vector3.new(0.12 * k, 0.3 * k, 0.2 * k), headCF * CFrame.new(sx * 0.5 * k, -0.02 * k, 0.02 * k), o.skin)
 		end
-		K.part("MouthLine", Vector3.new(0.3 * k, 0.05 * k, 0.04 * k), headCF * CFrame.new(0, -0.28 * k, -0.53 * k), shade(o.skin, 0.55))
-		K.part("Hair", Vector3.new(1.1 * k, 0.32 * k, 1.1 * k), headCF * CFrame.new(0, 0.45 * k, 0.03 * k), o.hair or BLACK)
-		K.part("HairBack", Vector3.new(1.1 * k, 0.8 * k, 0.2 * k), headCF * CFrame.new(0, 0.12 * k, 0.48 * k), o.hair or BLACK)
+		K.eyes(headCF * CFrame.new(0, 0.08 * k, -HZ * 0.86), 0.22 * k, 0.19 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.ell("Brow", Vector3.new(0.32 * k, 0.08 * k, 0.08 * k), headCF * CFrame.new(sx * 0.22 * k, 0.25 * k, -HZ * 0.84) * CFrame.Angles(0, sx * math.rad(-14), math.rad(sx * 16)), o.hair or BLACK)
+		end
+		K.ell("MouthLine", Vector3.new(0.28 * k, 0.05 * k, 0.06 * k), headCF * CFrame.new(0, -0.34 * k, -HZ * 0.86), shade(o.skin, 0.55))
+		-- 머리카락: 정수리를 덮는 반구 + 뒷머리
+		K.ell("Hair", Vector3.new(1.08 * k, 0.72 * k, 1.1 * k), headCF * CFrame.new(0, 0.3 * k, 0.04 * k), o.hair or BLACK)
+		K.ell("HairBack", Vector3.new(1.02 * k, 0.95 * k, 0.5 * k), headCF * CFrame.new(0, 0.02 * k, 0.32 * k), o.hair or BLACK)
 		if o.mask then
-			K.part("Mask", Vector3.new(1.1 * k, 0.48 * k, 1.1 * k), headCF * CFrame.new(0, -0.27 * k, 0), o.mask, FAB)
-			K.part("MaskTail", Vector3.new(0.18 * k, 0.7 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.4 * k, 0.6 * k) * CFrame.Angles(math.rad(15), 0, math.rad(-10)), o.mask, FAB)
+			K.ell("Mask", Vector3.new(1.06 * k, 0.62 * k, 1.1 * k), headCF * CFrame.new(0, -0.3 * k, -0.04 * k), o.mask, FAB)
+			K.part("MaskTail", Vector3.new(0.18 * k, 0.7 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.4 * k, 0.56 * k) * CFrame.Angles(math.rad(15), 0, math.rad(-10)), o.mask, FAB)
 		end
 	end
 	if o.beard then
-		K.ell("Beard", Vector3.new(0.7 * k, 0.75 * k, 0.3 * k), headCF * CFrame.new(0, -0.6 * k, -0.46 * k), o.beard, FAB)
-		K.part("Moustache", Vector3.new(0.6 * k, 0.1 * k, 0.08 * k), headCF * CFrame.new(0, -0.2 * k, -0.55 * k), o.beard)
+		K.ell("Beard", Vector3.new(0.7 * k, 0.75 * k, 0.32 * k), headCF * CFrame.new(0, -0.66 * k, -0.4 * k), o.beard, FAB)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.ell("Moustache", Vector3.new(0.34 * k, 0.1 * k, 0.1 * k), headCF * CFrame.new(sx * 0.16 * k, -0.24 * k, -0.47 * k) * CFrame.Angles(0, 0, math.rad(sx * 18)), o.beard)
+		end
 	end
 	if o.hat == "band" then
-		K.part("Headband", Vector3.new(1.12 * k, 0.22 * k, 1.12 * k), headCF * CFrame.new(0, 0.28 * k, 0), o.hatColor or RED, FAB)
-		K.part("BandTail", Vector3.new(0.14 * k, 0.8 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, 0, 0.6 * k) * CFrame.Angles(math.rad(25), 0, math.rad(-12)), o.hatColor or RED, FAB)
-		K.ell("Topknot", Vector3.new(0.45 * k, 0.45 * k, 0.45 * k), headCF * CFrame.new(0, 0.7 * k, 0.05 * k), o.hair or BLACK)
+		K.part("Headband", Vector3.new(1.06 * k, 0.2 * k, 1.1 * k), headCF * CFrame.new(0, 0.22 * k, 0), o.hatColor or RED, FAB, "cyl")
+		K.part("BandTail", Vector3.new(0.14 * k, 0.8 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.05 * k, 0.6 * k) * CFrame.Angles(math.rad(25), 0, math.rad(-12)), o.hatColor or RED, FAB)
+		K.ell("Topknot", Vector3.new(0.45 * k, 0.45 * k, 0.45 * k), headCF * CFrame.new(0, 0.72 * k, 0.05 * k), o.hair or BLACK)
 	elseif o.hat == "qing" then
 		-- 청나라 관모 + 이마의 부적
 		K.part("Hat", Vector3.new(1.35 * k, 0.18 * k, 1.35 * k), headCF * CFrame.new(0, 0.55 * k, 0), BLACK, FAB, "cyl")
 		K.part("HatTop", Vector3.new(1.0 * k, 0.45 * k, 1.0 * k), headCF * CFrame.new(0, 0.82 * k, 0), Color3.fromRGB(40, 30, 50), FAB, "cyl")
 		K.ball("HatButton", 0.3 * k, headCF * CFrame.new(0, 1.1 * k, 0), RED)
-		local tal = K.part("Talisman", Vector3.new(0.5 * k, 1.05 * k, 0.04 * k), headCF * CFrame.new(0, -0.08 * k, -0.57 * k), Color3.fromRGB(240, 210, 80), FAB)
+		local tal = K.part("Talisman", Vector3.new(0.5 * k, 1.05 * k, 0.04 * k), headCF * CFrame.new(0, -0.08 * k, -0.53 * k) * CFrame.Angles(math.rad(-6), 0, 0), Color3.fromRGB(240, 210, 80), FAB)
 		for j = 0, 3 do
 			K.on(tal, "Glyph", Vector3.new(j % 2 == 0 and 0.3 * k or 0.06 * k, 0.05 * k, 0.02 * k), CFrame.new(0, 0.3 * k - j * 0.18 * k, -0.025 * k), RED, Enum.Material.Neon)
 		end
@@ -389,39 +456,62 @@ local function humanoid(K, s, o)
 		end
 	end
 
-	-- 팔: 위팔(흔들림) + 넓은 소매 끝 + 손 (강시는 앞으로 뻗은 채 고정)
+	-- 팔: 어깨 관절 → 위팔 → 팔꿈치(굽는 관절) → 아래팔·넓은 소매 → 손 (강시는 앞으로 뻗은 채 고정)
 	local armLen = (o.ape and 2.3 or 1.8) * k
+	local upA, lowA = armLen * 0.5, armLen * 0.5
+	local armW = 0.5 * k
 	for i, sx in ipairs({ -1, 1 }) do
-		local shoulder = torso * CFrame.new(sx * 1.2 * k, torsoH * 0.38, 0)
+		local shoulder = torso * CFrame.new(sx * 1.12 * k, torsoH * 0.38, 0)
+		K.ell("ShoulderJoint", Vector3.new(0.7 * k, 0.7 * k, 0.7 * k), shoulder, o.cloth, FAB)
 		if o.armsForward then
-			K.part("Arm", Vector3.new(0.6 * k, 0.6 * k, armLen), shoulder * CFrame.new(0, 0, -armLen / 2 + 0.2 * k), o.cloth, FAB)
-			K.part("Sleeve", Vector3.new(0.95 * k, 1.1 * k, 0.6 * k), shoulder * CFrame.new(0, -0.15 * k, -armLen + 0.25 * k), o.cloth, FAB)
-			K.part("Cuff", Vector3.new(1.0 * k, 1.15 * k, 0.12 * k), shoulder * CFrame.new(0, -0.15 * k, -armLen - 0.05 * k), trim, FAB)
-			local hand = K.ell("Hand", Vector3.new(0.45 * k, 0.4 * k, 0.5 * k), shoulder * CFrame.new(0, 0, -armLen - 0.3 * k), o.skin)
+			local upper = shoulder * CFrame.Angles(math.rad(90), 0, 0) -- 팔을 앞으로 (-Y가 앞)
+			K.part("Arm", Vector3.new(armW, upA, armW), upper * CFrame.new(0, -upA / 2, 0), o.cloth, FAB, "cyl")
+			K.ell("Elbow", Vector3.new(armW * 1.05, armW * 1.05, armW * 1.05), upper * CFrame.new(0, -upA, 0), o.cloth, FAB)
+			K.part("Sleeve", Vector3.new(0.95 * k, lowA * 0.9, 0.95 * k), upper * CFrame.new(0, -upA - lowA * 0.5, 0), o.cloth, FAB, "cyl")
+			K.part("Cuff", Vector3.new(1.0 * k, 0.14 * k, 1.0 * k), upper * CFrame.new(0, -armLen + 0.02 * k, 0), trim, FAB, "cyl")
+			local hand = K.ell("Hand", Vector3.new(0.45 * k, 0.4 * k, 0.5 * k), shoulder * CFrame.new(0, 0, -armLen - 0.22 * k), o.skin)
 			for n = -1, 1 do
-				K.on(hand, "Nail", Vector3.new(0.06 * k, 0.06 * k, 0.4 * k), CFrame.new(n * 0.13 * k, 0, -0.38 * k), Color3.fromRGB(60, 70, 50))
+				K.on(hand, "Nail", Vector3.new(0.06 * k, 0.06 * k, 0.4 * k), CFrame.new(n * 0.13 * k, 0, -0.38 * k), Color3.fromRGB(60, 70, 50), SM, "ell")
 			end
 		else
-			local arm = K.swing("Arm" .. i, Vector3.new(0.62 * k, armLen, 0.62 * k), shoulder, CFrame.new(0, -armLen / 2 + 0.2 * k, 0), o.cloth, 24, i == 1 and 0.5 or 0, "X", FAB, o.ape and "ell" or nil)
+			local col = o.cloth
+			local upper = K.swing("Arm" .. i, Vector3.new(armW, upA * 1.05, armW), shoulder * CFrame.Angles(0, 0, math.rad(sx * -6)), CFrame.new(0, -upA / 2, 0), col, 26, i == 1 and 0.5 or 0, "X", FAB, o.ape and "ell" or "cyl")
+			local elbowAt = CFrame.new(0, -upA / 2, 0)
+			K.on(upper, "Elbow", Vector3.new(armW * 1.08, armW * 1.08, armW * 1.08), elbowAt, col, FAB, "ell")
+			-- 팔꿈치는 앞으로만 굽는다 (+ = 손이 앞으로). 평소에도 살짝 굽힌 자세
+			local fore = K.swingOn(upper, "Forearm", Vector3.new(armW * 0.92, lowA, armW * 0.92), elbowAt * CFrame.Angles(math.rad(14), 0, 0), CFrame.new(0, -lowA / 2, 0), col, 30, (i == 1 and 0.5 or 0) + 0.75, "X", FAB, o.ape and "ell" or "cyl", "bend")
 			if not o.ape then
-				K.on(arm, "Sleeve", Vector3.new(0.85 * k, armLen * 0.45, 0.85 * k), CFrame.new(0, -armLen * 0.25, 0), o.cloth, FAB, "cyl")
-				K.on(arm, "Cuff", Vector3.new(0.9 * k, 0.14 * k, 0.9 * k), CFrame.new(0, -armLen * 0.47, 0), trim, FAB, "cyl")
+				-- 넓은 소매: 아래팔을 감싸며 끝으로 갈수록 넓어진다
+				K.on(fore, "Sleeve", Vector3.new(0.78 * k, lowA * 0.62, 0.78 * k), CFrame.new(0, -lowA * 0.12, 0), o.cloth, FAB, "cyl")
+				K.on(fore, "SleeveFlare", Vector3.new(0.92 * k, lowA * 0.28, 0.92 * k), CFrame.new(0, -lowA * 0.36, 0), o.cloth, FAB, "cyl")
+				K.on(fore, "Cuff", Vector3.new(0.96 * k, 0.12 * k, 0.96 * k), CFrame.new(0, -lowA * 0.5, 0), trim, FAB, "cyl")
 			end
-			local hand = K.on(arm, "Hand", Vector3.new(0.45 * k, 0.48 * k, 0.45 * k), CFrame.new(0, -armLen / 2 - 0.12 * k, 0), o.skin, SM, "ell")
+			K.on(fore, "Wrist", Vector3.new(0.3 * k, 0.3 * k, 0.3 * k), CFrame.new(0, -lowA / 2, 0), o.skin, SM, "ell")
+			local hand = K.on(fore, "Hand", Vector3.new(0.42 * k, 0.5 * k, 0.4 * k), CFrame.new(0, -lowA / 2 - 0.2 * k, 0), o.skin, SM, "ell")
+			K.on(hand, "Thumb", Vector3.new(0.14 * k, 0.26 * k, 0.14 * k), CFrame.new(sx * -0.16 * k, 0.04 * k, -0.14 * k) * CFrame.Angles(math.rad(-20), 0, 0), o.skin, SM, "ell")
 			if i == 2 and o.weapon then
 				weapon(K, hand, k, o.weapon)
 			end
 		end
 	end
-	-- 다리: 바지 + 장화
+	-- 다리: 엉덩이 관절 → 허벅지 → 무릎(뒤로만 굽는 관절) → 정강이 → 장화
+	local upL = legLen * 0.52
 	for i, sx in ipairs({ -1, 1 }) do
-		local hip = torso * CFrame.new(sx * 0.48 * k, -torsoH / 2, 0)
-		local leg = K.swing("Leg" .. i, Vector3.new(0.78 * k, legLen, 0.78 * k), hip, CFrame.new(0, -legLen / 2, 0), o.pants or o.cloth, o.hop and 6 or 28, i == 1 and 0.5 or 0, "X", FAB, o.ape and "ell" or nil)
+		local hip = torso * CFrame.new(sx * 0.46 * k, -torsoH / 2 + 0.1 * k, 0)
+		local phase = i == 1 and 0.5 or 0
+		local legW = 0.7 * k
+		local thigh = K.swing("Leg" .. i, Vector3.new(legW, upL * 1.08, legW), hip, CFrame.new(0, -upL / 2, 0), o.pants or o.cloth, o.hop and 6 or 28, phase, "X", FAB, o.ape and "ell" or "cyl")
+		local kneeAt = CFrame.new(0, -upL / 2, 0)
+		K.on(thigh, "Knee", Vector3.new(legW * 1.04, legW * 1.04, legW * 1.04), kneeAt, o.pants or o.cloth, FAB, "ell")
+		local lowL = legLen - upL + 0.1 * k
+		local shin = K.swingOn(thigh, "Shin", Vector3.new(legW * 0.9, lowL, legW * 0.9), kneeAt, CFrame.new(0, -lowL / 2, 0), o.pants or o.cloth, o.hop and -6 or -42, phase + 0.25, "X", FAB, o.ape and "ell" or "cyl", "bend")
 		if not o.ape then
-			K.on(leg, "Boot", Vector3.new(0.84 * k, 0.7 * k, 0.95 * k), CFrame.new(0, -legLen / 2 + 0.35 * k, -0.06 * k), o.boot or Color3.fromRGB(36, 28, 24), LEATHER)
-			K.on(leg, "Wrap", Vector3.new(0.86 * k, 0.16 * k, 0.86 * k), CFrame.new(0, -legLen / 2 + 0.78 * k, 0), IVORY, FAB)
+			-- 장화: 정강이를 감싸는 통 + 둥근 발등
+			K.on(shin, "Boot", Vector3.new(0.78 * k, 0.75 * k, 0.78 * k), CFrame.new(0, -lowL / 2 + 0.38 * k, 0), o.boot or Color3.fromRGB(36, 28, 24), LEATHER, "cyl")
+			K.on(shin, "BootToe", Vector3.new(0.72 * k, 0.42 * k, 1.05 * k), CFrame.new(0, -lowL / 2 + 0.16 * k, -0.18 * k), o.boot or Color3.fromRGB(36, 28, 24), LEATHER, "ell")
+			K.on(shin, "Wrap", Vector3.new(0.8 * k, 0.14 * k, 0.8 * k), CFrame.new(0, -lowL / 2 + 0.8 * k, 0), IVORY, FAB, "cyl")
 		else
-			K.on(leg, "Foot", Vector3.new(0.6 * k, 0.3 * k, 0.9 * k), CFrame.new(0, -legLen / 2 + 0.1 * k, -0.2 * k), o.skin, SM, "ell")
+			K.on(shin, "Foot", Vector3.new(0.6 * k, 0.3 * k, 0.9 * k), CFrame.new(0, -lowL / 2 + 0.1 * k, -0.2 * k), o.skin, SM, "ell")
 		end
 	end
 	if o.tail then
@@ -557,19 +647,38 @@ local LOOKS = {
 		K.ell("Saddle", Vector3.new(s * 0.24, s * 0.1, s * 0.24), body * CFrame.new(0, H * 0.55, s * 0.02), Color3.fromRGB(70, 44, 30), LEATHER)
 		local seat = body * CFrame.new(0, H * 0.6 + 0.2 * k, s * 0.02)
 		local torso = seat * CFrame.new(0, 0.95 * k, 0)
-		K.part("RiderTorso", Vector3.new(1.6 * k, 1.7 * k, 0.9 * k), torso, Color3.fromRGB(80, 60, 44), FAB)
-		K.part("RiderBelt", Vector3.new(1.65 * k, 0.28 * k, 0.95 * k), torso * CFrame.new(0, -0.55 * k, 0), Color3.fromRGB(40, 30, 24), LEATHER)
+		K.ell("RiderTorso", Vector3.new(1.6 * k, 1.8 * k, 1.0 * k), torso, Color3.fromRGB(80, 60, 44), FAB)
+		K.ell("RiderShoulders", Vector3.new(1.95 * k, 0.6 * k, 1.0 * k), torso * CFrame.new(0, 0.6 * k, 0), Color3.fromRGB(80, 60, 44), FAB)
+		K.ell("RiderBelt", Vector3.new(1.5 * k, 0.3 * k, 0.98 * k), torso * CFrame.new(0, -0.55 * k, 0), Color3.fromRGB(40, 30, 24), LEATHER)
 		for _, sx in ipairs({ -1, 1 }) do
-			K.part("RiderCollar", Vector3.new(0.26 * k, 1.5 * k, 0.06 * k), torso * CFrame.new(sx * 0.22 * k, 0.05 * k, -0.47 * k) * CFrame.Angles(0, 0, math.rad(sx * -24)), Color3.fromRGB(50, 38, 28), FAB)
-			-- 말 옆구리로 내린 다리
-			K.part("RiderLeg", Vector3.new(0.6 * k, 1.6 * k, 0.7 * k), seat * CFrame.new(sx * (s * 0.17 + 0.3 * k), -0.4 * k, -0.2 * k) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(50, 42, 36), FAB)
-			K.part("RiderBoot", Vector3.new(0.66 * k, 0.6 * k, 0.85 * k), seat * CFrame.new(sx * (s * 0.17 + 0.3 * k), -1.2 * k, -0.35 * k), Color3.fromRGB(30, 24, 20), LEATHER)
-			K.ell("RiderArm", Vector3.new(0.55 * k, 1.5 * k, 0.55 * k), torso * CFrame.new(sx * 1.0 * k, 0.1 * k, -0.35 * k) * CFrame.Angles(math.rad(-50), 0, 0), Color3.fromRGB(80, 60, 44), FAB)
+			K.part("RiderCollar", Vector3.new(0.26 * k, 1.4 * k, 0.06 * k), torso * CFrame.new(sx * 0.22 * k, 0.1 * k, -0.47 * k) * CFrame.Angles(0, sx * math.rad(-10), math.rad(sx * -24)), Color3.fromRGB(50, 38, 28), FAB)
+			-- 말 옆구리로 내린 다리: 허벅지 → 무릎 → 정강이 → 장화 (등자에 발을 건 자세)
+			local hipR = seat * CFrame.new(sx * (s * 0.15 + 0.2 * k), 0, -0.1 * k)
+			local thighCF = hipR * CFrame.Angles(math.rad(60), 0, sx * math.rad(-14)) * CFrame.new(0, -0.5 * k, 0)
+			K.part("RiderThigh", Vector3.new(0.6 * k, 1.1 * k, 0.6 * k), thighCF, Color3.fromRGB(50, 42, 36), FAB, "cyl")
+			local kneeR = thighCF * CFrame.new(0, -0.55 * k, 0)
+			K.ell("RiderKnee", Vector3.new(0.62 * k, 0.62 * k, 0.62 * k), kneeR, Color3.fromRGB(50, 42, 36), FAB)
+			local shinCF = kneeR * CFrame.Angles(math.rad(-75), 0, 0) * CFrame.new(0, -0.55 * k, 0)
+			K.part("RiderShin", Vector3.new(0.56 * k, 1.1 * k, 0.56 * k), shinCF, Color3.fromRGB(50, 42, 36), FAB, "cyl")
+			K.part("RiderBoot", Vector3.new(0.64 * k, 0.6 * k, 0.64 * k), shinCF * CFrame.new(0, -0.3 * k, 0), Color3.fromRGB(30, 24, 20), LEATHER, "cyl")
+			K.ell("RiderBootToe", Vector3.new(0.58 * k, 0.36 * k, 0.95 * k), shinCF * CFrame.new(0, -0.55 * k, -0.18 * k), Color3.fromRGB(30, 24, 20), LEATHER)
+			-- 팔: 어깨 → 위팔 → 팔꿈치 → 아래팔 (고삐·창을 쥔 자세)
+			local sh = torso * CFrame.new(sx * 0.92 * k, 0.6 * k, 0)
+			K.ell("RiderShoulder", Vector3.new(0.6 * k, 0.6 * k, 0.6 * k), sh, Color3.fromRGB(80, 60, 44), FAB)
+			local upperCF = sh * CFrame.Angles(math.rad(25), 0, sx * math.rad(-10)) * CFrame.new(0, -0.45 * k, 0)
+			K.part("RiderArm", Vector3.new(0.46 * k, 0.9 * k, 0.46 * k), upperCF, Color3.fromRGB(80, 60, 44), FAB, "cyl")
+			local elbowR = upperCF * CFrame.new(0, -0.45 * k, 0)
+			K.ell("RiderElbow", Vector3.new(0.48 * k, 0.48 * k, 0.48 * k), elbowR, Color3.fromRGB(80, 60, 44), FAB)
+			local foreCF = elbowR * CFrame.Angles(math.rad(65), 0, 0) * CFrame.new(0, -0.42 * k, 0)
+			K.part("RiderForearm", Vector3.new(0.5 * k, 0.84 * k, 0.5 * k), foreCF, Color3.fromRGB(80, 60, 44), FAB, "cyl")
+			K.ell("RiderHand", Vector3.new(0.38 * k, 0.42 * k, 0.38 * k), foreCF * CFrame.new(0, -0.55 * k, 0), Color3.fromRGB(205, 160, 120))
 		end
 		local head = torso * CFrame.new(0, 1.45 * k, 0)
-		K.part("RiderHead", Vector3.new(0.95 * k, 1.0 * k, 0.95 * k), head, Color3.fromRGB(205, 160, 120))
-		K.eyes(head * CFrame.new(0, 0.1 * k, -0.48 * k), 0.22 * k, 0.18 * k, Color3.fromRGB(60, 40, 30))
-		K.part("RiderMask", Vector3.new(1.0 * k, 0.42 * k, 1.0 * k), head * CFrame.new(0, -0.27 * k, 0), Color3.fromRGB(110, 30, 28), FAB)
+		K.part("RiderNeck", Vector3.new(0.44 * k, 0.4 * k, 0.44 * k), torso * CFrame.new(0, 0.98 * k, 0), Color3.fromRGB(205, 160, 120), SM, "cyl")
+		K.ell("RiderHead", Vector3.new(0.92 * k, 1.06 * k, 0.96 * k), head, Color3.fromRGB(205, 160, 120))
+		K.ell("RiderHair", Vector3.new(0.98 * k, 0.62 * k, 1.0 * k), head * CFrame.new(0, 0.28 * k, 0.04 * k), BLACK)
+		K.eyes(head * CFrame.new(0, 0.1 * k, -0.4 * k), 0.2 * k, 0.17 * k, Color3.fromRGB(60, 40, 30))
+		K.ell("RiderMask", Vector3.new(0.98 * k, 0.56 * k, 1.0 * k), head * CFrame.new(0, -0.28 * k, -0.03 * k), Color3.fromRGB(110, 30, 28), FAB)
 		for j = 0, 2 do
 			K.part("RiderHat", Vector3.new(2.3 * k - j * 0.7 * k, 0.12 * k, 2.3 * k - j * 0.7 * k), head * CFrame.new(0, 0.52 * k + j * 0.13 * k, 0), Color3.fromRGB(90, 66, 40), WOOD, "cyl")
 		end

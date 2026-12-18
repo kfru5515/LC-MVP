@@ -1,5 +1,6 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > MonsterAnim
 -- 몬스터가 움직일 때 다리·팔·꼬리(Weld 이름 "Swing")를 흔든다. (내 화면에서만, 서버 부담 없음)
+-- Mode "bend" 관절(무릎·팔꿈치)은 한쪽으로만 굽는다: 다리가 앞으로 나갈 때 무릎을 접어 발을 든다.
 -- 가까이(ANIM_RANGE) 있는 몬스터만 계산하고, 멈추면 천천히 제자리로 돌아온다.
 -- 멈춰 있을 때도 꼬리·뱀 몸통은 천천히 살랑인다.
 -- 죽으면: 옆으로 쓰러지고 → 몸이 흐려지며 → 혼백(빛 알갱이)이 피어오른다. (서버는 2초 뒤 모델을 지운다)
@@ -112,6 +113,7 @@ local function setup(model)
 				amp = math.rad(d:GetAttribute("Amp") or 20),
 				phase = (d:GetAttribute("Phase") or 0) * math.pi * 2,
 				axis = d:GetAttribute("Axis") or "X",
+				bend = d:GetAttribute("Mode") == "bend",
 				idle = IDLE_PARTS[partName] or partName:sub(1, 3) == "Seg",
 			})
 		end
@@ -162,7 +164,8 @@ RunService.Heartbeat:Connect(function(dt)
 				local idleK = 1 - s.amount
 				for _, j in ipairs(s.joints) do
 					if j.weld.Parent then
-						local a = math.sin(s.phase + j.phase) * j.amp * s.amount
+						local wave = math.sin(s.phase + j.phase)
+						local a = (j.bend and math.max(0, wave) or wave) * j.amp * s.amount
 						if j.idle then
 							-- 멈춰 있을 때 천천히 살랑
 							a += math.sin(now * 1.7 + j.phase + s.seed) * j.amp * 0.45 * idleK
