@@ -217,6 +217,57 @@ for _, lk in ipairs(WorldMap.lakes or {}) do
 	label(lk.name, lk.at.X, lk.at.Z, 12, Color3.fromRGB(40, 80, 120), 3)
 end
 
+-- 바다 (해안선 동쪽): 띠를 쌓아 칠한다
+if WorldMap.coastX then
+	for z = b.minZ, b.maxZ, 20 do
+		local cx = WorldMap.coastX(z + 10)
+		if cx < b.maxX then
+			local x0, y0 = toMap(cx, z)
+			local x1, y1 = toMap(b.maxX, z + 20)
+			make("Frame", {
+				Size = UDim2.new(x1 - x0, 0, y1 - y0, 1),
+				Position = UDim2.new(x0, 0, y0, 0),
+				BackgroundColor3 = C.water,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}, map)
+		end
+	end
+	for _, s in ipairs(WorldMap.seas or {}) do
+		label(s.name, s.at.X, s.at.Z, 13, Color3.fromRGB(40, 80, 120), 3)
+	end
+end
+
+-- 만리장성
+local gw = WorldMap.greatWall
+if gw then
+	local x1 = WorldMap.coastX and WorldMap.coastX(gw.z) or b.maxX
+	local prev
+	for x = gw.x0, x1, 60 do
+		local p = Vector3.new(x, 0, gw.z + math.sin(x / 80) * 12)
+		if prev then
+			line(prev, p, 3, Color3.fromRGB(120, 96, 70), 3)
+		end
+		prev = p
+	end
+	label(gw.label, -300, gw.z, 12, Color3.fromRGB(110, 80, 56), 4, 12)
+end
+
+-- 도시·관문
+for _, t in ipairs(WorldMap.towns or {}) do
+	local mx, my = toMap(t.at.X, t.at.Z)
+	local f = make("Frame", {
+		Size = UDim2.new(0, 9, 0, 9),
+		Position = UDim2.new(mx, 0, my, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(150, 130, 100),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, map)
+	make("UIStroke", { Color = C.text, Thickness = 1.5 }, f)
+	label(t.name, t.at.X, t.at.Z, 11, C.textDim, 5, 11)
+end
+
 -- 산
 for _, r in ipairs(WorldMap.regions) do
 	local m = r.mountain

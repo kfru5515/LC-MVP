@@ -332,20 +332,13 @@ local function compound(parent, r, frame)
 		P(parent, Vector3.new(1.2, 10, 1.2), at(x, 6.4, 15.4), pillar, Mat.Wood, "HallPillar")
 	end
 	gable(parent, at(0, 11.4, 23), 32, 20, 6, TILE)
-	-- 본거지 입장 지점 (나중에 별도 맵으로 순간이동)
+	-- 본거지 대전 입구 (Hq 스크립트가 대전 안으로 순간이동)
 	if r.hq then
 		local door = P(parent, Vector3.new(6, 8, 0.6), at(0, 5.4, 15.9), Color3.fromRGB(255, 210, 120), Mat.Neon, "HqEntrance")
 		door.Transparency = 0.35
 		door.CanCollide = false
 		door:SetAttribute("RegionId", r.id)
-		door:SetAttribute("HqPlaceId", 0)
-		local pp = Instance.new("ProximityPrompt")
-		pp.ActionText = "본거지 입장"
-		pp.ObjectText = r.name
-		pp.HoldDuration = 0.5
-		pp.MaxActivationDistance = 10
-			pp.RequiresLineOfSight = false
-		pp.Parent = door
+		-- "들어가기" 버튼은 게임 중에 Hq 스크립트가 붙인다
 	end
 	-- 곁채 둘
 	for _, s in ipairs({ -1, 1 }) do

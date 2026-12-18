@@ -158,6 +158,46 @@ WorldMap.lakes = {
 	{ name = "태호", at = Vector3.new(1260, 0, 1340), radius = 110 },
 }
 
+-- 실제 지도를 따른 도시·관문 (필드 장식: tools/_Landscape.lua). at은 대략의 자리, 평지를 찾아 그 근처에 짓는다.
+-- style: north(화북 회색 벽돌) / south(호광 붉은 기둥) / sichuan(파촉 목조·대숲) / jiangnan(강남 흰 벽·검은 기와) / fort(서역 토성)
+WorldMap.towns = {
+	{ id = "changan", name = "장안", han = "長安", at = Vector3.new(-600, 0, 110), style = "north", landmark = "bigGoose" },
+	{ id = "kaifeng", name = "개봉", han = "開封", at = Vector3.new(560, 0, -170), style = "north", landmark = "ironPagoda" },
+	{ id = "beiping", name = "북평", han = "北平", at = Vector3.new(330, 0, -640), style = "north", landmark = "drumTower" },
+	{ id = "chengdu", name = "성도", han = "成都", at = Vector3.new(-820, 0, 660), style = "sichuan", landmark = "teahouse" },
+	{ id = "wuchang", name = "무창", han = "武昌", at = Vector3.new(330, 0, 810), style = "south", landmark = "yellowCrane" },
+	{ id = "suzhou", name = "소주", han = "蘇州", at = Vector3.new(1320, 0, 1170), style = "jiangnan", landmark = "humpBridge" },
+	{ id = "yumen", name = "옥문관", han = "玉門關", at = Vector3.new(-1400, 0, -60), style = "fort" },
+}
+
+-- 만리장성: 북쪽 끝을 동서로 가로질러 바다(산해관)에서 끝난다
+WorldMap.greatWall = { z = -862, x0 = -1000, label = "만리장성", passX = 330, passName = "거용관", seaName = "산해관" }
+
+-- 해안선: z(남북)에 따른 바다 시작 x. 북쪽은 발해만, 가운데는 산동 반도(바다 없음), 남쪽은 동해.
+WorldMap.coast = {
+	{ -940, 1330 }, { -820, 1290 }, { -720, 1180 }, { -620, 1080 }, { -520, 1060 }, { -430, 1130 },
+	{ -360, 1270 }, { -300, 1420 }, { -250, 1520 }, { -200, 1640 }, { 150, 1640 }, { 230, 1490 },
+	{ 400, 1440 }, { 700, 1460 }, { 900, 1430 }, { 1050, 1420 }, { 1250, 1450 }, { 1560, 1470 },
+}
+WorldMap.seas = {
+	{ name = "발해", at = Vector3.new(1300, 0, -600) },
+	{ name = "동해", at = Vector3.new(1480, 0, 700) },
+}
+function WorldMap.coastX(z)
+	local c = WorldMap.coast
+	if z <= c[1][1] then
+		return c[1][2]
+	end
+	for i = 1, #c - 1 do
+		local a, b = c[i], c[i + 1]
+		if z <= b[1] then
+			local t = (z - a[1]) / (b[1] - a[1])
+			return a[2] + (b[2] - a[2]) * t
+		end
+	end
+	return c[#c][2]
+end
+
 WorldMap.byId = {}
 for _, r in ipairs(WorldMap.regions) do
 	WorldMap.byId[r.id] = r

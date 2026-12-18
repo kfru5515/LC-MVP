@@ -87,6 +87,9 @@ local function make(kind, rnd, height)
 	return m
 end
 
+F.make = make
+F.plant = plant
+
 -- 기존 모델의 위치·크기를 그대로 써서 새 에셋으로 바꾼다
 function F.replaceIn(folder, kinds)
 	local rnd = Random.new(20261218)
