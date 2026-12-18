@@ -2187,6 +2187,15 @@ local rebuildInventory
 
 local function onSlotClicked(item)
 	if item.type == "scroll" then
+		-- 강화 창(EnhanceUI)이 있으면 그 창을 연다
+		local enhanceUi = script.Parent:FindFirstChild("EnhanceUI")
+		local open = enhanceUi and enhanceUi:FindFirstChild("Open")
+		if open then
+			selectedScroll = nil
+			Sfx.play2D("click")
+			open:Fire(item.uid, lastState)
+			return
+		end
 		if selectedScroll == item.uid then
 			selectedScroll = nil
 		else
