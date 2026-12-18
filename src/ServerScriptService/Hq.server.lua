@@ -161,7 +161,7 @@ local function buildMaster(def, spot, color)
 	gui.StudsOffset = Vector3.new(0, 2.4, 0)
 	gui.MaxDistance = 80
 	gui.Adornee = head
-	gui.Parent = model
+	gui.Parent = head -- 모델에 두면 대전이 스트리밍으로 빠졌을 때 이름표가 원점(시작 광장)에 뜬다
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1

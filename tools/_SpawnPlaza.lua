@@ -337,11 +337,11 @@ function M.build()
 	ding(f)
 	spawnSeal(f)
 	-- 홍등 줄 셋: 광장을 동서로 가로지른다
+	-- 시작 자리(0, 0) 위로는 지나가지 않게: 카메라가 등롱에 가리지 않도록 높이 걸고, 가운데 줄은 서쪽 절반만
 	for _, z in ipairs({ CZ - 22, CZ + 26 }) do
-		lanternString(f, z, CX - 58, CX + 58, 17, 5)
+		lanternString(f, z, CX - 58, CX + 58, 21, 4)
 	end
-	lanternString(f, CZ + 2, CX + 20, CX + 58, 15, 3)
-	lanternString(f, CZ + 2, CX - 58, CX - 20, 15, 3)
+	lanternString(f, CZ + 2, CX - 58, CX - 20, 19, 3)
 	-- 어도 양끝의 깃발
 	for _, z in ipairs({ CZ - 38, CZ + 42 }) do
 		for _, sx in ipairs({ -1, 1 }) do
