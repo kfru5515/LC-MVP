@@ -154,10 +154,11 @@ local function quadruped(K, s, o)
 	local dark = shade(col, 0.72)
 
 	-- 몸통: 가슴·배·엉덩이 타원체를 겹쳐 굴곡을 만든다
-	K.ell("Body", Vector3.new(Wd, H * 0.95, L * 0.8), body, col)
-	K.ell("Chest", Vector3.new(Wd * 1.1, H * 1.12, L * 0.52), body * CFrame.new(0, H * 0.06, -L * 0.24), col)
-	K.ell("Haunch", Vector3.new(Wd * 1.04, H * 1.02, L * 0.46), body * CFrame.new(0, H * 0.04, L * 0.27), col)
-	K.ell("Back", Vector3.new(Wd * 0.7, H * 0.4, L * 0.85), body * CFrame.new(0, H * 0.32, 0), dark)
+	-- 긴 몸통 하나를 중심으로, 가슴·엉덩이는 몸통 안에 살짝만 부풀게 (풍선처럼 따로 튀어나오지 않게)
+	K.ell("Body", Vector3.new(Wd, H, L), body, col)
+	K.ell("Chest", Vector3.new(Wd * 1.04, H * 1.05, L * 0.5), body * CFrame.new(0, H * 0.03, -L * 0.22), col)
+	K.ell("Haunch", Vector3.new(Wd * 0.99, H * 0.97, L * 0.44), body * CFrame.new(0, H * 0.02, L * 0.25), col)
+	K.ell("Back", Vector3.new(Wd * 0.46, H * 0.28, L * 0.78), body * CFrame.new(0, H * 0.4, 0), shade(col, 0.82))
 	if o.belly then
 		K.ell("Belly", Vector3.new(Wd * 0.82, H * 0.5, L * 0.7), body * CFrame.new(0, -H * 0.24, -L * 0.04), o.belly)
 	end
@@ -225,15 +226,16 @@ local function quadruped(K, s, o)
 	end
 
 	-- 다리 4개: 허벅지(흔들림) + 정강이 + 발 (대각선끼리 같은 박자)
-	local total = legLen + H * 0.35
+	-- 허벅지 위쪽은 몸통 속에 묻혀 시작해서 몸과 다리가 이어져 보이게
+	local total = legLen + H * 0.45
 	local upLen = total * 0.55
 	local lowLen = total * 0.5
 	for i, p in ipairs({ { -1, -1, 0 }, { 1, -1, 0.5 }, { -1, 1, 0.5 }, { 1, 1, 0 } }) do
 		local hind = p[2] == 1
-		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.55), bodyY - H * 0.12, p[2] * (L / 2 - legW * 1.0))
-		local thigh = K.swing("Leg" .. i, Vector3.new(legW * 1.6, upLen * 1.1, legW * (hind and 2.3 or 1.7)), hip, CFrame.new(0, -upLen / 2, 0), col, 28, p[3], "X", SM, "ell")
+		local hip = CFrame.new(p[1] * (Wd / 2 - legW * 0.6), bodyY - H * 0.05, p[2] * (L / 2 - legW * 1.1))
+		local thigh = K.swing("Leg" .. i, Vector3.new(legW * 1.45, upLen * 1.2, legW * (hind and 2.0 or 1.55)), hip, CFrame.new(0, -upLen / 2, 0), col, 28, p[3], "X", SM, "ell")
 		local shin = K.on(thigh, "Shin", Vector3.new(legW * 0.95, lowLen, legW * 0.95), CFrame.new(0, -upLen / 2 - lowLen / 2 + upLen * 0.1, hind and legW * 0.25 or 0), o.legColor or col, SM, "cyl")
-		local paw = K.on(shin, "Paw", Vector3.new(legW * 1.35, legW * 0.6, legW * 1.7), CFrame.new(0, -lowLen / 2 + legW * 0.2, -legW * 0.3), o.paws or dark, SM, "ell")
+		local paw = K.on(shin, "Paw", Vector3.new(legW * 1.25, legW * 0.55, legW * 1.6), CFrame.new(0, -lowLen / 2 + legW * 0.2, -legW * 0.3), o.paws or dark, SM, "ell")
 		if o.claws then
 			for c = -1, 1 do
 				K.on(paw, "Claw", Vector3.new(legW * 0.12, legW * 0.12, legW * 0.35), CFrame.new(c * legW * 0.4, -legW * 0.12, -legW * 0.82), IVORY, SM, "ell")
@@ -592,6 +594,76 @@ local LOOKS = {
 	end,
 }
 
+---------------------------------------------------------------------
+-- 종류별 기운 연출 (파티클·빛) — 정예 몬스터일수록 존재감 있게
+---------------------------------------------------------------------
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+
+local function emitter(part, props)
+	if not part then
+		return nil
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "FxAttachment"
+	a.Position = props.offset or Vector3.zero
+	a.Parent = part
+	local e = Instance.new("ParticleEmitter")
+	e.Name = props.name or "Aura"
+	e.Texture = props.texture or SMOKE
+	e.Color = ColorSequence.new(props.color)
+	e.LightEmission = props.light or 0.4
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, props.alpha or 0.7), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, props.size0 or 1), NumberSequenceKeypoint.new(1, props.size1 or 2) })
+	e.Lifetime = props.life or NumberRange.new(1, 1.6)
+	e.Speed = props.speed or NumberRange.new(0.5, 1.5)
+	e.Rate = props.rate or 5
+	e.SpreadAngle = props.spread or Vector2.new(30, 30)
+	e.Acceleration = props.accel or Vector3.zero
+	e.EmissionDirection = props.dir or Enum.NormalId.Top
+	e.Drag = props.drag or 0
+	e.LockedToPart = props.locked or false
+	e.Parent = a
+	return e
+end
+
+local FX = {
+	-- 강시: 몸에서 피어오르는 초록 시기(尸氣) + 은은한 초록빛
+	jiangshi = function(model, s)
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(110, 230, 150), alpha = 0.78, size0 = s * 0.25, size1 = s * 0.6, rate = 7, light = 0.6, speed = NumberRange.new(0.6, 1.6), accel = Vector3.new(0, 1.2, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(110, 255, 160)
+			l.Range = s * 2.2
+			l.Brightness = 0.7
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
+	-- 설랑: 코끝 하얀 입김 + 털에 반짝이는 서리
+	snow_wolf = function(model, s)
+		emitter(model:FindFirstChild("Nose"), { color = Color3.fromRGB(235, 245, 255), alpha = 0.55, size0 = s * 0.05, size1 = s * 0.3, rate = 2.5, life = NumberRange.new(0.6, 1), speed = NumberRange.new(1.5, 2.5), dir = Enum.NormalId.Front, drag = 2, light = 0.2 })
+		emitter(model:FindFirstChild("Body"), { texture = SPARKLE, color = Color3.fromRGB(190, 230, 255), alpha = 0.3, size0 = s * 0.06, size1 = 0, rate = 4, life = NumberRange.new(0.5, 0.9), speed = NumberRange.new(0, 0.3), spread = Vector2.new(180, 180), light = 1 })
+	end,
+	-- 독전갈: 독침 끝에서 떨어지는 독 방울
+	scorpion = function(model, s)
+		emitter(model:FindFirstChild("VenomGlow"), { texture = SPARKLE, color = Color3.fromRGB(140, 255, 90), alpha = 0.1, size0 = s * 0.05, size1 = s * 0.02, rate = 2, life = NumberRange.new(0.5, 0.8), speed = NumberRange.new(0, 0.2), accel = Vector3.new(0, -24, 0), light = 1 })
+	end,
+	-- 산적 두목: 발밑에 깔리는 검붉은 살기
+	bandit_chief = function(model, s)
+		emitter(model:FindFirstChild("Torso"), { offset = Vector3.new(0, -s * 0.35, 0), color = Color3.fromRGB(150, 30, 26), alpha = 0.72, size0 = s * 0.3, size1 = s * 0.65, rate = 5, light = 0.3, speed = NumberRange.new(0.3, 0.9), spread = Vector2.new(180, 10), accel = Vector3.new(0, 0.8, 0) })
+	end,
+	-- 호랑이: 눈에서 흐르는 금빛 기운
+	tiger = function(model, s)
+		for _, e in ipairs(model:GetChildren()) do
+			if e.Name == "Iris" then
+				emitter(e, { texture = SPARKLE, color = Color3.fromRGB(255, 210, 80), alpha = 0.2, size0 = s * 0.05, size1 = 0, rate = 3, life = NumberRange.new(0.3, 0.5), speed = NumberRange.new(0.5, 1), dir = Enum.NormalId.Back, light = 1 })
+			end
+		end
+	end,
+}
+
 -- root: 몬스터의 HumanoidRootPart (히트박스). 외형을 만들고 히트박스는 투명하게 한다.
 function M.build(model, root, id, def)
 	local fn = LOOKS[id]
@@ -609,6 +681,9 @@ function M.build(model, root, id, def)
 	end
 	-- 큰 파트만 그림자를 드리운다 (발밑에 그림자가 생겨 땅에 붙어 보인다)
 	local s = def.size
+	if FX[id] then
+		pcall(FX[id], model, s)
+	end
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") and p ~= root and p.Size.Magnitude > s * 0.45 then
 			p.CastShadow = true
