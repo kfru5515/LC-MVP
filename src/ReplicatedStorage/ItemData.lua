@@ -11,6 +11,8 @@
 -- image: (선택) 직접 올린 이미지의 에셋 ID, 예) "rbxassetid://1234567890"
 --        image가 있으면 icon 대신 이미지가 표시된다.
 -- job  : (무기 전용) 이 무기를 장착할 수 있는 직업 id (JobData 참고)
+-- level: (선택) 착용 가능한 최소 레벨
+-- desc : (선택) 상점에 보이는 짧은 설명 (음식 효과 등)
 -- hold : (무기 전용) 드는 방향 forward(기본, 앞으로) / up(위로) / down(아래로)
 --        / fan(위로 들되 부채 면이 앞을 봄) / chest(손이 아니라 가슴 앞에 가로로 띄움 - 현악기)
 -- 예전 아이템 id → 새 id (저장 데이터를 불러올 때 자동으로 바꾼다)
@@ -107,6 +109,28 @@ local ItemData = {
 			icon = "🎼", color = Color3.fromRGB(176, 52, 44),
 		},
 
+		-- 4단계 (Lv20, 2d6): 비취와 금으로 장식한 명품
+		jade_sword = {
+			price = 6000, name = "벽옥검", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "swordsman", model = "jade_sword", level = 20,
+			icon = "🗡", color = Color3.fromRGB(90, 200, 150),
+		},
+		phoenix_bow = {
+			price = 6000, name = "봉명궁", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "archer", model = "phoenix_bow", hold = "bow", level = 20,
+			icon = "🏹", color = Color3.fromRGB(230, 120, 60),
+		},
+		jade_fan = {
+			price = 6000, name = "현천 옥선", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "taoist", model = "jade_fan", hold = "fan", level = 20,
+			icon = "🪭", color = Color3.fromRGB(120, 210, 190),
+		},
+		dragon_guandao = {
+			price = 6000, name = "청룡언월도", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "master", model = "dragon_guandao", hold = "up", level = 20,
+			icon = "🔱", color = Color3.fromRGB(70, 170, 120),
+		},
+		thunder_zither = {
+			price = 6000, name = "천뢰금", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "musician", model = "thunder_zither", hold = "chest", level = 20,
+			icon = "🎵", color = Color3.fromRGB(150, 130, 230),
+		},
+
 		-- 방어구 / 장신구 (임시 오리지널 데이터)
 		leather_helm = {
 			price = 120, name = "가죽 투구", type = "equip", slot = "helmet", bonus = { hp = 10 },
@@ -145,6 +169,81 @@ local ItemData = {
 			icon = "🔗", color = Color3.fromRGB(100, 70, 45),
 		},
 
+		-- 2단계 방어구 (Lv10): 쇠와 은
+		iron_helm = {
+			price = 450, name = "철 투구", type = "equip", slot = "helmet", bonus = { hp = 22 }, level = 10,
+			icon = "⛑", color = Color3.fromRGB(150, 150, 160),
+		},
+		silver_necklace = {
+			price = 700, name = "은 목걸이", type = "equip", slot = "necklace", bonus = { hp = 30 }, level = 10,
+			icon = "📿", color = Color3.fromRGB(200, 205, 215),
+		},
+		iron_armor = {
+			price = 950, name = "철편 갑옷", type = "equip", slot = "armor", bonus = { hp = 50 }, level = 10,
+			icon = "👕", color = Color3.fromRGB(120, 125, 135),
+		},
+		padded_cloak = {
+			price = 320, name = "무명 피풍의", type = "equip", slot = "cloak", bonus = { hp = 14 }, level = 10,
+			icon = "🧥", color = Color3.fromRGB(70, 80, 110),
+		},
+		iron_shield = {
+			price = 450, name = "철 방패", type = "equip", slot = "shield", bonus = { hp = 22 }, level = 10,
+			icon = "🛡", color = Color3.fromRGB(130, 130, 140),
+		},
+		silk_belt = {
+			price = 380, name = "비단 요대", type = "equip", slot = "belt", bonus = { hp = 24 }, level = 10,
+			icon = "🥋", color = Color3.fromRGB(150, 40, 50),
+		},
+		war_boots = {
+			price = 340, name = "전투화", type = "equip", slot = "boots", bonus = { hp = 16 }, level = 10,
+			icon = "👢", color = Color3.fromRGB(70, 60, 55),
+		},
+		silver_ring = {
+			price = 900, name = "은 반지", type = "equip", slot = "ring", bonus = { dmg = 2 }, level = 10,
+			icon = "💍", color = Color3.fromRGB(210, 215, 225),
+		},
+		silver_bracelet = {
+			price = 300, name = "은 팔찌", type = "equip", slot = "bracelet", bonus = { hp = 12 }, level = 10,
+			icon = "🔗", color = Color3.fromRGB(190, 195, 205),
+		},
+		-- 3단계 방어구 (Lv18): 명광개와 옥
+		bright_helm = {
+			price = 1500, name = "명광 투구", type = "equip", slot = "helmet", bonus = { hp = 40 }, level = 18,
+			icon = "⛑", color = Color3.fromRGB(220, 180, 80),
+		},
+		jade_necklace = {
+			price = 2200, name = "옥 목걸이", type = "equip", slot = "necklace", bonus = { hp = 55 }, level = 18,
+			icon = "📿", color = Color3.fromRGB(110, 200, 150),
+		},
+		bright_armor = {
+			price = 3200, name = "명광개", type = "equip", slot = "armor", bonus = { hp = 90 }, level = 18,
+			icon = "👕", color = Color3.fromRGB(210, 170, 70),
+		},
+		crane_cloak = {
+			price = 1100, name = "학창의", type = "equip", slot = "cloak", bonus = { hp = 26 }, level = 18,
+			icon = "🧥", color = Color3.fromRGB(235, 235, 240),
+		},
+		turtle_shield = {
+			price = 1500, name = "귀갑 방패", type = "equip", slot = "shield", bonus = { hp = 40 }, level = 18,
+			icon = "🛡", color = Color3.fromRGB(90, 120, 80),
+		},
+		gold_belt = {
+			price = 1300, name = "금사 요대", type = "equip", slot = "belt", bonus = { hp = 44 }, level = 18,
+			icon = "🥋", color = Color3.fromRGB(220, 170, 60),
+		},
+		cloud_boots = {
+			price = 1200, name = "운리화", type = "equip", slot = "boots", bonus = { hp = 30 }, level = 18,
+			icon = "👢", color = Color3.fromRGB(120, 150, 200),
+		},
+		gold_ring = {
+			price = 3000, name = "금 반지", type = "equip", slot = "ring", bonus = { dmg = 3 }, level = 18,
+			icon = "💍", color = Color3.fromRGB(235, 190, 70),
+		},
+		jade_bracelet = {
+			price = 1000, name = "옥 팔찌", type = "equip", slot = "bracelet", bonus = { hp = 18, dmg = 1 }, level = 18,
+			icon = "🔗", color = Color3.fromRGB(100, 190, 140),
+		},
+
 		-- 소비 아이템
 		potion_hp = {
 			name = "생기 물약", type = "consumable", stackable = true, use = { hp = 60 }, price = 30,
@@ -154,6 +253,30 @@ local ItemData = {
 			name = "마나 물약", type = "consumable", stackable = true, use = { mp = 40 }, price = 40,
 			icon = "💧", color = Color3.fromRGB(50, 90, 200),
 		},
+		-- 객잔 음식 (buff = { name, duration(초), dmg, hit(확률), speed, reduction })
+		meat_bun = {
+			name = "고기만두", type = "consumable", stackable = true, use = { hp = 150 }, price = 70,
+			icon = "🥟", color = Color3.fromRGB(230, 210, 170), desc = "HP 150 회복",
+		},
+		noodles = {
+			name = "우육면", type = "consumable", stackable = true, use = { hp = 90, mp = 60 }, price = 90,
+			icon = "🍜", color = Color3.fromRGB(200, 120, 60), desc = "HP 90 · MP 60 회복",
+		},
+		liquor = {
+			name = "죽엽청 화주", type = "consumable", stackable = true, price = 200,
+			use = { buff = { name = "화주의 기운", duration = 300, dmg = 2 } },
+			icon = "🍶", color = Color3.fromRGB(120, 170, 110), desc = "5분 동안 피해 +2",
+		},
+		longjing_tea = {
+			name = "용정차", type = "consumable", stackable = true, price = 180,
+			use = { mp = 40, buff = { name = "맑은 정신", duration = 300, hit = 0.05 } },
+			icon = "🍵", color = Color3.fromRGB(110, 160, 90), desc = "MP 40 · 5분 동안 명중 +5%",
+		},
+		qinggong_pill = {
+			name = "경공환", type = "consumable", stackable = true, price = 220,
+			use = { buff = { name = "경공", duration = 300, speed = 3 } },
+			icon = "💊", color = Color3.fromRGB(230, 200, 90), desc = "5분 동안 이동 속도 +3",
+		},
 		scroll_enhance = {
 			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true,
 			icon = "📜", color = Color3.fromRGB(70, 110, 170),
@@ -162,11 +285,11 @@ local ItemData = {
 
 	-- 직업별 무기 단계 (1단계, 2단계, 3단계). MonsterData의 { weaponTier = n } 드롭에 쓰인다.
 	jobWeapons = {
-		swordsman = { "wooden_sword", "iron_sword", "steel_sword" },
-		archer = { "bamboo_bow", "horn_bow", "dragon_bow" },
-		taoist = { "paper_fan", "feather_fan", "bagua_fan" },
-		master = { "iron_spear", "guandao", "fangtian_ji" },
-		musician = { "small_gayageum", "geomungo", "phoenix_zither" },
+		swordsman = { "wooden_sword", "iron_sword", "steel_sword", "jade_sword" },
+		archer = { "bamboo_bow", "horn_bow", "dragon_bow", "phoenix_bow" },
+		taoist = { "paper_fan", "feather_fan", "bagua_fan", "jade_fan" },
+		master = { "iron_spear", "guandao", "fangtian_ji", "dragon_guandao" },
+		musician = { "small_gayageum", "geomungo", "phoenix_zither", "thunder_zither" },
 	},
 
 	-- 예전 아이템 id → 새 id (PlayerData가 저장 데이터를 불러올 때 바꾼다. 강화 수치는 유지)
@@ -197,15 +320,29 @@ local ItemData = {
 		smith = {
 			title = "대장간",
 			items = {
-				"wooden_sword", "iron_sword", "steel_sword",
-				"bamboo_bow", "horn_bow", "dragon_bow",
-				"paper_fan", "feather_fan", "bagua_fan",
-				"iron_spear", "guandao", "fangtian_ji",
-				"small_gayageum", "geomungo", "phoenix_zither",
-				"leather_helm", "leather_armor", "old_cloak", "wooden_shield", "leather_belt",
-				"leather_boots", "copper_necklace", "copper_ring", "leather_bracelet",
+				"wooden_sword", "iron_sword", "steel_sword", "jade_sword",
+				"bamboo_bow", "horn_bow", "dragon_bow", "phoenix_bow",
+				"paper_fan", "feather_fan", "bagua_fan", "jade_fan",
+				"iron_spear", "guandao", "fangtian_ji", "dragon_guandao",
+				"small_gayageum", "geomungo", "phoenix_zither", "thunder_zither",
 			},
 		},
+		armor = {
+			title = "갑주점",
+			items = {
+				"leather_helm", "leather_armor", "old_cloak", "wooden_shield", "leather_belt",
+				"leather_boots", "copper_necklace", "copper_ring", "leather_bracelet",
+				"iron_helm", "iron_armor", "padded_cloak", "iron_shield", "silk_belt",
+				"war_boots", "silver_necklace", "silver_ring", "silver_bracelet",
+				"bright_helm", "bright_armor", "crane_cloak", "turtle_shield", "gold_belt",
+				"cloud_boots", "jade_necklace", "gold_ring", "jade_bracelet",
+			},
+		},
+		inn = {
+			title = "객잔",
+			items = { "meat_bun", "noodles", "liquor", "longjing_tea", "qinggong_pill", "potion_hp", "potion_mp" },
+		},
+
 	},
 
 	enhance = {
