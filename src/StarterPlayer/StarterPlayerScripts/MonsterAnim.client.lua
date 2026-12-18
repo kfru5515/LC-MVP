@@ -61,7 +61,7 @@ local function playDeath(model)
 	if not root then
 		return
 	end
-	local plate = model:FindFirstChild("NamePlate")
+	local plate = model:FindFirstChild("NamePlate", true)
 	if plate then
 		plate.Enabled = false
 	end

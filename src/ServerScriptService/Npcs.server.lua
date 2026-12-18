@@ -76,7 +76,7 @@ for _, def in ipairs(WorldConfig.npcs) do
 	gui.MaxDistance = 70
 	gui.AlwaysOnTop = false
 	gui.Adornee = model:FindFirstChild("Head")
-	gui.Parent = model
+	gui.Parent = gui.Adornee or model -- 머리에 붙여야 스트리밍으로 빠졌을 때 원점에 뜨지 않는다
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 1, 0)

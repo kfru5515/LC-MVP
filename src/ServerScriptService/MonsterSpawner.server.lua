@@ -173,7 +173,8 @@ local function createMonster(id, position)
 	gui.MaxDistance = 150
 	gui.LightInfluence = 0
 	gui.Adornee = root
-	gui.Parent = model
+	-- 모델이 아니라 파트에 붙인다: 스트리밍으로 파트가 빠지면 모델에 남은 이름판이 원점(시작 광장)에 떠 보였다
+	gui.Parent = root
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 0, 18)
