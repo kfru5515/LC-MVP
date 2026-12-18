@@ -215,4 +215,13 @@ local ItemData = {
 	},
 }
 
+-- 강화 성공 확률 (현재 강화 수치 level에서 +1 할 때). 서버 판정과 강화 창 표시가 같이 쓴다.
+function ItemData.enhanceChance(level)
+	local cfg = ItemData.enhance
+	if level < cfg.safeLevel then
+		return 1
+	end
+	return math.max(0.2, 1 - (level - cfg.safeLevel + 1) * 0.15)
+end
+
 return ItemData

@@ -87,6 +87,7 @@ end
 local attackRemote = newRemote("AttackRequest") -- C -> S (몬스터 또는 플레이어 캐릭터 Model)
 local skillRemote = newRemote("SkillRequest") -- C -> S (슬롯 번호, 대상 Model 또는 nil)
 local useScrollRemote = newRemote("UseScrollRequest") -- C -> S (scrollUid, weaponUid)
+local enhanceResultRemote = newRemote("EnhanceResult") -- S -> C ({ result = "success"/"fail"/"destroy", id, from, to })
 local pickupRemote = newRemote("PickupRequest") -- C -> S (바닥 아이템 Part)
 local pvpRemote = newRemote("PvpToggle") -- C -> S
 local equipRemote = newRemote("EquipRequest") -- C -> S (uid)
@@ -2148,12 +2149,39 @@ end)
 ---------------------------------------------------------------------
 local lastScroll = {}
 
-local function successRate(level)
-	local cfg = ItemData.enhance
-	if level < cfg.safeLevel then
-		return 1
+local successRate = ItemData.enhanceChance
+
+-- 강화 결과 빛 (주변 사람에게도 보이게 서버에서 잠깐 뿜는다): 성공 = 금빛 불티, 실패 = 잿빛 연기, 소실 = 붉은 파편
+local ENHANCE_FX = {
+	success = { ColorSequence.new(Color3.fromRGB(255, 236, 160), Color3.fromRGB(255, 170, 60)), 1, 70, 14 },
+	fail = { ColorSequence.new(Color3.fromRGB(170, 166, 160), Color3.fromRGB(90, 88, 86)), 0, 30, 5 },
+	destroy = { ColorSequence.new(Color3.fromRGB(255, 90, 70), Color3.fromRGB(120, 20, 20)), 0.6, 60, 12 },
+}
+local function enhanceFx(player, result)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local fx = ENHANCE_FX[result]
+	if not (root and fx) then
+		return
 	end
-	return math.max(0.2, 1 - (level - cfg.safeLevel + 1) * 0.15)
+	local att = Instance.new("Attachment")
+	att.Name = "EnhanceFx"
+	att.Position = Vector3.new(0, 0.5, 0)
+	att.Parent = root
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = fx[1]
+	e.LightEmission = fx[2]
+	e.Rate = fx[3]
+	e.Speed = NumberRange.new(fx[4] * 0.5, fx[4])
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Lifetime = NumberRange.new(0.6, 1.2)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	e.Acceleration = result == "fail" and Vector3.new(0, 4, 0) or Vector3.new(0, -6, 0)
+	e.Parent = att
+	task.delay(0.35, function()
+		e.Enabled = false
+	end)
+	Debris:AddItem(att, 2)
 end
 
 useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
@@ -2195,18 +2223,26 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	end
 
 	local name = ItemData.items[weapon.id].name
+	local from = weapon.enhance
+	local result
 	if math.random() <= successRate(weapon.enhance) then
 		weapon.enhance += 1
+		result = "success"
 		notify(player, name .. " +" .. weapon.enhance .. " 강화 성공!")
 	elseif weapon.enhance >= cfg.safeLevel then
 		-- 안전 강화 수치 이상에서 실패하면 아이템 소실
 		removeItem(data, weapon.uid)
 		refreshVisuals(player)
+		result = "destroy"
 		notify(player, name .. " 강화 실패... 아이템이 사라졌습니다.")
 	else
+		result = "fail"
 		notify(player, "강화 실패 (아이템 유지)")
 	end
 
+	-- 강화 창이 결과 연출을 하도록 알리고, 주변에도 빛을 뿜는다
+	enhanceResultRemote:FireClient(player, { result = result, id = weapon.id, uid = weapon.uid, from = from, to = weapon.enhance })
+	enhanceFx(player, result)
 	pushState(player)
 end)
 
@@ -2222,6 +2258,8 @@ local lastChat = {}
 -- 개발용 명령어 (Studio 테스트에서만 동작, 실제 서버에서는 무시되어 일반 채팅으로 처리)
 --   /레벨 20   (또는 /lv 20) : 레벨을 20으로. 오른 만큼 능력치 포인트도 받는다
 --   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
+--   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
+--   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -2249,6 +2287,19 @@ local function devCommand(player, text)
 	elseif cmd == "골드" or cmd == "gold" then
 		data.gold = n
 		notify(player, "[개발] 골드 " .. n)
+	elseif cmd == "강화" or cmd == "enh" then
+		-- 장착한 무기의 강화 수치를 바꾼다 (강화 창의 실패·소실 연출 시험용)
+		local wuid = getSlotUid(data, "weapon")
+		local weapon = wuid and findItem(data, wuid)
+		if not weapon then
+			notify(player, "[개발] 장착한 무기가 없습니다.")
+			return true
+		end
+		weapon.enhance = math.clamp(n, 0, ItemData.enhance.maxLevel)
+		notify(player, "[개발] 무기 강화 +" .. weapon.enhance)
+	elseif cmd == "주문서" or cmd == "scroll" then
+		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
+		notify(player, "[개발] 강화 주문서 +" .. n)
 	else
 		return false
 	end
