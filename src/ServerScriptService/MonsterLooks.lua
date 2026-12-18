@@ -580,6 +580,18 @@ local LOOKS = {
 		-- 고삐
 		K.part("Rein", Vector3.new(0.05 * k, 0.05 * k, s * 0.5), body * CFrame.new(0, H * 0.9, -s * 0.36) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(50, 34, 24), LEATHER)
 	end,
+	sand_bandit = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(190, 140, 96), cloth = d.color, trim = Color3.fromRGB(150, 60, 40), pants = Color3.fromRGB(120, 96, 66), belt = Color3.fromRGB(90, 50, 34), hat = "straw", hatColor = Color3.fromRGB(214, 190, 140), mask = Color3.fromRGB(170, 70, 50), weapon = "dao", beard = Color3.fromRGB(40, 30, 24), eye = Color3.fromRGB(60, 40, 30) })
+	end,
+	blood_wolf = function(K, s, d)
+		quadruped(K, s, { L = 0.98, H = 0.37, W = 0.35, leg = 0.38, head = 0.37, snout = 0.25, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(60, 20, 20), ruff = Color3.fromRGB(40, 14, 14), muzzle = Color3.fromRGB(70, 24, 24), fangs = true, brow = true, claws = true, eye = Color3.fromRGB(255, 60, 40), glow = true, tailTip = Color3.fromRGB(30, 10, 10) })
+	end,
+	demon_cultist = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "band", hatColor = Color3.fromRGB(170, 24, 30), mask = Color3.fromRGB(20, 16, 20), weapon = "dao", cape = Color3.fromRGB(110, 14, 20), eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
+	end,
+	demon_elder = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(214, 196, 180), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(30, 16, 28), belt = Color3.fromRGB(220, 170, 60), hat = "qing", hatColor = Color3.fromRGB(20, 14, 20), beard = Color3.fromRGB(236, 236, 240), weapon = "dao", shoulder = Color3.fromRGB(60, 20, 50), armor = Color3.fromRGB(40, 16, 36), cape = Color3.fromRGB(20, 10, 18), brow = true, eye = Color3.fromRGB(200, 80, 255), glow = true, boot = Color3.fromRGB(16, 12, 16) })
+	end,
 	hq_guard = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(214, 172, 132), cloth = d.color, trim = Color3.fromRGB(212, 170, 70), pants = Color3.fromRGB(34, 30, 30), belt = Color3.fromRGB(200, 160, 60), hat = "band", hatColor = Color3.fromRGB(30, 26, 26), weapon = "dao", shoulder = Color3.fromRGB(150, 150, 160), armor = Color3.fromRGB(110, 112, 122), cape = Color3.fromRGB(70, 20, 18), brow = true, boot = Color3.fromRGB(24, 22, 22) })
 	end,
@@ -652,6 +664,23 @@ local FX = {
 	-- 독전갈: 독침 끝에서 떨어지는 독 방울
 	scorpion = function(model, s)
 		emitter(model:FindFirstChild("VenomGlow"), { texture = SPARKLE, color = Color3.fromRGB(140, 255, 90), alpha = 0.1, size0 = s * 0.05, size1 = s * 0.02, rate = 2, life = NumberRange.new(0.5, 0.8), speed = NumberRange.new(0, 0.2), accel = Vector3.new(0, -24, 0), light = 1 })
+	end,
+	-- 마교 장로: 몸을 휘감는 보랏빛 마기(魔氣) + 붉은 빛
+	demon_elder = function(model, s)
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(150, 40, 200), alpha = 0.7, size0 = s * 0.3, size1 = s * 0.7, rate = 8, light = 0.5, speed = NumberRange.new(0.4, 1.2), spread = Vector2.new(180, 30), accel = Vector3.new(0, 1.4, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(200, 60, 255)
+			l.Range = s * 2.4
+			l.Brightness = 0.9
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
+	-- 마교 교도: 발밑의 검붉은 살기
+	demon_cultist = function(model, s)
+		emitter(model:FindFirstChild("Torso"), { offset = Vector3.new(0, -s * 0.35, 0), color = Color3.fromRGB(120, 20, 26), alpha = 0.78, size0 = s * 0.25, size1 = s * 0.55, rate = 4, light = 0.2, speed = NumberRange.new(0.3, 0.8), spread = Vector2.new(180, 10), accel = Vector3.new(0, 0.6, 0) })
 	end,
 	-- 산적 두목: 발밑에 깔리는 검붉은 살기
 	bandit_chief = function(model, s)

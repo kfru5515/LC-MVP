@@ -3,16 +3,22 @@
 -- 좌표: 낙양 = (0, 0, 0). -Z = 북쪽, +X = 동쪽. 지면 높이 = 0. (1 칸 ≈ 600 스터드)
 -- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 역참·지역 이름에만 이 데이터를 쓴다.
 --
--- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500, 마교 천산 x < -1500 (서북)
+-- 새외(塞外): 옥문관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단 (tools/_Saewoe.lua)
+-- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500
 
 local WorldMap = {}
 
 -- 문파·세가 본거지 크기 배율 (본거지 모델은 _Terrace.scaleAll로 이 배율에 맞춘다)
 WorldMap.HQ_SCALE = 2
 
-WorldMap.bounds = { minX = -1500, maxX = 1500, minZ = -900, maxZ = 1500 }
+WorldMap.bounds = { minX = -2500, maxX = 1500, minZ = -900, maxZ = 1500 }
+-- 원래 중원 지도 서쪽 끝 (이 서쪽은 새외 분지와 그 둘레 산)
+WorldMap.centralMinX = -1500
+-- 새외 분지: 옥문관에서 서쪽으로 열린 평지. 둘레는 천산 산줄기가 막는다.
+WorldMap.saewoe = { minX = -2380, maxX = -1500, minZ = -660, maxZ = 260 }
 
 -- kind: "sect"(구파일방) / "clan"(오대세가) / "mountain"(오악 명소·사냥터) / "town"(낙양)
+--       "frontier"(새외 사냥터) / "demon"(마교)
 -- pos      : 마을(산문·장원)의 위치. 역참도 여기에 선다.
 -- mountain : { at = 산 중심, height = 높이, radius = 반경, snow = 눈 덮인 정상 }
 -- color    : 문파·세가 색 (깃발·기둥)
@@ -132,6 +138,26 @@ WorldMap.regions = {
 		id = "murong", name = "모용세가", kind = "clan", pos = Vector3.new(1080, 0, 1150), color = Color3.fromRGB(170, 60, 160),
 		hq = true, level = "Lv.20~28",
 		hunt = { { at = Vector3.new(860, 0, 1250), monsters = { "mounted_bandit", "tiger", "mounted_bandit", "tiger" } } },
+	},
+
+	-- 새외 (옥문관 서쪽)
+	{
+		id = "xiyu", name = "서역 사막", kind = "frontier", pos = Vector3.new(-1720, 0, 20), color = Color3.fromRGB(210, 170, 100),
+		via = { Vector3.new(-1400, 0, -60) }, level = "Lv.20~26",
+		hunt = {
+			{ at = Vector3.new(-1830, 0, -170), monsters = { "sand_bandit", "sand_bandit", "sand_bandit", "blood_wolf" } },
+			{ at = Vector3.new(-1960, 0, 150), monsters = { "blood_wolf", "blood_wolf", "sand_bandit", "blood_wolf" } },
+		},
+	},
+	{
+		id = "mogyo", name = "천마신교 총단", kind = "demon", pos = Vector3.new(-2170, 0, -250), color = Color3.fromRGB(150, 24, 30),
+		via = { Vector3.new(-1400, 0, -60), Vector3.new(-1720, 0, 20) },
+		mountain = { at = Vector3.new(-2330, 0, -560), height = 300, radius = 230, snow = true, label = "천산" },
+		level = "Lv.24~30",
+		hunt = {
+			{ at = Vector3.new(-2020, 0, -430), monsters = { "demon_cultist", "demon_cultist", "demon_cultist", "demon_elder" } },
+			{ at = Vector3.new(-2260, 0, -60), monsters = { "demon_cultist", "demon_cultist", "blood_wolf", "blood_wolf" } },
+		},
 	},
 }
 

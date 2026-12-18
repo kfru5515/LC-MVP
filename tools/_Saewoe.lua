@@ -90,14 +90,17 @@ local function sample(C, edge, x, z)
 	local n1 = math.noise(x / 210, z / 210, 3.7)
 	local n2 = math.noise(x / 70, z / 70, 9.1)
 	local h, mat
+	-- 분지 안: 바람결 따라 길게 늘어선 모래 언덕 + 붉은 바위 대지(메사)
+	local dune = (1 - math.abs(math.noise(x / 95, z / 190, 5.3))) ^ 3
+	local base = math.max(0, 16 * dune + 5 * n1 + 2 * n2 + 2)
+	local n3 = math.noise(x / 230, z / 230, 21.4)
+	local mesa = 34 * smooth(0.32, 0.4, n3) * (0.85 + 0.15 * n2)
 	if d <= 0 then
-		-- 분지 안: 모래 언덕
-		h = math.max(0, 7 * n1 + 3 * n2 + 2)
-		mat = Mat.Sand
+		h = math.max(base, mesa)
 	else
-		local rise = math.min(d * 1.35, 300 + 40 * n1)
-		h = rise * smooth(0, 50, d) + 28 * math.abs(n2) * smooth(20, 90, d) + 2
-		mat = nil
+		-- 둘레 산줄기: 산기슭 언덕부터 천천히 솟는다
+		local rise = math.min(d * 0.95, 280 + 50 * n1)
+		h = math.max(base * (1 - smooth(0, 60, d)), rise * smooth(0, 90, d) + 46 * math.abs(n2) * smooth(10, 120, d) + 10 * n1 * smooth(0, 40, d))
 	end
 	-- 천산 주봉
 	local m = C.mogyo and C.mogyo.mountain
@@ -123,6 +126,9 @@ local function sample(C, edge, x, z)
 	end
 	keep = math.min(keep, smooth(8, 30, road))
 	h *= keep
+	if h < 22 and d <= 30 then
+		mat = Mat.Sand -- 모래 바닥 (바위 대지·산비탈은 아래 surfaceMat이 고른다)
+	end
 	if road < 7 then
 		mat = Mat.Ground
 	end
@@ -156,8 +162,10 @@ local function surfaceMat(h, slope, mat)
 		return Mat.Rock
 	elseif h > 110 then
 		return Mat.Ground
+	elseif slope > 0.45 then
+		return Mat.Sandstone -- 바위 대지 비탈
 	end
-	return slope > 0.6 and Mat.Sandstone or Mat.Sand
+	return h > 24 and Mat.Ground or Mat.Sand
 end
 
 -- part / parts: 지형 범위를 parts개 띠(x 방향)로 나눠 그중 part번째만 쓴다
@@ -198,7 +206,7 @@ function S.terrain(part, parts)
 						local o = math.clamp((surf - yb) / 4, 0, 1)
 						occ[ix][iy][iz] = o
 						if o > 0 then
-							mats[ix][iy][iz] = (surf - yb > 10) and (h > 40 and Mat.Rock or Mat.Sandstone) or top
+							mats[ix][iy][iz] = (surf - yb > 10) and Mat.Rock or top
 						else
 							mats[ix][iy][iz] = Mat.Air
 						end
