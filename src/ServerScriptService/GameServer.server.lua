@@ -1011,6 +1011,20 @@ function useConsumable(player, data, itemId)
 		r.mp = math.min(maxMpOf(data), r.mp + def.use.mp)
 		CombatRules.showDamage(root, "+" .. def.use.mp .. " MP", Color3.fromRGB(110, 170, 255))
 	end
+	if def.use.buff then
+		-- 객잔 음식: 같은 음식을 또 먹으면 시간만 새로 채운다
+		local b = def.use.buff
+		r.buffs["food_" .. itemId] = {
+			name = b.name,
+			expires = os.clock() + (b.duration or 60),
+			dmg = b.dmg,
+			hit = b.hit,
+			speed = b.speed,
+			reduction = b.reduction,
+		}
+		applyBuffEffects(player)
+		CombatRules.showDamage(root, b.name, Color3.fromRGB(255, 214, 120))
+	end
 
 	stack.count -= 1
 	if stack.count <= 0 then
@@ -1314,12 +1328,43 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 end)
 
 local PURIFY_COST = 300
+local STAT_RESET_COST_PER_LEVEL = 100 -- 능력치 초기화 비용 = 레벨 × 100 골드
 local PURIFY_GAIN = 20
 
 npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
 	local data = PlayerData.Get(player)
 	local npc = typeof(npcId) == "string" and npcById[npcId]
-	if not data or not npc or npc.kind ~= "healer" or not nearNpc(player, npcId) then
+	if not data or not npc or (npc.kind ~= "healer" and npc.kind ~= "trainer") or not nearNpc(player, npcId) then
+		return
+	end
+
+	if npc.kind == "trainer" then
+		-- 무관 사범: 능력치 초기화 (찍은 점수를 모두 돌려받는다)
+		if service ~= "reset" then
+			return
+		end
+		local job = jobOf(data)
+		if not job then
+			return
+		end
+		local cost = STAT_RESET_COST_PER_LEVEL * data.level
+		local spent = 0
+		for name, base in pairs(job.baseStats) do
+			spent += math.max(0, (data.stats[name] or base) - base)
+		end
+		if spent <= 0 then
+			notify(player, "되돌릴 능력치가 없습니다.")
+		elseif data.gold < cost then
+			notify(player, "골드가 부족합니다. (" .. cost .. " 골드)")
+		else
+			data.gold -= cost
+			data.stats = table.clone(job.baseStats)
+			data.statPoints += spent
+			refreshMaxHealth(player, data, false)
+			notify(player, "능력치를 초기화했습니다. 포인트 " .. spent .. "점을 다시 찍으세요.")
+			pushState(player)
+			pushVitals(player)
+		end
 		return
 	end
 
@@ -1431,6 +1476,11 @@ equipRemote.OnServerEvent:Connect(function(player, uid)
 	end
 	local def = ItemData.items[item.id]
 	if not def or not def.slot then
+		return
+	end
+	-- 착용 레벨
+	if def.level and data.level < def.level then
+		notify(player, def.name .. "은(는) Lv." .. def.level .. "부터 착용할 수 있습니다.")
 		return
 	end
 	-- 직업 전용 무기는 해당 직업만 장착 가능

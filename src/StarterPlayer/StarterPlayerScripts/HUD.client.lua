@@ -1955,9 +1955,26 @@ local function rebuildNpc()
 			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
 				makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
 			end
-			makeText(row, def.name, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.GothamBold })
+			local lowLevel = def.level and lastState.level < def.level
+			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or ""), UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), {
+				TextSize = 13, Font = Enum.Font.GothamBold, TextColor3 = lowLevel and Color3.fromRGB(220, 120, 100) or C.text,
+			})
+			-- 가격 + 효과 한 줄 (무기 피해 주사위 / 방어구 보너스 / 음식 효과)
+			local effect = def.desc
+			if not effect and def.dice then
+				effect = string.format("피해 %dd%d", def.dice[1], def.dice[2])
+			elseif not effect and def.bonus then
+				local parts = {}
+				if def.bonus.hp then
+					table.insert(parts, "HP+" .. def.bonus.hp)
+				end
+				if def.bonus.dmg then
+					table.insert(parts, "피해+" .. def.bonus.dmg)
+				end
+				effect = table.concat(parts, " ")
+			end
 			local affordable = lastState.gold >= def.price
-			makeText(row, def.price .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
+			makeText(row, def.price .. " 골드" .. (effect and effect ~= "" and ("  ·  " .. effect) or ""), UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
 				TextSize = 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
 			})
 			local buy1 = rowButton(row, def.stackable and "x1" or "구매", 46, 6)
@@ -2050,6 +2067,26 @@ local function rebuildNpc()
 		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 인장석을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.",
 			HQ.captureHold, math.floor(HQ.protectSeconds / 60)), UDim2.new(1, -8, 0, 64), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,
+		})
+	elseif npc.kind == "trainer" then
+		-- 무관 사범: 능력치 초기화
+		local spent = 0
+		local job = lastState.job and JobData.jobs[lastState.job]
+		if job then
+			for name, base in pairs(job.baseStats) do
+				spent += math.max(0, (lastState.stats[name] or base) - base)
+			end
+		end
+		local cost = 100 * lastState.level
+		local row = npcRow(56)
+		makeText(row, string.format("능력치 초기화 (%d 골드)\n찍은 포인트 %d점을 모두 돌려받습니다.", cost, spent), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+			TextSize = 12, TextWrapped = true,
+		})
+		rowButton(row, "받기", 60, 6).MouseButton1Click:Connect(function()
+			npcServiceRemote:FireServer(npc.id, "reset")
+		end)
+		makeText(npcList, "레벨이 오를수록 비용이 늘어납니다. (레벨 × 100 골드)", UDim2.new(1, -8, 0, 30), UDim2.new(0, 0, 0, 0), {
+			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim,
 		})
 	elseif npc.kind == "guide" then
 		makeText(npcList, table.concat(npc.tips or {}, "\n\n"), UDim2.new(1, -8, 0, 220), UDim2.new(0, 0, 0, 0), {

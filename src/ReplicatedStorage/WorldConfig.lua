@@ -8,7 +8,7 @@ local WorldConfig = {
 }
 
 -- 마을 NPC (townCenter 기준 offset 위치에 생성됨, 마을 중앙을 바라본다)
--- kind: "shop"(상점, shop = ItemData.shops의 키) / "healer"(치료·정화) / "guide"(안내)
+-- kind: "shop"(상점, shop = ItemData.shops의 키) / "healer"(치료·정화) / "trainer"(능력치 초기화) / "guide"(안내)
 WorldConfig.npcs = {
 	-- 위치: 낙양성 안 (서쪽 저잣거리 / 동쪽 연무장 / 광장 스폰 옆)
 	{
@@ -27,13 +27,29 @@ WorldConfig.npcs = {
 		greeting = "어디 다친 데는 없으신지요? 상처도, 흐트러진 기운도 다스려 드릴게요.",
 	},
 	{
+		id = "armorer", name = "갑주 장인 한철", kind = "shop", shop = "armor",
+		offset = Vector3.new(66, 0, 8), color = Color3.fromRGB(150, 110, 70), icon = "🛡",
+		greeting = "몸을 지켜야 칼도 휘두르는 법. 가죽부터 명광개까지, 레벨에 맞는 걸 골라 보게.",
+	},
+	{
+		id = "innkeeper", name = "객잔 주인 소이랑", kind = "shop", shop = "inn",
+		offset = Vector3.new(-80, 0, 14), color = Color3.fromRGB(200, 90, 70), icon = "🍶",
+		greeting = "어서 오세요, 객관! 따끈한 만두에 화주 한 잔이면 산적 열 놈도 거뜬하답니다.",
+	},
+	{
+		id = "trainer", name = "무관 사범 곽정천", kind = "trainer",
+		offset = Vector3.new(66, 0, 56), color = Color3.fromRGB(60, 60, 70), icon = "🥋",
+		greeting = "기초가 흔들리면 무공도 흔들린다. 잘못 쌓은 내공이 있다면 처음부터 다시 다져 주마.",
+	},
+	{
 		id = "guide", name = "안내인 장삼", kind = "guide",
 		offset = Vector3.new(9, 0, 9), color = Color3.fromRGB(80, 150, 210), icon = "❓",
 		greeting = "낙양성에 처음 오셨구려! 강호 생활에 필요한 걸 일러 드리리다.",
 		tips = {
 			"• 화면 오른쪽 위 의뢰창을 따라가 보세요. 목적지 방향이 나오고, 지도(M)에는 ❗로 표시돼요.",
 			"• 낙양성 성벽 안은 안전지대라 싸울 수 없어요. 성문 밖으로 나가 사냥하세요.",
-			"• 서쪽 저잣거리에 만물상 왕노인과 의녀 백소소, 동쪽 연무장에 대장장이 마철산이 있어요.",
+			"• 서쪽 저잣거리에 만물상 왕노인·의녀 백소소·객잔 주인 소이랑, 동쪽 연무장에 대장장이 마철산·갑주 장인 한철·무관 사범 곽정천이 있어요.",
+			"• 방어구와 4단계 무기에는 착용 레벨이 있어요. 객잔 음식은 회복과 함께 잠깐 힘을 북돋아 줍니다.",
 			"• 마을 밖에서 몬스터를 눌러 공격하세요. 골드와 아이템은 바닥에 떨어집니다. 눌러서 주우세요.",
 			"• 스킬(K)에서 스킬을 골라 단축창에 직접 등록하세요. 새 스킬은 레벨이 오르면 열립니다.",
 			"• 인벤토리에서 강화 주문서를 누르면 강화 창이 열립니다. 무기를 고르고 강화하세요.",
