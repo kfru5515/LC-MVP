@@ -95,6 +95,49 @@ QuestData.main = {
 		goal = { kind = "level", level = 15 },
 		reward = { gold = 1500, items = { { "scroll_enhance", 5 } } },
 	},
+	-- 새외
+	{
+		id = "q_xiyu", title = "옥문관 너머",
+		desc = "서쪽 옥문관을 지나 새외의 서역 사막으로 가자. 중원의 법이 닿지 않는 땅이다.",
+		goal = { kind = "visit", region = "xiyu" },
+		reward = { exp = 2000, gold = 1200 },
+	},
+	{
+		id = "q_sandbandit", title = "비단길의 마적",
+		desc = "대상(隊商)을 터는 서역 마적 6명을 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "sand_bandit", count = 6 },
+		reward = { exp = 4000, gold = 2000, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "q_bloodwolf", title = "피에 굶주린 늑대",
+		desc = "마교가 기른다는 혈랑 6마리를 잡자.",
+		goal = { kind = "kill", monster = "blood_wolf", count = 6 },
+		reward = { exp = 4500, gold = 2200, items = { { "liquor", 3 } } },
+	},
+	{
+		id = "q_mogyo", title = "천산의 그림자",
+		desc = "천산 기슭 천마신교 총단의 동태를 살피자.",
+		goal = { kind = "visit", region = "mogyo" },
+		reward = { exp = 3000, gold = 1500 },
+	},
+	{
+		id = "q_cultist", title = "마교 교도 토벌",
+		desc = "총단 앞을 지키는 마교 교도 8명을 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "demon_cultist", count = 8 },
+		reward = { exp = 7000, gold = 3500, items = { { "scroll_enhance", 4 } } },
+	},
+	{
+		id = "q_elder", title = "마교 장로",
+		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 혼자서는 버거울 수 있다.",
+		goal = { kind = "kill", monster = "demon_elder", count = 1 },
+		reward = { exp = 9000, gold = 5000, items = { { "scroll_enhance", 5 } } },
+	},
+	{
+		id = "q_lv30", title = "절정 고수",
+		desc = "레벨 30에 도달하자.",
+		goal = { kind = "level", level = 30 },
+		reward = { gold = 6000, items = { { "scroll_enhance", 8 } } },
+	},
 }
 
 function QuestData.goalCount(q)

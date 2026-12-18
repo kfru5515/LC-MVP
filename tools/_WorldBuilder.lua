@@ -397,12 +397,21 @@ function M.villages()
 end
 
 ---------------------------------------------------------------- 역참
-function M.stations()
+-- only: { [지역id] = true } 를 주면 그 지역 역참만 다시 짓는다 (나머지는 그대로)
+function M.stations(only)
 	local W = wm()
 	local f = worldFolder("Stations")
-	f:ClearAllChildren()
+	if not only then
+		f:ClearAllChildren()
+	end
 	for _, r in ipairs(W.regions) do
-		if not r.noStation then
+		if only and only[r.id] then
+			local old = f:FindFirstChild("역참_" .. r.name)
+			if old then
+				old:Destroy()
+			end
+		end
+		if not r.noStation and (not only or only[r.id]) then
 			local pos = W.stationPos(r)
 			local toTown = Vector3.new(-pos.X, 0, -pos.Z)
 			local frame = (toTown.Magnitude > 1) and CFrame.lookAt(pos, pos + toTown) or CFrame.new(pos)
@@ -430,13 +439,22 @@ function M.stations()
 end
 
 ---------------------------------------------------------------- 사냥터 스폰 지점
-function M.spawns()
+-- only: { [지역id] = true } 를 주면 그 지역 스폰 지점만 다시 만든다 (나머지는 그대로)
+function M.spawns(only)
 	-- 사냥터마다 몬스터 자리를 넓게 흩뜨린다: 반경 20~60 안에서 서로 22 이상 떨어지고,
 	-- 평평한 땅(물·가파른 비탈·건물 위 제외)만 고른다. 시작하자마자 한데 뭉쳐 보이지 않게.
 	local W = wm()
 	local f = workspace:FindFirstChild("SpawnPoints") or Instance.new("Folder")
 	f.Name = "SpawnPoints"
-	f:ClearAllChildren()
+	if only then
+		for _, p in ipairs(f:GetChildren()) do
+			if only[p:GetAttribute("Region")] then
+				p:Destroy()
+			end
+		end
+	else
+		f:ClearAllChildren()
+	end
 	f.Parent = workspace
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -450,7 +468,7 @@ function M.spawns()
 	end
 	local n, fallback = 0, 0
 	for _, r in ipairs(W.regions) do
-		for hi, h in ipairs(r.hunt or {}) do
+		for hi, h in ipairs((not only or only[r.id]) and r.hunt or {}) do
 			local rnd = Random.new(#r.id * 97 + hi * 13)
 			local placed = {}
 			for _, mid in ipairs(h.monsters) do
