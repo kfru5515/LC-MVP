@@ -192,9 +192,25 @@ local function buildAvoid()
 		table.insert(A.circles, { x, z, r })
 	end
 	c(0, 0, 150) -- 낙양성
+	-- 평지 본거지는 실제 모델 크기로
+	local flatBox = {}
+	for _, v in ipairs(workspace.World.Villages:GetChildren()) do
+		local id = v:GetAttribute("RegionId")
+		local ok, cf, sz = pcall(function()
+			return v:GetBoundingBox()
+		end)
+		if id and ok then
+			flatBox[id] = { cf.X, cf.Z, math.max(sz.X, sz.Z) / 2 + 12 }
+		end
+	end
 	for _, r in ipairs(W.regions) do
 		if r.hq and not r.terrace then
-			c(r.pos.X, r.pos.Z, 125 * (W.HQ_SCALE or 1))
+			local fb = flatBox[r.id]
+			if fb then
+				c(fb[1], fb[2], fb[3])
+			else
+				c(r.pos.X, r.pos.Z, 125 * (W.HQ_SCALE or 1))
+			end
 		end
 		if r.mountain then
 			c(r.mountain.at.X, r.mountain.at.Z, r.mountain.radius * 0.85)
@@ -213,7 +229,7 @@ local function buildAvoid()
 	end
 	for _, rt in ipairs(routes(W)) do
 		for i = 1, #rt.pts - 1 do
-			table.insert(A.segs, { rt.pts[i], rt.pts[i + 1], 12 })
+			table.insert(A.segs, { rt.pts[i], rt.pts[i + 1], 12, true })
 		end
 	end
 	for _, rv in ipairs(W.rivers) do
@@ -238,7 +254,7 @@ local function buildAvoid()
 		local towns = land:FindFirstChild("Towns")
 		for _, t in ipairs(towns and towns:GetChildren() or {}) do
 			local p = t:GetPivot().Position
-			c(p.X, p.Z, t.Name == "yumen" and 40 or 72)
+			c(p.X, p.Z, t.Name == "yumen" and 40 or 62)
 		end
 		for _, d in ipairs(land:GetDescendants()) do
 			if d:IsA("Model") and R[d.Name] then
@@ -262,7 +278,7 @@ local function isFree(x, z, rad, ignoreRoads)
 	if x - rad < b.minX + 20 or x + rad > b.maxX - 20 or z - rad < b.minZ + 20 or z + rad > b.maxZ - 20 then
 		return false
 	end
-	if AV.W.coastX and x + rad > AV.W.coastX(z) - 30 then
+	if AV.W.coastX and x + rad > AV.W.coastX(z) - 10 then
 		return false
 	end
 	for _, c in ipairs(AV.circles) do
@@ -272,17 +288,16 @@ local function isFree(x, z, rad, ignoreRoads)
 			return false
 		end
 	end
-	if not ignoreRoads then
-		for _, s in ipairs(AV.segs) do
-			if segDist(x, z, s[1], s[2]) < s[3] + rad then
-				return false
-			end
+	-- ignoreRoads: 길 위에 걸쳐도 된다 (강은 언제나 피한다)
+	for _, s in ipairs(AV.segs) do
+		if not (ignoreRoads and s[4]) and segDist(x, z, s[1], s[2]) < s[3] + rad then
+			return false
 		end
 	end
 	for _, t in ipairs(AV.rects) do
 		local p = t.gate:PointToObjectSpace(Vector3.new(x, 0, z))
 		local rc = t.rect
-		if p.X > rc[1] - 60 - rad and p.X < rc[2] + 60 + rad and p.Z > -20 - rad and p.Z < rc[4] + 60 + rad then
+		if p.X > rc[1] - 10 - rad and p.X < rc[2] + 10 + rad and p.Z > -20 - rad and p.Z < rc[4] + 10 + rad then
 			return false
 		end
 	end
@@ -514,10 +529,10 @@ LANDMARK.yellowCrane = function(m, cf)
 end
 -- 소주: 운하 + 무지개다리
 LANDMARK.humpBridge = function(m, cf)
-	local water = P(m, Vector3.new(10, 0.6, 46), cf * CFrame.new(0, 0.1, 0), rgb(70, 120, 120), Mat.Glass, "Canal", true)
+	local water = P(m, Vector3.new(10, 0.6, 38), cf * CFrame.new(0, 0.1, 0), rgb(70, 120, 120), Mat.Glass, "Canal", true)
 	water.Transparency = 0.25
 	for _, sx in ipairs({ -1, 1 }) do
-		P(m, Vector3.new(1.4, 1.6, 46), cf * CFrame.new(sx * 5.6, 0.6, 0), STONE, Mat.Slate, "CanalBank")
+		P(m, Vector3.new(1.4, 1.6, 38), cf * CFrame.new(sx * 5.6, 0.6, 0), STONE, Mat.Slate, "CanalBank")
 	end
 	-- 다리: 쐐기 넷으로 둥글게
 	for i = -3, 3 do
@@ -630,8 +645,9 @@ end
 local function buildTown(parent, def, rnd)
 	local st = STYLE[def.style]
 	local fort = def.style == "fort"
-	local half = fort and 24 or 52
-	local spot = findSpot(def.at.X, def.at.Z, half + 8, 4, 240)
+	local half = fort and 24 or 44
+	-- 성읍은 큰길 위에 앉아도 된다 (길이 성문으로 드나드는 셈)
+	local spot = findSpot(def.at.X, def.at.Z, half + 6, 4, 320, true)
 	if not spot then
 		return def.id .. ": no spot"
 	end
@@ -908,7 +924,7 @@ function L.sea()
 	local W = wm()
 	local b = W.bounds
 	local z0, z1 = b.minZ - 60, b.maxZ + 60
-	local far = b.maxX + 160
+	local far = b.maxX + 900 -- 지도 밖까지 바다를 넓혀 수평선이 보이게
 	local n = 0
 	for z = z0, z1, 8 do
 		local cx = W.coastX(z) + math.noise(z / 70, 4.2) * 22 + math.noise(z / 19, 7.7) * 6
@@ -919,7 +935,8 @@ function L.sea()
 			T:FillBlock(CFrame.new(cx - 14, 6, z + 4), Vector3.new(28, 12, 8), Mat.Air)
 			T:FillBlock(CFrame.new(cx - 14, -8, z + 4), Vector3.new(28, 16, 8), Mat.Sand)
 			-- 바다: 위는 비우고 물 -16 ~ -1, 바닥 모래
-			T:FillBlock(CFrame.new(mid, 30, z + 4), Vector3.new(w, 62, 8), Mat.Air)
+			-- 물은 단단한 땅을 덮어쓰지 못하므로 바닥(-16)까지 먼저 비운다
+			T:FillBlock(CFrame.new(mid, 22.5, z + 4), Vector3.new(w, 77, 8), Mat.Air)
 			T:FillBlock(CFrame.new(mid, -8.5, z + 4), Vector3.new(w, 15, 8), Mat.Water)
 			T:FillBlock(CFrame.new(mid, -20, z + 4), Vector3.new(w, 8, 8), Mat.Sand)
 			n += 1
@@ -1113,6 +1130,7 @@ function L.roads()
 	local trees = model(f, "Trees")
 	local rnd = Random.new(31)
 	local nT, nInn, nStone = 0, 0, 0
+	local pavs = {} -- 길이 겹치는 낙양 근처에 정자가 둘씩 서지 않게
 	for _, rt in ipairs(routes(W)) do
 		local pts = rt.pts
 		local walked = 0
@@ -1162,7 +1180,13 @@ function L.roads()
 					end
 				end
 				-- 십리정 (낙양에서 조금 나와 쉬는 정자)
-				if pavAt and d >= pavAt and d - 26 < pavAt then
+				local nearPav = false
+				for _, pp in ipairs(pavs) do
+					if (pp - p).Magnitude < 90 then
+						nearPav = true
+					end
+				end
+				if pavAt and not nearPav and d >= pavAt and d - 26 < pavAt then
 					for _, sgn in ipairs({ 1, -1 }) do
 						local q = p + side * sgn * 22
 						if isFree(q.X, q.Z, 9) then
@@ -1173,6 +1197,7 @@ function L.roads()
 								nameTag(pv, Vector3.new(q.X, y + 18, q.Z), "십리정", "十里亭", 260)
 								occupy(q.X, q.Z, 12)
 								clearNature(q.X, q.Z, 12)
+								table.insert(pavs, p)
 								break
 							end
 						end
@@ -1180,10 +1205,18 @@ function L.roads()
 				end
 				-- 객잔
 				if innAt and d >= innAt and d - 26 < innAt then
-					for _, sgn in ipairs({ 1, -1 }) do
-						local q = p + side * sgn * 26
-						if isFree(q.X, q.Z, 16) then
-							local y = flat(q.X, q.Z, 16, 3)
+					-- 길에서 30~54 떨어진 곳 중 평평한 데 (양쪽, 앞뒤로 조금씩 옮겨 가며)
+					local cands = {}
+					for _, off in ipairs({ 30, 40, 54 }) do
+						for _, along in ipairs({ 0, 24, -24 }) do
+							for _, sgn in ipairs({ 1, -1 }) do
+								table.insert(cands, p + side * sgn * off + dir * along)
+							end
+						end
+					end
+					for _, q in ipairs(cands) do
+						if isFree(q.X, q.Z, 16, true) then
+							local y = flat(q.X, q.Z, 16, 4)
 							if y then
 								local cf = CFrame.lookAt(Vector3.new(q.X, y, q.Z), Vector3.new(p.X, y, p.Z))
 								clearNature(q.X, q.Z, 22)
@@ -1287,7 +1320,7 @@ function L.biomes()
 	-- 파촉 대숲 (사천 분지)
 	local nB = 0
 	local bf = model(f, "Bamboo")
-	for i = 1, 90 do
+	for i = 1, 260 do
 		if nB >= 34 then
 			break
 		end
