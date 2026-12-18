@@ -13,6 +13,7 @@ local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
 local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
 local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
 local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
 local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels")
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
@@ -2144,6 +2145,32 @@ end
 ---------------------------------------------------------------------
 -- 몬스터 처치: 경험치·성향은 즉시, 골드와 아이템은 바닥에 떨어진다
 ---------------------------------------------------------------------
+-- 점령한 본거지의 땅인가: 위치에서 가장 가까운 본거지(정전·사냥터 기준)가 그 문파의 것이면 true
+local HQ_CFG = WorldConfig.hq
+local function inOwnedLand(data, position)
+	if not data.clan then
+		return false
+	end
+	local hqState = ReplicatedStorage:FindFirstChild("HqState")
+	if not hqState then
+		return false
+	end
+	local bestId, bestDist = nil, HQ_CFG.huntBonusRange or 260
+	local flat = Vector3.new(position.X, 0, position.Z)
+	for _, r in ipairs(WorldMap.regions) do
+		if r.hq then
+			local d = (Vector3.new(r.pos.X, 0, r.pos.Z) - flat).Magnitude
+			for _, h in ipairs(r.hunt or {}) do
+				d = math.min(d, (Vector3.new(h.at.X, 0, h.at.Z) - flat).Magnitude)
+			end
+			if d < bestDist then
+				bestId, bestDist = r.id, d
+			end
+		end
+	end
+	return bestId ~= nil and hqState:GetAttribute(bestId .. "_owner") == data.clan
+end
+
 killedEvent.Event:Connect(function(userId, monsterId, position)
 	local player = userId and Players:GetPlayerByUserId(userId)
 	local def = MonsterData[monsterId]
@@ -2155,12 +2182,14 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 		return
 	end
 
-	local gained = grantExp(player, data, def.exp)
+	-- 점령 문파원은 자기 본거지 땅에서 경험치·골드 보너스
+	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
+	local gained = grantExp(player, data, math.floor(def.exp * bonus))
 
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 
 	-- 골드 드롭
-	local gold = math.random(def.gold[1], def.gold[2])
+	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus)
 	createGroundDrop(position, "gold", "💰 골드 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,

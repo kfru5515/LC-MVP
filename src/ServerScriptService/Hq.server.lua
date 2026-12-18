@@ -7,7 +7,10 @@
 --  점령전   : 대전 안 "HqSeal"(문파 인장석)을 WorldConfig.hq.captureHold초 동안 눌러 버티면
 --             그 플레이어의 문파(data.clan)가 본거지를 차지한다. 버티는 동안 피해를 받으면 실패.
 --             점령 직후 protectSeconds 동안은 다시 빼앗을 수 없다. 점령 현황은 DataStore에 저장된다.
+--             인장석 둘레의 호법 무사(MonsterSpawner, Attribute "HqId")를 모두 쓰러뜨려야 점령할 수 있다.
 --  가호     : 장문인에게 받는 버프. 점령 문파원은 무료, 그 밖에는 blessCost 골드.
+--  녹봉     : incomeInterval마다 본거지 하나당 incomeGold 골드를 접속한 점령 문파원에게 지급.
+--  사냥 보너스: GameServer가 처리 (본거지 근처에서 점령 문파원 경험치·골드 +huntBonus).
 --  현황 공유: ReplicatedStorage.HqState 의 속성  <id>_owner (문파 이름) / <id>_until (보호 끝나는 os.time)
 
 local Players = game:GetService("Players")
@@ -231,6 +234,23 @@ end
 ---------------------------------------------------------------------
 local holding = {} -- [player] = { id, hp }
 
+-- 살아 있는 호법 무사 수
+local function guardsAlive(id)
+	local n = 0
+	local folder = workspace:FindFirstChild("Monsters")
+	if folder then
+		for _, m in ipairs(folder:GetChildren()) do
+			if m:GetAttribute("HqId") == id then
+				local hum = m:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 then
+					n += 1
+				end
+			end
+		end
+	end
+	return n
+end
+
 local function regionName(id)
 	local r = WorldMap.byId[id]
 	return r and r.name or id
@@ -284,7 +304,11 @@ local function setup(v)
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			holding[player] = { id = id, hp = hum and hum.Health or 0 }
 			local data = Api.getData(player)
-			if data and data.clan then
+			local o = owners[id]
+			local guards = guardsAlive(id)
+			if guards > 0 and data and data.clan and not (o and o.clan == data.clan) then
+				Api.notify(player, "호법 무사 " .. guards .. "명이 인장석을 지키고 있습니다. 먼저 모두 쓰러뜨리세요!")
+			elseif data and data.clan then
 				-- 같은 본거지 안의 모두에게 경고
 				for _, other in ipairs(Players:GetPlayers()) do
 					local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
@@ -295,7 +319,17 @@ local function setup(v)
 			end
 		end)
 		p.PromptButtonHoldEnded:Connect(function(player)
-			holding[player] = nil
+			-- 서버에서는 HoldEnded가 Triggered보다 먼저 온다. 바로 지우면 점령이 늘 실패하므로
+			-- 끝난 시각만 적어 두고, Triggered가 곧바로 오지 않으면 그때 지운다.
+			local h = holding[player]
+			if h then
+				h.ended = os.clock()
+				task.delay(0.5, function()
+					if holding[player] == h then
+						holding[player] = nil
+					end
+				end)
+			end
 		end)
 		p.Triggered:Connect(function(player)
 			local h = holding[player]
@@ -317,6 +351,11 @@ local function setup(v)
 			if o and os.time() < o.since + CFG.protectSeconds then
 				local left = o.since + CFG.protectSeconds - os.time()
 				Api.notify(player, string.format("점령 직후 보호 중입니다. %d분 %d초 뒤에 다시 도전하세요.", left // 60, left % 60))
+				return
+			end
+			local guards = guardsAlive(id)
+			if guards > 0 then
+				Api.notify(player, "호법 무사 " .. guards .. "명이 남아 있어 점령할 수 없습니다.")
 				return
 			end
 			if not h or h.id ~= id or hum.Health < h.hp - 0.5 then
@@ -383,4 +422,27 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	holding[player] = nil
+end)
+
+---------------------------------------------------------------------
+-- 문파 녹봉: 주기마다 점령한 본거지 수만큼 접속 중인 문파원에게 골드
+---------------------------------------------------------------------
+task.spawn(function()
+	while true do
+		task.wait(CFG.incomeInterval or 600)
+		local count = {} -- [문파 이름] = 점령 본거지 수
+		for _, o in pairs(owners) do
+			count[o.clan] = (count[o.clan] or 0) + 1
+		end
+		for _, player in ipairs(Players:GetPlayers()) do
+			local data = Api.getData(player)
+			local n = data and data.clan and count[data.clan]
+			if n and n > 0 then
+				local gold = n * (CFG.incomeGold or 100)
+				data.gold += gold
+				Api.notify(player, string.format("⚑ [%s] 본거지 %d곳의 녹봉 %d 골드를 받았습니다.", data.clan, n, gold))
+				Api.pushState(player)
+			end
+		end
+	end
 end)
