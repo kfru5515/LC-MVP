@@ -48,6 +48,9 @@ local function part(model, name, size, color, cframe, shape)
 end
 
 for _, def in ipairs(WorldConfig.npcs) do
+	if def.hq then
+		continue -- 본거지 장문인은 Hq 스크립트가 본거지 안에 세운다
+	end
 	local x, z = center.X + def.offset.X, center.Z + def.offset.Z
 	local y = groundHeight(x, z)
 

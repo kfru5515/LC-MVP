@@ -16,6 +16,10 @@ local function buildMask(W)
 		-- 산 중턱 본거지가 있는 문파는 산문 주변만 평평하게 (대지는 N.mountain이 따로 만든다)
 		if r.terrace then
 			table.insert(pts, { r.pos, 16, 36 })
+		elseif r.hq then
+			-- 평지 본거지(HQ_SCALE배)가 통째로 들어갈 만큼 평평하게
+			local k = W.HQ_SCALE or 1
+			table.insert(pts, { r.pos, 85 * k, 115 * k })
 		else
 			table.insert(pts, { r.pos, 55, 100 })
 		end
@@ -197,11 +201,16 @@ local function terraceH(t, x, z, hn)
 	if dx == 0 and dz == 0 then
 		return E
 	end
+	-- 사각형 거리에 잡음을 섞어 산줄기 윤곽이 반듯한 네모가 되지 않게
+	local wob = math.noise(x / 70, z / 70, 5.5) * 22 + math.noise(x / 23, z / 23, 9.1) * 7
+	dx = math.max(0, dx + wob)
+	dz = math.max(0, dz + wob)
 	-- 대지 옆·뒤 단면: d = 대지 가장자리에서 떨어진 거리, w = 0(앞쪽 옆) ~ 1(뒤)
 	local function side(d, w)
 		local ridge = E * (1 + 0.25 + 0.85 * w) -- 감싸는 산줄기 높이
-		local rise = smooth(3, 30, d) * (1 - smooth(40, 170, d))
-		return math.max(E * (1 - smooth(20, 170, d)), E + (ridge - E) * rise)
+		-- 대지 가장자리에서 산줄기로 솟았다가, 바깥으로 갈수록 평지(0)까지 내려간다
+		local crest = E + (ridge - E) * smooth(3, 30, d)
+		return math.max(E * (1 - smooth(20, 170, d)), crest * (1 - smooth(40, 170, d)))
 	end
 	local ht
 	if p.Z < r[3] then
@@ -263,13 +272,25 @@ function N.mountain(id, mask)
 	for _, e in ipairs(list) do
 		H = math.max(H, math.ceil((e.m.height * 1.7 + 12) / 4) * 4)
 	end
+	local function inRect(t, wx, wz)
+		local p = t.gate:PointToObjectSpace(Vector3.new(wx, 0, wz))
+		local rc = t.rect
+		return p.X >= rc[1] and p.X <= rc[2] and p.Z >= rc[3] and p.Z <= rc[4]
+	end
 	local function heightAt(wx, wz)
+		-- 본거지 대지 안은 무조건 평평하게 (이웃 산·산줄기가 덮지 못하게)
+		for _, e in ipairs(list) do
+			if e.t and inRect(e.t, wx, wz) then
+				return e.t.E
+			end
+		end
 		local k = mask(wx, wz)
 		local best = 0
 		for _, e in ipairs(list) do
 			local v = mh(e.m, e.seed, wx, wz) * k
 			if e.t then
-				v = terraceH(e.t, wx, wz, v)
+				-- 산줄기·비탈도 길·역참·평지 본거지 자리에서는 눌러 준다
+				v = math.max(v, terraceH(e.t, wx, wz, 0) * k)
 			end
 			if v > best then
 				best = v
@@ -308,10 +329,10 @@ function N.mountain(id, mask)
 						local n = math.noise(wx / 26, wz / 26, seed + 4.4)
 						local top
 						if m.snow and hr > 0.6 then
-							top = s > 1.3 and Mat.Rock or Mat.Snow
-						elseif s > 1.7 then
+							top = s > 1.5 and Mat.Rock or Mat.Snow
+						elseif s > 2.1 then
 							top = Mat.Slate
-						elseif s > 0.95 then
+						elseif s > 1.25 then
 							top = Mat.Rock
 						elseif m.desert then
 							top = hr < 0.55 and Mat.Sandstone or (n > 0 and Mat.Rock or Mat.Ground)
