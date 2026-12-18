@@ -580,6 +580,9 @@ local LOOKS = {
 		-- 고삐
 		K.part("Rein", Vector3.new(0.05 * k, 0.05 * k, s * 0.5), body * CFrame.new(0, H * 0.9, -s * 0.36) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(50, 34, 24), LEATHER)
 	end,
+	hq_guard = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(214, 172, 132), cloth = d.color, trim = Color3.fromRGB(212, 170, 70), pants = Color3.fromRGB(34, 30, 30), belt = Color3.fromRGB(200, 160, 60), hat = "band", hatColor = Color3.fromRGB(30, 26, 26), weapon = "dao", shoulder = Color3.fromRGB(150, 150, 160), armor = Color3.fromRGB(110, 112, 122), cape = Color3.fromRGB(70, 20, 18), brow = true, boot = Color3.fromRGB(24, 22, 22) })
+	end,
 	jiangshi = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(170, 192, 178), cloth = Color3.fromRGB(40, 50, 92), trim = Color3.fromRGB(190, 150, 60), pants = Color3.fromRGB(30, 36, 70), belt = Color3.fromRGB(180, 140, 50), hat = "qing", armsForward = true, hop = true, eye = Color3.fromRGB(230, 40, 40), glow = true, boot = Color3.fromRGB(20, 20, 26) })
 	end,

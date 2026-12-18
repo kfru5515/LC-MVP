@@ -98,6 +98,12 @@ WorldConfig.hq = {
 	blessCost = 300, -- 가호 비용 (점령 문파원은 무료)
 	blessDuration = 10 * 60,
 	blessBuff = { dmg = 3, hit = 0.05, speed = 2 }, -- 가호 효과 (피해 +3, 명중률 +5%, 이동 +2)
+	-- 호법 무사 자리 (인장석 기준, -Z가 대전 입구 쪽). 모두 쓰러뜨려야 인장석을 점령할 수 있다.
+	guardSpots = { Vector3.new(-16, 0, -16), Vector3.new(16, 0, -16), Vector3.new(0, 0, -34) },
+	huntBonus = 0.1, -- 점령한 본거지 근처 사냥터에서 문파원이 받는 경험치·골드 추가 비율
+	huntBonusRange = 260, -- 본거지·사냥터에서 이 거리 안이면 그 본거지 땅
+	incomeInterval = 10 * 60, -- 문파 녹봉 주기 (초)
+	incomeGold = 100, -- 본거지 하나당, 접속한 문파원 한 명이 받는 녹봉
 }
 
 function WorldConfig.isInSafeZone(position)

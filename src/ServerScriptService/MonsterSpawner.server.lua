@@ -5,6 +5,8 @@
 -- SpawnPoints 폴더가 없으면 테스트용 포인트를 자동으로 만든다. (마을에서 100 스터드 이상 떨어진 곳)
 -- 몬스터는 Anchored 큐브이고, AI가 CFrame으로 직접 이동시킨다. (Humanoid는 체력 관리 용도)
 -- 안전지대 안의 플레이어는 공격 대상에서 제외하고, 몬스터도 안전지대로 들어오지 않는다.
+-- 본거지 호법 무사: 대전(World > HqInteriors) 인장석 둘레에 스폰 포인트를 만든다 (Attribute "HqId").
+--   그 본거지를 점령한 문파의 문파원은 공격하지 않는다 (ReplicatedStorage.HqState <id>_owner).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -16,6 +18,7 @@ local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local killedEvent = ServerStorage:WaitForChild("MonsterKilled")
 local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
+local Api = require(script.Parent:WaitForChild("ServerApi")) -- 문파 확인용 (Api.ready 뒤에만 쓴다)
 
 local LEASH_RANGE = 45 -- 스폰 위치에서 이만큼 벗어나면 복귀
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
@@ -63,9 +66,11 @@ end
 -- 땅 높이: 지형과 건물(World)만 본다 (플레이어·몬스터 위에 올라타지 않게)
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
-local function groundHeightAt(position)
+-- up: 얼마나 위에서 내려다볼지 (지붕 있는 대전 안에서는 낮게 잡아야 지붕에 올라타지 않는다)
+local function groundHeightAt(position, up)
 	groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
-	local result = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -200, 0), groundParams)
+	up = up or 60
+	local result = workspace:Raycast(position + Vector3.new(0, up, 0), Vector3.new(0, -(up + 140), 0), groundParams)
 	return result and result.Position.Y or position.Y
 end
 
@@ -82,6 +87,7 @@ local function takeSnapshot()
 			table.insert(snapshot, {
 				char = char,
 				root = root,
+				player = player,
 				pos = root.Position,
 				safe = WorldConfig.isInSafeZone(root.Position),
 			})
@@ -89,11 +95,22 @@ local function takeSnapshot()
 	end
 end
 
--- 안전지대 밖에 있는 가장 가까운 플레이어
-local function nearestPlayer(position, range)
+-- 본거지를 점령한 문파의 문파원인가 (호법 무사가 공격하지 않는다)
+local function isHqOwner(player, hqId)
+	local hqState = ReplicatedStorage:FindFirstChild("HqState") -- Hq 스크립트가 만든다
+	local owner = hqState and hqState:GetAttribute(hqId .. "_owner")
+	if not owner or owner == "" or not Api.ready then
+		return false
+	end
+	local data = Api.getData(player)
+	return data ~= nil and data.clan == owner
+end
+
+-- 안전지대 밖에 있는 가장 가까운 플레이어 (hqId: 호법 무사면 점령 문파원은 건너뛴다)
+local function nearestPlayer(position, range, hqId)
 	local best, bestDist = nil, range
 	for _, p in ipairs(snapshot) do
-		if not p.safe then
+		if not p.safe and not (hqId and isHqOwner(p.player, hqId)) then
 			local dist = (p.pos - position).Magnitude
 			if dist < bestDist then
 				best, bestDist = p, dist
@@ -248,12 +265,17 @@ local function spawnMonster(spawnPoint)
 		return
 	end
 
-	local groundY = groundHeightAt(spawnPoint.Position)
+	local hqId = spawnPoint:GetAttribute("HqId")
+	local rayUp = hqId and 6 or nil -- 대전 안: 지붕 아래에서 바닥을 찾는다
+	local groundY = groundHeightAt(spawnPoint.Position, rayUp)
 	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
 	local model, hum, root = createMonster(id, home)
+	if hqId then
+		model:SetAttribute("HqId", hqId)
+	end
 
 	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
-	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6 }
+	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp }
 
 	hum.Died:Connect(function()
 		active[model] = nil
@@ -274,6 +296,39 @@ for _, spawnPoint in ipairs(spawnFolder:GetChildren()) do
 		spawnMonster(spawnPoint)
 	end
 end
+
+-- 본거지 호법 무사: 인장석 앞 반원으로 선다 (실행할 때 만든다, 저장하지 않음)
+task.spawn(function()
+	local world = workspace:WaitForChild("World", 30)
+	local interiors = world and world:WaitForChild("HqInteriors", 30)
+	if not interiors then
+		return
+	end
+	local guardFolder = Instance.new("Folder")
+	guardFolder.Name = "HqGuardPoints"
+	guardFolder.Parent = workspace
+	local spots = (WorldConfig.hq and WorldConfig.hq.guardSpots) or { Vector3.new(-16, 0, -16), Vector3.new(16, 0, -16), Vector3.new(0, 0, -34) }
+	for _, inside in ipairs(interiors:GetChildren()) do
+		local seal = inside:FindFirstChild("HqSeal")
+		local hqSpawn = inside:FindFirstChild("HqSpawn")
+		if seal and hqSpawn then
+			for _, off in ipairs(spots) do
+				local p = Instance.new("Part")
+				p.Name = "HqGuardPoint"
+				p.Size = Vector3.new(2, 1, 2)
+				p.Position = Vector3.new(seal.Position.X + off.X, hqSpawn.Position.Y + 2, seal.Position.Z + off.Z) -- 대전 입구(-Z) 쪽을 막아 선다
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.Transparency = 1
+				p:SetAttribute("Monster", "hq_guard")
+				p:SetAttribute("HqId", inside.Name)
+				p.Parent = guardFolder
+				spawnMonster(p)
+			end
+		end
+	end
+end)
 
 -- 이동만 매 프레임 처리 (판단은 아래 AI 루프가 TICK마다)
 game:GetService("RunService").Heartbeat:Connect(function(dt)
@@ -312,7 +367,7 @@ task.spawn(function()
 			end
 
 			local speed = def.speed * (model:GetAttribute("SpeedMult") or 1) -- 감속 스킬
-			local target, dist = nearestPlayer(pos, def.aggroRange)
+			local target, dist = nearestPlayer(pos, def.aggroRange, m.hqId)
 			local farFromHome = (pos - home).Magnitude > LEASH_RANGE
 
 			if target and not farFromHome then
@@ -335,7 +390,7 @@ task.spawn(function()
 				else
 					m.goal, m.speed, m.stopDist = target.pos, speed, def.attackRange * 0.8
 				end
-			elseif nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
+			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
 				-- 플레이어가 근처에 있으면 제자리에 서 있지 않고 둘레를 어슬렁거린다 (뭉쳐 보이지 않게)
 				if m.wander then
 					local d = Vector3.new(m.wander.X - pos.X, 0, m.wander.Z - pos.Z).Magnitude
@@ -358,7 +413,7 @@ task.spawn(function()
 				m.goal, m.speed, m.stopDist = home, speed, 0
 			end
 			if m.goal then
-				m.groundY = groundHeightAt(pos)
+				m.groundY = groundHeightAt(pos, m.rayUp)
 			end
 		end
 	end
