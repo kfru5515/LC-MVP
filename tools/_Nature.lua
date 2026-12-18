@@ -13,7 +13,12 @@ end
 local function buildMask(W)
 	local pts, segs = {}, {}
 	for _, r in ipairs(W.regions) do
-		table.insert(pts, { r.pos, 55, 100 })
+		-- 산 중턱 본거지가 있는 문파는 산문 주변만 평평하게 (대지는 N.mountain이 따로 만든다)
+		if r.terrace then
+			table.insert(pts, { r.pos, 16, 36 })
+		else
+			table.insert(pts, { r.pos, 55, 100 })
+		end
 		if not r.noStation then table.insert(pts, { W.stationPos(r), 16, 40 }) end
 		if r.id ~= "luoyang" then
 			local route = { Vector3.zero }
@@ -179,6 +184,58 @@ local function seedOf(id)
 	return (#id * 13.7 + string.byte(id, 1)) % 50
 end
 
+-- 산 중턱 대지: rect 안은 높이 E로 평평하게(깎거나 메워서) 만든다.
+--   앞(산문 쪽): 돌계단과 나란한 평면 비탈로 산문까지 내려간다 (계단 자리는 계단 아래로 파 둔다)
+--   옆·뒤: 대지를 감싸는 산줄기가 솟는다 (뒤로 갈수록 높게) → 산의 품에 안긴 본거지
+--   원래 산이 더 높으면(주봉) 그대로 둔다.
+local function terraceH(t, x, z, hn)
+	local p = t.gate:PointToObjectSpace(Vector3.new(x, 0, z))
+	local r = t.rect
+	local E, L = t.E, t.stairLen
+	local dx = math.max(r[1] - p.X, 0, p.X - r[2])
+	local dz = math.max(r[3] - p.Z, 0, p.Z - r[4])
+	if dx == 0 and dz == 0 then
+		return E
+	end
+	-- 대지 옆·뒤 단면: d = 대지 가장자리에서 떨어진 거리, w = 0(앞쪽 옆) ~ 1(뒤)
+	local function side(d, w)
+		local ridge = E * (1 + 0.25 + 0.85 * w) -- 감싸는 산줄기 높이
+		local rise = smooth(3, 30, d) * (1 - smooth(40, 170, d))
+		return math.max(E * (1 - smooth(20, 170, d)), E + (ridge - E) * rise)
+	end
+	local ht
+	if p.Z < r[3] then
+		-- 앞 비탈: 산문(z=0)에서 대지 앞 끝까지 곧게 오르는 평면 (옆 단면과 이어지게 같은 비율로 줄인다)
+		local front = math.clamp(p.Z / r[3], 0, 1)
+		ht = side(dx, 0) * front
+		if math.abs(p.X) < 8.5 then
+			-- 계단 자리: 계단 윗면보다 살짝 아래로 파서 계단이 흙에 묻히지 않게
+			return math.min(math.max(hn, ht), math.max(0, E * p.Z / L - 3.5)) -- 지형 칸(4스터드)이 둥글게 올라와도 묻히지 않게
+		end
+	else
+		local d = math.sqrt(dx * dx + dz * dz)
+		ht = side(d, smooth(0, 1, (p.Z - r[3]) / (r[4] - r[3])))
+	end
+	return math.max(hn, ht)
+end
+N.terraceH = terraceH
+
+-- 산 하나가 차지하는 사각 범위 (대지와 산문 앞 비탈까지 포함)
+local function boundsOf(r)
+	local m = r.mountain
+	local x0, x1, z0, z1 = m.at.X - m.radius, m.at.X + m.radius, m.at.Z - m.radius, m.at.Z + m.radius
+	local W = wm()
+	local t = W.terrace(r)
+	if t then
+		local rc = t.rect
+		for _, c in ipairs({ { rc[1] - 170, rc[3] - t.stairLen - 6 }, { rc[2] + 170, rc[3] - t.stairLen - 6 }, { rc[1] - 170, rc[4] + 170 }, { rc[2] + 170, rc[4] + 170 } }) do
+			local w = t.gate * Vector3.new(c[1], 0, c[2])
+			x0, x1, z0, z1 = math.min(x0, w.X), math.max(x1, w.X), math.min(z0, w.Z), math.max(z1, w.Z)
+		end
+	end
+	return x0, x1, z0, z1, t
+end
+
 function N.mountain(id, mask)
 	local W = wm()
 	local r = W.byId[id]
@@ -188,10 +245,38 @@ function N.mountain(id, mask)
 	local R = m.radius
 	local TOP = m.height * 1.3
 	local H = math.ceil((m.height * 1.7 + 12) / 4) * 4 -- 예전(더 높던) 지형까지 비우도록 여유
-	local x0 = math.floor((m.at.X - R) / 4) * 4
-	local x1 = math.ceil((m.at.X + R) / 4) * 4
-	local z0 = math.floor((m.at.Z - R) / 4) * 4
-	local z1 = math.ceil((m.at.Z + R) / 4) * 4
+	local bx0, bx1, bz0, bz1 = boundsOf(r)
+	local x0 = math.floor(bx0 / 4) * 4
+	local x1 = math.ceil(bx1 / 4) * 4
+	local z0 = math.floor(bz0 / 4) * 4
+	local z1 = math.ceil(bz1 / 4) * 4
+	-- 범위가 겹치는 다른 산까지 함께 계산해 더 높은 쪽을 남긴다 (나중에 만든 산이 이웃 산자락을 지우지 않게)
+	local list = {}
+	for _, o in ipairs(W.regions) do
+		if o.mountain then
+			local ox0, ox1, oz0, oz1, ot = boundsOf(o)
+			if ox0 < x1 and ox1 > x0 and oz0 < z1 and oz1 > z0 then
+				table.insert(list, { m = o.mountain, seed = seedOf(o.id), t = ot })
+			end
+		end
+	end
+	for _, e in ipairs(list) do
+		H = math.max(H, math.ceil((e.m.height * 1.7 + 12) / 4) * 4)
+	end
+	local function heightAt(wx, wz)
+		local k = mask(wx, wz)
+		local best = 0
+		for _, e in ipairs(list) do
+			local v = mh(e.m, e.seed, wx, wz) * k
+			if e.t then
+				v = terraceH(e.t, wx, wz, v)
+			end
+			if v > best then
+				best = v
+			end
+		end
+		return best
+	end
 	-- 높이 지도 (테두리 1칸 포함, 경사 계산용)
 	local nx, nz = (x1 - x0) / 4, (z1 - z0) / 4
 	local hm = {}
@@ -199,7 +284,7 @@ function N.mountain(id, mask)
 		local col = {}
 		for iz = 0, nz + 1 do
 			local wx, wz = x0 + (ix - 0.5) * 4, z0 + (iz - 0.5) * 4
-			col[iz] = mh(m, seed, wx, wz) * mask(wx, wz)
+			col[iz] = heightAt(wx, wz)
 		end
 		hm[ix] = col
 	end

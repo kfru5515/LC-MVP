@@ -14,6 +14,7 @@ WorldMap.bounds = { minX = -1500, maxX = 1500, minZ = -900, maxZ = 1500 }
 -- mountain : { at = 산 중심, height = 높이, radius = 반경, snow = 눈 덮인 정상 }
 -- color    : 문파·세가 색 (깃발·기둥)
 -- hq       : 본거지(별도 맵) 입장 지점이 있는 곳. placeId는 본거지 맵을 만들면 채운다.
+-- terrace  : 산 중턱 본거지 대지 높이. pos는 산 아래 산문(山門)이 되고, 돌계단을 올라 대지 위 본거지로 간다 (WorldMap.terrace)
 -- hunt     : 사냥터 { at = 위치, monsters = { 몬스터id, ... } } (몬스터 하나당 스폰 1곳)
 -- via      : 낙양에서 오는 길이 산을 피해 거치는 지점 (없으면 직선)
 WorldMap.regions = {
@@ -32,20 +33,20 @@ WorldMap.regions = {
 	},
 	{
 		id = "shaolin", name = "소림사", kind = "sect", pos = Vector3.new(420, 0, 30), color = Color3.fromRGB(230, 170, 60),
-		mountain = { at = Vector3.new(640, 0, 0), height = 170, radius = 190, label = "숭산 (중악)" },
-		hq = true, level = "Lv.3~8",
+		mountain = { at = Vector3.new(652, 0, -2), height = 170, radius = 218, label = "숭산 (중악)" },
+		hq = true, terrace = 37, level = "Lv.3~8",
 		hunt = { { at = Vector3.new(380, 0, 160), monsters = { "boar", "boar", "bandit", "bandit" } } },
 	},
 	{
 		id = "huashan", name = "화산파", kind = "sect", pos = Vector3.new(-430, 0, -30), color = Color3.fromRGB(120, 60, 140),
-		mountain = { at = Vector3.new(-660, 0, -60), height = 240, radius = 180, sharp = true, label = "화산 (서악)" },
-		hq = true, level = "Lv.5~10",
+		mountain = { at = Vector3.new(-681, 0, -63), height = 240, radius = 206, sharp = true, label = "화산 (서악)" },
+		hq = true, terrace = 53, level = "Lv.5~10",
 		hunt = { { at = Vector3.new(-420, 0, -200), monsters = { "wolf", "wolf", "bandit", "bandit" } } },
 	},
 	{
 		id = "zhongnan", name = "종남파", kind = "sect", pos = Vector3.new(-760, 0, 230), color = Color3.fromRGB(60, 110, 70),
-		mountain = { at = Vector3.new(-930, 0, 170), height = 150, radius = 150 },
-		hq = true, level = "Lv.8~13",
+		mountain = { at = Vector3.new(-972, 0, 155), height = 150, radius = 172 },
+		hq = true, terrace = 34, level = "Lv.8~13",
 		hunt = { { at = Vector3.new(-620, 0, 330), monsters = { "wolf", "wolf", "wolf", "bandit_chief" } } },
 	},
 	{
@@ -68,21 +69,21 @@ WorldMap.regions = {
 	},
 	{
 		id = "kongtong", name = "공동파", kind = "sect", pos = Vector3.new(-560, 0, -480), color = Color3.fromRGB(160, 110, 50),
-		mountain = { at = Vector3.new(-640, 0, -700), height = 180, radius = 170, desert = true },
-		hq = true, level = "Lv.14~20",
+		mountain = { at = Vector3.new(-640, 0, -701), height = 180, radius = 195, desert = true },
+		hq = true, terrace = 40, level = "Lv.14~20",
 		hunt = { { at = Vector3.new(-380, 0, -560), monsters = { "scorpion", "scorpion", "scorpion", "mounted_bandit" } } },
 	},
 	{
 		id = "kunlun", name = "곤륜파", kind = "sect", pos = Vector3.new(-1130, 0, -420), color = Color3.fromRGB(70, 120, 190),
-		mountain = { at = Vector3.new(-1260, 0, -640), height = 280, radius = 240, snow = true },
-		hq = true, level = "Lv.22~30",
+		mountain = { at = Vector3.new(-1268, 0, -653), height = 280, radius = 276, snow = true },
+		hq = true, terrace = 60, level = "Lv.22~30",
 		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "snow_wolf", "snow_wolf", "snow_wolf", "tiger" } } },
 	},
 	-- 남쪽
 	{
 		id = "wudang", name = "무당파", kind = "sect", pos = Vector3.new(0, 0, 430), color = Color3.fromRGB(70, 90, 120),
-		mountain = { at = Vector3.new(0, 0, 660), height = 210, radius = 190 },
-		hq = true, level = "Lv.5~10",
+		mountain = { at = Vector3.new(0, 0, 676), height = 210, radius = 218 },
+		hq = true, terrace = 46, level = "Lv.5~10",
 		hunt = { { at = Vector3.new(170, 0, 400), monsters = { "boar", "boar", "monkey", "monkey" } } },
 	},
 	{
@@ -97,14 +98,14 @@ WorldMap.regions = {
 	},
 	{
 		id = "emei", name = "아미파", kind = "sect", pos = Vector3.new(-560, 0, 640), color = Color3.fromRGB(200, 90, 130),
-		mountain = { at = Vector3.new(-720, 0, 800), height = 220, radius = 180 },
-		hq = true, level = "Lv.10~16",
+		mountain = { at = Vector3.new(-735, 0, 815), height = 220, radius = 206 },
+		hq = true, terrace = 48, level = "Lv.10~16",
 		hunt = { { at = Vector3.new(-420, 0, 760), monsters = { "monkey", "monkey", "snake", "snake" } } },
 	},
 	{
 		id = "qingcheng", name = "청성파", kind = "sect", pos = Vector3.new(-930, 0, 460), color = Color3.fromRGB(70, 150, 100),
-		mountain = { at = Vector3.new(-1080, 0, 420), height = 140, radius = 140 },
-		hq = true, level = "Lv.12~18",
+		mountain = { at = Vector3.new(-1146, 0, 402), height = 140, radius = 161 },
+		hq = true, terrace = 34, level = "Lv.12~18",
 		hunt = { { at = Vector3.new(-860, 0, 600), monsters = { "snake", "snake", "monkey", "bandit_chief" } } },
 	},
 	{
@@ -114,8 +115,8 @@ WorldMap.regions = {
 	},
 	{
 		id = "diancang", name = "점창파", kind = "sect", pos = Vector3.new(-1060, 0, 1180), color = Color3.fromRGB(110, 160, 200), via = { Vector3.new(-300, 0, 860) },
-		mountain = { at = Vector3.new(-1250, 0, 1320), height = 180, radius = 170 },
-		hq = true, level = "Lv.20~28",
+		mountain = { at = Vector3.new(-1250, 0, 1320), height = 180, radius = 195 },
+		hq = true, terrace = 40, level = "Lv.20~28",
 		hunt = { { at = Vector3.new(-860, 0, 1260), monsters = { "jiangshi", "jiangshi", "snake", "tiger" } } },
 	},
 	{
@@ -160,6 +161,27 @@ for _, r in ipairs(WorldMap.regions) do
 end
 
 -- 역참 위치: 마을 앞 (낙양 쪽으로 26 스터드)
+-- 산 중턱 본거지 배치: 산문(pos) → 돌계단(stairLen) → 앞마당 → 대지(높이 E) 위 본거지
+-- gate: 산문 기준 프레임 (앞 -Z = 산 바깥쪽, +Z = 산 쪽) / hq: 본거지 기준 프레임 (본거지 앞 -Z = 산문 쪽)
+-- rect: gate 프레임 기준 평평한 대지 범위 (x0, x1, z0, z1)
+function WorldMap.terrace(region)
+	local E = region.terrace
+	local m = region.mountain
+	if not E or not m then
+		return nil
+	end
+	local u = Vector3.new(m.at.X - region.pos.X, 0, m.at.Z - region.pos.Z).Unit
+	local gate = CFrame.lookAt(region.pos, region.pos - u)
+	local stairLen = E * 1.3
+	return {
+		E = E,
+		stairLen = stairLen,
+		gate = gate,
+		hq = gate * CFrame.new(0, E, stairLen + 70),
+		rect = { -66, 68, stairLen - 4, stairLen + 156 },
+	}
+end
+
 function WorldMap.stationPos(region)
 	if region.id == "luoyang" then
 		return Vector3.new(0, 0, 38)
