@@ -409,4 +409,296 @@ function N.groundAt(x, z)
 	return res.Position, res.Material, res.Normal
 end
 
+---------------------------------------------------------------- 평야 재질 다듬기 (큰 흙 얼룩 → 초지 무늬)
+local function softMat(x, z)
+	local n = math.noise(x / 210, z / 210, 1.7) * 0.65 + math.noise(x / 52, z / 52, 6.1) * 0.35
+	if x < -850 then -- 서역: 메마른 땅은 남기되 얼룩을 잘게
+		if n < -0.35 then return Mat.Sandstone end
+		if n < -0.08 then return Mat.Ground end
+		return Mat.Grass
+	elseif z < -330 then -- 화북 초원
+		if n < -0.4 then return Mat.Ground end
+		if n > 0.28 then return Mat.LeafyGrass end
+		return Mat.Grass
+	elseif z > 960 then -- 강남: 짙은 풀
+		if n > -0.08 then return Mat.LeafyGrass end
+		return Mat.Grass
+	end
+	if n < -0.48 then return Mat.Ground end
+	if n > 0.16 then return Mat.LeafyGrass end
+	return Mat.Grass
+end
+N.softMat = softMat
+
+local SOFTEN = { [Mat.Grass] = true, [Mat.LeafyGrass] = true, [Mat.Ground] = true, [Mat.Mud] = true, [Mat.Sandstone] = true }
+
+function N.softenGround()
+	local W = wm()
+	local b = W.bounds
+	-- 길 (흙길은 남긴다)
+	local segs = {}
+	for _, r in ipairs(W.regions) do
+		if r.id ~= "luoyang" then
+			local route = { Vector3.zero }
+			for _, v in ipairs(r.via or {}) do table.insert(route, v) end
+			table.insert(route, r.pos)
+			for i = 1, #route - 1 do table.insert(segs, { route[i], route[i + 1] }) end
+		end
+	end
+	-- 바닥을 따로 깐 곳 (성읍·객잔·옥문관·본거지·낙양)
+	local keep = { { 0, 0, 140 } }
+	for _, r in ipairs(W.regions) do
+		if r.hq and not r.terrace then
+			table.insert(keep, { r.pos.X, r.pos.Z, 150 })
+		elseif r.terrace then
+			table.insert(keep, { r.pos.X, r.pos.Z, 40 })
+		end
+	end
+	local land = workspace.World:FindFirstChild("Landscape")
+	if land then
+		for _, d in ipairs(land:GetDescendants()) do
+			if d:IsA("Model") then
+				local rr = (d:GetAttribute("TownId") and (d.Name == "yumen" and 40 or 60)) or (d.Name == "Inn" and 20) or nil
+				if rr then
+					local p = d:GetPivot().Position
+					table.insert(keep, { p.X, p.Z, rr })
+				end
+			end
+		end
+	end
+	local CH = 128
+	local changed = 0
+	for cx = b.minX, b.maxX - 1, CH do
+		for cz = b.minZ, b.maxZ - 1, CH do
+			local ex, ez = math.min(cx + CH, b.maxX), math.min(cz + CH, b.maxZ)
+			-- 이 칸 근처의 길·보호 구역만 추린다
+			local nearSegs, nearKeep = {}, {}
+			for _, sg in ipairs(segs) do
+				local a, c = sg[1], sg[2]
+				if math.min(a.X, c.X) - 16 < ex and math.max(a.X, c.X) + 16 > cx and math.min(a.Z, c.Z) - 16 < ez and math.max(a.Z, c.Z) + 16 > cz then
+					table.insert(nearSegs, sg)
+				end
+			end
+			for _, k in ipairs(keep) do
+				if k[1] + k[3] > cx and k[1] - k[3] < ex and k[2] + k[3] > cz and k[2] - k[3] < ez then
+					table.insert(nearKeep, k)
+				end
+			end
+			local region = Region3.new(Vector3.new(cx, -4, cz), Vector3.new(ex, 0, ez))
+			local mats, occ = T:ReadVoxels(region, 4)
+			local sx, sz = mats.Size.X, mats.Size.Z
+			for ix = 1, sx do
+				local x = cx + (ix - 0.5) * 4
+				for iz = 1, sz do
+					local m = mats[ix][1][iz]
+					if SOFTEN[m] then
+						local z = cz + (iz - 0.5) * 4
+						local skip = false
+						for _, k in ipairs(nearKeep) do
+							if (x - k[1]) ^ 2 + (z - k[2]) ^ 2 < k[3] * k[3] then
+								skip = true
+								break
+							end
+						end
+						if not skip then
+							for _, sg in ipairs(nearSegs) do
+								local a, c = sg[1], sg[2]
+								local abx, abz = c.X - a.X, c.Z - a.Z
+								local l2 = abx * abx + abz * abz
+								local t = l2 > 0 and math.clamp(((x - a.X) * abx + (z - a.Z) * abz) / l2, 0, 1) or 0
+								if (x - a.X - abx * t) ^ 2 + (z - a.Z - abz * t) ^ 2 < 121 then
+									skip = true
+									break
+								end
+							end
+						end
+						if not skip then
+							local nm = softMat(x, z)
+							if nm ~= m then
+								mats[ix][1][iz] = nm
+								changed += 1
+							end
+						end
+					end
+				end
+			end
+			T:WriteVoxels(region, 4, mats, occ)
+		end
+		task.wait()
+	end
+	return "ground softened " .. changed
+end
+
+---------------------------------------------------------------- 완만한 언덕 (빈 평야)
+-- 이미 지은 것(산·본거지·길·강·성읍·밭…)을 피해 평평한 빈 땅에만 낮은 둔덕을 올린다
+function N.hills(count, seed)
+	local W = wm()
+	local Ls = require(game.ServerStorage._Landscape:Clone())
+	Ls.buildAvoid()
+	local b = W.bounds
+	local rnd = Random.new(seed or 42)
+	local made = {}
+	for _ = 1, 900 do
+		if #made >= (count or 40) then
+			break
+		end
+		local x, z = rnd:NextNumber(b.minX + 140, b.maxX - 140), rnd:NextNumber(b.minZ + 140, b.maxZ - 140)
+		local R = rnd:NextNumber(55, 115)
+		local ok = Ls.isFree(x, z, R)
+		if ok then
+			for _, h in ipairs(made) do
+				if (h[1] - x) ^ 2 + (h[2] - z) ^ 2 < (h[3] + R + 10) ^ 2 then
+					ok = false
+					break
+				end
+			end
+		end
+		if ok and Ls.flat(x, z, R * 0.8, 3) then
+			local H = rnd:NextNumber(7, 6 + R * 0.17)
+			table.insert(made, { x, z, R, H })
+		end
+	end
+	local nature = workspace:FindFirstChild("Nature")
+	for _, h in ipairs(made) do
+		local x, z, R, H = h[1], h[2], h[3], h[4]
+		local x0, x1 = math.floor((x - R) / 4) * 4, math.ceil((x + R) / 4) * 4
+		local z0, z1 = math.floor((z - R) / 4) * 4, math.ceil((z + R) / 4) * 4
+		local top = math.ceil((H + 6) / 4) * 4
+		local region = Region3.new(Vector3.new(x0, -4, z0), Vector3.new(x1, top, z1))
+		local mats, occ = T:ReadVoxels(region, 4)
+		local sx, sy, sz = mats.Size.X, mats.Size.Y, mats.Size.Z
+		-- 길쭉하고 울퉁불퉁하게: 방향·잡음을 섞은 거리
+		local ang = rnd:NextNumber(0, math.pi)
+		local ca, sa = math.cos(ang), math.sin(ang)
+		local stretch = rnd:NextNumber(1.1, 1.6)
+		for ix = 1, sx do
+			local wx = x0 + (ix - 0.5) * 4
+			for iz = 1, sz do
+				local wz = z0 + (iz - 0.5) * 4
+				local dx, dz = wx - x, wz - z
+				local u, v = (dx * ca + dz * sa) / stretch, -dx * sa + dz * ca
+				local d = math.sqrt(u * u + v * v) / R * stretch ^ 0.5
+				d += math.noise(wx / 40, wz / 40, H) * 0.18
+				if d < 1 then
+					local k = (math.cos(math.pi * d) * 0.5 + 0.5) ^ 1.3
+					local surf = 1.5 + H * k * (1 + math.noise(wx / 25, wz / 25, 3.3) * 0.15)
+					local mat = softMat(wx, wz)
+					if mat == Mat.Ground or mat == Mat.Sandstone then
+						mat = Mat.Grass
+					end
+					for iy = 1, sy do
+						local yb = -4 + (iy - 1) * 4
+						local o = math.clamp((surf - yb) / 4, 0, 1)
+						if o > occ[ix][iy][iz] then
+							occ[ix][iy][iz] = o
+							mats[ix][iy][iz] = (surf - yb > 8) and Mat.Ground or mat
+						end
+					end
+				end
+			end
+		end
+		T:WriteVoxels(region, 4, mats, occ)
+		task.wait()
+	end
+	return "hills " .. #made
+end
+
+---------------------------------------------------------------- 지도 밖 먼 산 (서: 설산 고원, 북: 장성 뒤 산줄기, 남: 푸른 구릉)
+local function backdropH(b, x, z)
+	if x > b.maxX then
+		return 0 -- 동쪽은 바다
+	end
+	local dw = b.minX - x
+	local dn = b.minZ - z
+	local ds = z - b.maxZ
+	local d = math.max(dw, dn, ds)
+	if d <= 0 then
+		return 0
+	end
+	local amp = 0
+	if dw > 0 then amp = math.max(amp, 380 * smooth(0, 1, dw / 80)) end
+	if dn > 0 then amp = math.max(amp, 240) end
+	if ds > 0 then amp = math.max(amp, 190) end
+	local ramp = smooth(12, 260, d)
+	local n1 = math.noise(x / 330, z / 330, 2.2)
+	local n2 = math.noise(x / 130, z / 130, 5.5)
+	local n3 = math.noise(x / 48, z / 48, 8.8)
+	local ridged = 1 - math.abs(n1 * 0.65 + n2 * 0.35)
+	return amp * ramp * (0.3 + 0.7 * ridged * ridged) + n3 * 14 * ramp
+end
+
+function N.backdrop(depth)
+	local W = wm()
+	local b = W.bounds
+	depth = depth or 560
+	local x0 = math.floor((b.minX - depth) / 4) * 4
+	local x1 = b.maxX
+	local z0 = math.floor((b.minZ - depth) / 4) * 4
+	local z1 = math.ceil((b.maxZ + depth) / 4) * 4
+	local TILE = 96
+	local tiles = 0
+	for tx = x0, x1 - 1, TILE do
+		for tz = z0, z1 - 1, TILE do
+			local ex, ez = math.min(tx + TILE, x1), math.min(tz + TILE, z1)
+			-- 지도 안쪽 칸은 건너뛴다
+			local inside = tx >= b.minX and ex <= b.maxX and tz >= b.minZ and ez <= b.maxZ
+			if not inside then
+				local sx, szz = (ex - tx) / 4, (ez - tz) / 4
+				local hm = {}
+				local hmax = 0
+				for ix = 0, sx + 1 do
+					local col = {}
+					for iz = 0, szz + 1 do
+						local h = backdropH(b, tx + (ix - 0.5) * 4, tz + (iz - 0.5) * 4)
+						col[iz] = h
+						hmax = math.max(hmax, h)
+					end
+					hm[ix] = col
+				end
+				if hmax > 1 then
+					local top = math.ceil((hmax + 8) / 4) * 4
+					local region = Region3.new(Vector3.new(tx, -16, tz), Vector3.new(ex, top, ez))
+					local mats, occ = T:ReadVoxels(region, 4)
+					local sy = mats.Size.Y
+					for ix = 1, sx do
+						local wx = tx + (ix - 0.5) * 4
+						for iz = 1, szz do
+							local h = hm[ix][iz]
+							if h > 0.5 then
+								local wz = tz + (iz - 0.5) * 4
+								local s = math.max(math.abs(hm[ix + 1][iz] - hm[ix - 1][iz]), math.abs(hm[ix][iz + 1] - hm[ix][iz - 1])) / 8
+								local west = wx < b.minX
+								local north = wz < b.minZ
+								local topMat
+								if (west and h > 210) or (north and h > 190) then
+									topMat = s > 1.6 and Mat.Rock or Mat.Snow
+								elseif s > 1.2 then
+									topMat = Mat.Rock
+								elseif west then
+									topMat = (h > 110) and Mat.Ground or Mat.Grass
+								else
+									topMat = (s > 0.7) and Mat.Ground or ((h > 60) and Mat.LeafyGrass or Mat.Grass)
+								end
+								local surf = 2 + h
+								for iy = 1, sy do
+									local yb = -16 + (iy - 1) * 4
+									local o = math.clamp((surf - yb) / 4, 0, 1)
+									if o > occ[ix][iy][iz] then
+										occ[ix][iy][iz] = o
+										mats[ix][iy][iz] = (surf - yb > 8) and Mat.Rock or topMat
+									end
+								end
+							end
+						end
+					end
+					T:WriteVoxels(region, 4, mats, occ)
+					tiles += 1
+				end
+				task.wait()
+			end
+		end
+	end
+	return "backdrop tiles " .. tiles
+end
+
 return N
