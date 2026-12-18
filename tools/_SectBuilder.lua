@@ -1160,4 +1160,7 @@ function S.all()
 end
 
 S.THEMES = THEMES
+S.pagoda = pagoda
+S.pavilion = pavilion
+S.bamboo = bamboo
 return S

@@ -253,7 +253,12 @@ local function setup(v)
 	local seal = inside:FindFirstChild("HqSeal")
 	local spot = inside:FindFirstChild("MasterSpot")
 
-	-- 들어가기 / 나오기
+	-- 들어가기 / 나오기 (예전 빈 "본거지 입장" 버튼이 남아 있으면 같은 E 키를 두고 겹치므로 지운다)
+	for _, old in ipairs(entrance:GetChildren()) do
+		if old:IsA("ProximityPrompt") then
+			old:Destroy()
+		end
+	end
 	prompt(entrance, "들어가기", r.name .. " 대전", 0.3, 12).Triggered:Connect(function(player)
 		if spawn then
 			teleport(player, spawn.CFrame)
