@@ -293,4 +293,49 @@ function M.rebuildAll()
 	return table.concat(out, " ")
 end
 
+-- 본거지 크기 키우기: 모든 문파·세가 모델을 WorldMap.HQ_SCALE배로 (장식 포함 통째로)
+--   산문파: 1배 대지 프레임 → HQ_SCALE배 대지 프레임으로 옮긴 뒤 그 자리를 중심으로 확대
+--   평지 본거지: 정문 쪽 지면 프레임을 중심으로 확대 (개방은 새 자리로 옮김)
+-- oldPos: 위치가 바뀐 문파의 예전 pos (예: { beggars = Vector3.new(130, 0, 150) })
+function M.scaleAll(oldPos)
+	local W = wm()
+	local k = W.HQ_SCALE or 1
+	oldPos = oldPos or {}
+	local nature = workspace:FindFirstChild("Nature")
+	local out = {}
+	for _, r in ipairs(W.regions) do
+		local v = villageOf(r.id)
+		if v and r.hq and (v:GetAttribute("HqScale") or 1) ~= k then
+			local t = W.terrace(r)
+			local frame
+			if t then
+				local hq1 = t.gate * CFrame.new(0, t.E, t.stairLen + 70)
+				frame = t.hq
+				v:PivotTo(frame * hq1:Inverse() * v:GetPivot())
+				clearNature(t)
+			else
+				local toTown = Vector3.new(-r.pos.X, 0, -r.pos.Z)
+				local op = oldPos[r.id] or r.pos
+				local oldF = CFrame.lookAt(op, op + Vector3.new(-op.X, 0, -op.Z))
+				frame = CFrame.lookAt(r.pos, r.pos + toTown)
+				v:PivotTo(frame * oldF:Inverse() * v:GetPivot())
+				if nature then
+					for _, m in ipairs(nature:GetChildren()) do
+						local pos = m:IsA("Model") and m:GetPivot().Position or (m:IsA("BasePart") and m.Position)
+						if pos and (Vector3.new(pos.X, 0, pos.Z) - r.pos).Magnitude < 100 * k then
+							m:Destroy()
+						end
+					end
+				end
+			end
+			v.WorldPivot = frame
+			v:ScaleTo(k / (v:GetAttribute("HqScale") or 1) * v:GetScale())
+			v:SetAttribute("HqScale", k)
+			table.insert(out, r.id)
+		end
+		task.wait()
+	end
+	return "scaled " .. #out .. ": " .. table.concat(out, " ")
+end
+
 return M

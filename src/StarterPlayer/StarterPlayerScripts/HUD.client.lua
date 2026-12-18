@@ -2018,6 +2018,39 @@ local function rebuildNpc()
 		rowButton(row2, "받기", 60, 6).MouseButton1Click:Connect(function()
 			npcServiceRemote:FireServer(npc.id, "purify")
 		end)
+	elseif npc.kind == "master" then
+		-- 장문인: 문파 소개 / 점령 현황 / 가호 / 점령전 안내
+		local HQ = WorldConfig.hq
+		local st = ReplicatedStorage:FindFirstChild("HqState")
+		local owner = st and st:GetAttribute(npc.hq .. "_owner") or ""
+		local untilT = st and st:GetAttribute(npc.hq .. "_until") or 0
+		local loreRow = npcRow(50)
+		makeText(loreRow, npc.lore or "", UDim2.new(1, -16, 1, 0), UDim2.new(0, 8, 0, 0), {
+			TextSize = 12, TextWrapped = true, TextColor3 = C.gold,
+		})
+		local ownerRow = npcRow(44)
+		local ownerText
+		if owner ~= "" then
+			local left = untilT - os.time()
+			ownerText = "점령 문파: [" .. owner .. "]" .. (left > 0 and string.format("\n보호 중 %d분 남음", math.ceil(left / 60)) or "\n지금 점령전 가능")
+		else
+			ownerText = "점령 문파 없음\n대전 앞 인장석을 차지해 보세요."
+		end
+		makeText(ownerRow, ownerText, UDim2.new(1, -16, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 13, TextWrapped = true })
+		local mine = lastState and lastState.clan and owner == lastState.clan
+		local blessRow = npcRow(48)
+		makeText(blessRow, string.format("가호 받기 (%d분)\n피해 +%d · 명중 +%d%% · 이동 +%d  —  %s", math.floor(HQ.blessDuration / 60), HQ.blessBuff.dmg, math.floor(HQ.blessBuff.hit * 100), HQ.blessBuff.speed,
+			mine and "점령 문파원 무료" or (HQ.blessCost .. " 골드")), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), { TextSize = 12, TextWrapped = true })
+		rowButton(blessRow, "받기", 60, 6).MouseButton1Click:Connect(function()
+			local r = remotes:FindFirstChild("HqService")
+			if r then
+				r:FireServer(npc.hq, "bless")
+			end
+		end)
+		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 인장석을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.",
+			HQ.captureHold, math.floor(HQ.protectSeconds / 60)), UDim2.new(1, -8, 0, 64), UDim2.new(0, 0, 0, 0), {
+			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,
+		})
 	elseif npc.kind == "guide" then
 		makeText(npcList, table.concat(npc.tips or {}, "\n\n"), UDim2.new(1, -8, 0, 220), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top,

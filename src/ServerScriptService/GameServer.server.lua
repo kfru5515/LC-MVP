@@ -2073,6 +2073,20 @@ do
 	Api.pushState = function(player)
 		pushState(player)
 	end
+	-- 버프 걸기: buff = { name, duration(초), dmg, hit, speed, reduction }
+	Api.addBuff = function(player, id, buff)
+		local r = rt(player)
+		r.buffs[id] = {
+			name = buff.name,
+			expires = os.clock() + (buff.duration or 60),
+			dmg = buff.dmg,
+			hit = buff.hit,
+			speed = buff.speed,
+			reduction = buff.reduction,
+		}
+		applyBuffEffects(player)
+		pushVitals(player)
+	end
 	Api.ready = true
 end
 
