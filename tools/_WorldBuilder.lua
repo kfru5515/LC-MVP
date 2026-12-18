@@ -431,22 +431,58 @@ end
 
 ---------------------------------------------------------------- 사냥터 스폰 지점
 function M.spawns()
+	-- 사냥터마다 몬스터 자리를 넓게 흩뜨린다: 반경 20~60 안에서 서로 22 이상 떨어지고,
+	-- 평평한 땅(물·가파른 비탈·건물 위 제외)만 고른다. 시작하자마자 한데 뭉쳐 보이지 않게.
 	local W = wm()
 	local f = workspace:FindFirstChild("SpawnPoints") or Instance.new("Folder")
 	f.Name = "SpawnPoints"
 	f:ClearAllChildren()
 	f.Parent = workspace
-	local n = 0
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.FilterDescendantsInstances = { f }
+	local function groundOK(x, z)
+		local r = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), rp)
+		if not r or r.Instance ~= workspace.Terrain or r.Material == Mat.Water or r.Normal.Y < 0.88 then
+			return nil
+		end
+		return r.Position.Y
+	end
+	local n, fallback = 0, 0
 	for _, r in ipairs(W.regions) do
 		for hi, h in ipairs(r.hunt or {}) do
-			local count = #h.monsters
-			for i, mid in ipairs(h.monsters) do
-				local ang = (i / count) * math.pi * 2 + hi
-				local rad = 14 + (i % 2) * 12
+			local rnd = Random.new(#r.id * 97 + hi * 13)
+			local placed = {}
+			for _, mid in ipairs(h.monsters) do
+				local pos
+				for _ = 1, 60 do
+					local ang = rnd:NextNumber(0, math.pi * 2)
+					local rad = rnd:NextNumber(20, 60)
+					local x, z = h.at.X + math.cos(ang) * rad, h.at.Z + math.sin(ang) * rad
+					local ok = true
+					for _, q in ipairs(placed) do
+						if (Vector3.new(x, 0, z) - Vector3.new(q.X, 0, q.Z)).Magnitude < 22 then
+							ok = false
+							break
+						end
+					end
+					local y = ok and groundOK(x, z)
+					if y then
+						pos = Vector3.new(x, y + 1, z)
+						break
+					end
+				end
+				if not pos then
+					-- 자리를 못 찾으면 사냥터 둘레에 고르게
+					local ang = (#placed + 1) / #h.monsters * math.pi * 2
+					pos = h.at + Vector3.new(math.cos(ang) * 30, 2, math.sin(ang) * 30)
+					fallback += 1
+				end
+				table.insert(placed, pos)
 				local p = Instance.new("Part")
 				p.Name = "SpawnPoint"
 				p.Size = Vector3.new(2, 1, 2)
-				p.Position = h.at + Vector3.new(math.cos(ang) * rad, 0.5, math.sin(ang) * rad)
+				p.Position = pos
 				p.Anchored = true
 				p.CanCollide = false
 				p.CanQuery = false
@@ -459,7 +495,7 @@ function M.spawns()
 			end
 		end
 	end
-	return "spawns " .. n
+	return "spawns " .. n .. " (fallback " .. fallback .. ")"
 end
 
 ---------------------------------------------------------------- 경계

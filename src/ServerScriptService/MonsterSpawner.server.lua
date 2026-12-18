@@ -20,6 +20,8 @@ local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
 local LEASH_RANGE = 45 -- 스폰 위치에서 이만큼 벗어나면 복귀
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
 local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
+local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
+local WANDER_SPEED = 0.35 -- 어슬렁거릴 때 속도 배율
 
 local monstersFolder = Instance.new("Folder")
 monstersFolder.Name = "Monsters"
@@ -249,7 +251,8 @@ local function spawnMonster(spawnPoint)
 	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
 	local model, hum, root = createMonster(id, home)
 
-	active[model] = { def = def, root = root, home = home, lastAttack = 0 }
+	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
+	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6 }
 
 	hum.Died:Connect(function()
 		active[model] = nil
@@ -299,9 +302,11 @@ task.spawn(function()
 
 			local pos = root.Position
 			local atHome = (pos - home).Magnitude < 0.5
+			local nearDist = nearestAny(pos)
 
 			-- 근처에 플레이어가 없고 제자리에 있으면 계산을 건너뛴다
-			if atHome and nearestAny(pos) > ACTIVE_RANGE then
+			if atHome and nearDist > ACTIVE_RANGE then
+				m.wander = nil
 				continue
 			end
 
@@ -329,7 +334,26 @@ task.spawn(function()
 				else
 					m.goal, m.speed, m.stopDist = target.pos, speed, def.attackRange * 0.8
 				end
+			elseif nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
+				-- 플레이어가 근처에 있으면 제자리에 서 있지 않고 둘레를 어슬렁거린다 (뭉쳐 보이지 않게)
+				if m.wander then
+					local d = Vector3.new(m.wander.X - pos.X, 0, m.wander.Z - pos.Z).Magnitude
+					if d < 1 then
+						m.wander = nil
+						m.nextWander = now + 3 + math.random() * 5
+					else
+						m.goal, m.speed, m.stopDist = m.wander, speed * WANDER_SPEED, 0
+					end
+				elseif now >= (m.nextWander or 0) then
+					local a, r = math.random() * math.pi * 2, 4 + math.random() * WANDER_RADIUS
+					local p = home + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+					if not WorldConfig.isInSafeZone(p) then
+						m.wander = p
+					end
+					m.nextWander = now + 4 + math.random() * 5
+				end
 			elseif not atHome then
+				m.wander = nil
 				m.goal, m.speed, m.stopDist = home, speed, 0
 			end
 			if m.goal then

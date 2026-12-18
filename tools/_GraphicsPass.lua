@@ -61,16 +61,16 @@ function GraphicsPass.lighting()
 	Lighting.OutdoorAmbient = Color3.fromRGB(128, 116, 104)
 	Lighting.ExposureCompensation = 0.05
 	Lighting.EnvironmentDiffuseScale = 0.8
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ShadowSoftness = 0.25
+	Lighting.EnvironmentSpecularScale = 0.85 -- 청동·물·기와가 하늘을 조금 더 비추게
+	Lighting.ShadowSoftness = 0.18
 
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
 	atmo.Density = 0.3
 	atmo.Offset = 0.12
 	atmo.Color = Color3.fromRGB(222, 208, 190)
 	atmo.Decay = Color3.fromRGB(132, 124, 140)
-	atmo.Glare = 0.45
-	atmo.Haze = 1.0
+	atmo.Glare = 0.6
+	atmo.Haze = 1.35 -- 지도 밖 먼 산맥이 공기 속으로 겹겹이 옅어지게
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect", Lighting)
 	bloom.Intensity = 0.6
@@ -79,12 +79,12 @@ function GraphicsPass.lighting()
 
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect", Lighting)
 	cc.Brightness = 0.01
-	cc.Contrast = 0.12
-	cc.Saturation = 0.08
+	cc.Contrast = 0.14
+	cc.Saturation = 0.1
 	cc.TintColor = Color3.fromRGB(255, 244, 228)
 
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect") or Instance.new("SunRaysEffect", Lighting)
-	rays.Intensity = 0.06
+	rays.Intensity = 0.09
 	rays.Spread = 0.7
 
 	local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
@@ -104,6 +104,8 @@ function GraphicsPass.terrain()
 	T:SetMaterialColor(Enum.Material.Rock, c(124, 120, 114))
 	T:SetMaterialColor(Enum.Material.Slate, c(92, 94, 100))
 	T:SetMaterialColor(Enum.Material.Pavement, c(150, 144, 130))
+	T:SetMaterialColor(Enum.Material.Snow, c(236, 240, 246))
+	T:SetMaterialColor(Enum.Material.Sandstone, c(176, 150, 112))
 	-- 시작 지점 받침은 보이지 않게 (광장 바닥과 높이 맞춤)
 	local spawn = workspace:FindFirstChild("SpawnLocation")
 	if spawn then
