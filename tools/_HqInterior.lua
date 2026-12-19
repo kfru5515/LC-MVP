@@ -501,17 +501,17 @@ function M.build(id, origin)
 		end
 	end
 
-	-- 문파 인장석 (점령전): 단상 앞
-	local sealBase = at(0, 0, dz0 - 10)
-	P(f, Vector3.new(9, 2, 9), sealBase * CFrame.new(0, 1, 0), STONE_D, Mat.Slate, "SealPedestal")
-	P(f, Vector3.new(7, 1.2, 7), sealBase * CFrame.new(0, 2.6, 0), GOLD, Mat.Metal, "SealTrim")
-	local seal = P(f, Vector3.new(4.6, 4.6, 4.6), sealBase * CFrame.new(0, 5.6, 0) * CFrame.Angles(0, math.rad(45), 0), rgb(80, 200, 150), Mat.Glass, "HqSeal")
+	-- 문파 인장석 (점령전): 단상에서 앞으로 떨어진 낮은 받침 위 (입구에서 볼 때 장문인을 가리지 않게)
+	local sealBase = at(0, 0, dz0 - 22)
+	P(f, Vector3.new(9, 1, 9), sealBase * CFrame.new(0, 0.5, 0), STONE_D, Mat.Slate, "SealPedestal")
+	P(f, Vector3.new(7, 1.2, 7), sealBase * CFrame.new(0, 1.6, 0), GOLD, Mat.Metal, "SealTrim")
+	local seal = P(f, Vector3.new(4.6, 4.6, 4.6), sealBase * CFrame.new(0, 4.1, 0) * CFrame.Angles(0, math.rad(45), 0), rgb(80, 200, 150), Mat.Glass, "HqSeal")
 	seal.Transparency = 0.15
 	light(seal, 22, 2, rgb(120, 255, 190))
 	local glow = P(f, Vector3.new(2.6, 2.6, 2.6), seal.CFrame, rgb(150, 255, 210), Mat.Neon, "SealCore")
 	glow.CanCollide = false
 	-- 점령 현수막 (인장석 위에 매달림)
-	local banner = P(f, Vector3.new(16, 6, 0.3), at(0, HH - 20, dz0 - 10), rgb(120, 26, 22), Mat.Fabric, "OwnerBanner")
+	local banner = P(f, Vector3.new(16, 6, 0.3), at(0, HH - 20, dz0 - 22), rgb(120, 26, 22), Mat.Fabric, "OwnerBanner")
 	text(banner, Enum.NormalId.Front, "주인 없는 본거지", rgb(255, 226, 160), Enum.Font.GothamBold)
 	text(banner, Enum.NormalId.Back, "주인 없는 본거지", rgb(255, 226, 160), Enum.Font.GothamBold)
 	for _, sx in ipairs({ -1, 1 }) do
