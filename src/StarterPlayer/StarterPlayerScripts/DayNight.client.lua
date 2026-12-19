@@ -1,15 +1,15 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > DayNight
 -- 낮과 밤이 바뀐다. 서버 시간(workspace:GetServerTimeNow)으로 계산하므로 모든 플레이어가 같은 시각을 본다.
 -- 서버에서 Lighting을 바꾸지 않고 각자 화면에서 바꾸므로 네트워크 부담이 없다.
---   하루 = DAY_SECONDS 초. 낮(6~18시)이 밤보다 길게 흐른다.
+--   하루 = GameClock.DAY_SECONDS 초. 낮(6~18시)이 밤보다 길게 흐른다.
+--   비가 오면(GameClock.rain) 흐리고 어둡고 안개가 짙어진다 (빗줄기는 Weather 스크립트).
 --   시각마다 밝기·주변광·대기색·색보정을 키프레임 사이로 부드럽게 바꾸고,
 --   밤에는 등불·횃불(PointLight·SpotLight·SurfaceLight)을 더 밝고 넓게 켠다.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
-local DAY_SECONDS = 24 * 60 -- 하루 24분
-local DAY_SHARE = 0.68 -- 하루 중 낮(6~18시)이 차지하는 실제 시간 비율
+local GameClock = require(game:GetService("ReplicatedStorage"):WaitForChild("GameClock")) -- 시각·밤·비 계산 (서버와 같은 식)
 
 local function c(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -26,23 +26,6 @@ local KEYS = {
 	{ clock = 19.6, bright = 1.2, amb = c(52, 50, 70), out = c(86, 88, 120), atmo = c(110, 100, 140), decay = c(52, 44, 76), tint = c(214, 210, 255), expo = 0.3, haze = 1.8 },
 	{ clock = 24, bright = 1.1, amb = c(46, 50, 72), out = c(78, 88, 124), atmo = c(80, 92, 130), decay = c(36, 40, 66), tint = c(196, 212, 255), expo = 0.35, haze = 1.8 },
 }
-
--- 실제 시간 → 게임 시각 (낮을 길게)
-local function clockNow()
-	local fixed = workspace:GetAttribute("ClockOverride") -- 개발 명령 /시간 N
-	if fixed then
-		return fixed
-	end
-	local f = (workspace:GetServerTimeNow() % DAY_SECONDS) / DAY_SECONDS -- 0~1
-	-- 앞 DAY_SHARE 동안 6→18시, 나머지 동안 18→30(=6)시
-	local h
-	if f < DAY_SHARE then
-		h = 6 + 12 * (f / DAY_SHARE)
-	else
-		h = 18 + 12 * ((f - DAY_SHARE) / (1 - DAY_SHARE))
-	end
-	return h % 24
-end
 
 local function lerp(a, b, t)
 	return a + (b - a) * t
@@ -67,18 +50,6 @@ local function sample(h)
 		end
 	end
 	return KEYS[1]
-end
-
--- 밤 정도 (0 = 한낮, 1 = 한밤)
-local function nightAmount(h)
-	if h >= 7 and h <= 17 then
-		return 0
-	elseif h > 17 and h < 20 then
-		return (h - 17) / 3
-	elseif h > 4 and h < 7 then
-		return 1 - (h - 4) / 3
-	end
-	return 1
 end
 
 ---------------------------------------------------------------------
@@ -119,22 +90,27 @@ RunService.Heartbeat:Connect(function(dt)
 		return -- 1초에 4번이면 충분 (하루 24분이라 변화가 느리다)
 	end
 	accum = 0
-	local h = clockNow()
+	local h = GameClock.clock()
 	local s = sample(h)
+	local r = GameClock.rain()
+	local GREY = Color3.fromRGB(150, 156, 166)
 	Lighting.ClockTime = h
-	Lighting.Brightness = s.bright
+	Lighting.Brightness = s.bright * (1 - 0.35 * r)
 	Lighting.Ambient = s.amb
-	Lighting.OutdoorAmbient = s.out
-	Lighting.ExposureCompensation = s.expo
+	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r)
+	Lighting.ExposureCompensation = s.expo - 0.08 * r
 	if atmo then
-		atmo.Color = s.atmo
-		atmo.Decay = s.decay
-		atmo.Haze = s.haze
+		atmo.Color = s.atmo:Lerp(GREY, 0.55 * r)
+		atmo.Decay = s.decay:Lerp(Color3.fromRGB(96, 102, 112), 0.5 * r)
+		atmo.Haze = s.haze + 1.1 * r
+		atmo.Density = 0.3 + 0.16 * r
 	end
 	if cc then
-		cc.TintColor = s.tint
+		cc.TintColor = s.tint:Lerp(Color3.fromRGB(226, 232, 240), 0.6 * r)
+		cc.Saturation = 0.1 - 0.22 * r
 	end
-	local n = nightAmount(h)
+	workspace:SetAttribute("Rain", r) -- Weather 스크립트용
+	local n = GameClock.night(h)
 	workspace:SetAttribute("Night", n) -- 다른 클라이언트 스크립트용 (마을 사람 등)
 	if math.abs(n - lastNight) > 0.03 then
 		lastNight = n

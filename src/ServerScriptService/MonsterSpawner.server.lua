@@ -7,6 +7,8 @@
 -- 안전지대 안의 플레이어는 공격 대상에서 제외하고, 몬스터도 안전지대로 들어오지 않는다.
 -- 본거지 호법 무사: 대전(World > HqInteriors) 인장석 둘레에 스폰 포인트를 만든다 (Attribute "HqId").
 --   그 본거지를 점령한 문파의 문파원은 공격하지 않는다 (ReplicatedStorage.HqState <id>_owner).
+-- 밤 몬스터: 밤(GameClock.night > 0.7)이 되면 사냥터 둘레의 NightSpawnPoints에 흑풍랑·원귀가 나오고,
+--   날이 밝으면 사라진다. 쓰러뜨리면 그 자리는 NIGHT_RESPAWN초 뒤에 다시 나온다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -25,6 +27,7 @@ local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처�
 local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
 local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
 local WANDER_SPEED = 0.35 -- 어슬렁거릴 때 속도 배율
+local NIGHT_RESPAWN = 75 -- 밤 몬스터가 쓰러진 뒤 다시 나오기까지 (초)
 
 local monstersFolder = Instance.new("Folder")
 monstersFolder.Name = "Monsters"
@@ -283,12 +286,18 @@ local function spawnMonster(spawnPoint)
 		task.delay(2, function()
 			model:Destroy()
 		end)
+		if spawnPoint:GetAttribute("Night") then
+			-- 밤 몬스터는 아래 밤 루프가 다시 불러낸다 (밤일 때만)
+			spawnPoint:SetAttribute("ReadyAt", os.clock() + NIGHT_RESPAWN)
+			return
+		end
 		task.delay(def.respawn, function()
 			if spawnPoint.Parent then
 				spawnMonster(spawnPoint)
 			end
 		end)
 	end)
+	return model
 end
 
 for _, spawnPoint in ipairs(spawnFolder:GetChildren()) do
@@ -327,6 +336,66 @@ task.spawn(function()
 				spawnMonster(p)
 			end
 		end
+	end
+end)
+
+-- 밤 몬스터: 사냥터마다 둘레에 자리를 만들고, 밤에만 불러낸다
+task.spawn(function()
+	local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+	local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+	local folder = Instance.new("Folder")
+	folder.Name = "NightSpawnPoints"
+	folder.Parent = workspace
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
+	local points = {}
+	for _, r in ipairs(WorldMap.regions) do
+		local h = r.hunt and r.hunt[1]
+		if h then
+			-- 그 사냥터 첫 몬스터가 강하면 원귀(1마리), 아니면 흑풍랑(2마리)
+			local first = MonsterData[h.monsters[1]]
+			local id = (first and first.exp >= 150) and "wraith" or "night_wolf"
+			local count = id == "night_wolf" and 2 or 1
+			for k = 1, count do
+				local a = k / count * math.pi * 2 + #points * 0.7
+				local x, z = h.at.X + math.cos(a) * 28, h.at.Z + math.sin(a) * 28
+				local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), rp)
+				local pos = Vector3.new(x, hit and hit.Position.Y or 0, z)
+				if hit and hit.Material ~= Enum.Material.Water and not WorldConfig.isInSafeZone(pos) then
+					local p = Instance.new("Part")
+					p.Name = "NightPoint"
+					p.Size = Vector3.new(2, 1, 2)
+					p.Position = pos + Vector3.new(0, 1, 0)
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanQuery = false
+					p.Transparency = 1
+					p:SetAttribute("Monster", id)
+					p:SetAttribute("Night", true)
+					p:SetAttribute("Region", r.id)
+					p.Parent = folder
+					table.insert(points, { part = p })
+				end
+			end
+		end
+	end
+	while true do
+		local night = GameClock.night() > 0.7
+		for _, pt in ipairs(points) do
+			local alive = pt.model and pt.model.Parent and active[pt.model] ~= nil
+			if night then
+				if not alive and os.clock() >= (pt.part:GetAttribute("ReadyAt") or 0) then
+					pt.model = spawnMonster(pt.part)
+				end
+			elseif alive then
+				-- 날이 밝으면 안개처럼 흩어진다 (보상 없음)
+				active[pt.model] = nil
+				pt.model:Destroy()
+				pt.model = nil
+			end
+		end
+		task.wait(5)
 	end
 end)
 
