@@ -1,7 +1,8 @@
 -- ModuleScript | 위치: ReplicatedStorage > Costumes
 -- 직업별 무협 복식(도포·교령·허리띠·넓은 소매·머리 장식)을 파트로 만들어 캐릭터에 붙인다.
 -- 서버(GameServer.applyVisuals)는 실제 캐릭터에, 클라이언트(HUD 직업 카드)는 미리보기 인형에 같은 옷을 입힌다.
--- R15·R6 모두 지원. 모든 파트는 Massless / 충돌 없음 / 그림자 없음.
+-- 몸 파트를 옷 색으로 칠하고 깃·띠·자락·소매 끝만 얇게 덧댄다 (몸 위에 큰 상자를 씌우지 않는다).
+-- R15·R6 모두 지원. 덧댄 파트는 Massless / 충돌 없음 / 그림자 없음.
 
 local Costumes = {}
 
@@ -96,71 +97,86 @@ function Costumes.apply(model, jobId, folder)
 	hideAvatarClothes(model)
 	local ts, ws, hs = B.torso.Size, B.waist.Size, B.head.Size
 
-	-- 상의: 몸통을 감싸는 겉옷 + 교령(왼쪽이 위로 겹친 V자 깃)
-	if r15 then
-		attach(folder, B.torso, ts + Vector3.new(0.14, 0.06, 0.14), CFrame.new(0, 0.02, 0), S.robe, nil, nil, "Robe")
-		attach(folder, B.waist, ws + Vector3.new(0.14, 0.04, 0.14), CFrame.new(), S.robe, nil, nil, "Robe")
-	else
-		attach(folder, B.torso, ts + Vector3.new(0.14, 0.04, 0.14), CFrame.new(), S.robe, nil, nil, "Robe")
+	-- 몸 자체를 옷 색으로 칠한다. 예전처럼 몸 위에 한 겹 큰 상자를 씌우면 부풀어 보이므로,
+	-- 겉옷·바지는 몸 파트 색·재질을 바꾸고 깃·띠·자락·소매 끝만 얇게 덧댄다.
+	-- (손·머리는 아바타 피부색 그대로 둔다)
+	local bc = model:FindFirstChildOfClass("BodyColors")
+	if bc then
+		bc:Destroy()
 	end
-	local front = -(ts.Z / 2 + 0.08)
-	for _, side in ipairs({ -1, 1 }) do
-		-- 깃: 어깨에서 반대쪽 옆구리로 비스듬히
-		attach(folder, B.torso, Vector3.new(0.32, ts.Y * 0.95, 0.06), CFrame.new(side * ts.X * 0.14, 0.02, front) * CFrame.Angles(0, 0, math.rad(side * -26)), S.trim, nil, nil, "Collar")
-	end
-	attach(folder, B.torso, Vector3.new(0.5, ts.Y * 0.35, 0.05), CFrame.new(0, ts.Y * 0.3, front + 0.01), S.inner, nil, nil, "InnerCollar")
-	-- 뒷목 깃
-	attach(folder, B.torso, Vector3.new(ts.X * 0.5, 0.25, 0.25), CFrame.new(0, ts.Y / 2 + 0.02, ts.Z * 0.25), S.trim, nil, nil, "Collar")
-
-	-- 허리띠 + 늘어진 띠 끝 두 가닥
-	local waistY = r15 and 0.05 or -ts.Y * 0.38
-	attach(folder, B.waist, Vector3.new(ws.X + 0.24, 0.34, (r15 and ws.Z or ts.Z) + 0.24), CFrame.new(0, waistY, 0), S.sash, nil, nil, "Sash")
-	for _, side in ipairs({ -0.18, 0.18 }) do
-		attach(folder, B.waist, Vector3.new(0.18, 1.1, 0.05), CFrame.new(side, waistY - 0.6, -((r15 and ws.Z or ts.Z) / 2 + 0.14)) * CFrame.Angles(0, 0, math.rad(side * 20)), S.sash, nil, nil, "SashTail")
-	end
-
-	-- 도포 자락: 허리 앞뒤로 내려오는 판 (다리 사이로 흔들림 없이 겉에 걸침)
-	local skirtTop = r15 and -ws.Y / 2 or -ts.Y / 2
-	local depth = (r15 and ws.Z or ts.Z) / 2 + 0.12
-	for _, z in ipairs({ -1, 1 }) do
-		attach(folder, B.waist, Vector3.new((r15 and ws.X or ts.X) + 0.3, 1.5, 0.07), CFrame.new(0, skirtTop - 0.7, z * depth) * CFrame.Angles(math.rad(z * -7), 0, 0), S.robe, nil, nil, "RobeSkirt")
-		attach(folder, B.waist, Vector3.new((r15 and ws.X or ts.X) + 0.34, 0.16, 0.09), CFrame.new(0, skirtTop - 1.42, z * (depth + 0.09)) * CFrame.Angles(math.rad(z * -7), 0, 0), S.trim, nil, nil, "RobeHem")
-	end
-
-	-- 바지: 넓적다리·정강이 덧옷
-	for _, leg in ipairs({ B.lUpLeg, B.rUpLeg }) do
-		if leg then
-			attach(folder, leg, leg.Size + Vector3.new(0.12, 0.02, 0.12), CFrame.new(), S.pants, nil, nil, "Pants")
+	local function dress(part, color, mat)
+		if part and part:IsA("BasePart") then
+			part.Color = color
+			part.Material = mat or Enum.Material.Fabric
+			if part:IsA("MeshPart") then
+				pcall(function()
+					part.TextureID = ""
+				end)
+			end
 		end
 	end
+	local boots = S.boots or Color3.fromRGB(34, 28, 26)
+	if r15 then
+		for _, n in ipairs({ "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm" }) do
+			dress(model:FindFirstChild(n), S.robe)
+		end
+		for _, n in ipairs({ "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" }) do
+			dress(model:FindFirstChild(n), S.pants)
+		end
+		for _, n in ipairs({ "LeftFoot", "RightFoot" }) do
+			dress(model:FindFirstChild(n), boots, Enum.Material.Leather)
+		end
+	else
+		dress(model:FindFirstChild("Torso"), S.robe)
+		dress(model:FindFirstChild("Left Arm"), S.robe)
+		dress(model:FindFirstChild("Right Arm"), S.robe)
+		dress(model:FindFirstChild("Left Leg"), S.pants)
+		dress(model:FindFirstChild("Right Leg"), S.pants)
+	end
+
+	-- 교령: 왼쪽이 위로 겹친 V자 깃 (가슴에 붙은 얇은 띠)
+	local front = -(ts.Z / 2 + 0.02)
+	for _, side in ipairs({ -1, 1 }) do
+		attach(folder, B.torso, Vector3.new(0.26, ts.Y * 0.9, 0.04), CFrame.new(side * ts.X * 0.13, 0.04, front) * CFrame.Angles(0, 0, math.rad(side * -26)), S.trim, nil, nil, "Collar")
+	end
+	attach(folder, B.torso, Vector3.new(0.42, ts.Y * 0.3, 0.03), CFrame.new(0, ts.Y * 0.32, front + 0.005), S.inner, nil, nil, "InnerCollar")
+	attach(folder, B.torso, Vector3.new(ts.X * 0.42, 0.18, ts.Z * 0.5), CFrame.new(0, ts.Y / 2 - 0.02, ts.Z * 0.18), S.trim, nil, nil, "Collar")
+
+	-- 허리띠 (몸에 딱 붙게) + 늘어진 띠 끝 두 가닥
+	local wz = r15 and ws.Z or ts.Z
+	local wx = r15 and ws.X or ts.X
+	local waistY = r15 and 0.05 or -ts.Y * 0.38
+	attach(folder, B.waist, Vector3.new(wx + 0.08, 0.3, wz + 0.08), CFrame.new(0, waistY, 0), S.sash, nil, nil, "Sash")
+	for _, side in ipairs({ -0.16, 0.16 }) do
+		attach(folder, B.waist, Vector3.new(0.16, 1.0, 0.04), CFrame.new(side - 0.25, waistY - 0.58, -(wz / 2 + 0.06)) * CFrame.Angles(0, 0, math.rad(side * 20)), S.sash, nil, nil, "SashTail")
+	end
+
+	-- 도포 자락: 허리 앞뒤로 내려오는 얇은 천 (다리 폭에 맞춘다)
+	local skirtTop = r15 and -ws.Y / 2 or -ts.Y / 2
+	local depth = wz / 2 + 0.04
+	for _, z in ipairs({ -1, 1 }) do
+		attach(folder, B.waist, Vector3.new(wx + 0.06, 1.45, 0.05), CFrame.new(0, skirtTop - 0.62, z * depth) * CFrame.Angles(math.rad(z * -6), 0, 0), S.robe, nil, nil, "RobeSkirt")
+		attach(folder, B.waist, Vector3.new(wx + 0.08, 0.14, 0.07), CFrame.new(0, skirtTop - 1.3, z * (depth + 0.07)) * CFrame.Angles(math.rad(z * -6), 0, 0), S.trim, nil, nil, "RobeHem")
+	end
+
+	-- 각반 (정강이 아래 얇은 감발)
 	if r15 then
 		for _, leg in ipairs({ B.lLowLeg, B.rLowLeg }) do
 			if leg then
-				attach(folder, leg, leg.Size + Vector3.new(0.1, 0, 0.1), CFrame.new(), S.pants, nil, nil, "Pants")
-				-- 각반
-				attach(folder, leg, Vector3.new(leg.Size.X + 0.16, 0.5, leg.Size.Z + 0.16), CFrame.new(0, -leg.Size.Y / 2 + 0.3, 0), S.inner, nil, nil, "Legging")
+				attach(folder, leg, Vector3.new(leg.Size.X + 0.04, 0.42, leg.Size.Z + 0.04), CFrame.new(0, -leg.Size.Y / 2 + 0.28, 0), S.inner, nil, nil, "Legging")
 			end
 		end
 	end
 
-	-- 넓은 소매: 아래팔(R6은 팔 아래쪽)을 감싸고 끝이 넓게 퍼진다
+	-- 소매 끝: 손목에서 살짝 벌어지는 소맷부리와 테만 덧댄다
 	for _, arm in ipairs({ B.lArm, B.rArm }) do
 		if arm then
 			local a = arm.Size
-			local y = r15 and 0.05 or -0.35
-			attach(folder, arm, Vector3.new(a.X + 0.3, (r15 and a.Y or a.Y * 0.5) * 0.85, a.Z + 0.3), CFrame.new(0, y, 0), S.robe, nil, nil, "Sleeve")
-			attach(folder, arm, Vector3.new(a.X + 0.42, 0.18, a.Z + 0.42), CFrame.new(0, y - (r15 and a.Y or a.Y * 0.5) * 0.42, 0), S.trim, nil, nil, "Cuff")
+			local endY = r15 and -a.Y / 2 + 0.12 or -a.Y / 2 + 0.55
+			attach(folder, arm, Vector3.new(a.X + 0.14, 0.34, a.Z + 0.14), CFrame.new(0, endY + 0.12, 0), S.robe, nil, nil, "Sleeve")
+			attach(folder, arm, Vector3.new(a.X + 0.18, 0.12, a.Z + 0.18), CFrame.new(0, endY - 0.08, 0), S.trim, nil, nil, "Cuff")
 			if S.bracers then
-				attach(folder, arm, Vector3.new(a.X + 0.2, 0.5, a.Z + 0.2), CFrame.new(0, y - 0.2, 0), S.bracers, Enum.Material.Leather or Enum.Material.Fabric, nil, "Bracer")
-			end
-		end
-	end
-	-- 윗팔(R15): 겉옷 색으로 덮기
-	if r15 then
-		for _, n in ipairs({ "LeftUpperArm", "RightUpperArm" }) do
-			local up = model:FindFirstChild(n)
-			if up then
-				attach(folder, up, up.Size + Vector3.new(0.14, 0.02, 0.14), CFrame.new(), S.robe, nil, nil, "Sleeve")
+				attach(folder, arm, Vector3.new(a.X + 0.08, 0.45, a.Z + 0.08), CFrame.new(0, endY + 0.5, 0), S.bracers, Enum.Material.Leather, nil, "Bracer")
 			end
 		end
 	end
