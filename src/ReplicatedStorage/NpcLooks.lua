@@ -1,4 +1,4 @@
--- ModuleScript | 위치: ServerScriptService > NpcLooks
+-- ModuleScript | 위치: ReplicatedStorage > NpcLooks (서버 NPC와 클라이언트 마을 사람이 함께 쓴다)
 -- 마을 NPC와 본거지 장문인의 외형. 고정(Anchored) 파트로 사람 모양을 조립한다.
 -- 상자 대신 타원체(SpecialMesh 구)·원기둥을 겹쳐 둥글게 만들고, 직업마다 옷차림·머리·소품을 다르게 한다.
 --   M.build(model, base, style, pose) → torso, head
@@ -54,6 +54,44 @@ M.STYLES = {
 	master_tang = { robe = rgb(30, 50, 40), trim = rgb(120, 200, 120), sash = rgb(120, 200, 120), hair = BLACK, hairStyle = "topknot", hat = "noble", hatColor = BLACK, beard = "goatee", beardColor = BLACK, gloves = rgb(20, 30, 24) },
 	master_murong = { robe = rgb(196, 180, 220), trim = rgb(90, 70, 130), sash = rgb(90, 70, 130), inner = WHITE, hair = BLACK, hairStyle = "long", hat = "noble", hatColor = rgb(90, 70, 130), prop = "fan" },
 }
+
+-- 마을 사람(구경꾼) 차림새를 무작위로: 수수한 무명옷, 삿갓·두건·쪽머리, 가끔 수염·등짐
+local PLAIN = { rgb(120, 104, 84), rgb(96, 110, 120), rgb(140, 120, 90), rgb(84, 96, 74), rgb(150, 140, 120), rgb(110, 80, 70), rgb(70, 84, 110) }
+local BRIGHT = { rgb(200, 110, 120), rgb(220, 180, 120), rgb(150, 190, 200), rgb(190, 150, 210), rgb(230, 200, 170) }
+function M.villager(rng)
+	local female = rng:NextNumber() < 0.4
+	local function pick(t)
+		return t[rng:NextInteger(1, #t)]
+	end
+	local robe = female and pick(BRIGHT) or pick(PLAIN)
+	local old = rng:NextNumber() < 0.25
+	local hairColor = old and rgb(200, 200, 196) or BLACK
+	local st = {
+		robe = robe,
+		trim = shade(robe, 0.65),
+		sash = shade(robe, 0.5),
+		hair = hairColor,
+		female = female,
+		old = old,
+		skin = rgb(220 + rng:NextInteger(-16, 14), 184 + rng:NextInteger(-16, 12), 148 + rng:NextInteger(-16, 10)),
+	}
+	if female then
+		st.hairStyle = rng:NextNumber() < 0.5 and "bun" or "twinbun"
+	else
+		st.hairStyle = "topknot"
+		local h = rng:NextNumber()
+		st.hat = h < 0.35 and "straw" or h < 0.6 and "scholar" or nil
+		st.hatColor = rgb(50, 44, 40)
+		if rng:NextNumber() < 0.45 then
+			st.beard = old and "long" or "goatee"
+			st.beardColor = hairColor
+		end
+		if rng:NextNumber() < 0.3 then
+			st.back = "bundle"
+		end
+	end
+	return st
+end
 
 ---------------------------------------------------------------------
 -- 조립

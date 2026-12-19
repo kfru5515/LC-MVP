@@ -1,0 +1,171 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > Townsfolk
+-- 낙양성 광장을 거니는 마을 사람들 (구경거리). 내 화면에만 만들어지고 움직이므로 서버·네트워크 부담이 없다.
+-- 플레이어가 성 근처에 오면 만들고, 멀어지면 지운다. 걷다가 멈춰 쉬고, 다시 다른 곳으로 걸어간다.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NpcLooks = require(ReplicatedStorage:WaitForChild("NpcLooks"))
+
+local player = Players.LocalPlayer
+
+local CENTER = Vector3.new(-38, 0, 2) -- 낙양성 광장 가운데
+local AREA = { x0 = -94, x1 = 18, z0 = -38, z1 = 42 } -- 걸어 다니는 범위 (광장 안쪽)
+local COUNT = 9
+local SPAWN_RANGE = 260 -- 이 안에 오면 만든다
+local WALK_SPEED = 4.2
+local folder -- 만들어 둔 마을 사람들 (내 화면에만 있다)
+local people = {}
+local rng = Random.new()
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function ignoreList()
+	local list = { folder }
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(list, p.Character)
+		end
+	end
+	local m = workspace:FindFirstChild("Monsters")
+	if m then
+		table.insert(list, m)
+	end
+	return list
+end
+
+-- 그 자리의 땅 높이 (광장 바닥이 아니면 nil: 노점·기둥 위 등)
+local function groundAt(x, z)
+	rayParams.FilterDescendantsInstances = ignoreList()
+	local hit = workspace:Raycast(Vector3.new(x, CENTER.Y + 12, z), Vector3.new(0, -30, 0), rayParams)
+	if hit and hit.Position.Y < CENTER.Y + 1.5 then
+		return hit.Position.Y
+	end
+	return nil
+end
+
+-- a에서 b까지 허리 높이로 막힌 것이 없는가
+local function clearPath(a, b)
+	rayParams.FilterDescendantsInstances = ignoreList()
+	local from = a + Vector3.new(0, 2.5, 0)
+	local dir = (b + Vector3.new(0, 2.5, 0)) - from
+	return workspace:Raycast(from, dir, rayParams) == nil
+end
+
+local function pickTarget(from)
+	for _ = 1, 12 do
+		local x = rng:NextNumber(AREA.x0, AREA.x1)
+		local z = rng:NextNumber(AREA.z0, AREA.z1)
+		local y = groundAt(x, z)
+		if y then
+			local p = Vector3.new(x, y, z)
+			if (p - from).Magnitude > 8 and clearPath(from, p) then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+local function spawnAll()
+	folder = Instance.new("Folder")
+	folder.Name = "Townsfolk"
+	folder.Parent = workspace
+	for i = 1, COUNT do
+		local pos
+		for _ = 1, 20 do
+			local x, z = rng:NextNumber(AREA.x0, AREA.x1), rng:NextNumber(AREA.z0, AREA.z1)
+			local y = groundAt(x, z)
+			if y then
+				pos = Vector3.new(x, y, z)
+				break
+			end
+		end
+		if pos then
+			local model = Instance.new("Model")
+			model.Name = "Villager" .. i
+			local yaw = rng:NextNumber(0, math.pi * 2)
+			local base = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+			NpcLooks.build(model, base, NpcLooks.villager(rng), "stand")
+			for _, p in ipairs(model:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.CanCollide = false -- 내 캐릭터를 밀지 않게
+					p.CanQuery = false
+				end
+			end
+			model.WorldPivot = base
+			model.Parent = folder
+			table.insert(people, {
+				model = model,
+				pos = pos,
+				yaw = yaw,
+				target = nil,
+				waitUntil = os.clock() + rng:NextNumber(0, 4),
+				phase = rng:NextNumber(0, 10),
+			})
+		end
+	end
+end
+
+local function despawnAll()
+	if folder then
+		folder:Destroy()
+	end
+	folder = nil
+	people = {}
+end
+
+local function angleTo(a, b)
+	local d = (b - a + math.pi) % (math.pi * 2) - math.pi
+	return d
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local near = root and (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(CENTER.X, 0, CENTER.Z)).Magnitude < SPAWN_RANGE
+	if near and not folder then
+		spawnAll()
+	elseif not near and folder then
+		despawnAll()
+	end
+	if not folder then
+		return
+	end
+	local now = os.clock()
+	for _, v in ipairs(people) do
+		local walking = false
+		if v.target then
+			local to = Vector3.new(v.target.X - v.pos.X, 0, v.target.Z - v.pos.Z)
+			local dist = to.Magnitude
+			-- 앞을 플레이어가 막고 있으면 잠깐 선다
+			local blocked = root and (root.Position - v.pos).Magnitude < 3.2
+			if dist < 0.6 then
+				v.target = nil
+				v.waitUntil = now + rng:NextNumber(2, 7)
+			elseif not blocked then
+				local wantYaw = math.atan2(-to.X, -to.Z)
+				v.yaw += angleTo(v.yaw, wantYaw) * math.min(1, dt * 5)
+				local step = math.min(dist, WALK_SPEED * dt)
+				local nextPos = v.pos + to.Unit * step
+				local y = groundAt(nextPos.X, nextPos.Z)
+				if y then
+					v.pos = Vector3.new(nextPos.X, y, nextPos.Z)
+					walking = true
+				else
+					v.target = nil -- 바닥이 끊기면 다른 곳으로
+				end
+			end
+		elseif now >= v.waitUntil then
+			v.target = pickTarget(v.pos)
+			v.waitUntil = now + 3
+		end
+		-- 걸을 때 몸이 살짝 오르내리고 좌우로 흔들린다
+		local t = now * 7 + v.phase
+		local bob = walking and math.abs(math.sin(t)) * 0.12 or 0
+		local sway = walking and math.sin(t) * math.rad(3) or 0
+		v.model:PivotTo(CFrame.new(v.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, v.yaw, 0) * CFrame.Angles(0, 0, sway))
+	end
+end)
