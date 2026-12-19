@@ -126,10 +126,13 @@ stateRemote.OnClientEvent:Connect(function(state)
 	end
 
 	derivedLabel.Text = string.format(
-		"공격 데미지: %s (평균 %d)\n명중률: %d%%\n최대 HP: %d\n최대 MP: %d (회복 %d)\n카리스마: 아직 효과 없음",
+		"공격 데미지: %s (평균 %d) · %s 비례\n명중률: %d%%\n방어력: %d (받는 피해 -%d%%)\n최대 HP: %d\n최대 MP: %d (회복 %d)",
 		state.damageText,
 		state.attack,
+		CombatRules.statLabels[state.damageStat or "str"] or "힘",
 		math.floor(state.hitChance * 100 + 0.5),
+		state.defense or 0,
+		math.floor((state.armorReduction or 0) * 100 + 0.5),
 		state.maxHp,
 		state.maxMp,
 		state.mpRegen

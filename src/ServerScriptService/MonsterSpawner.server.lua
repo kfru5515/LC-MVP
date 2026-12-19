@@ -28,6 +28,11 @@ local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리�
 local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
 local WANDER_SPEED = 0.35 -- 어슬렁거릴 때 속도 배율
 local NIGHT_RESPAWN = 75 -- 밤 몬스터가 쓰러진 뒤 다시 나오기까지 (초)
+-- 박진감: 공격 예비 동작(붉게 번쩍이며 치켜듦) 뒤에 맞힌다. 그 사이 사거리 + DODGE_SLACK 밖으로 빠지면 회피
+local WINDUP = 0.35
+local WINDUP_BIG = 0.55 -- 큰 몬스터(크기 5 이상)는 더 길게 치켜든다
+local DODGE_SLACK = 2.5
+local AGGRO_BURST = 1.5 -- 처음 노린 뒤 1.2초 동안 달려드는 속도 배율
 
 local monstersFolder = Instance.new("Folder")
 monstersFolder.Name = "Monsters"
@@ -440,26 +445,57 @@ task.spawn(function()
 			local farFromHome = (pos - home).Magnitude > LEASH_RANGE
 
 			if target and not farFromHome then
-				if dist <= def.attackRange then
+				-- 처음 노렸을 때: 포효(클라이언트 연출 신호 "Roar") + 잠깐 빠르게 달려든다
+				if not m.aggro then
+					m.aggro = true
+					m.burstUntil = now + 1.2
+					model:SetAttribute("Roar", (model:GetAttribute("Roar") or 0) + 1)
+				end
+				if m.windupUntil and now < m.windupUntil then
+					-- 공격 준비 중: 멈춰서 노려본다 (이때 보법으로 빠져나가면 피할 수 있다)
+				elseif dist <= def.attackRange then
 					if now - m.lastAttack >= def.attackCooldown then
 						m.lastAttack = now
-						local tHum = target.char:FindFirstChildOfClass("Humanoid")
-						if tHum then
+						-- 예비 동작: "Windup" 신호 → 붉게 번쩍이며 치켜든다 → WINDUP초 뒤 아직 닿으면 맞힌다
+						local windup = def.size >= 5 and WINDUP_BIG or WINDUP
+						m.windupUntil = now + windup
+						model:SetAttribute("WindupTime", windup)
+						model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
+						local victimChar = target.char
+						task.delay(windup, function()
+							m.windupUntil = nil
+							local selfHum = model:FindFirstChildOfClass("Humanoid")
+							if not root.Parent or (selfHum and selfHum.Health <= 0) or model:GetAttribute("Stunned") then
+								return
+							end
+							local tHum = victimChar:FindFirstChildOfClass("Humanoid")
+							local tRoot = victimChar:FindFirstChild("HumanoidRootPart")
+							if not (tHum and tRoot and tHum.Health > 0) then
+								return
+							end
+							model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1) -- 클라이언트 공격 동작 신호 (MonsterAnim)
+							CombatFx.lunge(root, tRoot.Position)
+							if (tRoot.Position - root.Position).Magnitude > def.attackRange + DODGE_SLACK then
+								CombatRules.showDamage(tRoot, "회피!", Color3.fromRGB(170, 230, 255))
+								return
+							end
 							local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3])
 							damage *= model:GetAttribute("DamageMult") or 1 -- 약화 스킬
-							damage *= 1 - (target.char:GetAttribute("DamageReduction") or 0) -- 방어 버프
+							damage *= 1 - (victimChar:GetAttribute("DamageReduction") or 0) -- 방어구·방어 버프
 							damage = math.max(1, math.floor(damage))
 							tHum:TakeDamage(damage)
-							CombatRules.showDamage(target.root, tostring(damage), Color3.fromRGB(255, 90, 90))
-							-- 몬스터가 들이받고, 플레이어는 번쩍이며 움찔
-							CombatFx.lunge(root, target.pos)
-							model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1) -- 클라이언트 공격 동작 신호 (MonsterAnim)
-							CombatFx.hit({ kind = "player", model = target.char, root = target.root }, root.Position, Color3.fromRGB(255, 110, 90))
-						end
+							CombatRules.showDamage(tRoot, tostring(damage), Color3.fromRGB(255, 90, 90))
+							-- 플레이어는 번쩍이며 움찔
+							CombatFx.hit({ kind = "player", model = victimChar, root = tRoot }, root.Position, Color3.fromRGB(255, 110, 90))
+						end)
 					end
 				else
-					m.goal, m.speed, m.stopDist = target.pos, speed, def.attackRange * 0.8
+					local burst = (m.burstUntil and now < m.burstUntil) and AGGRO_BURST or 1
+					m.goal, m.speed, m.stopDist = target.pos, speed * burst, def.attackRange * 0.8
 				end
+			elseif m.aggro then -- 놓쳤거나 너무 멀리 끌려왔다: 경계를 풀고 돌아간다
+				m.aggro = nil
+				m.goal, m.speed, m.stopDist = home, speed, 0
 			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
 				-- 플레이어가 근처에 있으면 제자리에 서 있지 않고 둘레를 어슬렁거린다 (뭉쳐 보이지 않게)
 				if m.wander then

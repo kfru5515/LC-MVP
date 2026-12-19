@@ -6,9 +6,18 @@
 --   사람형은 오른팔을 치켜들었다 내리치고, 네발 짐승은 앞발을 들어 할퀴고, 전갈은 집게를 휘두른다.
 -- 멈춰 있을 때도 꼬리·뱀 몸통은 천천히 살랑인다.
 -- 죽으면: 옆으로 쓰러지고 → 몸이 흐려지며 → 혼백(빛 알갱이)이 피어오른다. (서버는 2초 뒤 모델을 지운다)
+-- 박진감 연출:
+--   "Roar"   (처음 노릴 때) : 머리 위 붉은 "!" + 발밑 충격파 + 몸을 치켜든다. 가까우면 화면이 울린다
+--   "Windup" (공격 예비)    : 몸이 붉게 번쩍이며 팔·앞발을 치켜든 채 멈춘다 → 이때 보법으로 빠지면 회피
+--   "Attack" (내리치기)     : 치켜든 자세에서 바로 내리친다. 큰 몬스터가 가까이서 치면 화면이 흔들린다
+--   내가 쓰러뜨린 몬스터는 짧게 화면이 울린다
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local CameraFx = require(ReplicatedStorage:WaitForChild("CameraFx"))
+local localPlayer = Players.LocalPlayer
 
 local folder = workspace:WaitForChild("Monsters")
 local ANIM_RANGE = 120
@@ -41,6 +50,86 @@ end
 local states = setmetatable({}, { __mode = "k" }) -- [model] = { joints, last, phase, amount }
 local dying = setmetatable({}, { __mode = "k" })
 local hooked = setmetatable({}, { __mode = "k" }) -- 공격 신호를 이미 연결한 모델
+
+---------------------------------------------------------------------
+-- 박진감 연출 도구
+---------------------------------------------------------------------
+local function myDistance(pos)
+	local char = localPlayer.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart")
+	return r and (r.Position - pos).Magnitude or math.huge
+end
+
+-- 공격 예비 동작 동안 몸을 붉게 번쩍인다 (모델마다 Highlight 하나를 돌려 쓴다)
+local function telegraph(model, duration)
+	local h = model:FindFirstChild("WindupGlow")
+	if not h then
+		h = Instance.new("Highlight")
+		h.Name = "WindupGlow"
+		h.FillColor = Color3.fromRGB(255, 60, 40)
+		h.OutlineColor = Color3.fromRGB(255, 210, 120)
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = model
+	end
+	h.Enabled = true
+	h.FillTransparency = 0.7
+	h.OutlineTransparency = 0.4
+	TweenService:Create(h, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { FillTransparency = 0.2, OutlineTransparency = 0 }):Play()
+	task.delay(duration + 0.12, function()
+		if h.Parent then
+			h.Enabled = false
+		end
+	end)
+end
+
+-- 포효: 머리 위 "!" + 발밑 충격파 고리
+local function roarFx(model, root)
+	local size = root.Size.Y
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(40, 40)
+	bb.StudsOffset = Vector3.new(0, size * 0.5 + 2.6, 0)
+	bb.AlwaysOnTop = true
+	bb.Adornee = root
+	bb.Parent = root
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = "!"
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.fromRGB(255, 70, 50)
+	t.TextStrokeTransparency = 0
+	t.TextStrokeColor3 = Color3.fromRGB(60, 10, 10)
+	t.Parent = bb
+	local sc = Instance.new("UIScale")
+	sc.Scale = 0.2
+	sc.Parent = t
+	TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.2 }):Play()
+	task.delay(0.8, function()
+		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end)
+	task.delay(1.2, function()
+		bb:Destroy()
+	end)
+	-- 발밑 충격파
+	local ring = Instance.new("Part")
+	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(255, 120, 80)
+	ring.Transparency = 0.35
+	ring.Size = Vector3.new(0.12, size, size)
+	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, size / 2 - 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace
+	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Size = Vector3.new(0.12, size * 4.5, size * 4.5), Transparency = 1 }):Play()
+	task.delay(0.5, function()
+		ring:Destroy()
+	end)
+	local d = myDistance(root.Position)
+	if d < 30 then
+		CameraFx.shake(math.clamp(0.04 + size * 0.025, 0.06, 0.3) * (1 - d / 30))
+	end
+end
 
 ---------------------------------------------------------------------
 -- 죽음 연출
@@ -93,6 +182,9 @@ local function playDeath(model)
 		plate.Enabled = false
 	end
 	local size = root.Size.Y
+	if model:GetAttribute("LastHitBy") == localPlayer.UserId then
+		CameraFx.shake(math.min(0.35, 0.1 + size * 0.03)) -- 내가 쓰러뜨렸다
+	end
 	-- 다리 흔들기를 멈춘다
 	local s = states[model]
 	if s then
@@ -148,14 +240,42 @@ local function setup(model)
 		end
 	end
 	local root = model.PrimaryPart
-	local s = { joints = joints, last = root and root.Position, phase = 0, amount = 0, count = #model:GetDescendants(), seed = math.random() * 10, attackAt = -1 }
+	local s = { joints = joints, last = root and root.Position, phase = 0, amount = 0, count = #model:GetDescendants(), seed = math.random() * 10, attackAt = -1, windupAt = -1, windupDur = 0.35, roarAt = -1 }
 	states[model] = s
 	if not hooked[model] then
 		hooked[model] = true
 		model:GetAttributeChangedSignal("Attack"):Connect(function()
 			local st = states[model]
 			if st then
-				st.attackAt = os.clock()
+				-- 예비 동작에서 이미 치켜들었으면 바로 내리치기부터 (공격 동작의 45% 지점)
+				local raised = os.clock() - st.windupAt < st.windupDur + 0.3
+				st.attackAt = os.clock() - (raised and ATTACK_TIME * 0.45 or 0)
+				st.windupAt = -1
+			end
+			local r = model.PrimaryPart
+			if r and r.Size.Y >= 4 and myDistance(r.Position) < 12 then
+				CameraFx.shake(math.min(0.3, r.Size.Y * 0.04)) -- 큰 몬스터가 바로 옆에서 내리친다
+			end
+		end)
+		model:GetAttributeChangedSignal("Windup"):Connect(function()
+			local st = states[model]
+			local dur = model:GetAttribute("WindupTime") or 0.35
+			if st then
+				st.windupAt = os.clock()
+				st.windupDur = dur
+			end
+			if model.PrimaryPart and myDistance(model.PrimaryPart.Position) < ANIM_RANGE then
+				telegraph(model, dur)
+			end
+		end)
+		model:GetAttributeChangedSignal("Roar"):Connect(function()
+			local st = states[model]
+			if st then
+				st.roarAt = os.clock()
+			end
+			local r = model.PrimaryPart
+			if r and myDistance(r.Position) < ANIM_RANGE then
+				roarFx(model, r)
 			end
 		end)
 	end
@@ -202,6 +322,16 @@ RunService.Heartbeat:Connect(function(dt)
 				local idleK = 1 - s.amount
 				local at = (now - s.attackAt) / ATTACK_TIME
 				local attacking = at >= 0 and at <= 1
+				-- 예비 동작: 공격 동작의 치켜드는 부분(0~45%)을 예비 시간에 맞춰 천천히, 끝까지 들고 버틴다
+				local wt = (now - s.windupAt) / s.windupDur
+				if not attacking and wt >= 0 and wt <= 1.6 then
+					attacking, at = true, 0.45 * math.min(1, wt)
+				end
+				-- 포효: 0.5초 동안 몸을 치켜들었다 내린다
+				local rt = (now - s.roarAt) / 0.5
+				if not attacking and rt >= 0 and rt <= 1 then
+					attacking, at = true, 0.45 * math.sin(math.pi * rt)
+				end
 				for _, j in ipairs(s.joints) do
 					if j.weld.Parent then
 						local wave = math.sin(s.phase + j.phase)

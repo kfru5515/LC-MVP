@@ -1,5 +1,6 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > EnhanceUI
--- 무기 강화 창: 인벤토리에서 주문서를 누르면 HUD가 script.Open(BindableEvent)을 불러 연다.
+-- 강화 창: 인벤토리에서 주문서를 누르면 HUD가 script.Open(BindableEvent)을 불러 연다.
+--   무기 강화 주문서면 무기 목록, 방어구 강화 주문서면 방어구(투구·갑옷·망토·방패·벨트·신발) 목록을 보여 준다.
 --   왼쪽: 내 무기 목록 / 가운데: 고른 무기(돌아가는 금테) / 오른쪽 아래: 확률·피해·위험·주문서 수
 --   [강화하기] → 기를 모으는 연출(약 1.1초) → 서버 판정(UseScrollRequest) → 결과 연출(EnhanceResult)
 --   결과: 성공 = 금빛 섬광·불티·광주 / 실패 = 잿빛 연기·흔들림 / 소실 = 붉은 섬광·무기 파편
@@ -152,7 +153,7 @@ local function fit()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
-label(panel, "📜  무기 강화", UDim2.new(1, -120, 0, 40), UDim2.fromOffset(18, 6), { TextSize = 22, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
+local titleLabel = label(panel, "📜  무기 강화", UDim2.new(1, -120, 0, 40), UDim2.fromOffset(18, 6), { TextSize = 22, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
 local closeBtn = make("TextButton", {
 	Size = UDim2.fromOffset(34, 34),
 	Position = UDim2.new(1, -44, 0, 9),
@@ -166,7 +167,7 @@ corner(closeBtn, UDim.new(0.5, 0))
 make("Frame", { Size = UDim2.new(1, -32, 0, 2), Position = UDim2.fromOffset(16, 50), BackgroundColor3 = C.edgeDim, BorderSizePixel = 0 }, panel)
 
 -- 왼쪽: 무기 목록
-label(panel, "무기 선택", UDim2.fromOffset(190, 20), UDim2.fromOffset(18, 58), { TextSize = 13, TextColor3 = C.textDim, TextXAlignment = Enum.TextXAlignment.Left })
+local pickLabel = label(panel, "무기 선택", UDim2.fromOffset(190, 20), UDim2.fromOffset(18, 58), { TextSize = 13, TextColor3 = C.textDim, TextXAlignment = Enum.TextXAlignment.Left })
 local list = make("ScrollingFrame", {
 	Size = UDim2.fromOffset(196, H - 98),
 	Position = UDim2.fromOffset(16, 82),
@@ -270,12 +271,17 @@ local selectedUid = nil
 local busy = false
 local spinSpeed = 30 -- 금테 회전 속도 (도/초)
 local waiting = nil -- 서버 결과를 기다리는 동안의 BindableEvent
+local mode = "weapon" -- "weapon"(무기 강화) / "armor"(방어구 강화): 연 주문서 종류
+local function noun()
+	return mode == "armor" and "방어구" or "무기"
+end
 
+-- 지금 강화할 수 있는 아이템 목록 (이름은 예전 그대로 weapons)
 local function weapons()
 	local list = {}
 	for _, it in ipairs(state and state.inventory or {}) do
 		local def = ItemData.items[it.id]
-		if def and def.type == "weapon" then
+		if ItemData.enhanceTarget(def) == mode then
 			table.insert(list, it)
 		end
 	end
@@ -284,7 +290,7 @@ end
 local function scrollItem()
 	for _, it in ipairs(state and state.inventory or {}) do
 		local def = ItemData.items[it.id]
-		if def and def.type == "scroll" and (it.count or 0) > 0 then
+		if def and def.type == "scroll" and (def.target or "weapon") == mode and (it.count or 0) > 0 then
 			return it
 		end
 	end
@@ -356,7 +362,7 @@ local function rebuildList()
 		end)
 	end
 	if #ws == 0 then
-		label(list, "강화할 무기가 없습니다.", UDim2.new(1, 0, 0, 40), UDim2.new(), { TextSize = 13, TextColor3 = C.textDim })
+		label(list, "강화할 " .. noun() .. "가 없습니다.", UDim2.new(1, 0, 0, 40), UDim2.new(), { TextSize = 13, TextColor3 = C.textDim })
 	end
 end
 
@@ -388,7 +394,7 @@ function refresh()
 			shownIconFor = false
 		end
 		levelBadge.Text = ""
-		nameLabel.Text = "무기를 고르세요"
+		nameLabel.Text = noun() .. "를 고르세요"
 		stepLabel.Text, chanceLabel.Text, riskLabel.Text = "", "", ""
 		goBtn.Active, goBtn.AutoButtonColor, goBtn.Text = false, false, "강화하기"
 		goBtn.BackgroundColor3 = Color3.fromRGB(60, 50, 46)
@@ -410,16 +416,22 @@ function refresh()
 		riskLabel.Text = ""
 		can = false
 	else
-		local per = cfg.damagePerLevel
-		stepLabel.Text = string.format("+%d  →  +%d      추가 피해 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per)
+		if mode == "armor" then
+			local d0, h0 = ItemData.armorEnhanceBonus(def, lv)
+			local d1, h1 = ItemData.armorEnhanceBonus(def, lv + 1)
+			stepLabel.Text = string.format("+%d → +%d   방어 +%d → +%d · HP +%d → +%d", lv, lv + 1, d0, d1, h0, h1)
+		else
+			local per = cfg.damagePerLevel
+			stepLabel.Text = string.format("+%d  →  +%d      추가 피해 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per)
+		end
 		local p = ItemData.enhanceChance(lv)
 		chanceLabel.Text = string.format("성공 확률 %d%%", math.floor(p * 100 + 0.5))
 		chanceLabel.TextColor3 = p >= 0.99 and C.green or (p >= 0.6 and C.yellow or C.red)
 		if lv >= cfg.safeLevel then
-			riskLabel.Text = "⚠ 실패하면 무기가 사라집니다!"
+			riskLabel.Text = "⚠ 실패하면 " .. noun() .. "가 사라집니다!"
 			riskLabel.TextColor3 = C.red
 		else
-			riskLabel.Text = string.format("+%d까지는 실패해도 무기가 사라지지 않습니다.", cfg.safeLevel)
+			riskLabel.Text = string.format("+%d까지는 실패해도 %s가 사라지지 않습니다.", cfg.safeLevel, noun())
 			riskLabel.TextColor3 = C.textDim
 		end
 	end
@@ -615,7 +627,7 @@ local function doEnhance()
 			end
 		end
 		burst(22, { C.red, Color3.fromRGB(90, 20, 18), Color3.fromRGB(60, 50, 46) }, 140, 0.8)
-		showResult("무기가 부서졌습니다…", C.red, true)
+		showResult(noun() .. "가 부서졌습니다…", C.red, true)
 		worldFx("destroy")
 		shownIconFor = nil
 	else
@@ -657,6 +669,20 @@ end)
 
 openEvent.Event:Connect(function(scrollUid, lastState)
 	state = lastState or state
+	-- 누른 주문서 종류에 맞춰 무기 / 방어구 강화 창이 된다
+	local newMode = "weapon"
+	for _, it in ipairs(state and state.inventory or {}) do
+		if it.uid == scrollUid then
+			local def = ItemData.items[it.id]
+			newMode = def and def.target or "weapon"
+		end
+	end
+	if newMode ~= mode then
+		mode = newMode
+		selectedUid = nil
+	end
+	titleLabel.Text = mode == "armor" and "📜  방어구 강화" or "📜  무기 강화"
+	pickLabel.Text = noun() .. " 선택"
 	shownIconFor = nil
 	gui.Enabled = true
 	fit()
