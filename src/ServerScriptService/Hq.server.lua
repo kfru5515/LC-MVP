@@ -264,7 +264,8 @@ local function setup(v)
 	-- 장문인
 	local def = mastersByHq[id]
 	if def and spot then
-		buildMaster(def, spot.CFrame, r.color or Color3.fromRGB(120, 40, 34))
+		-- 대전 안쪽 옥좌 위에 앉힌다 (MasterSpot 뒤 4스터드, 좌석 높이): 앞의 인장석에 가려지지 않게
+		buildMaster(def, spot.CFrame * CFrame.new(0, 2.2, 3.6), r.color or Color3.fromRGB(120, 40, 34))
 	end
 
 	-- 점령전: 문파 인장석

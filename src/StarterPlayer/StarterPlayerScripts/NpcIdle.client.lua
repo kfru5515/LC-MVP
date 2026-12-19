@@ -1,0 +1,110 @@
+-- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > NpcIdle
+-- 마을 NPC·장문인(workspace.NPCs)을 살아 있는 것처럼: 천천히 숨쉬고, 가까이 온 플레이어 쪽으로 고개를 돌린다.
+-- NPC 파트는 서버에서 고정(Anchored)되어 있으므로 내 화면에서만 CFrame을 바꾼다 (서버·다른 플레이어에 영향 없음).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local folder = workspace:WaitForChild("NPCs", 30)
+if not folder then
+	return
+end
+
+local ANIM_RANGE = 70 -- 카메라에서 이 거리 안의 NPC만 움직인다
+local LOOK_RANGE = 16 -- 플레이어가 이 안에 오면 고개를 돌린다
+local MAX_YAW = math.rad(55)
+local MAX_PITCH = math.rad(12)
+-- 머리보다 아래로 늘어져도 머리와 함께 돌아야 하는 부위
+local HEAD_EXTRA = {
+	Beard = true, BeardTip = true, Moustache = true, Sideburn = true, Jaw = true,
+	LongHair = true, LongHairEnd = true, HairBack = true, HoodBack = true,
+	HatTail = true, BandTail = true, Ribbon = true, Hood = true, HoodBand = true,
+}
+
+local states = setmetatable({}, { __mode = "k" })
+local orig = setmetatable({}, { __mode = "k" }) -- [파트] = 서버가 놓은 원래 CFrame (다시 찾을 때 어긋나지 않게)
+
+local function setup(model)
+	local head = model:FindFirstChild("Head")
+	local torso = model:FindFirstChild("Torso")
+	if not head or not torso then
+		return nil
+	end
+	orig[head] = orig[head] or head.CFrame
+	orig[torso] = orig[torso] or torso.CFrame
+	local neck = orig[head].Position - Vector3.new(0, 0.62, 0)
+	local hipY = orig[torso].Position.Y - 1.15
+	local s = {
+		head = head,
+		neck = neck,
+		count = #model:GetChildren(),
+		headParts = {},
+		bodyParts = {},
+		yaw = 0,
+		pitch = 0,
+		seed = math.random() * 10,
+		-- 모델이 바라보는 방향 (Torso 기준)
+		facing = orig[torso],
+	}
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") then
+			orig[p] = orig[p] or p.CFrame
+			local rel = { part = p, cf = orig[p] }
+			if orig[p].Position.Y >= neck.Y - 0.05 or HEAD_EXTRA[p.Name] then
+				table.insert(s.headParts, rel)
+			elseif orig[p].Position.Y >= hipY and p.Name ~= "Cushion" and p.Name ~= "CushionRim" then
+				table.insert(s.bodyParts, rel)
+			end
+		end
+	end
+	states[model] = s
+	return s
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local now = os.clock()
+	for _, model in ipairs(folder:GetChildren()) do
+		local s = states[model]
+		if s and s.count ~= #model:GetChildren() then
+			s = nil -- 스트리밍으로 파트가 들어오고 나갔으면 다시 찾는다
+		end
+		if not s then
+			s = setup(model)
+		end
+		if s and s.head.Parent and (s.neck - camPos).Magnitude < ANIM_RANGE then
+			-- 숨쉬기: 상체가 아주 조금 오르내린다
+			local breath = math.sin(now * 1.5 + s.seed) * 0.045
+			-- 고개 돌리기: 플레이어가 가까우면 그쪽을, 아니면 가끔 두리번거린다
+			local wantYaw, wantPitch = math.sin(now * 0.23 + s.seed) * math.rad(14), 0
+			if root and (root.Position - s.neck).Magnitude < LOOK_RANGE then
+				local rel = s.facing:PointToObjectSpace(root.Position + Vector3.new(0, 1.5, 0))
+				wantYaw = math.clamp(math.atan2(-rel.X, -rel.Z), -MAX_YAW, MAX_YAW)
+				local flat = math.sqrt(rel.X * rel.X + rel.Z * rel.Z)
+				local dy = (root.Position.Y + 1.5) - s.neck.Y
+				wantPitch = math.clamp(math.atan2(dy, math.max(flat, 0.1)), -MAX_PITCH, MAX_PITCH)
+			end
+			local k = math.min(1, dt * 4)
+			s.yaw += (wantYaw - s.yaw) * k
+			s.pitch += (wantPitch - s.pitch) * k
+
+			local lift = CFrame.new(0, breath, 0)
+			for _, r in ipairs(s.bodyParts) do
+				r.part.CFrame = lift * r.cf
+			end
+			-- 목을 축으로 돌린다 (NPC가 바라보는 방향 기준의 좌우·상하)
+			local rot = s.facing.Rotation
+			local turn = CFrame.new(s.neck + Vector3.new(0, breath, 0)) * rot * CFrame.Angles(0, s.yaw, 0) * CFrame.Angles(s.pitch, 0, 0) * rot:Inverse() * CFrame.new(-s.neck)
+			for _, r in ipairs(s.headParts) do
+				r.part.CFrame = turn * r.cf
+			end
+		end
+	end
+end)
