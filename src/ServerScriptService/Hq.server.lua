@@ -20,7 +20,7 @@ local DataStoreService = game:GetService("DataStoreService")
 
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
-local NpcLooks = require(script.Parent:WaitForChild("NpcLooks"))
+local NpcLooks = require(ReplicatedStorage:WaitForChild("NpcLooks"))
 local Api = require(script.Parent:WaitForChild("ServerApi")).waitReady()
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")

@@ -5,7 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
-local NpcLooks = require(script.Parent:WaitForChild("NpcLooks"))
+local NpcLooks = require(ReplicatedStorage:WaitForChild("NpcLooks"))
 local npcOpenRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NpcOpen")
 
 -- NPC와 대화했을 때 다른 서버 스크립트(의뢰 등)에 알리는 신호: (player, npcId)
