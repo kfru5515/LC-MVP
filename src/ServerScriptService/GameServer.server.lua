@@ -2339,6 +2339,7 @@ local lastChat = {}
 --   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
 --   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
+--   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -2379,6 +2380,10 @@ local function devCommand(player, text)
 	elseif cmd == "주문서" or cmd == "scroll" then
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		notify(player, "[개발] 강화 주문서 +" .. n)
+	elseif cmd == "시간" or cmd == "time" then
+		-- DayNight(클라이언트)가 이 속성이 있으면 그 시각으로 고정한다
+		workspace:SetAttribute("ClockOverride", n < 24 and n or nil)
+		notify(player, n < 24 and ("[개발] 시각 " .. n .. "시로 고정") or "[개발] 시각 고정 해제")
 	else
 		return false
 	end

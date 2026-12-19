@@ -1,6 +1,8 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > Townsfolk
 -- 낙양성 광장을 거니는 마을 사람들 (구경거리). 내 화면에만 만들어지고 움직이므로 서버·네트워크 부담이 없다.
 -- 플레이어가 성 근처에 오면 만들고, 멀어지면 지운다. 걷다가 멈춰 쉬고, 다시 다른 곳으로 걸어간다.
+-- 걸을 때는 도포 아래 신발이 번갈아 앞뒤로 나가며 발을 든다. 밤(DayNight의 workspace 속성 "Night")에는
+-- 절반쯤 집으로 들어가 광장이 한산해진다.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -97,7 +99,17 @@ local function spawnAll()
 			end
 			model.WorldPivot = base
 			model.Parent = folder
+			-- 신발·발목: 걸을 때 번갈아 움직인다 (몸 기준 위치를 기억)
+			local feet = {}
+			for _, p in ipairs(model:GetChildren()) do
+				if p:IsA("BasePart") and (p.Name == "Shoe" or p.Name == "Ankle") then
+					local off = base:ToObjectSpace(p.CFrame)
+					table.insert(feet, { part = p, off = off, side = off.X < 0 and -1 or 1 })
+				end
+			end
 			table.insert(people, {
+				feet = feet,
+				homeAtNight = i > math.ceil(COUNT / 2),
 				model = model,
 				pos = pos,
 				yaw = yaw,
@@ -135,7 +147,16 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	local now = os.clock()
+	local night = (workspace:GetAttribute("Night") or 0) > 0.6
 	for _, v in ipairs(people) do
+		-- 밤에는 절반이 집에 들어간다 (보이지 않게 치웠다가 아침에 다시)
+		local away = night and v.homeAtNight
+		if away ~= (v.model.Parent == nil) then
+			v.model.Parent = (not away) and folder or nil
+		end
+		if away then
+			continue
+		end
 		local walking = false
 		if v.target then
 			local to = Vector3.new(v.target.X - v.pos.X, 0, v.target.Z - v.pos.Z)
@@ -166,6 +187,18 @@ RunService.Heartbeat:Connect(function(dt)
 		local t = now * 7 + v.phase
 		local bob = walking and math.abs(math.sin(t)) * 0.12 or 0
 		local sway = walking and math.sin(t) * math.rad(3) or 0
-		v.model:PivotTo(CFrame.new(v.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, v.yaw, 0) * CFrame.Angles(0, 0, sway))
+		local body = CFrame.new(v.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, v.yaw, 0) * CFrame.Angles(0, 0, sway)
+		v.model:PivotTo(body)
+		-- 발: 한쪽이 앞으로 나갈 때 다른 쪽은 뒤로, 앞으로 나가는 발은 살짝 든다 (몸이 오르내린 만큼은 빼서 땅에 붙인다)
+		local ground = CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0)
+		for _, f in ipairs(v.feet) do
+			if walking then
+				local w = math.sin(t) * f.side
+				local lift = math.max(0, -math.cos(t) * f.side) * 0.22
+				f.part.CFrame = ground * CFrame.new(0, lift, -w * 0.5) * f.off
+			else
+				f.part.CFrame = ground * f.off
+			end
+		end
 	end
 end)
