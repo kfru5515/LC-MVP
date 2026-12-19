@@ -1,10 +1,11 @@
 -- Script | 위치: ServerScriptService > Npcs
 -- 마을 NPC 생성 (WorldConfig.npcs 목록). 대화는 ProximityPrompt(PC: E 키 / 모바일: 화면 버튼)로 시작한다.
--- NPC는 고정된 파트 몇 개로만 만들어서 서버/클라이언트 부담이 거의 없다.
+-- 외형은 NpcLooks(직업별 옷차림·머리·소품)가 고정 파트로 조립한다. 물리 계산이 없어 부담이 적다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local NpcLooks = require(script.Parent:WaitForChild("NpcLooks"))
 local npcOpenRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NpcOpen")
 
 -- NPC와 대화했을 때 다른 서버 스크립트(의뢰 등)에 알리는 신호: (player, npcId)
@@ -30,23 +31,6 @@ local function groundHeight(x, z)
 	return hit and hit.Position.Y or center.Y
 end
 
-local function part(model, name, size, color, cframe, shape)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = name ~= "Head" -- 몸통은 통과 못 하게, 머리는 제외
-	p.CastShadow = false
-	if shape then
-		p.Shape = shape
-	end
-	p.CFrame = cframe
-	p.Parent = model
-	return p
-end
-
 for _, def in ipairs(WorldConfig.npcs) do
 	if def.hq then
 		continue -- 본거지 장문인은 Hq 스크립트가 본거지 안에 세운다
@@ -60,19 +44,13 @@ for _, def in ipairs(WorldConfig.npcs) do
 	local model = Instance.new("Model")
 	model.Name = def.id
 
-	local skin = Color3.fromRGB(235, 200, 165)
-	local pants = Color3.fromRGB(60, 55, 70)
-
-	part(model, "Legs", Vector3.new(1.6, 2.2, 1), pants, base * CFrame.new(0, 1.1, 0))
-	local torso = part(model, "Torso", Vector3.new(2, 2.2, 1.2), def.color, base * CFrame.new(0, 3.3, 0))
-	part(model, "Arms", Vector3.new(3, 0.8, 0.8), def.color, base * CFrame.new(0, 3.9, 0))
-	part(model, "Head", Vector3.new(1.4, 1.4, 1.4), skin, base * CFrame.new(0, 5.1, 0), Enum.PartType.Ball)
-
+	local style = NpcLooks.STYLES[def.id] or { robe = def.color }
+	local torso = NpcLooks.build(model, base, style, "stand")
 	model.PrimaryPart = torso
 
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.new(0, 200, 0, 40)
-	gui.StudsOffset = Vector3.new(0, 4.4, 0)
+	gui.StudsOffset = Vector3.new(0, 1.9, 0)
 	gui.MaxDistance = 70
 	gui.AlwaysOnTop = false
 	gui.Adornee = model:FindFirstChild("Head")
