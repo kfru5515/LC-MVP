@@ -1,6 +1,7 @@
 -- ModuleScript | 위치: ServerScriptService > MonsterLooks
 -- 몬스터 외형: 투명한 히트박스(HumanoidRootPart) 안에 파트를 조립해 짐승·사람 모양을 만든다.
--- 둥근 몸은 SpecialMesh(구) 타원체로 만들어 각진 상자 느낌을 없앤다.
+-- 로블록스 캐릭터처럼 각진 블록으로 만든다 (BLOCKY): 타원체·원기둥·공으로 주문한 파트도 상자로 만들고
+-- 조금 줄여 부피를 맞춘다. 사람형 몬스터의 머리는 로블록스 머리(SpecialMesh Head)를 쓴다.
 -- 모든 파트는 히트박스에 용접되어 같이 움직인다. (물리 계산 없음: Massless, CanCollide=false)
 -- 다리·꼬리처럼 흔들리는 부분은 Weld(이름 "Swing")로 붙이고 속성을 달아 둔다:
 --   Amp(흔들 각도, 도) / Phase(박자 0~1) / Axis("X" 앞뒤, "Y" 좌우)
@@ -34,6 +35,7 @@ M.shade = shade
 -- 원기둥은 Part.Shape=Cylinder(길이가 X축)를 Z축으로 90도 돌려 세운다. 부속을 붙일 때는 돌리기 전 좌표(길이 = Y)를 쓴다.
 local CYLROT = CFrame.Angles(0, 0, math.rad(90))
 local NOROT = CFrame.new()
+local BLOCKY = true
 
 local function kit(model, root)
 	local K = {}
@@ -47,7 +49,27 @@ local function kit(model, root)
 		p.Size = size
 		p.Color = color
 		p.Material = mat or SM
-		if shape == "ell" then
+		if BLOCKY then
+			-- 둥근 모양 → 블록. 타원체·공은 같은 크기 상자보다 작아 보이므로 줄인다
+			if shape == "ell" then
+				size = size * 0.84
+				p.Size = size
+				shape = nil
+			elseif shape == Enum.PartType.Ball then
+				size = size * 0.8
+				p.Size = size
+				shape = nil
+			elseif shape == Enum.PartType.Cylinder then
+				shape = nil
+			elseif shape == "cyl" then
+				p.Size = Vector3.new(size.Y, size.X * 0.9, size.Z * 0.9)
+				cyl[p] = true
+				shape = false
+			end
+		end
+		if shape == false then
+			-- (블록으로 바꾼 세로 원기둥: 크기·방향만 원기둥과 같게)
+		elseif shape == "ell" then
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = p
@@ -410,23 +432,22 @@ local function humanoid(K, s, o)
 		end
 		K.eyes(headCF * CFrame.new(0, 0.12 * k, -0.58 * k), 0.2 * k, 0.2 * k, Color3.fromRGB(150, 90, 30))
 	else
-		local HZ = 0.5 * k -- 얼굴 앞면
-		K.ell("Head", Vector3.new(1.0 * k, 1.16 * k, 1.04 * k), headCF, o.skin)
-		K.ell("Jaw", Vector3.new(0.82 * k, 0.5 * k, 0.86 * k), headCF * CFrame.new(0, -0.32 * k, -0.06 * k), o.skin)
-		K.ell("Nose", Vector3.new(0.16 * k, 0.24 * k, 0.16 * k), headCF * CFrame.new(0, -0.08 * k, -HZ * 0.98), shade(o.skin, 0.94))
+		-- 로블록스 머리 (둥근 원기둥 모양) + 각진 눈·눈썹·입: 성난 로블록스 얼굴
+		local HZ = 0.6 * k -- 얼굴 앞면
+		local head = K.part("Head", Vector3.new(1.2 * k, 1.2 * k, 1.2 * k), headCF, o.skin)
+		local hm = Instance.new("SpecialMesh")
+		hm.MeshType = Enum.MeshType.Head
+		hm.Parent = head
+		K.eyes(headCF * CFrame.new(0, 0.06 * k, -HZ * 0.92), 0.22 * k, 0.2 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
 		for _, sx in ipairs({ -1, 1 }) do
-			K.ell("Ear", Vector3.new(0.12 * k, 0.3 * k, 0.2 * k), headCF * CFrame.new(sx * 0.5 * k, -0.02 * k, 0.02 * k), o.skin)
+			K.part("Brow", Vector3.new(0.3 * k, 0.07 * k, 0.05 * k), headCF * CFrame.new(sx * 0.22 * k, 0.24 * k, -HZ * 0.93) * CFrame.Angles(0, 0, math.rad(sx * 16)), o.hair or BLACK)
 		end
-		K.eyes(headCF * CFrame.new(0, 0.08 * k, -HZ * 0.86), 0.22 * k, 0.19 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
-		for _, sx in ipairs({ -1, 1 }) do
-			K.ell("Brow", Vector3.new(0.32 * k, 0.08 * k, 0.08 * k), headCF * CFrame.new(sx * 0.22 * k, 0.25 * k, -HZ * 0.84) * CFrame.Angles(0, sx * math.rad(-14), math.rad(sx * 16)), o.hair or BLACK)
-		end
-		K.ell("MouthLine", Vector3.new(0.28 * k, 0.05 * k, 0.06 * k), headCF * CFrame.new(0, -0.34 * k, -HZ * 0.86), shade(o.skin, 0.55))
-		-- 머리카락: 정수리를 덮는 반구 + 뒷머리
-		K.ell("Hair", Vector3.new(1.08 * k, 0.72 * k, 1.1 * k), headCF * CFrame.new(0, 0.3 * k, 0.04 * k), o.hair or BLACK)
-		K.ell("HairBack", Vector3.new(1.02 * k, 0.95 * k, 0.5 * k), headCF * CFrame.new(0, 0.02 * k, 0.32 * k), o.hair or BLACK)
+		K.part("MouthLine", Vector3.new(0.3 * k, 0.05 * k, 0.05 * k), headCF * CFrame.new(0, -0.3 * k, -HZ * 0.93), shade(o.skin, 0.45))
+		-- 머리카락: 정수리를 덮는 판 + 뒷머리
+		K.part("Hair", Vector3.new(1.26 * k, 0.42 * k, 1.26 * k), headCF * CFrame.new(0, 0.46 * k, 0.03 * k), o.hair or BLACK)
+		K.part("HairBack", Vector3.new(1.24 * k, 0.9 * k, 0.4 * k), headCF * CFrame.new(0, 0.08 * k, 0.45 * k), o.hair or BLACK)
 		if o.mask then
-			K.ell("Mask", Vector3.new(1.06 * k, 0.62 * k, 1.1 * k), headCF * CFrame.new(0, -0.3 * k, -0.04 * k), o.mask, FAB)
+			K.part("Mask", Vector3.new(1.26 * k, 0.5 * k, 1.26 * k), headCF * CFrame.new(0, -0.3 * k, -0.01 * k), o.mask, FAB)
 			K.part("MaskTail", Vector3.new(0.18 * k, 0.7 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.4 * k, 0.56 * k) * CFrame.Angles(math.rad(15), 0, math.rad(-10)), o.mask, FAB)
 		end
 	end
@@ -437,7 +458,7 @@ local function humanoid(K, s, o)
 		end
 	end
 	if o.hat == "band" then
-		K.part("Headband", Vector3.new(1.06 * k, 0.2 * k, 1.1 * k), headCF * CFrame.new(0, 0.22 * k, 0), o.hatColor or RED, FAB, "cyl")
+		K.part("Headband", Vector3.new(1.28 * k, 0.2 * k, 1.28 * k), headCF * CFrame.new(0, 0.26 * k, 0), o.hatColor or RED, FAB)
 		K.part("BandTail", Vector3.new(0.14 * k, 0.8 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.05 * k, 0.6 * k) * CFrame.Angles(math.rad(25), 0, math.rad(-12)), o.hatColor or RED, FAB)
 		K.ell("Topknot", Vector3.new(0.45 * k, 0.45 * k, 0.45 * k), headCF * CFrame.new(0, 0.72 * k, 0.05 * k), o.hair or BLACK)
 	elseif o.hat == "qing" then
