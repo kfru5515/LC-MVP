@@ -2,6 +2,8 @@
 -- 몬스터가 움직일 때 다리·팔·꼬리(Weld 이름 "Swing")를 흔든다. (내 화면에서만, 서버 부담 없음)
 -- Mode "bend" 관절(무릎·팔꿈치)은 한쪽으로만 굽는다: 다리가 앞으로 나갈 때 무릎을 접어 발을 든다.
 -- 가까이(ANIM_RANGE) 있는 몬스터만 계산하고, 멈추면 천천히 제자리로 돌아온다.
+-- 공격: 서버가 모델 속성 "Attack"을 1씩 올리면 공격 동작을 한 번 한다.
+--   사람형은 오른팔을 치켜들었다 내리치고, 네발 짐승은 앞발을 들어 할퀴고, 전갈은 집게를 휘두른다.
 -- 멈춰 있을 때도 꼬리·뱀 몸통은 천천히 살랑인다.
 -- 죽으면: 옆으로 쓰러지고 → 몸이 흐려지며 → 혼백(빛 알갱이)이 피어오른다. (서버는 2초 뒤 모델을 지운다)
 
@@ -12,9 +14,33 @@ local folder = workspace:WaitForChild("Monsters")
 local ANIM_RANGE = 120
 local SPEED_FOR_FULL = 10 -- 이 속도(스터드/초) 이상이면 최대로 흔든다
 local IDLE_PARTS = { Tail = true, TailCurl = true } -- 멈춰 있어도 살랑이는 부위
+local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
+-- 공격 때 더하는 각도 (라디안). t: 동작 진행 0~1 — 앞 45% 동안 치켜들고, 나머지 동안 내리친다.
+-- X축 + 회전 = 팔·다리 끝이 앞(-Z)으로 나간다.
+local function attackPose(j, t)
+	local up = math.sin(math.min(t / 0.45, 1) * math.pi * 0.5)
+	local d = t > 0.45 and (t - 0.45) / 0.55 or 0 -- 내리치기 진행
+	local strike = 1 - d
+	local name = j.part
+	if name == "Arm2" then
+		return 2.2 * up * strike - 0.3 * math.sin(math.pi * d)
+	elseif name == "Forearm" and j.parentName == "Arm2" then
+		return 0.9 * up * strike
+	elseif name == "Arm1" then
+		return 0.4 * up * strike
+	elseif j.quad and (name == "Leg1" or name == "Leg2") then
+		return 1.1 * up * strike -- 앞발을 들었다가 할퀴며 내린다
+	elseif j.quad and name == "Shin" and (j.parentName == "Leg1" or j.parentName == "Leg2") then
+		return 0.8 * up * strike
+	elseif name:sub(1, 4) == "Claw" then
+		return (name == "Claw1" and -1 or 1) * 0.7 * math.sin(math.pi * t)
+	end
+	return 0
+end
 
 local states = setmetatable({}, { __mode = "k" }) -- [model] = { joints, last, phase, amount }
 local dying = setmetatable({}, { __mode = "k" })
+local hooked = setmetatable({}, { __mode = "k" }) -- 공격 신호를 이미 연결한 모델
 
 ---------------------------------------------------------------------
 -- 죽음 연출
@@ -108,6 +134,9 @@ local function setup(model)
 		if d:IsA("Weld") and d.Name == "Swing" then
 			local partName = d.Parent and d.Parent.Name or ""
 			table.insert(joints, {
+				part = partName,
+				parentName = d.Part0 and d.Part0.Name or "",
+				quad = model:FindFirstChild("Paw", true) ~= nil, -- 네발 짐승
 				weld = d,
 				base = d.C0,
 				amp = math.rad(d:GetAttribute("Amp") or 20),
@@ -119,8 +148,17 @@ local function setup(model)
 		end
 	end
 	local root = model.PrimaryPart
-	local s = { joints = joints, last = root and root.Position, phase = 0, amount = 0, count = #model:GetDescendants(), seed = math.random() * 10 }
+	local s = { joints = joints, last = root and root.Position, phase = 0, amount = 0, count = #model:GetDescendants(), seed = math.random() * 10, attackAt = -1 }
 	states[model] = s
+	if not hooked[model] then
+		hooked[model] = true
+		model:GetAttributeChangedSignal("Attack"):Connect(function()
+			local st = states[model]
+			if st then
+				st.attackAt = os.clock()
+			end
+		end)
+	end
 	-- 죽음 감지
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if hum and not s.deathHooked then
@@ -162,6 +200,8 @@ RunService.Heartbeat:Connect(function(dt)
 					s.phase += dt * (6 + speed * 0.5)
 				end
 				local idleK = 1 - s.amount
+				local at = (now - s.attackAt) / ATTACK_TIME
+				local attacking = at >= 0 and at <= 1
 				for _, j in ipairs(s.joints) do
 					if j.weld.Parent then
 						local wave = math.sin(s.phase + j.phase)
@@ -169,6 +209,9 @@ RunService.Heartbeat:Connect(function(dt)
 						if j.idle then
 							-- 멈춰 있을 때 천천히 살랑
 							a += math.sin(now * 1.7 + j.phase + s.seed) * j.amp * 0.45 * idleK
+						end
+						if attacking then
+							a += attackPose(j, at)
 						end
 						if j.axis == "Y" then
 							j.weld.C0 = j.base * CFrame.Angles(0, a, 0)

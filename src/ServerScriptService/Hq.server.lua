@@ -20,6 +20,7 @@ local DataStoreService = game:GetService("DataStoreService")
 
 local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+local NpcLooks = require(script.Parent:WaitForChild("NpcLooks"))
 local Api = require(script.Parent:WaitForChild("ServerApi")).waitReady()
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -118,45 +119,14 @@ local function prompt(parent, action, object, hold, dist)
 end
 
 ---------------------------------------------------------------------
--- 장문인 NPC (가벼운 파트 몇 개 + 직업 복식 대신 문파 색 도포)
+-- 장문인 NPC (NpcLooks: 문파별 복식으로 정좌)
 ---------------------------------------------------------------------
 local function buildMaster(def, spot, color)
 	local model = Instance.new("Model")
 	model.Name = def.id
-	local function part(name, size, cf, c, shape, mat)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.CFrame = spot * cf
-		p.Color = c
-		p.Material = mat or Enum.Material.Fabric
-		p.Anchored = true
-		p.CanCollide = name == "Torso"
-		p.CastShadow = true
-		if shape then
-			p.Shape = shape
-		end
-		p.Parent = model
-		return p
-	end
-	local robe = color
-	local trim = Color3.fromRGB(214, 170, 70)
-	-- 앉은 자세: 방석 위에 정좌
-	part("Cushion", Vector3.new(4.4, 0.8, 4.4), CFrame.new(0, 0.4, 0), Color3.fromRGB(150, 40, 34), nil, Enum.Material.Fabric)
-	part("Lap", Vector3.new(3.6, 1.2, 2.6), CFrame.new(0, 1.4, -0.4), robe)
-	local torso = part("Torso", Vector3.new(2.2, 2.6, 1.4), CFrame.new(0, 3.2, 0.2), robe)
-	part("CollarL", Vector3.new(0.35, 2.4, 0.1), CFrame.new(-0.3, 3.2, -0.52) * CFrame.Angles(0, 0, math.rad(-24)), trim)
-	part("CollarR", Vector3.new(0.35, 2.4, 0.1), CFrame.new(0.3, 3.2, -0.52) * CFrame.Angles(0, 0, math.rad(24)), trim)
-	part("Sash", Vector3.new(2.3, 0.4, 1.5), CFrame.new(0, 2.2, 0.2), trim)
-	for _, sx in ipairs({ -1, 1 }) do
-		part("Sleeve", Vector3.new(1, 1, 2.2), CFrame.new(sx * 1.4, 2.6, -0.6) * CFrame.Angles(math.rad(-10), 0, 0), robe)
-		part("Hand", Vector3.new(0.6, 0.6, 0.6), CFrame.new(sx * 0.5, 2.3, -1.4), Color3.fromRGB(226, 190, 150), Enum.PartType.Ball, Enum.Material.SmoothPlastic)
-	end
-	local head = part("Head", Vector3.new(1.5, 1.6, 1.5), CFrame.new(0, 5.3, 0.2), Color3.fromRGB(226, 190, 150), nil, Enum.Material.SmoothPlastic)
-	part("Beard", Vector3.new(0.9, 1.4, 0.3), CFrame.new(0, 4.4, -0.55), Color3.fromRGB(235, 235, 235), nil, Enum.Material.Fabric)
-	part("Brows", Vector3.new(1.2, 0.15, 0.1), CFrame.new(0, 5.65, -0.56), Color3.fromRGB(230, 230, 230), nil, Enum.Material.SmoothPlastic)
-	part("Topknot", Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, 6.3, 0.3), Color3.fromRGB(220, 220, 220), Enum.PartType.Ball, Enum.Material.SmoothPlastic)
-	part("Crown", Vector3.new(0.6, 0.5, 0.8), CFrame.new(0, 6.45, 0.3), trim, nil, Enum.Material.Metal)
+	-- 방석 위에 정좌한 장문인: 문파마다 다른 복식 (NpcLooks.STYLES.master_<문파>)
+	local style = NpcLooks.STYLES[def.id] or { robe = color, trim = Color3.fromRGB(214, 170, 70), beard = "long", beardColor = Color3.fromRGB(235, 235, 235), hat = "taoist", old = true }
+	local torso, head = NpcLooks.build(model, spot, style, "sit")
 	model.PrimaryPart = torso
 
 	local gui = Instance.new("BillboardGui")

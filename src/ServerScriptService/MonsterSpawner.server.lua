@@ -384,6 +384,7 @@ task.spawn(function()
 							CombatRules.showDamage(target.root, tostring(damage), Color3.fromRGB(255, 90, 90))
 							-- 몬스터가 들이받고, 플레이어는 번쩍이며 움찔
 							CombatFx.lunge(root, target.pos)
+							model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1) -- 클라이언트 공격 동작 신호 (MonsterAnim)
 							CombatFx.hit({ kind = "player", model = target.char, root = target.root }, root.Position, Color3.fromRGB(255, 110, 90))
 						end
 					end
