@@ -37,6 +37,7 @@ local WEAPON_CHEST = CFrame.new(0, -0.5, -1.15) * CFrame.lookAt(Vector3.zero, Ve
 local WEAPON_CHEST_R6 = CFrame.new(0, -0.2, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
+local ArmorLooks = require(script.Parent:WaitForChild("ArmorLooks"))
 
 Players.CharacterAutoLoads = false -- 캐릭터를 선택하면 그때 생성한다
 
@@ -225,14 +226,35 @@ local function equipBonus(data)
 	for _, s in ipairs(ItemData.slots) do
 		local item = findItem(data, getSlotUid(data, s.id))
 		if item then
-			local bonus = ItemData.items[item.id].bonus
+			local def = ItemData.items[item.id]
+			local bonus = def.bonus
 			if bonus then
 				hp += bonus.hp or 0
 				dmg += bonus.dmg or 0
 			end
+			if ItemData.enhanceTarget(def) == "armor" then
+				local _, extraHp = ItemData.armorEnhanceBonus(def, item.enhance)
+				hp += extraHp
+			end
 		end
 	end
 	return hp, dmg
+end
+
+-- 방어력: 장착한 방어구의 def + 방어구 강화
+local function defenseOf(data)
+	local total = 0
+	for _, s in ipairs(ItemData.slots) do
+		local item = findItem(data, getSlotUid(data, s.id))
+		if item then
+			local def = ItemData.items[item.id]
+			total += def.def or 0
+			if ItemData.enhanceTarget(def) == "armor" then
+				total += ItemData.armorEnhanceBonus(def, item.enhance)
+			end
+		end
+	end
+	return total
 end
 
 ---------------------------------------------------------------------
@@ -293,7 +315,10 @@ local function applyBuffEffects(player)
 			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint
 		end
 	end
-	char:SetAttribute("DamageReduction", totals.reduction)
+	-- 받는 피해 감소 = 버프 감소와 방어구 감소를 곱으로 합친다 (최대 80%)
+	local data = PlayerData.Get(player)
+	local armorRed = data and ItemData.armorReduction(defenseOf(data)) or 0
+	char:SetAttribute("DamageReduction", math.min(0.8, 1 - (1 - totals.reduction) * (1 - armorRed)))
 end
 
 -- 공격·스킬 모션이 끝날 때까지 이동·점프를 막는다 (key: Motions 모션 이름, speed: 재생 속도)
@@ -493,48 +518,36 @@ local function applyVisuals(player)
 	local rs, ls = rHand.Size, lHand.Size
 	local ball = Enum.PartType.Ball
 
-	local c = colorOf("armor")
-	if c then
-		-- 갑옷: 가슴판 + 양 어깨 견갑 (도포 위에 걸친다)
-		add(torso, Vector3.new(ts.X * 0.82, ts.Y * 0.62, 0.16), CFrame.new(0, ts.Y * 0.12, -(ts.Z / 2 + 0.16)), c, nil, Enum.Material.Metal)
-		for _, side in ipairs({ -1, 1 }) do
-			add(torso, Vector3.new(ts.X * 0.42, 0.28, ts.Z + 0.36), CFrame.new(side * ts.X * 0.48, ts.Y / 2 + 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * -18)), c, nil, Enum.Material.Metal)
+	-- 방어구·목걸이 외형 (아이템마다 다른 모양, 강화 +5 이상은 불티)
+	local worn = {}
+	for _, slot in ipairs({ "armor", "helmet", "necklace", "cloak", "belt", "boots", "shield" }) do
+		local item = findItem(data, getSlotUid(data, slot))
+		if item then
+			worn[slot] = { def = ItemData.items[item.id], enhance = item.enhance or 0 }
 		end
 	end
-
-	c = colorOf("helmet")
-	if c then
-		add(head, Vector3.new(hs.X + 0.25, hs.Y * 0.5, hs.Z + 0.25), CFrame.new(0, hs.Y * 0.3, 0), c)
-	end
-
-	c = colorOf("necklace")
-	if c then
-		add(torso, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, ts.Y / 2 - 0.45, -(ts.Z / 2 + 0.12)), c, ball, Enum.Material.Metal)
-	end
-
-	c = colorOf("cloak")
-	if c then
-		add(torso, Vector3.new(ts.X * 0.95, ts.Y * 1.5, 0.15), CFrame.new(0, -ts.Y * 0.2, ts.Z / 2 + 0.2), c)
-	end
-
-	c = colorOf("belt")
-	if c then
-		add(waist, Vector3.new(ws.X + 0.2, 0.3, ws.Z + 0.2), CFrame.new(0, r15 and 0 or -0.7, 0), c)
-	end
-
-	c = colorOf("boots")
-	if c then
-		for _, foot in ipairs(feet) do
-			local fs = foot.Size
-			local h = math.min(fs.Y, 0.9)
-			add(foot, Vector3.new(fs.X + 0.1, h, fs.Z + 0.1), CFrame.new(0, -(fs.Y / 2 - h / 2), 0), c)
-		end
-	end
-
-	c = colorOf("shield")
-	if c then
-		add(lHand, Vector3.new(0.2, 1.8, 1.4), CFrame.new(-(ls.X / 2 + 0.15), handY, -0.2), c)
-	end
+	ArmorLooks.apply({
+		folder = folder,
+		r15 = r15,
+		F = function(part)
+			return part.CFrame
+		end,
+		head = head,
+		torso = torso,
+		waist = waist,
+		lHand = lHand,
+		feet = feet,
+		legs = {
+			character:FindFirstChild(r15 and "RightLowerLeg" or "Right Leg"),
+			character:FindFirstChild(r15 and "LeftLowerLeg" or "Left Leg"),
+		},
+		ts = ts,
+		ws = ws,
+		hs = hs,
+		ls = ls,
+		handY = handY,
+	}, worn)
+	local c
 
 	-- 무기 든 자세 (클라이언트 Motions.HOLD): 부채·현악기는 걸을 때도 팔을 고정한다
 	character:SetAttribute("HoldPose", nil)
@@ -618,10 +631,21 @@ end
 -- 데미지 계산
 ---------------------------------------------------------------------
 -- 현재 무기의 주사위와 고정 추가 데미지
+-- 직업마다 공격력을 올리는 능력치 (JobData.damageStat): 검사·문주 힘, 궁사 민첩, 도사 지능, 악사 지혜
+local function damageStatOf(data)
+	local job = data.job and JobData.jobs[data.job]
+	return job and job.damageStat or "str"
+end
+
+local function weaponEnhance(data)
+	local item = findItem(data, data.equippedUid)
+	return item and (item.enhance or 0) * ItemData.enhance.damagePerLevel or 0
+end
+
 local function getWeaponRoll(data)
 	local count, sides = 1, 2 -- 맨손
 	local _, dmgBonus = equipBonus(data)
-	local flat = CombatRules.damageBonus(data.stats.str) + dmgBonus
+	local flat = CombatRules.damageBonus(data.stats[damageStatOf(data)]) + dmgBonus
 
 	local item = findItem(data, data.equippedUid)
 	if item then
@@ -701,6 +725,9 @@ local function pushState(player)
 		lawful = data.lawful,
 		attackRange = job and job.attackRange or 8,
 		attack = averageDamage(data),
+		damageStat = damageStatOf(data),
+		defense = defenseOf(data),
+		armorReduction = ItemData.armorReduction(defenseOf(data)),
 		damageText = CombatRules.diceText(count, sides, flat),
 		hitChance = hitChanceOf(player, data),
 		maxHp = maxHpOf(data),
@@ -738,6 +765,7 @@ local function refreshMaxHealth(player, data, fullHeal)
 	else
 		r.mp = math.min(r.mp, maxMp)
 	end
+	applyBuffEffects(player) -- 방어구가 바뀌면 받는 피해 감소도 바뀐다
 end
 
 ---------------------------------------------------------------------
@@ -1776,7 +1804,8 @@ end)
 local function skillDamage(player, data, skill)
 	local base
 	if skill.power then
-		base = CombatRules.roll(skill.power[1], skill.power[2], skill.power[3]) + math.floor(data.stats.int * 0.5)
+		-- 술법 피해: 주사위 + 직업 능력치 보너스 + 무기 강화
+		base = CombatRules.roll(skill.power[1], skill.power[2], skill.power[3]) + CombatRules.damageBonus(data.stats[damageStatOf(data)]) + weaponEnhance(data)
 	else
 		local count, sides, flat = getWeaponRoll(data)
 		base = CombatRules.roll(count, sides, flat)
@@ -2280,14 +2309,16 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	end
 
 	local scroll = findItem(data, scrollUid)
-	local weapon = findItem(data, weaponUid)
+	local weapon = findItem(data, weaponUid) -- 강화할 아이템 (무기 또는 방어구)
 	if not scroll or ItemData.items[scroll.id].type ~= "scroll" or (scroll.count or 0) < 1 then
 		return
 	end
-	if not weapon or ItemData.items[weapon.id].type ~= "weapon" then
-		notify(player, "무기에만 사용할 수 있습니다.")
+	local target = ItemData.items[scroll.id].target or "weapon"
+	if not weapon or ItemData.enhanceTarget(ItemData.items[weapon.id]) ~= target then
+		notify(player, target == "armor" and "방어구(투구·갑옷·망토·방패·벨트·신발)에만 사용할 수 있습니다." or "무기에만 사용할 수 있습니다.")
 		return
 	end
+	weapon.enhance = weapon.enhance or 0
 
 	local cfg = ItemData.enhance
 	if weapon.enhance >= cfg.maxLevel then
@@ -2322,6 +2353,11 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	-- 강화 창이 결과 연출을 하도록 알리고, 주변에도 빛을 뿜는다
 	enhanceResultRemote:FireClient(player, { result = result, id = weapon.id, uid = weapon.uid, from = from, to = weapon.enhance })
 	enhanceFx(player, result)
+	if target == "armor" then
+		-- 방어구 강화: 최대 HP·받는 피해 감소·외형(강화 빛)을 다시 맞춘다
+		refreshMaxHealth(player, data, false)
+		refreshVisuals(player)
+	end
 	pushState(player)
 end)
 
@@ -2380,7 +2416,8 @@ local function devCommand(player, text)
 		notify(player, "[개발] 무기 강화 +" .. weapon.enhance)
 	elseif cmd == "주문서" or cmd == "scroll" then
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
-		notify(player, "[개발] 강화 주문서 +" .. n)
+		addItem(data, "scroll_armor", math.clamp(n, 1, 99))
+		notify(player, "[개발] 무기·방어구 강화 주문서 +" .. n)
 	elseif cmd == "시간" or cmd == "time" then
 		-- DayNight(클라이언트)가 이 속성이 있으면 그 시각으로 고정한다
 		workspace:SetAttribute("ClockOverride", n < 24 and n or nil)

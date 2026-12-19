@@ -1,0 +1,295 @@
+-- ModuleScript | 위치: ServerScriptService > ArmorLooks
+-- 장착한 방어구·장신구의 외형을 캐릭터에 붙인다 (GameServer.applyVisuals가 부른다).
+-- 아이템마다 look 값(ItemData)으로 모양이 정해진다. look이 없으면 칸별 기본 모양.
+--   투구  : cap(가죽 두건모) / iron(철 투구: 챙·코가리개·목가리개) / crest(명광 투구: 금 날개 + 붉은 술)
+--   갑옷  : vest(가죽 조끼 + 어깨끈) / lamellar(찰갑: 비늘 판 네 줄 + 겹 견갑) / mingguang(명광개: 가슴 거울 둘 + 큰 견갑 + 허리 갑편)
+--   망토  : short(짧은 망토) / long(긴 피풍의 + 목깃) / crane(학창의: 흰 바탕 검은 테 + 양옆 날개 자락)
+--   방패  : round(나무 원방패) / kite(철 방패) / turtle(귀갑 방패: 육각 등딱지 무늬)
+--   벨트  : leather(버클) / silk(매듭 + 늘어진 끈) / gold(금 띠판 + 옥 패물)
+--   신발  : low(가죽 신) / war(전투화: 정강이 철판) / cloud(운리화: 들린 코 + 구름 테)
+--   목걸이: bead(구리 구슬) / chain(은 사슬 + 펜던트) / bi(옥 벽)
+-- 강화 수치가 높으면 빛이 난다: +5 은은한 불티, +8 이상 금빛 불티.
+
+local ArmorLooks = {}
+
+local Mat = Enum.Material
+local METAL, FAB, LEATHER, WOOD, SM, NEON = Mat.Metal, Mat.Fabric, Mat.Leather, Mat.Wood, Mat.SmoothPlastic, Mat.Neon
+local CYL = Enum.PartType.Cylinder
+local BALL = Enum.PartType.Ball
+
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+local function shade(c, k)
+	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
+end
+local GOLD = rgb(222, 178, 72)
+local RED = rgb(176, 36, 32)
+local JADE = rgb(96, 196, 140)
+local IRON = rgb(118, 122, 132)
+local BLACK = rgb(28, 24, 22)
+
+-- ctx: { folder, r15, F = function(part) → 몸 기준 CFrame, head, torso, waist, lHand, feet = {}, legs = {}, ts, ws, hs, ls, handY }
+-- items[slot] = { def = ItemData 정의, enhance = 강화 수치 }
+function ArmorLooks.apply(ctx, items)
+	local folder = ctx.folder
+	local made = {} -- [slot] = { 파트들 } (강화 빛을 붙일 때 쓴다)
+
+	local function add(slot, body, name, size, cf, color, mat, shape)
+		if not body then
+			return nil
+		end
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = mat or SM
+		if shape then
+			p.Shape = shape
+		end
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.CFrame = ctx.F(body) * cf
+		p.Parent = folder
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = body
+		w.Part1 = p
+		w.Parent = p
+		made[slot] = made[slot] or {}
+		table.insert(made[slot], p)
+		return p
+	end
+
+	local ts, ws, hs = ctx.ts, ctx.ws, ctx.hs
+	local torso, waist, head = ctx.torso, ctx.waist, ctx.head
+	local front = -(ts.Z / 2 + 0.14) -- 도포 겉면 앞
+	local back = ts.Z / 2 + 0.14
+
+	---------------------------------------------------------------- 갑옷
+	local it = items.armor
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "vest"
+		if look == "vest" then
+			-- 가죽 조끼: 앞뒤 판 + 어깨끈 + 박음질 줄
+			add("armor", torso, "ArmorFront", Vector3.new(ts.X * 0.84, ts.Y * 0.72, 0.12), CFrame.new(0, -ts.Y * 0.06, front), c, LEATHER)
+			add("armor", torso, "ArmorBack", Vector3.new(ts.X * 0.84, ts.Y * 0.72, 0.12), CFrame.new(0, -ts.Y * 0.06, back), c, LEATHER)
+			for _, sx in ipairs({ -1, 1 }) do
+				add("armor", torso, "Strap", Vector3.new(0.32, 0.12, ts.Z + 0.42), CFrame.new(sx * ts.X * 0.26, ts.Y / 2 + 0.06, 0), shade(c, 0.75), LEATHER)
+			end
+			for r = 0, 1 do
+				add("armor", torso, "Stitch", Vector3.new(ts.X * 0.84, 0.05, 0.02), CFrame.new(0, ts.Y * (0.12 - r * 0.3), front - 0.07), shade(c, 0.55), LEATHER)
+			end
+		elseif look == "lamellar" then
+			-- 찰갑: 비늘 판 네 줄 (번갈아 밝기) + 등판 + 겹 견갑
+			for r = 0, 3 do
+				local y = ts.Y * (0.26 - r * 0.19)
+				local col = r % 2 == 0 and c or shade(c, 0.82)
+				add("armor", torso, "Lamella", Vector3.new(ts.X * 0.9, ts.Y * 0.2, 0.12), CFrame.new(0, y, front - r * 0.012) * CFrame.Angles(math.rad(-4), 0, 0), col, METAL)
+			end
+			add("armor", torso, "ArmorBack", Vector3.new(ts.X * 0.9, ts.Y * 0.78, 0.12), CFrame.new(0, -ts.Y * 0.03, back), shade(c, 0.9), METAL)
+			for _, sx in ipairs({ -1, 1 }) do
+				for k = 0, 1 do
+					add("armor", torso, "Pauldron", Vector3.new(ts.X * 0.36, 0.16, ts.Z + 0.46 - k * 0.08), CFrame.new(sx * (ts.X * 0.5 + k * 0.12), ts.Y / 2 + 0.04 - k * 0.26, 0) * CFrame.Angles(0, 0, math.rad(sx * -(22 + k * 14))), k == 0 and c or shade(c, 0.8), METAL)
+				end
+			end
+			add("armor", torso, "Rivet", Vector3.new(0.18, 0.18, 0.08), CFrame.new(0, ts.Y * 0.33, front - 0.08), GOLD, METAL)
+		elseif look == "mingguang" then
+			-- 명광개: 붉은 옻칠 몸판 + 가슴 거울 둘 + 큰 금 견갑 + 허리 갑편
+			add("armor", torso, "ArmorFront", Vector3.new(ts.X * 0.9, ts.Y * 0.78, 0.12), CFrame.new(0, -ts.Y * 0.04, front), shade(RED, 0.85), METAL)
+			add("armor", torso, "ArmorBack", Vector3.new(ts.X * 0.9, ts.Y * 0.78, 0.12), CFrame.new(0, -ts.Y * 0.04, back), shade(RED, 0.85), METAL)
+			for _, sx in ipairs({ -1, 1 }) do
+				-- 명광(가슴 거울): 앞을 보는 둥근 판 + 금테
+				local disc = CFrame.new(sx * ts.X * 0.2, ts.Y * 0.16, front - 0.08) * CFrame.Angles(0, math.rad(90), 0)
+				add("armor", torso, "Mirror", Vector3.new(0.08, ts.X * 0.3, ts.X * 0.3), disc, c, METAL, CYL).Reflectance = 0.25
+				add("armor", torso, "MirrorRim", Vector3.new(0.06, ts.X * 0.35, ts.X * 0.35), disc * CFrame.new(0.02, 0, 0), shade(c, 0.7), METAL, CYL)
+				for k = 0, 2 do
+					add("armor", torso, "Pauldron", Vector3.new(ts.X * 0.42 - k * 0.06, 0.18, ts.Z + 0.56 - k * 0.1), CFrame.new(sx * (ts.X * 0.52 + k * 0.14), ts.Y / 2 + 0.08 - k * 0.24, 0) * CFrame.Angles(0, 0, math.rad(sx * -(20 + k * 14))), k == 1 and RED or c, METAL)
+				end
+			end
+			add("armor", torso, "Trim", Vector3.new(ts.X * 0.92, 0.1, 0.14), CFrame.new(0, ts.Y * 0.36, front - 0.01), c, METAL)
+			-- 허리 갑편: 앞뒤로 늘어진 금 판
+			for _, z in ipairs({ -1, 1 }) do
+				add("armor", waist, "Tasset", Vector3.new(ws.X + 0.2, 0.75, 0.1), CFrame.new(0, -ws.Y / 2 - 0.3, z * (ws.Z / 2 + 0.22)) * CFrame.Angles(math.rad(z * -8), 0, 0), c, METAL)
+			end
+		end
+	end
+
+	---------------------------------------------------------------- 투구
+	it = items.helmet
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "cap"
+		local top = hs.Y / 2
+		if look == "cap" then
+			add("helmet", head, "Cap", Vector3.new(hs.X + 0.14, hs.Y * 0.42, hs.Z + 0.14), CFrame.new(0, top * 0.62, 0), c, LEATHER)
+			add("helmet", head, "CapBand", Vector3.new(hs.X + 0.18, 0.12, hs.Z + 0.18), CFrame.new(0, top * 0.3, 0), shade(c, 0.7), LEATHER)
+			for _, sx in ipairs({ -1, 1 }) do
+				add("helmet", head, "EarFlap", Vector3.new(0.1, hs.Y * 0.5, hs.Z * 0.55), CFrame.new(sx * (hs.X / 2 + 0.07), -top * 0.05, 0.05), c, LEATHER)
+			end
+		elseif look == "iron" then
+			add("helmet", head, "Dome", Vector3.new(hs.X + 0.18, hs.Y * 0.45, hs.Z + 0.18), CFrame.new(0, top * 0.62, 0), c, METAL)
+			add("helmet", head, "Brim", Vector3.new(hs.X + 0.36, 0.1, hs.Z + 0.36), CFrame.new(0, top * 0.24, 0), shade(c, 0.8), METAL)
+			add("helmet", head, "NoseGuard", Vector3.new(0.12, hs.Y * 0.4, 0.08), CFrame.new(0, 0, -(hs.Z / 2 + 0.12)), c, METAL)
+			add("helmet", head, "NeckGuard", Vector3.new(hs.X + 0.14, hs.Y * 0.5, 0.1), CFrame.new(0, -top * 0.15, hs.Z / 2 + 0.12) * CFrame.Angles(math.rad(10), 0, 0), shade(c, 0.85), METAL)
+			add("helmet", head, "Spike", Vector3.new(0.16, 0.4, 0.16), CFrame.new(0, top + 0.35, 0), shade(c, 1.1), METAL)
+		else -- crest
+			add("helmet", head, "Dome", Vector3.new(hs.X + 0.2, hs.Y * 0.46, hs.Z + 0.2), CFrame.new(0, top * 0.62, 0), c, METAL)
+			add("helmet", head, "Brim", Vector3.new(hs.X + 0.4, 0.12, hs.Z + 0.4), CFrame.new(0, top * 0.24, 0), RED, METAL)
+			add("helmet", head, "BrowPlate", Vector3.new(hs.X * 0.5, 0.3, 0.08), CFrame.new(0, top * 0.5, -(hs.Z / 2 + 0.14)), c, METAL)
+			for _, sx in ipairs({ -1, 1 }) do
+				add("helmet", head, "Wing", Vector3.new(0.06, 0.7, 0.42), CFrame.new(sx * (hs.X / 2 + 0.14), top * 0.8, 0.05) * CFrame.Angles(0, 0, math.rad(sx * -24)), c, METAL)
+			end
+			add("helmet", head, "PlumeBase", Vector3.new(0.3, 0.2, 0.3), CFrame.new(0, top + 0.28, 0), c, METAL)
+			add("helmet", head, "Plume", Vector3.new(0.28, 0.9, 0.5), CFrame.new(0, top + 0.72, 0.18) * CFrame.Angles(math.rad(-25), 0, 0), RED, FAB)
+		end
+	end
+
+	---------------------------------------------------------------- 목걸이
+	it = items.necklace
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "bead"
+		local y = ts.Y / 2 - 0.4
+		if look == "bead" then
+			add("necklace", torso, "Bead", Vector3.new(0.32, 0.32, 0.32), CFrame.new(0, y, front - 0.06), c, METAL, BALL)
+		elseif look == "chain" then
+			for _, sx in ipairs({ -1, 1 }) do
+				add("necklace", torso, "Chain", Vector3.new(0.06, 0.5, 0.04), CFrame.new(sx * 0.18, y + 0.2, front - 0.04) * CFrame.Angles(0, 0, math.rad(sx * 35)), c, METAL)
+			end
+			add("necklace", torso, "Pendant", Vector3.new(0.24, 0.32, 0.08), CFrame.new(0, y - 0.04, front - 0.06) * CFrame.Angles(0, 0, math.rad(45)), c, METAL)
+		else -- bi: 옥 벽 (가운데 구멍 난 둥근 옥판)
+			local disc = CFrame.new(0, y - 0.05, front - 0.06) * CFrame.Angles(0, math.rad(90), 0)
+			add("necklace", torso, "Bi", Vector3.new(0.07, 0.46, 0.46), disc, c, Mat.Glass, CYL)
+			add("necklace", torso, "BiHole", Vector3.new(0.08, 0.16, 0.16), disc, shade(c, 0.5), Mat.Glass, CYL)
+			add("necklace", torso, "Cord", Vector3.new(0.05, 0.4, 0.04), CFrame.new(0, y + 0.3, front - 0.04), RED, FAB)
+		end
+	end
+
+	---------------------------------------------------------------- 망토
+	it = items.cloak
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "short"
+		if look == "short" then
+			add("cloak", torso, "Cape", Vector3.new(ts.X * 0.95, ts.Y * 1.25, 0.1), CFrame.new(0, -ts.Y * 0.1, back + 0.08) * CFrame.Angles(math.rad(6), 0, 0), c, FAB)
+			add("cloak", torso, "CapeClasp", Vector3.new(ts.X * 0.8, 0.18, 0.22), CFrame.new(0, ts.Y / 2 - 0.02, back - 0.02), shade(c, 0.7), FAB)
+		elseif look == "long" then
+			add("cloak", torso, "Cape", Vector3.new(ts.X * 1.05, ts.Y * 2.1, 0.1), CFrame.new(0, -ts.Y * 0.52, back + 0.14) * CFrame.Angles(math.rad(7), 0, 0), c, FAB)
+			add("cloak", torso, "Collar", Vector3.new(ts.X * 0.86, 0.36, 0.5), CFrame.new(0, ts.Y / 2 + 0.05, back - 0.12), shade(c, 0.8), FAB)
+			add("cloak", torso, "Hem", Vector3.new(ts.X * 1.07, 0.14, 0.12), CFrame.new(0, -ts.Y * 1.55, back + 0.26) * CFrame.Angles(math.rad(7), 0, 0), shade(c, 0.6), FAB)
+		else -- crane: 학창의 (흰 바탕 + 검은 테 + 양옆으로 벌어진 자락)
+			add("cloak", torso, "Cape", Vector3.new(ts.X * 1.0, ts.Y * 2.0, 0.1), CFrame.new(0, -ts.Y * 0.48, back + 0.14) * CFrame.Angles(math.rad(7), 0, 0), c, FAB)
+			for _, sx in ipairs({ -1, 1 }) do
+				add("cloak", torso, "Wing", Vector3.new(ts.X * 0.4, ts.Y * 1.7, 0.08), CFrame.new(sx * ts.X * 0.62, -ts.Y * 0.38, back + 0.05) * CFrame.Angles(math.rad(6), sx * math.rad(-25), sx * math.rad(-6)), c, FAB)
+				add("cloak", torso, "WingTrim", Vector3.new(0.1, ts.Y * 1.7, 0.1), CFrame.new(sx * ts.X * 0.8, -ts.Y * 0.38, back + 0.0) * CFrame.Angles(math.rad(6), sx * math.rad(-25), sx * math.rad(-6)), BLACK, FAB)
+			end
+			add("cloak", torso, "Hem", Vector3.new(ts.X * 1.02, 0.18, 0.12), CFrame.new(0, -ts.Y * 1.45, back + 0.26) * CFrame.Angles(math.rad(7), 0, 0), BLACK, FAB)
+			add("cloak", torso, "Collar", Vector3.new(ts.X * 0.8, 0.26, 0.44), CFrame.new(0, ts.Y / 2 + 0.02, back - 0.12), BLACK, FAB)
+		end
+	end
+
+	---------------------------------------------------------------- 벨트
+	it = items.belt
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "leather"
+		local y = ctx.r15 and 0 or -ts.Y * 0.36
+		local wz = (ctx.r15 and ws.Z or ts.Z) + 0.34
+		local wx = (ctx.r15 and ws.X or ts.X) + 0.34
+		add("belt", waist, "Belt", Vector3.new(wx, 0.3, wz), CFrame.new(0, y, 0), c, look == "silk" and FAB or LEATHER)
+		if look == "leather" then
+			add("belt", waist, "Buckle", Vector3.new(0.34, 0.3, 0.06), CFrame.new(0, y, -wz / 2 - 0.03), IRON, METAL)
+		elseif look == "silk" then
+			add("belt", waist, "Knot", Vector3.new(0.34, 0.3, 0.14), CFrame.new(-0.3, y, -wz / 2 - 0.05), shade(c, 0.85), FAB)
+			for _, dx in ipairs({ -0.4, -0.2 }) do
+				add("belt", waist, "SashTail", Vector3.new(0.16, 1.0, 0.04), CFrame.new(dx, y - 0.6, -wz / 2 - 0.06) * CFrame.Angles(0, 0, math.rad(dx * 25)), c, FAB)
+			end
+		else -- gold: 금 띠판 + 옥 패물
+			for k = -2, 2 do
+				add("belt", waist, "BeltPlate", Vector3.new(0.3, 0.26, 0.06), CFrame.new(k * 0.4, y, -wz / 2 - 0.03), GOLD, METAL)
+			end
+			local disc = CFrame.new(0.5, y - 0.5, -wz / 2 - 0.05) * CFrame.Angles(0, math.rad(90), 0)
+			add("belt", waist, "Pendant", Vector3.new(0.06, 0.4, 0.4), disc, JADE, Mat.Glass, CYL)
+			add("belt", waist, "Tassel", Vector3.new(0.08, 0.5, 0.06), CFrame.new(0.5, y - 0.95, -wz / 2 - 0.05), RED, FAB)
+		end
+	end
+
+	---------------------------------------------------------------- 신발
+	it = items.boots
+	if it then
+		local c = it.def.color
+		local look = it.def.look or "low"
+		for i, foot in ipairs(ctx.feet) do
+			local fs = foot.Size
+			local h = math.min(fs.Y, 0.9)
+			add("boots", foot, "Boot", Vector3.new(fs.X + 0.1, h, fs.Z + 0.1), CFrame.new(0, -(fs.Y / 2 - h / 2), 0), c, LEATHER)
+			if look == "war" then
+				add("boots", foot, "ToeCap", Vector3.new(fs.X + 0.14, h * 0.6, 0.18), CFrame.new(0, -(fs.Y / 2 - h * 0.3), -(fs.Z / 2 + 0.06)), IRON, METAL)
+				local leg = ctx.legs[i]
+				if leg then
+					add("boots", leg, "Greave", Vector3.new(leg.Size.X + 0.1, leg.Size.Y * 0.7, 0.12), CFrame.new(0, -leg.Size.Y * 0.1, -(leg.Size.Z / 2 + 0.2)), IRON, METAL)
+					add("boots", leg, "Shaft", Vector3.new(leg.Size.X + 0.18, leg.Size.Y * 0.45, leg.Size.Z + 0.18), CFrame.new(0, -leg.Size.Y * 0.28, 0), c, LEATHER)
+				end
+			elseif look == "cloud" then
+				-- 운리화: 위로 들린 코 + 구름무늬 테
+				add("boots", foot, "UpToe", Vector3.new(fs.X * 0.6, 0.3, 0.34), CFrame.new(0, -(fs.Y / 2 - h * 0.55), -(fs.Z / 2 + 0.12)) * CFrame.Angles(math.rad(35), 0, 0), c, FAB)
+				add("boots", foot, "CloudTrim", Vector3.new(fs.X + 0.16, 0.1, fs.Z + 0.16), CFrame.new(0, -(fs.Y / 2 - h + 0.05), 0), rgb(240, 240, 246), FAB)
+			end
+		end
+	end
+
+	---------------------------------------------------------------- 방패 (왼손)
+	it = items.shield
+	if it and ctx.lHand then
+		local c = it.def.color
+		local look = it.def.look or "round"
+		local ls = ctx.ls
+		local at = CFrame.new(-(ls.X / 2 + 0.2), ctx.handY, -0.2)
+		if look == "round" then
+			add("shield", ctx.lHand, "Shield", Vector3.new(0.2, 1.9, 1.9), at, c, WOOD, CYL)
+			add("shield", ctx.lHand, "Rim", Vector3.new(0.14, 2.05, 2.05), at * CFrame.new(0.03, 0, 0), shade(c, 0.6), METAL, CYL)
+			add("shield", ctx.lHand, "Boss", Vector3.new(0.5, 0.5, 0.5), at * CFrame.new(-0.12, 0, 0), IRON, METAL, BALL)
+		elseif look == "kite" then
+			add("shield", ctx.lHand, "Shield", Vector3.new(0.18, 2.2, 1.4), at, c, METAL)
+			add("shield", ctx.lHand, "Point", Vector3.new(0.18, 0.7, 0.7), at * CFrame.new(0, -1.25, 0) * CFrame.Angles(math.rad(45), 0, 0), c, METAL)
+			add("shield", ctx.lHand, "Rim", Vector3.new(0.12, 2.3, 1.5), at * CFrame.new(0.04, 0.02, 0), shade(c, 0.65), METAL)
+			add("shield", ctx.lHand, "Emblem", Vector3.new(0.06, 0.8, 0.5), at * CFrame.new(-0.11, 0.25, 0), RED, METAL)
+		else -- turtle: 귀갑 방패 (등딱지 무늬)
+			add("shield", ctx.lHand, "Shield", Vector3.new(0.24, 2.2, 2.2), at, c, WOOD, CYL)
+			add("shield", ctx.lHand, "Rim", Vector3.new(0.16, 2.35, 2.35), at * CFrame.new(0.04, 0, 0), shade(c, 0.55), METAL, CYL)
+			for k = 0, 5 do
+				local a = k / 6 * math.pi * 2
+				add("shield", ctx.lHand, "Scute", Vector3.new(0.08, 0.5, 0.5), at * CFrame.new(-0.13, math.cos(a) * 0.62, math.sin(a) * 0.62) * CFrame.Angles(math.rad(45) + a, 0, 0), shade(c, 0.75), WOOD)
+			end
+			add("shield", ctx.lHand, "Scute", Vector3.new(0.1, 0.6, 0.6), at * CFrame.new(-0.14, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), shade(c, 1.15), WOOD)
+		end
+	end
+
+	---------------------------------------------------------------- 강화 빛
+	for slot, entry in pairs(items) do
+		local lv = entry.enhance or 0
+		local parts = made[slot]
+		if lv >= 5 and parts and parts[1] then
+			local gold = lv >= 8
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "EnhanceGlow"
+			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			e.Color = ColorSequence.new(gold and rgb(255, 214, 120) or rgb(160, 200, 255))
+			e.LightEmission = 1
+			e.Rate = gold and 6 or 2
+			e.Lifetime = NumberRange.new(0.5, 0.9)
+			e.Speed = NumberRange.new(0.3, 0.8)
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22), NumberSequenceKeypoint.new(1, 0) })
+			e.Parent = parts[1]
+		end
+	end
+end
+
+return ArmorLooks

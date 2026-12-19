@@ -4,6 +4,12 @@
 -- 직업 필드
 --   baseStats  : 시작 능력치 (힘/민첩/체력/지능/지혜)
 --   hpMult / mpMult / dmgMult : 최대 HP, 최대 MP, 공격 데미지 배율
+--   damageStat : 공격력을 올리는 능력치. 평타·무기 스킬과 술법(power) 모두 이 능력치 보너스를 받는다
+--                (검사·문주 힘 / 궁사 민첩 / 도사 지능 / 악사 지혜)
+--
+-- 밸런스 기준 (2026-12 패치, 한 대상 2분 전투 시뮬레이션, 검사 = 100):
+--   궁사 ≈ 92~105 (먼 사거리 대신 HP 낮음) / 도사 ≈ 87~96 (범위·약화·치유) /
+--   악사 ≈ 75~90 (아군 강화·회복) / 문주 ≈ 61~69 (가장 단단함·아군 강화·문파 창설)
 --   attackRange: 기본 공격 사거리
 --
 -- 스킬 필드
@@ -28,7 +34,8 @@ JobData.jobs = {
 		role = "근접 딜러",
 		desc = "가장 앞에서 싸우는 근접 전투 직업. 체력이 높고 공격이 강하다.",
 		baseStats = { str = 14, dex = 10, con = 13, int = 8, wis = 8 },
-		hpMult = 1.25, mpMult = 0.8, dmgMult = 1.1, attackRange = 8,
+		damageStat = "str",
+		hpMult = 1.2, mpMult = 0.8, dmgMult = 1.1, attackRange = 8,
 		skills = {
 			{ id = "sw_strike", name = "강타", icon = "斬", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 8, mult = 1.6, desc = "대상에게 강한 일격을 가한다." },
 			{ id = "sw_combo", name = "연속 베기", icon = "連", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 8, mult = 0.7, hits = 3, desc = "대상을 3번 연속으로 벤다." },
@@ -44,9 +51,10 @@ JobData.jobs = {
 	archer = {
 		name = "궁사",
 		role = "원거리 딜러",
-		desc = "멀리서 빠르게 쏘는 날렵한 원거리 직업. 이동이 빠르고 명중이 높다.",
+		desc = "멀리서 빠르게 쏘는 날렵한 원거리 직업. 민첩이 명중과 공격력을 함께 올린다.",
 		baseStats = { str = 10, dex = 15, con = 10, int = 9, wis = 9 },
-		hpMult = 1.0, mpMult = 0.9, dmgMult = 1.05, attackRange = 28,
+		damageStat = "dex",
+		hpMult = 1.0, mpMult = 0.9, dmgMult = 0.95, attackRange = 28,
 		skills = {
 			{ id = "ar_aim", name = "정조준 사격", icon = "準", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 30, mult = 1.6, desc = "정확하게 조준해 강하게 쏜다." },
 			{ id = "ar_rapid", name = "연발 사격", icon = "速", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 28, mult = 0.65, hits = 3, desc = "화살 3발을 연속으로 쏜다." },
@@ -64,7 +72,8 @@ JobData.jobs = {
 		role = "마법사 · 디버퍼",
 		desc = "부적과 주술을 쓰는 직업. 마법 피해와 약화, 치유를 다룬다. 체력은 낮다.",
 		baseStats = { str = 8, dex = 9, con = 9, int = 14, wis = 13 },
-		hpMult = 0.85, mpMult = 1.4, dmgMult = 1.0, attackRange = 22,
+		damageStat = "int",
+		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.0, attackRange = 22,
 		skills = {
 			{ id = "ta_fire", name = "화염부", icon = "炎", level = 1, mp = 4, cooldown = 3, kind = "attack", range = 22, power = { 2, 6, 2 }, desc = "불꽃 부적으로 마법 피해를 준다." },
 			{ id = "ta_heal", name = "치유", icon = "癒", level = 1, mp = 6, cooldown = 5, kind = "heal", heal = { 2, 8, 4 }, desc = "자신의 체력을 회복한다." },
@@ -80,9 +89,10 @@ JobData.jobs = {
 	master = {
 		name = "문주",
 		role = "지휘관 · 탱커",
-		desc = "공격력은 가장 약하지만 아군을 강화하고 버티는 지휘관. 문파를 만들 수 있는 유일한 직업.",
+		desc = "공격력은 낮지만 가장 단단하고 아군을 강화하는 지휘관. 문파를 만들 수 있는 유일한 직업.",
 		baseStats = { str = 11, dex = 10, con = 13, int = 9, wis = 10 },
-		hpMult = 1.15, mpMult = 1.0, dmgMult = 0.75, attackRange = 8,
+		damageStat = "str",
+		hpMult = 1.3, mpMult = 1.0, dmgMult = 0.95, attackRange = 8,
 		canCreateClan = true,
 		skills = {
 			{ id = "ma_command", name = "호령", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "주변 아군의 데미지를 올린다." },
@@ -99,16 +109,17 @@ JobData.jobs = {
 	musician = {
 		name = "악사",
 		role = "버퍼 · 음파 공격",
-		desc = "악기로 아군을 강화하고 음파로 적을 공격한다. MP가 풍부하다.",
+		desc = "악기로 아군을 강화하고 음파로 적을 공격한다. 지혜가 음파의 힘과 MP 회복을 올린다.",
 		baseStats = { str = 8, dex = 11, con = 9, int = 12, wis = 13 },
-		hpMult = 0.9, mpMult = 1.4, dmgMult = 0.9, attackRange = 18,
+		damageStat = "wis",
+		hpMult = 0.9, mpMult = 1.4, dmgMult = 0.95, attackRange = 18,
 		skills = {
 			{ id = "mu_wave", name = "음파 타격", icon = "音", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 18, power = { 2, 5, 2 }, desc = "음파를 쏘아 피해를 준다." },
 			{ id = "mu_might", name = "힘의 선율", icon = "力", level = 1, mp = 8, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 40, dmg = 3 }, desc = "주변 아군의 데미지를 올린다." },
 			{ id = "mu_heal", name = "치유의 선율", icon = "和", level = 2, mp = 8, cooldown = 8, kind = "heal", radius = 14, heal = { 2, 6, 2 }, desc = "주변 아군의 체력을 회복한다." },
 			{ id = "mu_discord", name = "불협화음", icon = "亂", level = 3, mp = 10, cooldown = 10, kind = "attack", selfAoe = true, radius = 10, power = { 2, 6, 3 }, stun = 1, desc = "주변 적에게 피해를 주고 잠시 기절시킨다." },
 			{ id = "mu_swift", name = "질주의 선율", icon = "疾", level = 4, mp = 8, cooldown = 35, kind = "buff", radius = 14, buff = { duration = 30, speed = 6 }, desc = "주변 아군의 이동 속도를 올린다." },
-			{ id = "mu_sleep", name = "수면의 곡", icon = "眠", level = 5, mp = 12, cooldown = 20, kind = "attack", range = 18, mult = 0, stun = 4, desc = "대상을 4초 동안 잠재운다." },
+			{ id = "mu_sleep", name = "수면의 곡", icon = "眠", level = 5, mp = 12, cooldown = 20, kind = "attack", range = 18, mult = 0, stun = 3, desc = "대상을 3초 동안 잠재운다." },
 			{ id = "mu_guard", name = "수호의 선율", icon = "護", level = 6, mp = 12, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.25 }, desc = "주변 아군이 받는 피해를 25% 줄인다." },
 			{ id = "mu_grand", name = "대합주", icon = "樂", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 16, power = { 4, 6, 4 }, desc = "모든 악기를 울려 주변 적에게 큰 피해를 준다." },
 		},

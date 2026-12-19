@@ -5,6 +5,8 @@
 -- 기력은 서버가 관리한다 (Player 속성 "Stamina"). 질주 속도도 서버가 WalkSpeed로 정한다.
 -- 보법·이단 점프는 반응이 빨라야 해서 내 화면에서 바로 움직이고, 서버에는 기력 소모만 알린다.
 -- 질주 중인 다른 플레이어(캐릭터 속성 "Sprinting")에게도 잔상 꼬리를 그려 준다.
+-- 박진감 연출 (CameraFx): 질주하며 방향을 틀면 화면이 기울고, 화면 가장자리에 속도선이 흐른다.
+--   보법 = 시야 확 넓힘 + 짧은 흔들림 + 속도선 폭발 / 높은 곳에서 착지 = 충격파·흔들림 / 맞으면 붉은 테두리 + 흔들림
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +18,8 @@ local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Movement")
+local CameraFx = require(ReplicatedStorage:WaitForChild("CameraFx"))
+local dashBurst = 0 -- 보법 직후 속도선 세기 (1에서 줄어든다)
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local DASH_COST = 22
@@ -214,12 +218,14 @@ local function dash()
 			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, v.Y, v.Z * 0.3)
 		end
 	end)
-	-- 화면 순간 확대
+	-- 화면 순간 확대 + 짧은 흔들림 + 속도선
 	local cam = workspace.CurrentCamera
 	if cam then
 		local base = cam.FieldOfView
-		cam.FieldOfView = base + 6
+		cam.FieldOfView = base + 12
 	end
+	CameraFx.shake(0.18)
+	dashBurst = 1
 end
 
 ContextActionService:BindActionAtPriority("LC_Dash", function(_, state)
@@ -234,18 +240,41 @@ end, false, Enum.ContextActionPriority.High.Value + 50, Enum.KeyCode.Q)
 ---------------------------------------------------------------------
 local airborneSince = nil
 local doubleUsed = false
+local hurtFlash -- 아래 UI에서 만든다 (맞으면 붉은 테두리)
 local function hookCharacter(char)
 	local hum = char:WaitForChild("Humanoid")
 	doubleUsed = false
 	airborneSince = nil
+	-- 맞으면: 잃은 체력 비율만큼 흔들리고 화면 가장자리가 붉게 번쩍인다
+	local lastHp = hum.Health
+	hum.HealthChanged:Connect(function(h)
+		local lost = lastHp - h
+		lastHp = h
+		if lost > 0 and hum.MaxHealth > 0 then
+			local ratio = lost / hum.MaxHealth
+			if ratio >= 0.02 then
+				CameraFx.shake(math.min(0.55, 0.12 + ratio * 2.2))
+				if hurtFlash then
+					hurtFlash(math.min(1, 0.35 + ratio * 4))
+				end
+			end
+		end
+	end)
 	hum.StateChanged:Connect(function(_, new)
 		if new == Enum.HumanoidStateType.Jumping or new == Enum.HumanoidStateType.Freefall then
 			airborneSince = airborneSince or os.clock()
 		elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running or new == Enum.HumanoidStateType.RunningNoPhysics then
-			if airborneSince and os.clock() - airborneSince > 0.35 then
+			local air = airborneSince and os.clock() - airborneSince or 0
+			if air > 0.35 then
 				local root = char:FindFirstChild("HumanoidRootPart")
 				if root then
-					dustPuff(root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.2, 0), 6)
+					local feet = root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.2, 0)
+					dustPuff(feet, air > 0.9 and 16 or 6)
+					if air > 0.7 then
+						-- 높은 곳에서 떨어지면 쿵: 충격파 고리 + 흔들림
+						ring(feet, WIND, air > 1.2 and 16 or 10, 0.4)
+						CameraFx.shake(math.min(0.5, 0.15 + (air - 0.7) * 0.4))
+					end
 				end
 			end
 			airborneSince = nil
@@ -267,6 +296,8 @@ UserInputService.JumpRequest:Connect(function()
 	end
 	doubleUsed = true
 	remote:FireServer("djump")
+	CameraFx.shake(0.08)
+	dashBurst = math.max(dashBurst, 0.5)
 	local v = root.AssemblyLinearVelocity
 	root.AssemblyLinearVelocity = Vector3.new(v.X * 1.15, DJUMP_POWER, v.Z * 1.15)
 	hum:ChangeState(Enum.HumanoidStateType.Jumping)
@@ -338,6 +369,7 @@ local function ensureTrail(char)
 end
 
 local fov = FOV_BASE
+local speedLineGoal = 0
 RunService.RenderStepped:Connect(function(dt)
 	-- 모든 플레이어 캐릭터의 질주 꼬리
 	for _, plr in ipairs(Players:GetPlayers()) do
@@ -365,7 +397,20 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		fov += (goal - fov) * math.min(1, dt * 6)
 		cam.FieldOfView = fov
+		-- 질주하며 방향을 틀면 그쪽으로 화면이 살짝 기운다
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if running and root then
+			local look = cam.CFrame.RightVector
+			local side = hum.MoveDirection:Dot(Vector3.new(look.X, 0, look.Z).Unit)
+			CameraFx.lean(-side * math.rad(4))
+		else
+			CameraFx.lean(0)
+		end
+		speedLineGoal = (running and 0.45 or 0) + dashBurst
+	else
+		speedLineGoal = 0
 	end
+	dashBurst = math.max(0, dashBurst - dt * 2.5)
 end)
 
 ---------------------------------------------------------------------
@@ -377,6 +422,76 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 1
 gui.IgnoreGuiInset = false
 gui.Parent = player:WaitForChild("PlayerGui")
+
+-- 속도선: 화면 가장자리에서 가운데를 향하는 가는 흰 줄 (질주·보법 때 흐른다)
+local fxGui = Instance.new("ScreenGui")
+fxGui.Name = "MovementFxUI"
+fxGui.ResetOnSpawn = false
+fxGui.IgnoreGuiInset = true
+fxGui.DisplayOrder = 0
+fxGui.Parent = gui.Parent
+local lines = {}
+for i = 1, 26 do
+	local a = (i / 26) * math.pi * 2 + math.random() * 0.15
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.BorderSizePixel = 0
+	f.BackgroundTransparency = 1
+	f.Rotation = math.deg(a)
+	f.Parent = fxGui
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	g.Parent = f
+	table.insert(lines, { frame = f, angle = a, seed = math.random() * 10, len = 0.16 + math.random() * 0.14 })
+end
+local speedLines = 0
+RunService.RenderStepped:Connect(function(dt)
+	speedLines += (speedLineGoal - speedLines) * math.min(1, dt * 10)
+	local vs = fxGui.AbsoluteSize
+	local show = speedLines > 0.02
+	local t = os.clock()
+	for _, l in ipairs(lines) do
+		local f = l.frame
+		f.Visible = show
+		if show then
+			-- 줄마다 다른 박자로 가장자리→안쪽으로 미끄러진다
+			local cycle = (t * 3 + l.seed) % 1
+			local r = 0.62 - cycle * 0.12
+			local len = l.len * vs.Magnitude * 0.5
+			f.Size = UDim2.fromOffset(len, 2)
+			f.Position = UDim2.fromScale(0.5 + math.cos(l.angle) * r, 0.5 + math.sin(l.angle) * r)
+			f.BackgroundTransparency = 1 - math.clamp(speedLines, 0, 1) * 0.55 * (1 - cycle)
+		end
+	end
+end)
+
+-- 맞았을 때 붉은 테두리
+local hurtEdges = {}
+for _, spec in ipairs({
+	{ UDim2.new(1, 0, 0.18, 0), UDim2.new(0, 0, 0, 0), 90 },
+	{ UDim2.new(1, 0, 0.18, 0), UDim2.new(0, 0, 0.82, 0), 270 },
+	{ UDim2.new(0.14, 0, 1, 0), UDim2.new(0, 0, 0, 0), 0 },
+	{ UDim2.new(0.14, 0, 1, 0), UDim2.new(0.86, 0, 0, 0), 180 },
+}) do
+	local e = Instance.new("Frame")
+	e.Size, e.Position = spec[1], spec[2]
+	e.BackgroundColor3 = Color3.fromRGB(200, 20, 16)
+	e.BorderSizePixel = 0
+	e.BackgroundTransparency = 1
+	e.Parent = fxGui
+	local g = Instance.new("UIGradient")
+	g.Rotation = spec[3]
+	g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	g.Parent = e
+	table.insert(hurtEdges, e)
+end
+hurtFlash = function(strength)
+	for _, e in ipairs(hurtEdges) do
+		e.BackgroundTransparency = 1 - 0.6 * strength
+		TweenService:Create(e, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+	end
+end
 
 local BAR_HEIGHT = isMobile and 118 or 156
 local holder = Instance.new("Frame")

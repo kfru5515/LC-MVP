@@ -1971,6 +1971,9 @@ local function rebuildNpc()
 				if def.bonus.dmg then
 					table.insert(parts, "피해+" .. def.bonus.dmg)
 				end
+				if def.def then
+					table.insert(parts, "방어+" .. def.def)
+				end
 				effect = table.concat(parts, " ")
 			end
 			local affordable = lastState.gold >= def.price
@@ -2212,10 +2215,11 @@ local function refreshCharPanel()
 		row.plus.Visible = state.statPoints > 0 and value < CombatRules.maxStat
 	end
 	derivedLabel.Text = string.format(
-		"HP %d (장비 +%d)  MP %d  명중률 %d%%\n공격 %s (평균 %d, 장비 +%d)\n장비 칸을 누르면 해제됩니다.",
+		"HP %d (장비 +%d)  MP %d  명중률 %d%%\n공격 %s (평균 %d, 장비 +%d)  방어 %d (-%d%%)\n장비 칸을 누르면 해제됩니다.",
 		state.maxHp, state.bonusHp, state.maxMp,
 		math.floor(state.hitChance * 100 + 0.5),
-		state.damageText, state.attack, state.bonusDmg
+		state.damageText, state.attack, state.bonusDmg,
+		state.defense or 0, math.floor((state.armorReduction or 0) * 100 + 0.5)
 	)
 	rebuildEquipment()
 end

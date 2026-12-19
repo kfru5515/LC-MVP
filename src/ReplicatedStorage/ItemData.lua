@@ -6,6 +6,8 @@
 -- slot : 장착 칸 종류. "ring"은 반지 칸 2개, "bracelet"은 팔찌 칸 2개 중 빈 곳에 들어간다.
 -- dice : { 주사위 개수, 주사위 면 수 } (무기 전용)  예) { 1, 6 } = 1d6
 -- bonus: { hp = 최대 HP 증가, dmg = 공격 데미지 증가 }
+-- def  : (방어구) 방어력. 받는 피해를 def / (def + 60) 만큼 줄인다 (최대 60%, 버프와 함께 최대 80%)
+-- look : (방어구·목걸이) 캐릭터에 붙는 모양 (ServerScriptService.ArmorLooks 참고)
 -- color: 캐릭터에 붙는 장비 외형 색 + 슬롯 배경 색
 -- icon : 임시 아이콘(이모지).
 -- image: (선택) 직접 올린 이미지의 에셋 ID, 예) "rbxassetid://1234567890"
@@ -133,31 +135,31 @@ local ItemData = {
 
 		-- 방어구 / 장신구 (임시 오리지널 데이터)
 		leather_helm = {
-			price = 120, name = "가죽 투구", type = "equip", slot = "helmet", bonus = { hp = 10 },
+			price = 120, name = "가죽 투구", type = "equip", slot = "helmet", bonus = { hp = 10 }, look = "cap", def = 2,
 			icon = "⛑", color = Color3.fromRGB(120, 80, 45),
 		},
 		copper_necklace = {
-			price = 200, name = "구리 목걸이", type = "equip", slot = "necklace", bonus = { hp = 15 },
+			price = 200, name = "구리 목걸이", type = "equip", slot = "necklace", bonus = { hp = 15 }, look = "bead",
 			icon = "📿", color = Color3.fromRGB(190, 120, 70),
 		},
 		leather_armor = {
-			price = 260, name = "가죽 갑옷", type = "equip", slot = "armor", bonus = { hp = 25 },
+			price = 260, name = "가죽 갑옷", type = "equip", slot = "armor", bonus = { hp = 25 }, look = "vest", def = 4,
 			icon = "👕", color = Color3.fromRGB(110, 75, 45),
 		},
 		old_cloak = {
-			price = 80, name = "낡은 망토", type = "equip", slot = "cloak", bonus = { hp = 6 },
+			price = 80, name = "낡은 망토", type = "equip", slot = "cloak", bonus = { hp = 6 }, look = "short", def = 1,
 			icon = "🧥", color = Color3.fromRGB(120, 40, 40),
 		},
 		wooden_shield = {
-			price = 120, name = "나무 방패", type = "equip", slot = "shield", bonus = { hp = 10 },
+			price = 120, name = "나무 방패", type = "equip", slot = "shield", bonus = { hp = 10 }, look = "round", def = 3,
 			icon = "🛡", color = Color3.fromRGB(150, 110, 65),
 		},
 		leather_belt = {
-			price = 100, name = "가죽 벨트", type = "equip", slot = "belt", bonus = { hp = 12 },
+			price = 100, name = "가죽 벨트", type = "equip", slot = "belt", bonus = { hp = 12 }, look = "leather", def = 1,
 			icon = "🥋", color = Color3.fromRGB(90, 60, 35),
 		},
 		leather_boots = {
-			price = 90, name = "가죽 신발", type = "equip", slot = "boots", bonus = { hp = 8 },
+			price = 90, name = "가죽 신발", type = "equip", slot = "boots", bonus = { hp = 8 }, look = "low", def = 1,
 			icon = "👢", color = Color3.fromRGB(95, 65, 40),
 		},
 		copper_ring = {
@@ -171,31 +173,31 @@ local ItemData = {
 
 		-- 2단계 방어구 (Lv10): 쇠와 은
 		iron_helm = {
-			price = 450, name = "철 투구", type = "equip", slot = "helmet", bonus = { hp = 22 }, level = 10,
+			price = 450, name = "철 투구", type = "equip", slot = "helmet", bonus = { hp = 22 }, look = "iron", def = 4, level = 10,
 			icon = "⛑", color = Color3.fromRGB(150, 150, 160),
 		},
 		silver_necklace = {
-			price = 700, name = "은 목걸이", type = "equip", slot = "necklace", bonus = { hp = 30 }, level = 10,
+			price = 700, name = "은 목걸이", type = "equip", slot = "necklace", bonus = { hp = 30 }, look = "chain", level = 10,
 			icon = "📿", color = Color3.fromRGB(200, 205, 215),
 		},
 		iron_armor = {
-			price = 950, name = "철편 갑옷", type = "equip", slot = "armor", bonus = { hp = 50 }, level = 10,
+			price = 950, name = "철편 갑옷", type = "equip", slot = "armor", bonus = { hp = 50 }, look = "lamellar", def = 8, level = 10,
 			icon = "👕", color = Color3.fromRGB(120, 125, 135),
 		},
 		padded_cloak = {
-			price = 320, name = "무명 피풍의", type = "equip", slot = "cloak", bonus = { hp = 14 }, level = 10,
+			price = 320, name = "무명 피풍의", type = "equip", slot = "cloak", bonus = { hp = 14 }, look = "long", def = 2, level = 10,
 			icon = "🧥", color = Color3.fromRGB(70, 80, 110),
 		},
 		iron_shield = {
-			price = 450, name = "철 방패", type = "equip", slot = "shield", bonus = { hp = 22 }, level = 10,
+			price = 450, name = "철 방패", type = "equip", slot = "shield", bonus = { hp = 22 }, look = "kite", def = 6, level = 10,
 			icon = "🛡", color = Color3.fromRGB(130, 130, 140),
 		},
 		silk_belt = {
-			price = 380, name = "비단 요대", type = "equip", slot = "belt", bonus = { hp = 24 }, level = 10,
+			price = 380, name = "비단 요대", type = "equip", slot = "belt", bonus = { hp = 24 }, look = "silk", def = 2, level = 10,
 			icon = "🥋", color = Color3.fromRGB(150, 40, 50),
 		},
 		war_boots = {
-			price = 340, name = "전투화", type = "equip", slot = "boots", bonus = { hp = 16 }, level = 10,
+			price = 340, name = "전투화", type = "equip", slot = "boots", bonus = { hp = 16 }, look = "war", def = 2, level = 10,
 			icon = "👢", color = Color3.fromRGB(70, 60, 55),
 		},
 		silver_ring = {
@@ -208,31 +210,31 @@ local ItemData = {
 		},
 		-- 3단계 방어구 (Lv18): 명광개와 옥
 		bright_helm = {
-			price = 1500, name = "명광 투구", type = "equip", slot = "helmet", bonus = { hp = 40 }, level = 18,
+			price = 1500, name = "명광 투구", type = "equip", slot = "helmet", bonus = { hp = 40 }, look = "crest", def = 6, level = 18,
 			icon = "⛑", color = Color3.fromRGB(220, 180, 80),
 		},
 		jade_necklace = {
-			price = 2200, name = "옥 목걸이", type = "equip", slot = "necklace", bonus = { hp = 55 }, level = 18,
+			price = 2200, name = "옥 목걸이", type = "equip", slot = "necklace", bonus = { hp = 55 }, look = "bi", level = 18,
 			icon = "📿", color = Color3.fromRGB(110, 200, 150),
 		},
 		bright_armor = {
-			price = 3200, name = "명광개", type = "equip", slot = "armor", bonus = { hp = 90 }, level = 18,
+			price = 3200, name = "명광개", type = "equip", slot = "armor", bonus = { hp = 90 }, look = "mingguang", def = 12, level = 18,
 			icon = "👕", color = Color3.fromRGB(210, 170, 70),
 		},
 		crane_cloak = {
-			price = 1100, name = "학창의", type = "equip", slot = "cloak", bonus = { hp = 26 }, level = 18,
+			price = 1100, name = "학창의", type = "equip", slot = "cloak", bonus = { hp = 26 }, look = "crane", def = 3, level = 18,
 			icon = "🧥", color = Color3.fromRGB(235, 235, 240),
 		},
 		turtle_shield = {
-			price = 1500, name = "귀갑 방패", type = "equip", slot = "shield", bonus = { hp = 40 }, level = 18,
+			price = 1500, name = "귀갑 방패", type = "equip", slot = "shield", bonus = { hp = 40 }, look = "turtle", def = 9, level = 18,
 			icon = "🛡", color = Color3.fromRGB(90, 120, 80),
 		},
 		gold_belt = {
-			price = 1300, name = "금사 요대", type = "equip", slot = "belt", bonus = { hp = 44 }, level = 18,
+			price = 1300, name = "금사 요대", type = "equip", slot = "belt", bonus = { hp = 44 }, look = "gold", def = 3, level = 18,
 			icon = "🥋", color = Color3.fromRGB(220, 170, 60),
 		},
 		cloud_boots = {
-			price = 1200, name = "운리화", type = "equip", slot = "boots", bonus = { hp = 30 }, level = 18,
+			price = 1200, name = "운리화", type = "equip", slot = "boots", bonus = { hp = 30 }, look = "cloud", def = 3, level = 18,
 			icon = "👢", color = Color3.fromRGB(120, 150, 200),
 		},
 		gold_ring = {
@@ -278,8 +280,12 @@ local ItemData = {
 			icon = "💊", color = Color3.fromRGB(230, 200, 90), desc = "5분 동안 이동 속도 +3",
 		},
 		scroll_enhance = {
-			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true,
-			icon = "📜", color = Color3.fromRGB(70, 110, 170),
+			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true, target = "weapon",
+			icon = "📜", color = Color3.fromRGB(70, 110, 170), desc = "무기 강화 (피해 +1/단계)",
+		},
+		scroll_armor = {
+			price = 600, name = "방어구 강화 주문서", type = "scroll", stackable = true, target = "armor",
+			icon = "📜", color = Color3.fromRGB(150, 90, 50), desc = "방어구 강화 (방어·HP 증가)",
 		},
 	},
 
@@ -315,7 +321,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "scroll_enhance" },
+			items = { "potion_hp", "potion_mp", "scroll_enhance", "scroll_armor" },
 		},
 		smith = {
 			title = "대장간",
@@ -348,9 +354,43 @@ local ItemData = {
 	enhance = {
 		safeLevel = 6, -- 이 강화 수치 미만까지는 실패해도 안전
 		maxLevel = 10,
-		damagePerLevel = 1, -- 강화 1당 추가 데미지
+		damagePerLevel = 1, -- (무기) 강화 1당 추가 데미지. 스킬 피해에도 더해진다
+		-- 방어구 강화: 강화 1당 방어력·최대 HP 증가 (갑옷은 두 배)
+		armorSlots = { helmet = true, armor = true, cloak = true, shield = true, belt = true, boots = true },
+		defPerLevel = 1,
+		hpPerLevel = 4,
+		bodyArmorMult = 2,
 	},
+	armorDefScale = 60, -- 받는 피해 감소 = def / (def + armorDefScale)
+	armorMaxReduction = 0.6,
 }
+
+-- 이 아이템을 강화하는 주문서 종류: "weapon" / "armor" / nil(강화 불가)
+function ItemData.enhanceTarget(def)
+	if not def then
+		return nil
+	end
+	if def.type == "weapon" then
+		return "weapon"
+	end
+	if def.type == "equip" and ItemData.enhance.armorSlots[def.slot] then
+		return "armor"
+	end
+	return nil
+end
+
+-- 방어구 강화로 늘어나는 방어력·최대 HP
+function ItemData.armorEnhanceBonus(def, level)
+	local cfg = ItemData.enhance
+	local k = (def and def.slot == "armor") and cfg.bodyArmorMult or 1
+	level = level or 0
+	return level * cfg.defPerLevel * k, level * cfg.hpPerLevel * k
+end
+
+-- 방어력 → 받는 피해 감소 비율
+function ItemData.armorReduction(def)
+	return math.min(ItemData.armorMaxReduction, def / (def + ItemData.armorDefScale))
+end
 
 -- 강화 성공 확률 (현재 강화 수치 level에서 +1 할 때). 서버 판정과 강화 창 표시가 같이 쓴다.
 function ItemData.enhanceChance(level)
