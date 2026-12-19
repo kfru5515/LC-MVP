@@ -2340,6 +2340,7 @@ local lastChat = {}
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
 --   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
 --   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
+--   /날씨 10   (또는 /rain 10)   : 비 세기를 10/10으로 고정 (0이면 맑음). /날씨 99 면 원래대로
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -2384,6 +2385,10 @@ local function devCommand(player, text)
 		-- DayNight(클라이언트)가 이 속성이 있으면 그 시각으로 고정한다
 		workspace:SetAttribute("ClockOverride", n < 24 and n or nil)
 		notify(player, n < 24 and ("[개발] 시각 " .. n .. "시로 고정") or "[개발] 시각 고정 해제")
+	elseif cmd == "날씨" or cmd == "rain" then
+		-- GameClock.rain()이 이 속성이 있으면 그 세기로 고정한다
+		workspace:SetAttribute("RainOverride", n <= 10 and n / 10 or nil)
+		notify(player, n <= 10 and ("[개발] 비 세기 " .. n .. "/10") or "[개발] 날씨 고정 해제")
 	else
 		return false
 	end

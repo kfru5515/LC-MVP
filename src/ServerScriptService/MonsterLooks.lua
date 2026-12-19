@@ -622,6 +622,13 @@ local LOOKS = {
 	snow_wolf = function(K, s, d)
 		quadruped(K, s, { L = 0.95, H = 0.36, W = 0.34, leg = 0.38, head = 0.36, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = WHITE, ruff = WHITE, muzzle = WHITE, fangs = true, brow = true, claws = true, eye = Color3.fromRGB(80, 190, 255), glow = true, nose = Color3.fromRGB(60, 60, 70), earInner = Color3.fromRGB(190, 200, 215), tailTip = WHITE })
 	end,
+	night_wolf = function(K, s, d)
+		quadruped(K, s, { L = 0.98, H = 0.36, W = 0.34, leg = 0.38, head = 0.36, snout = 0.25, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(60, 66, 86), ruff = Color3.fromRGB(26, 28, 40), muzzle = Color3.fromRGB(56, 60, 80), fangs = true, brow = true, claws = true, eye = Color3.fromRGB(110, 200, 255), glow = true, tailTip = Color3.fromRGB(20, 22, 32) })
+	end,
+	-- 원귀: 소복 입고 머리를 풀어 헤친 창백한 귀신 (FX에서 몸을 반투명하게)
+	wraith = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(214, 226, 236), cloth = d.color, trim = Color3.fromRGB(150, 170, 200), pants = d.color, hair = Color3.fromRGB(12, 12, 18), eye = Color3.fromRGB(140, 230, 255), glow = true, armsForward = true, boot = d.color })
+	end,
 	boar = function(K, s, d)
 		quadruped(K, s, { L = 0.9, H = 0.48, W = 0.5, leg = 0.22, legW = 0.14, head = 0.44, snout = 0.18, ears = "point", tail = "short", color = d.color, mane = Color3.fromRGB(58, 40, 30), tusks = true, brow = true, nose = Color3.fromRGB(160, 110, 100), muzzle = shade(d.color, 1.15), paws = Color3.fromRGB(40, 30, 26), eye = Color3.fromRGB(150, 40, 30), earInner = Color3.fromRGB(90, 60, 50) })
 	end,
@@ -773,6 +780,30 @@ local FX = {
 	-- 독전갈: 독침 끝에서 떨어지는 독 방울
 	scorpion = function(model, s)
 		emitter(model:FindFirstChild("VenomGlow"), { texture = SPARKLE, color = Color3.fromRGB(140, 255, 90), alpha = 0.1, size0 = s * 0.05, size1 = s * 0.02, rate = 2, life = NumberRange.new(0.5, 0.8), speed = NumberRange.new(0, 0.2), accel = Vector3.new(0, -24, 0), light = 1 })
+	end,
+	-- 흑풍랑: 발밑에 감도는 검푸른 안개
+	night_wolf = function(model, s)
+		emitter(model:FindFirstChild("Body"), { color = Color3.fromRGB(40, 60, 110), alpha = 0.75, size0 = s * 0.3, size1 = s * 0.7, rate = 5, light = 0.15, speed = NumberRange.new(0.2, 0.6), spread = Vector2.new(180, 20), accel = Vector3.new(0, 0.4, 0) })
+	end,
+	-- 원귀: 몸이 반쯤 비치고, 푸른 도깨비불이 맴돈다
+	wraith = function(model, s)
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 0.5 then
+				p.Transparency = 0.38
+				p.CastShadow = false
+			end
+		end
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { texture = SPARKLE, color = Color3.fromRGB(120, 210, 255), alpha = 0.2, size0 = s * 0.08, size1 = 0, rate = 6, life = NumberRange.new(1, 1.6), speed = NumberRange.new(0.5, 1.2), spread = Vector2.new(180, 180), light = 1 })
+		emitter(torso, { color = Color3.fromRGB(190, 220, 255), alpha = 0.82, size0 = s * 0.35, size1 = s * 0.8, rate = 4, light = 0.3, speed = NumberRange.new(0.2, 0.5), spread = Vector2.new(180, 30), accel = Vector3.new(0, 0.8, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(130, 200, 255)
+			l.Range = s * 2.6
+			l.Brightness = 1
+			l.Shadows = false
+			l.Parent = torso
+		end
 	end,
 	-- 마교 장로: 몸을 휘감는 보랏빛 마기(魔氣) + 붉은 빛
 	demon_elder = function(model, s)
