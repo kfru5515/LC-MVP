@@ -1744,6 +1744,11 @@ end
 
 local function dealDamage(player, victim, damage, color)
 	if victim.kind == "monster" then
+		if victim.model:GetAttribute("Evading") then
+			-- 너무 멀리 끌려와 제자리로 돌아가는 몬스터: 끌고 가서 일방적으로 때리지 못하게
+			CombatRules.showDamage(victim.root, "면역", Color3.fromRGB(200, 200, 200))
+			return
+		end
 		victim.model:SetAttribute("LastHitBy", player.UserId)
 	else
 		victim.model:SetAttribute("LastHitByPlayer", player.UserId)
@@ -1975,9 +1980,27 @@ local function castAttack(player, data, root, skill, target)
 			away = Vector3.new(0, 0, 1)
 		end
 		local dest = main.root.Position + away.Unit * 4
+		-- 도착 높이는 그 자리 땅 높이 + 지금 발에서 몸통까지 높이 (예전엔 지금 높이 그대로 옮겨
+		-- 오르막 위 대상에게 돌진하면 땅에 파묻혔다가 튕겨 날아갔다). 가는 길에 벽이 있으면 그 앞에서 멈춘다.
+		local char = root.Parent
+		local rushRay = RaycastParams.new()
+		rushRay.FilterType = Enum.RaycastFilterType.Exclude
+		rushRay.FilterDescendantsInstances = { char, main.model }
+		rushRay.IgnoreWater = true
+		local below = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), rushRay)
+		local lift = below and (root.Position.Y - below.Position.Y) or 3
+		lift = math.clamp(lift, 2, 4)
+		local flatTo = Vector3.new(dest.X - root.Position.X, 0, dest.Z - root.Position.Z)
+		local wall = flatTo.Magnitude > 0.5 and workspace:Raycast(root.Position, flatTo, rushRay)
+		if wall and wall.Normal.Y < 0.6 then
+			dest = wall.Position - flatTo.Unit * 2
+		end
+		local ground = workspace:Raycast(Vector3.new(dest.X, math.max(root.Position.Y, main.root.Position.Y) + 8, dest.Z), Vector3.new(0, -60, 0), rushRay)
+		local y = ground and ground.Position.Y + lift or root.Position.Y
+		root.AssemblyLinearVelocity = Vector3.zero
 		root.CFrame = CFrame.lookAt(
-			Vector3.new(dest.X, root.Position.Y, dest.Z),
-			Vector3.new(main.root.Position.X, root.Position.Y, main.root.Position.Z)
+			Vector3.new(dest.X, y, dest.Z),
+			Vector3.new(main.root.Position.X, y, main.root.Position.Z)
 		)
 	end
 
