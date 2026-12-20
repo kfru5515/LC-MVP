@@ -20,6 +20,7 @@ local JobData = require(ReplicatedStorage:WaitForChild("JobData"))
 local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels")
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
 local Costumes = require(ReplicatedStorage:WaitForChild("Costumes"))
+local Titles = require(ReplicatedStorage:WaitForChild("Titles"))
 
 -- 무기를 드는 방향 (ItemData의 hold 값). 손 기준 회전.
 --   forward: 날 끝이 앞으로 (검·창)
@@ -459,8 +460,8 @@ local function refreshNameTag(player)
 	if not tag then
 		tag = Instance.new("BillboardGui")
 		tag.Name = "NameTag"
-		tag.Size = UDim2.new(0, 220, 0, 24)
-		tag.StudsOffset = Vector3.new(0, 2.4, 0)
+		tag.Size = UDim2.new(0, 220, 0, 40)
+		tag.StudsOffset = Vector3.new(0, 2.9, 0)
 		tag.MaxDistance = 90
 		tag.AlwaysOnTop = true
 		tag.Adornee = head
@@ -468,12 +469,30 @@ local function refreshNameTag(player)
 
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
-		label.Size = UDim2.new(1, 0, 1, 0)
+		label.Size = UDim2.new(1, 0, 0, 22)
+		label.Position = UDim2.new(0, 0, 1, -22)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.GothamBold
 		label.TextSize = 14
 		label.TextStrokeTransparency = 0.4
 		label.Parent = tag
+
+		-- 칭호 (이름 위 작은 글씨)
+		local titleLabel = Instance.new("TextLabel")
+		titleLabel.Name = "Title"
+		titleLabel.Size = UDim2.new(1, 0, 0, 16)
+		titleLabel.BackgroundTransparency = 1
+		titleLabel.Font = Enum.Font.GothamBold
+		titleLabel.TextSize = 12
+		titleLabel.TextStrokeTransparency = 0.3
+		titleLabel.Parent = tag
+	end
+
+	local best = Titles.best(data)
+	local titleLabel = tag:FindFirstChild("Title")
+	if titleLabel then
+		titleLabel.Text = best and ("〔" .. best.name .. "〕") or ""
+		titleLabel.TextColor3 = best and best.color or Color3.new(1, 1, 1)
 	end
 
 	local label = tag:FindFirstChild("Label")
@@ -483,6 +502,25 @@ local function refreshNameTag(player)
 	end
 	label.Text = text
 	label.TextColor3 = lawfulColor(data.lawful)
+end
+
+-- 사냥 기록 (칭호 조건). n = 0 이면 칭호만 다시 확인한다 (레벨업 등)
+local function addRecord(player, data, key, n)
+	local before = Titles.best(data)
+	data.record = data.record or {}
+	if key then
+		data.record[key] = (data.record[key] or 0) + (n or 1)
+	end
+	local after = Titles.best(data)
+	if after and (not before or after.rank > before.rank) then
+		notify(player, "칭호 획득: 〔" .. after.name .. "〕")
+		refreshNameTag(player)
+	end
+end
+
+local function titleNextText(data)
+	local t, progress = Titles.next(data)
+	return t and string.format("다음 〔%s〕 %s", t.name, progress) or "모든 칭호를 얻었습니다"
 end
 
 ---------------------------------------------------------------------
@@ -804,6 +842,8 @@ local function pushState(player)
 		damageText = CombatRules.diceText(count, sides, flat),
 		hitChance = hitChanceOf(player, data),
 		critChance = CombatRules.critChance(data.stats.dex),
+		title = (Titles.best(data) or {}).name,
+		titleNext = titleNextText(data),
 		maxHp = maxHpOf(data),
 		maxMp = maxMpOf(data),
 		mpRegen = CombatRules.mpRegen(s.wis),
@@ -2322,6 +2362,7 @@ local function grantExp(player, data, amount)
 		data.statPoints += gained * CombatRules.statPointsPerLevel
 		notify(player, "레벨 업! Lv." .. data.level .. " (능력치 포인트 +" .. gained * CombatRules.statPointsPerLevel .. ")")
 		refreshMaxHealth(player, data, true)
+		addRecord(player, data, nil, 0) -- 레벨 조건 칭호
 
 		local job = jobOf(data)
 		if job then
@@ -2342,6 +2383,7 @@ do
 	Api.addItem = addItem
 	Api.grantExp = grantExp
 	Api.notify = notify
+	Api.addRecord = addRecord
 	Api.pushState = function(player)
 		pushState(player)
 	end
@@ -2460,6 +2502,10 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	end
 
 	addLawful(player, LAWFUL_PER_KILL, true)
+	addRecord(player, data, "kills", 1)
+	if E then
+		addRecord(player, data, "elites", 1)
+	end
 	pushState(player)
 	if gained > 0 then
 		pushVitals(player)

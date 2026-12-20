@@ -943,6 +943,9 @@ task.spawn(function()
 					extra = " + 강화 주문서 2장 (기여 1위)"
 				end
 				Api.notify(player, string.format("【필드 보스】 기여도 %d%% — 경험치 %d · 골드 %d%s", math.floor(share * 100 + 0.5), exp, gold, extra))
+				if Api.addRecord then
+					Api.addRecord(player, data, "bosses", 1) -- 칭호: 보스 토벌
+				end
 				Api.grantExp(player, data, exp)
 				Api.pushState(player)
 			end
