@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local TextService = game:GetService("TextService")
 local Debris = game:GetService("Debris")
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 
 local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
 local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
@@ -128,6 +130,57 @@ groundFolder.Parent = workspace
 local pvpMode = {} -- [player] = true/false (플레이어 공격 모드)
 local runtime = {} -- [player] = { mp, buffs, cooldowns, lastAttack, lastSkill }
 local clanNames = {} -- 이번 서버에서 사용 중인 문파 이름
+
+-- 문파 이름은 모든 서버를 통틀어 하나뿐이어야 한다 (본거지 점령·녹봉·축복이 이름으로 주인을 가리므로,
+-- 다른 서버에서 같은 이름을 만들면 남의 본거지 혜택을 가로챌 수 있다).
+-- ClanNames_v1[이름] = 처음 만든 플레이어 UserId. 같은 사람은 다시 쓸 수 있다.
+local clanStore = nil
+pcall(function()
+	clanStore = DataStoreService:GetDataStore("ClanNames_v1")
+end)
+local function claimClanName(name, userId)
+	if not clanStore then
+		return RunService:IsStudio() -- 저장소를 못 쓰면 Studio 시험에서만 허용
+	end
+	local taken = false
+	local ok = pcall(function()
+		clanStore:UpdateAsync(name, function(old)
+			if old ~= nil and old ~= userId then
+				taken = true
+				return nil -- 남의 이름: 바꾸지 않는다
+			end
+			return userId
+		end)
+	end)
+	if not ok then
+		return RunService:IsStudio() -- 저장소 오류: 실서버에서는 확인할 수 없으니 거절
+	end
+	return not taken
+end
+
+-- 같은 요청을 짧은 간격으로 반복하지 못하게 한다 (DataStore 저장을 부르는 요청·토글 연타 방지)
+local lastRequest = {} -- [player][key] = os.clock()
+local function throttled(player, key, interval)
+	local now = os.clock()
+	local t = lastRequest[player]
+	if not t then
+		t = {}
+		lastRequest[player] = t
+	end
+	if t[key] and now - t[key] < interval then
+		return true
+	end
+	t[key] = now
+	return false
+end
+Players.PlayerRemoving:Connect(function(player)
+	lastRequest[player] = nil
+end)
+
+-- 클라이언트가 보낸 수가 정상적인 유한한 수인지 (NaN·무한대는 비교를 모두 통과해 골드를 망가뜨린다)
+local function finiteNumber(v)
+	return typeof(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
 local useConsumable -- 아래에서 정의
 local handleDeath -- 아래에서 정의 (setupCharacter보다 뒤에 있는 함수를 쓰기 위한 선언)
 
@@ -1168,6 +1221,9 @@ charCreateRemote.OnServerEvent:Connect(function(player, slot, jobId)
 	if PlayerData.Get(player) or not validSlot(slot) or typeof(jobId) ~= "string" then
 		return
 	end
+	if throttled(player, "charWrite", 3) then
+		return
+	end
 	local data = PlayerData.Create(player, slot, jobId)
 	if not data then
 		return
@@ -1181,6 +1237,9 @@ charDeleteRemote.OnServerEvent:Connect(function(player, slot)
 	if PlayerData.Get(player) or not validSlot(slot) then
 		return
 	end
+	if throttled(player, "charWrite", 3) then
+		return
+	end
 	if PlayerData.Delete(player, slot) then
 		sendCharList(player)
 	end
@@ -1188,6 +1247,9 @@ end)
 
 charSelectRemote.OnServerEvent:Connect(function(player, slot)
 	if PlayerData.Get(player) or not validSlot(slot) then
+		return
+	end
+	if throttled(player, "charSel", 1) then
 		return
 	end
 	if not PlayerData.Select(player, slot) then
@@ -1198,6 +1260,10 @@ charSelectRemote.OnServerEvent:Connect(function(player, slot)
 	pvpMode[player] = nil
 	local data = PlayerData.Get(player)
 	rt(player).mp = maxMpOf(data)
+	if data.clan then
+		-- 이 기능 전에 만든 문파도 이름 등록부에 올려 둔다 (다른 서버에서 같은 이름을 못 쓰게)
+		task.spawn(claimClanName, data.clan, player.UserId)
+	end
 
 	player:LoadCharacter() -- CharacterAdded -> setupCharacter
 	pushState(player)
@@ -1207,6 +1273,9 @@ end)
 -- 마을(안전지대)에서만 캐릭터를 바꿀 수 있다 (전투 중 도망 방지)
 charSwitchRemote.OnServerEvent:Connect(function(player)
 	if not PlayerData.Get(player) then
+		return
+	end
+	if throttled(player, "charSel", 1) then
 		return
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -1296,7 +1365,7 @@ end
 shopBuyRemote.OnServerEvent:Connect(function(player, npcId, itemId, count)
 	local data = PlayerData.Get(player)
 	local npc = typeof(npcId) == "string" and npcById[npcId]
-	if not data or not npc or npc.kind ~= "shop" or typeof(itemId) ~= "string" or typeof(count) ~= "number" then
+	if not data or not npc or npc.kind ~= "shop" or typeof(itemId) ~= "string" or not finiteNumber(count) then
 		return
 	end
 	if not nearNpc(player, npcId) then
@@ -1325,7 +1394,7 @@ end)
 shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	local data = PlayerData.Get(player)
 	local npc = typeof(npcId) == "string" and npcById[npcId]
-	if not data or not npc or npc.kind ~= "shop" or typeof(uid) ~= "number" or typeof(count) ~= "number" then
+	if not data or not npc or npc.kind ~= "shop" or typeof(uid) ~= "number" or not finiteNumber(count) then
 		return
 	end
 	if not nearNpc(player, npcId) then
@@ -1333,11 +1402,17 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	end
 
 	local item = findItem(data, uid)
-	if not item or isEquipped(data, uid) then
+	if not item then
+		return
+	end
+	if isEquipped(data, uid) then
 		notify(player, "착용 중인 장비는 팔 수 없습니다.")
 		return
 	end
 	local def = ItemData.items[item.id]
+	if not def then
+		return
+	end
 	local unit = math.max(1, math.floor((def.price or 5) * 0.4))
 
 	local amount = 1
@@ -1448,6 +1523,9 @@ clanCreateRemote.OnServerEvent:Connect(function(player, name)
 		notify(player, "이미 사용 중인 문파 이름입니다.")
 		return
 	end
+	if throttled(player, "clan", 3) then
+		return
+	end
 
 	-- 다른 사람에게 보이는 이름이므로 Roblox 텍스트 필터를 통과해야 한다
 	local ok, filtered = pcall(function()
@@ -1459,6 +1537,14 @@ clanCreateRemote.OnServerEvent:Connect(function(player, name)
 		return
 	end
 
+	-- 모든 서버에서 하나뿐인 이름인지 확인하고 차지한다
+	if not claimClanName(name, player.UserId) then
+		notify(player, "이미 다른 문주가 쓰고 있는 문파 이름입니다.")
+		return
+	end
+	if data.clan or PlayerData.Get(player) ~= data then
+		return -- 확인하는 동안 다른 요청으로 이미 바뀌었다
+	end
 	clanNames[name] = true
 	data.clan = name
 	notify(player, "문파 [" .. name .. "]을(를) 창설했습니다!")
@@ -1564,6 +1650,9 @@ end)
 -- 플레이어 공격 모드 토글
 ---------------------------------------------------------------------
 pvpRemote.OnServerEvent:Connect(function(player)
+	if throttled(player, "pvp", 1) then
+		return
+	end
 	pvpMode[player] = not pvpMode[player]
 	notify(player, pvpMode[player] and "플레이어 공격 모드: ON" or "플레이어 공격 모드: OFF")
 	pushState(player)
@@ -2310,7 +2399,7 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 
 	local scroll = findItem(data, scrollUid)
 	local weapon = findItem(data, weaponUid) -- 강화할 아이템 (무기 또는 방어구)
-	if not scroll or ItemData.items[scroll.id].type ~= "scroll" or (scroll.count or 0) < 1 then
+	if not scroll or not ItemData.items[scroll.id] or ItemData.items[scroll.id].type ~= "scroll" or (scroll.count or 0) < 1 then
 		return
 	end
 	local target = ItemData.items[scroll.id].target or "weapon"
@@ -2560,6 +2649,10 @@ movementRemote.OnServerEvent:Connect(function(player, action, value)
 		r.dashReadyAt = now + DASH_COOLDOWN * 0.8 -- 지연을 감안해 조금 너그럽게
 		useStamina(r, DASH_COST)
 	elseif action == "djump" then
+		if now < (r.djumpReadyAt or 0) then
+			return
+		end
+		r.djumpReadyAt = now + 0.25
 		useStamina(r, DJUMP_COST)
 	end
 end)
