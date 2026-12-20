@@ -157,7 +157,8 @@ local function stepToward(m, dt)
 	end
 	local dir = flat.Unit
 	local newPos = pos + dir * math.min(m.speed * dt, dist)
-	if WorldConfig.isInSafeZone(newPos) then
+	-- 안전지대 안으로는 들어가지 않는다 (밀려서 이미 안에 들어와 있으면 빠져나가는 건 허용 — 예전엔 갇혀 굳었다)
+	if WorldConfig.isInSafeZone(newPos) and not WorldConfig.isInSafeZone(pos) then
 		return nil
 	end
 	local targetY = (m.groundY or (pos.Y - root.Size.Y / 2)) + root.Size.Y / 2
@@ -472,10 +473,12 @@ task.spawn(function()
 			-- 너무 멀리 끌려왔다: 싸움을 접고 집까지 돌아간다 (도중에 다시 덤비며 경계에서 오락가락하지 않게)
 			if not m.evading and flatHome > LEASH_RANGE then
 				m.evading, m.aggro, m.provoker, m.chase, m.wander = true, nil, nil, nil, nil
+				model:SetAttribute("Evading", true) -- 돌아가는 동안은 피해를 받지 않는다 (GameServer.dealDamage)
 			end
 			if m.evading then
 				if flatHome < 3 then
 					m.evading = nil
+					model:SetAttribute("Evading", nil)
 					local h = model:FindFirstChildOfClass("Humanoid")
 					if h and h.Health > 0 then
 						h.Health = h.MaxHealth
