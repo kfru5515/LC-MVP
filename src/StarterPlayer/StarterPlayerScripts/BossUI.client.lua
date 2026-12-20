@@ -157,6 +157,10 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	acc = 0
+	if not (player.Character and player.Character:FindFirstChild("HumanoidRootPart")) then
+		tracker.Visible = false -- 캐릭터 선택 화면에서는 보이지 않는다
+		return
+	end
 	local name = ReplicatedStorage:GetAttribute("BossName")
 	local pos = ReplicatedStorage:GetAttribute("BossPos")
 	if not name or typeof(pos) ~= "Vector3" then
