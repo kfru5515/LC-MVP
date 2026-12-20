@@ -77,6 +77,35 @@ local MonsterData = {
 		respawn = 300,
 	}),
 
+	-- 필드 보스 (MonsterSpawner가 15분마다 접속자 평균 레벨에 맞는 사냥터 하나에 불러낸다. 다시 나오지 않는다).
+	-- look = 외형을 빌려 올 몬스터 id. band = 이 보스를 고르는 평균 레벨 범위.
+	-- 7~9초마다 땅을 내려찍는 광역 공격(붉은 원 경고 뒤 slamRadius 안 전원)을 쓴다.
+	-- 쓰러뜨리면 막타 보상과 별도로, 피해를 2% 이상 준 모두에게 기여도만큼 경험치·골드, 1위에게 강화 주문서 두 장.
+	boss_bandit = m("산적왕 흑호", 2600, { 2, 8, 6 }, 900, { 300, 500 }, 7.5, Color3.fromRGB(60, 30, 28), 11, 2, 0.5, {
+		look = "bandit_chief",
+		boss = true,
+		band = { 1, 11 },
+		aggroRange = 36,
+		attackCooldown = 1.7,
+		slamRadius = 13,
+	}),
+	boss_tiger = m("백호왕", 6500, { 3, 8, 8 }, 2200, { 600, 1000 }, 9, Color3.fromRGB(236, 236, 230), 13, 3, 0.4, {
+		look = "tiger",
+		boss = true,
+		band = { 12, 19 },
+		aggroRange = 38,
+		attackCooldown = 1.6,
+		slamRadius = 15,
+	}),
+	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
+		look = "jiangshi",
+		boss = true,
+		band = { 20, 99 },
+		aggroRange = 38,
+		attackCooldown = 1.8,
+		slamRadius = 16,
+	}),
+
 	-- 예전 테스트용 몬스터 (필드에는 배치하지 않음)
 	slime = {
 		name = "슬라임",
@@ -141,5 +170,14 @@ local MonsterData = {
 		},
 	},
 }
+
+-- 보스는 주문서가 잘 떨어진다
+for _, d in pairs(MonsterData) do
+	if d.boss then
+		d.drops[2].chance = 0.8
+		table.insert(d.drops, { id = "scroll_armor", chance = 0.5 })
+		d.drops[3].chance = 1
+	end
+end
 
 return MonsterData

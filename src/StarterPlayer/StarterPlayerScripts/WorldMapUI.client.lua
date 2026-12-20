@@ -376,6 +376,21 @@ local questMark = make("TextLabel", {
 	Visible = false,
 }, map)
 
+-- 필드 보스 위치 (MonsterSpawner가 ReplicatedStorage 속성 BossPos로 알려 준다)
+local bossMark = make("TextLabel", {
+	Size = UDim2.new(0, 30, 0, 30),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Text = "凶",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 26,
+	TextColor3 = Color3.fromRGB(255, 90, 60),
+	TextStrokeColor3 = Color3.fromRGB(40, 0, 0),
+	TextStrokeTransparency = 0,
+	ZIndex = 11,
+	Visible = false,
+}, map)
+
 ---------------------------------------------------------------------
 -- 열기 / 닫기
 ---------------------------------------------------------------------
@@ -419,6 +434,15 @@ local function update()
 		questMark.Visible = true
 	else
 		questMark.Visible = false
+	end
+
+	local bp = game:GetService("ReplicatedStorage"):GetAttribute("BossPos")
+	if typeof(bp) == "Vector3" then
+		local bx, by = toMap(math.clamp(bp.X, b.minX, b.maxX), math.clamp(bp.Z, b.minZ, b.maxZ))
+		bossMark.Position = UDim2.new(bx, 0, by, 0)
+		bossMark.Visible = true
+	else
+		bossMark.Visible = false
 	end
 end
 
