@@ -2215,9 +2215,10 @@ local function refreshCharPanel()
 		row.plus.Visible = state.statPoints > 0 and value < CombatRules.maxStat
 	end
 	derivedLabel.Text = string.format(
-		"HP %d (장비 +%d)  MP %d  명중률 %d%%\n공격 %s (평균 %d, 장비 +%d)  방어 %d (-%d%%)\n장비 칸을 누르면 해제됩니다.",
+		"HP %d (장비 +%d)  MP %d  명중 %d%%  치명 %d%%\n공격 %s (평균 %d, 장비 +%d)  방어 %d (-%d%%)\n장비 칸을 누르면 해제됩니다.",
 		state.maxHp, state.bonusHp, state.maxMp,
 		math.floor(state.hitChance * 100 + 0.5),
+		math.floor((state.critChance or 0) * 100 + 0.5),
 		state.damageText, state.attack, state.bonusDmg,
 		state.defense or 0, math.floor((state.armorReduction or 0) * 100 + 0.5)
 	)
