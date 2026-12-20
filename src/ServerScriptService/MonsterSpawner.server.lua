@@ -142,23 +142,24 @@ end
 
 -- 수평으로 목표를 향해 이동 (안전지대 안으로는 들어가지 않음)
 -- 매 프레임(Heartbeat) 조금씩 움직여 부드럽게 보이게 한다. 땅 높이는 AI 틱마다 갱신한 값(m.groundY)으로 따라간다.
+-- 옮길 위치(CFrame)만 돌려주고, 실제 이동은 Heartbeat에서 모든 몬스터를 BulkMoveTo 한 번으로 처리한다.
 local function stepToward(m, dt)
 	local root, goal = m.root, m.goal
 	local pos = root.Position
 	local flat = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
 	local dist = flat.Magnitude - (m.stopDist or 0)
 	if dist < 0.05 then
-		return
+		return nil
 	end
 	local dir = flat.Unit
 	local newPos = pos + dir * math.min(m.speed * dt, dist)
 	if WorldConfig.isInSafeZone(newPos) then
-		return
+		return nil
 	end
 	local targetY = (m.groundY or (pos.Y - root.Size.Y / 2)) + root.Size.Y / 2
 	local y = pos.Y + (targetY - pos.Y) * math.min(1, dt * 10)
 	newPos = Vector3.new(newPos.X, y, newPos.Z)
-	root.CFrame = CFrame.lookAt(newPos, newPos + dir)
+	return CFrame.lookAt(newPos, newPos + dir)
 end
 
 local function createMonster(id, position)
@@ -407,10 +408,18 @@ end)
 -- 이동만 매 프레임 처리 (판단은 아래 AI 루프가 TICK마다)
 game:GetService("RunService").Heartbeat:Connect(function(dt)
 	dt = math.min(dt, 0.1)
+	local parts, cframes = {}, {}
 	for model, m in pairs(active) do
 		if m.goal and m.root.Parent then
-			stepToward(m, dt)
+			local cf = stepToward(m, dt)
+			if cf then
+				table.insert(parts, m.root)
+				table.insert(cframes, cf)
+			end
 		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end)
 

@@ -1,6 +1,8 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > NpcIdle
 -- 마을 NPC·장문인(workspace.NPCs)을 살아 있는 것처럼: 천천히 숨쉬고, 가까이 온 플레이어 쪽으로 고개를 돌린다.
 -- NPC 파트는 서버에서 고정(Anchored)되어 있으므로 내 화면에서만 CFrame을 바꾼다 (서버·다른 플레이어에 영향 없음).
+-- 최적화: 한 프레임에 움직일 파트를 모아 workspace:BulkMoveTo로 한 번에 옮긴다 (파트마다 CFrame을 넣는 것보다 훨씬 싸다).
+-- 카메라에서 FAR_RANGE보다 먼 NPC는 1초에 15번만 갱신한다 (숨쉬기·고개 돌리기는 느린 동작이라 티가 나지 않는다).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,6 +15,8 @@ end
 
 local ANIM_RANGE = 70 -- 카메라에서 이 거리 안의 NPC만 움직인다
 local LOOK_RANGE = 16 -- 플레이어가 이 안에 오면 고개를 돌린다
+local FAR_RANGE = 35 -- 이보다 멀면 덜 자주 갱신
+local FAR_INTERVAL = 1 / 15
 local MAX_YAW = math.rad(55)
 local MAX_PITCH = math.rad(12)
 -- 머리보다 아래로 늘어져도 머리와 함께 돌아야 하는 부위
@@ -71,6 +75,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local now = os.clock()
+	local moveParts, moveCFrames = {}, {}
 	for _, model in ipairs(folder:GetChildren()) do
 		local s = states[model]
 		if s and s.count ~= #model:GetChildren() then
@@ -79,7 +84,13 @@ RunService.RenderStepped:Connect(function(dt)
 		if not s then
 			s = setup(model)
 		end
-		if s and s.head.Parent and (s.neck - camPos).Magnitude < ANIM_RANGE then
+		local camDist = s and (s.neck - camPos).Magnitude or math.huge
+		if s and s.head.Parent and camDist < ANIM_RANGE and (camDist < FAR_RANGE or now >= (s.nextAt or 0)) then
+			if camDist >= FAR_RANGE then
+				dt = now - (s.lastAt or now - FAR_INTERVAL) -- 건너뛴 시간만큼 한 번에 따라간다
+			end
+			s.lastAt = now
+			s.nextAt = now + FAR_INTERVAL
 			-- 숨쉬기: 상체가 아주 조금 오르내린다
 			local breath = math.sin(now * 1.5 + s.seed) * 0.045
 			-- 고개 돌리기: 플레이어가 가까우면 그쪽을, 아니면 가끔 두리번거린다
@@ -97,14 +108,19 @@ RunService.RenderStepped:Connect(function(dt)
 
 			local lift = CFrame.new(0, breath, 0)
 			for _, r in ipairs(s.bodyParts) do
-				r.part.CFrame = lift * r.cf
+				table.insert(moveParts, r.part)
+				table.insert(moveCFrames, lift * r.cf)
 			end
 			-- 목을 축으로 돌린다 (NPC가 바라보는 방향 기준의 좌우·상하)
 			local rot = s.facing.Rotation
 			local turn = CFrame.new(s.neck + Vector3.new(0, breath, 0)) * rot * CFrame.Angles(0, s.yaw, 0) * CFrame.Angles(s.pitch, 0, 0) * rot:Inverse() * CFrame.new(-s.neck)
 			for _, r in ipairs(s.headParts) do
-				r.part.CFrame = turn * r.cf
+				table.insert(moveParts, r.part)
+				table.insert(moveCFrames, turn * r.cf)
 			end
 		end
+	end
+	if #moveParts > 0 then
+		workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end)

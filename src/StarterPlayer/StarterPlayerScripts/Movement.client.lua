@@ -446,10 +446,15 @@ for i = 1, 26 do
 	table.insert(lines, { frame = f, angle = a, seed = math.random() * 10, len = 0.16 + math.random() * 0.14 })
 end
 local speedLines = 0
+local linesShown = true
 RunService.RenderStepped:Connect(function(dt)
 	speedLines += (speedLineGoal - speedLines) * math.min(1, dt * 10)
-	local vs = fxGui.AbsoluteSize
 	local show = speedLines > 0.02
+	if not show and not linesShown then
+		return -- 꺼진 채로 있으면 아무것도 하지 않는다
+	end
+	linesShown = show
+	local vs = fxGui.AbsoluteSize
 	local t = os.clock()
 	for _, l in ipairs(lines) do
 		local f = l.frame
