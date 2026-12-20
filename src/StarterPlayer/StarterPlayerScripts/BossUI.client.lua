@@ -153,7 +153,17 @@ RunService.Heartbeat:Connect(function(dt)
 	local name = ReplicatedStorage:GetAttribute("BossName")
 	local pos = ReplicatedStorage:GetAttribute("BossPos")
 	if not name or typeof(pos) ~= "Vector3" then
-		tracker.Visible = false
+		-- 보스가 없을 때: 다음 보스가 3분 안에 나오면 미리 알려 준다
+		local nextAt = ReplicatedStorage:GetAttribute("BossNextAt")
+		local left = typeof(nextAt) == "number" and nextAt - workspace:GetServerTimeNow() or nil
+		if left and left > 0 and left <= 180 then
+			trackText.Text = string.format("<font color=\"#FF6A4A\">凶</font> 곧 필드 보스가 나타납니다 <font color=\"#D8C8A8\">· %d:%02d</font>", math.floor(left / 60), math.floor(left % 60))
+			hpBack.Visible = false
+			tracker.Size = UDim2.new(0, isMobile and 280 or 360, 0, 30)
+			tracker.Visible = true
+		else
+			tracker.Visible = false
+		end
 		return
 	end
 	local model = findBossModel()

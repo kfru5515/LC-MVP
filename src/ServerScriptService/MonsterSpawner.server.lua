@@ -963,6 +963,8 @@ task.spawn(function()
 	while true do
 		task.wait(5)
 		local now = os.clock()
+		-- 다음 보스가 나올 서버 시각 (BossUI가 3분 전부터 알려 준다). 보스가 있으면 지운다
+		ReplicatedStorage:SetAttribute("BossNextAt", (not current) and (workspace:GetServerTimeNow() + math.max(0, nextAt - now)) or nil)
 		if current then
 			if not current.model.Parent then
 				current = nil
