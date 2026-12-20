@@ -169,7 +169,7 @@ local function stepToward(m, dt)
 	if WorldConfig.isInSafeZone(newPos) and not WorldConfig.isInSafeZone(pos) then
 		return nil
 	end
-	local targetY = (m.groundY or (pos.Y - root.Size.Y / 2)) + root.Size.Y / 2
+	local targetY = (m.groundY or (pos.Y - root.Size.Y / 2)) + root.Size.Y / 2 + (m.def.hover or 0)
 	local y = pos.Y + (targetY - pos.Y) * math.min(1, dt * 10)
 	newPos = Vector3.new(newPos.X, y, newPos.Z)
 	return CFrame.lookAt(newPos, newPos + dir)
@@ -383,7 +383,7 @@ local function spawnMonster(spawnPoint)
 	end
 
 	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
-	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp }
+	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp, groundY = groundY, seed = math.random() * 10 }
 
 	-- 맞으면 때린 플레이어를 기억한다 (GameServer가 TakeDamage 직전에 LastHitBy를 적는다)
 	local lastHealth = hum.Health
@@ -534,9 +534,17 @@ end)
 game:GetService("RunService").Heartbeat:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	local parts, cframes = {}, {}
+	local t = os.clock()
 	for model, m in pairs(active) do
-		if m.goal and m.root.Parent then
-			local cf = stepToward(m, dt)
+		if m.root.Parent then
+			local cf = m.goal and stepToward(m, dt)
+			if m.def.hover and m.groundY then
+				-- 떠다니는 몬스터(원귀): 서 있을 때도 땅 위에서 천천히 오르내린다
+				local base = cf or m.root.CFrame
+				local p = base.Position
+				local want = m.groundY + m.def.size / 2 + m.def.hover + math.sin(t * 1.8 + m.seed) * 0.6
+				cf = CFrame.new(p.X, p.Y + (want - p.Y) * math.min(1, dt * 5), p.Z) * base.Rotation
+			end
 			if cf then
 				table.insert(parts, m.root)
 				table.insert(cframes, cf)

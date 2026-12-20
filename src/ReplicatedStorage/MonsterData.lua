@@ -67,6 +67,7 @@ local MonsterData = {
 	}),
 	wraith = m("원귀", 520, { 2, 8, 4 }, 280, { 70, 130 }, 5, Color3.fromRGB(190, 210, 236), 12, 3, 0.06, {
 		aggroRange = 30,
+		hover = 1.4, -- 땅에서 떠서 천천히 오르내린다 (MonsterSpawner)
 		night = true,
 	}),
 
