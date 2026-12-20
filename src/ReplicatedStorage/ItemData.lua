@@ -1,7 +1,7 @@
 -- ModuleScript | 위치: ReplicatedStorage > ItemData
 -- 아이템 / 장비 칸 / 강화 규칙 데이터 (밸런싱은 여기서만 수정)
 --
--- type : "weapon"(무기) / "equip"(방어구·장신구) / "scroll"(주문서) / "consumable"(물약)
+-- type : "weapon"(무기) / "equip"(방어구·장신구) / "scroll"(주문서) / "consumable"(물약·이동 주문서) / "mount"(탈것)
 -- price: 상점 구매 가격 (판매가는 40%). use = { hp = 회복량, mp = 회복량 } (consumable 전용)
 -- slot : 장착 칸 종류. "ring"은 반지 칸 2개, "bracelet"은 팔찌 칸 2개 중 빈 곳에 들어간다.
 -- dice : { 주사위 개수, 주사위 면 수 } (무기 전용)  예) { 1, 6 } = 1d6
@@ -288,6 +288,22 @@ local ItemData = {
 			use = { buff = { name = "경공", duration = 300, speed = 3 } },
 			icon = "💊", color = Color3.fromRGB(230, 200, 90), desc = "5분 동안 이동 속도 +3",
 		},
+		-- 이동 주문서 (use.teleport = true: 가 본 지역 중 골라서 / "luoyang": 낙양으로). 3초 시전, 맞으면 끊긴다 (Teleport)
+		scroll_teleport = {
+			name = "순간이동 주문서", type = "consumable", stackable = true, price = 60,
+			use = { teleport = true },
+			icon = "🌀", color = Color3.fromRGB(90, 150, 200), desc = "가 본 지역으로 순간이동 (3초 시전, 맞으면 끊김)",
+		},
+		scroll_return = {
+			name = "귀환 주문서", type = "consumable", stackable = true, price = 25,
+			use = { teleport = "luoyang" },
+			icon = "🏯", color = Color3.fromRGB(200, 150, 70), desc = "낙양성으로 귀환 (3초 시전, 맞으면 끊김)",
+		},
+		-- 탈것 (인벤토리에서 누르거나 Z 키: 타기/내리기). 공격·피격 시 내린다 (Mounts)
+		mount_horse = {
+			name = "준마 고삐", type = "mount", mount = "horse", price = 2500, level = 5,
+			icon = "🐎", color = Color3.fromRGB(150, 96, 50), desc = "말을 불러 탄다 (Z) · 이동 속도 +16 · 공격하거나 맞으면 내린다",
+		},
 		scroll_enhance = {
 			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true, target = "weapon",
 			icon = "📜", color = Color3.fromRGB(70, 110, 170), desc = "무기 강화 (피해 +1/단계)",
@@ -330,7 +346,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "scroll_enhance", "scroll_armor" },
+			items = { "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor" },
 		},
 		smith = {
 			title = "대장간",

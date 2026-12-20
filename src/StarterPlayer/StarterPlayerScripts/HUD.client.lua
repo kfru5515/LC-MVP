@@ -2265,6 +2265,12 @@ local function onSlotClicked(item)
 
 	if item.type == "consumable" then
 		useItemRemote:FireServer(item.uid)
+	elseif item.type == "mount" then
+		-- 탈것: 타기/내리기 (Mounts, Z 키와 같다)
+		local mr = remotes:FindFirstChild("MountToggle")
+		if mr then
+			mr:FireServer()
+		end
 	elseif item.slot then
 		equipRemote:FireServer(item.uid)
 	end
@@ -2330,7 +2336,12 @@ local function itemTipText(item, def, equipped)
 		if def.use.mp then
 			table.insert(parts, "MP +" .. def.use.mp)
 		end
+		if def.use.teleport then
+			table.insert(parts, def.use.teleport == true and "순간이동" or "귀환")
+		end
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
+	elseif def.type == "mount" then
+		table.insert(lines, "탈것 · 누르거나 Z 키로 타기/내리기")
 	end
 	if def.level then
 		table.insert(lines, "착용 Lv." .. def.level .. " 이상")

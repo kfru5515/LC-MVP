@@ -396,9 +396,18 @@ function M.villages()
 	return "villages ok"
 end
 
----------------------------------------------------------------- 역참
+---------------------------------------------------------------- 역참 (쓰지 않음)
+-- 빠른 이동은 순간이동 주문서(ServerScriptService.Teleport)로 바뀌어 역참 건물을 짓지 않는다.
+-- 옛 역참 건물이 남아 있으면 지운다. 다시 짓고 싶으면 build = true 로 부른다.
 -- only: { [지역id] = true } 를 주면 그 지역 역참만 다시 짓는다 (나머지는 그대로)
-function M.stations(only)
+function M.stations(only, build)
+	if not build then
+		local old = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Stations")
+		if old then
+			old:Destroy()
+		end
+		return "stations removed (순간이동 주문서 사용)"
+	end
 	local W = wm()
 	local f = worldFolder("Stations")
 	if not only then

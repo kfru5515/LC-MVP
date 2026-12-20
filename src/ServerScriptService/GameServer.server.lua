@@ -53,6 +53,7 @@ local BASE_WALKSPEED = 20
 -- 경공(질주·보법·이단 점프): 기력(氣)을 써서 빨리 움직인다
 local STAMINA_MAX = 100
 local SPRINT_BONUS = 12 -- 질주 중 추가 이동 속도
+local MOUNT_BONUS = 16 -- 말을 탔을 때 추가 이동 속도 (질주는 더하지 않는다)
 local SPRINT_DRAIN = 16 -- 질주 중 초당 기력 소모
 local STAMINA_REGEN = 32 -- 쉬는 동안 초당 기력 회복
 local REGEN_DELAY = 0.7 -- 마지막으로 기력을 쓴 뒤 회복이 시작되기까지
@@ -365,8 +366,9 @@ local function applyBuffEffects(player)
 		if r.moveLockUntil and os.clock() < r.moveLockUntil then
 			hum.WalkSpeed = 0 -- 공격 모션 중에는 멈춰 있는다
 		else
-			local sprint = (r.sprinting and (r.stamina or STAMINA_MAX) > 0) and SPRINT_BONUS or 0
-			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint
+			local mounted = char:GetAttribute("Mounted") ~= nil
+			local sprint = (not mounted and r.sprinting and (r.stamina or STAMINA_MAX) > 0) and SPRINT_BONUS or 0
+			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint + (mounted and MOUNT_BONUS or 0)
 		end
 	end
 	-- 받는 피해 감소 = 버프 감소와 방어구 감소를 곱으로 합친다 (최대 80%)
@@ -385,6 +387,13 @@ local function lockMovement(player, key, speed)
 	local duration = Motions.length(key) / (speed or 1)
 	if duration <= 0 then
 		return
+	end
+	-- 말 위에서 공격·스킬을 쓰면 먼저 내린다 (Mounts)
+	if char:GetAttribute("Mounted") then
+		local A = require(script.Parent:WaitForChild("ServerApi"))
+		if A.dismount then
+			A.dismount(player)
+		end
 	end
 	local r = rt(player)
 	local untilTime = os.clock() + duration
@@ -1118,6 +1127,11 @@ function useConsumable(player, data, itemId)
 	local def = ItemData.items[itemId]
 	if not def or def.type ~= "consumable" or not def.use then
 		return false
+	end
+	-- 순간이동·귀환 주문서는 Teleport 스크립트가 시전·소모를 맡는다
+	if def.use.teleport then
+		local A = require(script.Parent:WaitForChild("ServerApi"))
+		return A.teleportUse ~= nil and A.teleportUse(player, data, itemId) or false
 	end
 
 	local r = rt(player)
@@ -2387,6 +2401,8 @@ do
 	Api.pushState = function(player)
 		pushState(player)
 	end
+	Api.removeItem = removeItem
+	Api.refreshMove = applyBuffEffects -- 이동 속도 다시 계산 (탈것 타기/내리기)
 	-- 버프 걸기: buff = { name, duration(초), dmg, hit, speed, reduction }
 	Api.addBuff = function(player, id, buff)
 		local r = rt(player)
@@ -2635,6 +2651,7 @@ local lastChat = {}
 --   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
 --   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
+--   /이동 5    (또는 /travel 5)  : 순간이동·귀환 주문서 5장씩과 준마 고삐(없으면)
 --   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
 --   /날씨 10   (또는 /rain 10)   : 비 세기를 10/10으로 고정 (0이면 맑음). /날씨 99 면 원래대로
 --   /보스 0    (또는 /boss 0)    : 필드 보스를 지금 부른다 (0: 평소처럼 사냥터에, 1: 내 앞 30스터드에)
@@ -2679,6 +2696,19 @@ local function devCommand(player, text)
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		addItem(data, "scroll_armor", math.clamp(n, 1, 99))
 		notify(player, "[개발] 무기·방어구 강화 주문서 +" .. n)
+	elseif cmd == "이동" or cmd == "travel" then
+		addItem(data, "scroll_teleport", math.clamp(n, 1, 99))
+		addItem(data, "scroll_return", math.clamp(n, 1, 99))
+		local hasHorse = false
+		for _, it in ipairs(data.inventory) do
+			if it.id == "mount_horse" then
+				hasHorse = true
+			end
+		end
+		if not hasHorse then
+			addItem(data, "mount_horse", 1)
+		end
+		notify(player, "[개발] 순간이동·귀환 주문서 +" .. n .. (hasHorse and "" or ", 준마 고삐"))
 	elseif cmd == "시간" or cmd == "time" then
 		-- DayNight(클라이언트)가 이 속성이 있으면 그 시각으로 고정한다
 		workspace:SetAttribute("ClockOverride", n < 24 and n or nil)
@@ -2849,7 +2879,7 @@ task.spawn(function()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if r and hum and r.stamina then
 				local moving = hum.MoveDirection.Magnitude > 0.1 and hum.WalkSpeed > 0
-				if r.sprinting and moving then
+				if r.sprinting and moving and not (char and char:GetAttribute("Mounted")) then
 					useStamina(r, SPRINT_DRAIN * dt)
 					if r.stamina <= 0 then
 						setSprint(player, false)

@@ -47,8 +47,8 @@ local function getHum()
 end
 
 local function canAct(hum)
-	-- 공격 모션 중(서버가 WalkSpeed 0으로 묶음)에는 쓸 수 없다
-	return hum.WalkSpeed > 0 and hum.PlatformStand == false and hum.Sit == false
+	-- 공격 모션 중(서버가 WalkSpeed 0으로 묶음)·말 위(Mounts)에서는 쓸 수 없다
+	return hum.WalkSpeed > 0 and hum.PlatformStand == false and hum.Sit == false and not (hum.Parent and hum.Parent:GetAttribute("Mounted"))
 end
 
 ---------------------------------------------------------------------
@@ -612,7 +612,7 @@ hint.Font = Enum.Font.GothamMedium
 hint.TextSize = 12
 hint.TextColor3 = Color3.fromRGB(236, 224, 200)
 hint.TextStrokeTransparency = 0.3
-hint.Text = isMobile and "疾 질주 · 閃 보법 · 공중에서 점프 = 이단 점프" or "Shift 질주 · Q 보법 · 공중에서 Space = 이단 점프"
+hint.Text = isMobile and "疾 질주 · 閃 보법 · 騎 말 타기 · 공중에서 점프 = 이단 점프" or "Shift 질주 · Q 보법 · Z 말 타기 · 공중에서 Space = 이단 점프"
 hint.Visible = false
 hint.Parent = holder
 

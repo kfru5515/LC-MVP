@@ -421,33 +421,13 @@ for _, r in ipairs(WorldMap.regions) do
 	end
 end
 
--- 역참: 지역 표시 오른쪽에 작은 「驛」 딱지 (역참은 지역 앞 40스터드라 지도에서는 거의 같은 자리)
-for _, r in ipairs(WorldMap.regions) do
-	if not r.noStation then
-		local mx, my = toMap(r.pos.X, r.pos.Z)
-		local dx = r.kind == "town" and 22 or 11
-		local tag = make("TextLabel", {
-			Size = UDim2.new(0, 11, 0, 11),
-			Position = UDim2.new(mx, dx, my, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = Color3.fromRGB(150, 32, 26),
-			Text = "驛",
-			Font = Enum.Font.GothamBold,
-			TextSize = 9,
-			TextColor3 = Color3.fromRGB(246, 206, 110),
-			ZIndex = 7,
-		}, map)
-		corner(tag, UDim.new(0, 2))
-	end
-end
-
 -- 범례
 local legend = make("TextLabel", {
-	Size = UDim2.new(0, 450, 0, 18),
+	Size = UDim2.new(0, 400, 0, 18),
 	Position = UDim2.new(0, 8, 1, -22),
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.2,
-	Text = "● 문파  ■ 세가  ◆ 도시·관문  驛 역참  ⚔ 사냥터  ▲(빨강) 나  ❗ 의뢰  凶 보스",
+	Text = "● 문파  ■ 세가  ◆ 도시·관문  ⚔ 사냥터  ▲(빨강) 나  ❗ 의뢰  凶 보스",
 	Font = Enum.Font.GothamBold,
 	TextSize = 11,
 	TextColor3 = C.textDim,
