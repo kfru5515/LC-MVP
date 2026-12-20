@@ -167,6 +167,20 @@ end, false, Enum.ContextActionPriority.High.Value + 50, Enum.KeyCode.LeftShift)
 -- 보법 (대시)
 ---------------------------------------------------------------------
 local dashReadyAt = 0
+local MAX_RISE = 4 -- 보법 중·직후 위로 솟는 속도 상한 (비탈에 부딪혀 하늘로 튀지 않게)
+local STEEP = 0.6 -- 이보다 가파른 면(법선 Y)이 앞에 있으면 거기서 멈춘다
+local MAX_CLIMB = 30 -- 보법으로 비탈을 오르는 최대 상승 속도 (스터드/초)
+local dashRay = RaycastParams.new()
+dashRay.FilterType = Enum.RaycastFilterType.Exclude
+dashRay.IgnoreWater = true
+
+-- 발밑 지면 법선 (없으면 nil = 공중)
+local function groundNormal(root, hum, char)
+	dashRay.FilterDescendantsInstances = { char }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(hum.HipHeight + root.Size.Y / 2 + 2.5), 0), dashRay)
+	return hit and hit.Normal
+end
+
 local function dash()
 	local hum, root, char = getHum()
 	if not hum or not canAct(hum) then
@@ -199,6 +213,53 @@ local function dash()
 	lv.Parent = root
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
 
+	-- 비탈 보정 (물리 계산 직전마다): 오르막에서는 지면을 따라 오를 만큼만 위로 움직이고(최대 MAX_CLIMB),
+	-- 가파를수록 수평 속도를 줄여 그 안에 맞춘다. 공중이거나 비탈 끝을 넘으면 위로 솟는 속도를 MAX_RISE로 자른다.
+	-- (예전에는 높은 수평 속도가 비탈에 부딪히며 위로 튕겨 캐릭터가 하늘로 날아갔다)
+	-- 바로 앞이 오를 수 없는 벽·급경사면 거기서 멈춘다.
+	local ended = false
+	local function clampRise()
+		local v = root.AssemblyLinearVelocity
+		local cap = MAX_RISE
+		local speed = DASH_SPEED
+		local n = groundNormal(root, hum, char)
+		if n and n.Y > STEEP then
+			local along = dir - n * dir:Dot(n)
+			if along.Magnitude > 0.01 then
+				along = along.Unit
+				local flatLen = math.max(0.2, Vector3.new(along.X, 0, along.Z).Magnitude)
+				local slope = along.Y / flatLen -- 수평 1스터드당 오르는 높이
+				if slope > 0 then
+					speed = math.min(DASH_SPEED, MAX_CLIMB / slope)
+					cap = speed * slope + MAX_RISE
+				end
+			end
+		end
+		dashRay.FilterDescendantsInstances = { char }
+		local ahead = workspace:Raycast(root.Position - Vector3.new(0, hum.HipHeight * 0.6, 0), dir * 3.5, dashRay)
+		if ahead and ahead.Normal.Y < STEEP then
+			speed = 0
+		end
+		lv.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
+		if v.Y > cap then
+			root.AssemblyLinearVelocity = Vector3.new(v.X, cap, v.Z)
+		end
+	end
+	local pre = RunService.PreSimulation:Connect(function()
+		if not ended and root.Parent then
+			clampRise()
+		end
+	end)
+	local post = RunService.PostSimulation:Connect(function()
+		if not ended and root.Parent then
+			local v = root.AssemblyLinearVelocity
+			if v.Y > MAX_CLIMB + MAX_RISE then
+				root.AssemblyLinearVelocity = Vector3.new(v.X, MAX_CLIMB + MAX_RISE, v.Z)
+			end
+		end
+	end)
+	clampRise()
+
 	local feet = root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.2, 0)
 	ring(feet, WIND, 9, 0.3)
 	dustPuff(feet, 10)
@@ -209,13 +270,16 @@ local function dash()
 		end
 	end)
 	task.delay(DASH_TIME, function()
+		ended = true
+		pre:Disconnect()
+		post:Disconnect()
 		lv:Destroy()
 		att:Destroy()
 		if char.Parent then
 			afterimage(char, WIND)
-			-- 끝나고 미끄러지지 않게 수평 속도를 줄인다
+			-- 끝나고 미끄러지거나 비탈 끝에서 튀어 오르지 않게 수평·상승 속도를 줄인다
 			local v = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, v.Y, v.Z * 0.3)
+			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, math.min(v.Y, MAX_RISE), v.Z * 0.3)
 		end
 	end)
 	-- 화면 순간 확대 + 짧은 흔들림 + 속도선
