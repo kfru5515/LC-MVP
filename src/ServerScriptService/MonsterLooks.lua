@@ -859,7 +859,8 @@ local FX = {
 
 -- root: 몬스터의 HumanoidRootPart (히트박스). 외형을 만들고 히트박스는 투명하게 한다.
 function M.build(model, root, id, def)
-	local fn = LOOKS[id]
+	local lookId = def.look or id -- 보스는 다른 몬스터의 외형을 크게 빌려 쓴다
+	local fn = LOOKS[lookId]
 	local K = kit(model, root)
 	local ok, err = pcall(function()
 		if fn then
@@ -874,8 +875,20 @@ function M.build(model, root, id, def)
 	end
 	-- 큰 파트만 그림자를 드리운다 (발밑에 그림자가 생겨 땅에 붙어 보인다)
 	local s = def.size
-	if FX[id] then
-		pcall(FX[id], model, s)
+	if FX[lookId] then
+		pcall(FX[lookId], model, s)
+	end
+	if def.boss then
+		-- 보스: 발밑에서 피어오르는 금빛 패기 + 붉은 빛 (멀리서도 보이게)
+		local core = model:FindFirstChild("Torso") or root
+		emitter(core, { offset = Vector3.new(0, -s * 0.3, 0), color = Color3.fromRGB(255, 190, 70), alpha = 0.55, size0 = s * 0.35, size1 = s * 0.9, rate = 10, light = 0.8, life = NumberRange.new(1.2, 2), speed = NumberRange.new(0.8, 2), spread = Vector2.new(180, 15), accel = Vector3.new(0, 2, 0) })
+		emitter(core, { texture = SPARKLE, color = Color3.fromRGB(255, 230, 140), alpha = 0.1, size0 = s * 0.08, size1 = 0, rate = 6, light = 1, life = NumberRange.new(0.8, 1.4), speed = NumberRange.new(2, 4), spread = Vector2.new(180, 180) })
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 120, 60)
+		l.Range = s * 3
+		l.Brightness = 1.4
+		l.Shadows = false
+		l.Parent = core
 	end
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") and p ~= root and p.Size.Magnitude > s * 0.45 then

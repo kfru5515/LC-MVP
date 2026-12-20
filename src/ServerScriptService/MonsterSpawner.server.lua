@@ -9,6 +9,9 @@
 --   그 본거지를 점령한 문파의 문파원은 공격하지 않는다 (ReplicatedStorage.HqState <id>_owner).
 -- 밤 몬스터: 밤(GameClock.night > 0.7)이 되면 사냥터 둘레의 NightSpawnPoints에 흑풍랑·원귀가 나오고,
 --   날이 밝으면 사라진다. 쓰러뜨리면 그 자리는 NIGHT_RESPAWN초 뒤에 다시 나온다.
+-- 필드 보스: BOSS_INTERVAL마다 접속자 평균 레벨에 맞는 보스(MonsterData boss=true)를 맞는 사냥터에 불러내고
+--   모두에게 알린다 (Remotes.BossEvent, ReplicatedStorage 속성 BossName/BossPos/BossRegion).
+--   BOSS_LIFETIME 안에 못 잡으면 사라진다. 쓰러지면 기여도(준 피해)만큼 모두에게 보상.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -37,6 +40,11 @@ local WINDUP = 0.35
 local WINDUP_BIG = 0.55 -- 큰 몬스터(크기 5 이상)는 더 길게 치켜든다
 local DODGE_SLACK = 2.5
 local AGGRO_BURST = 1.5 -- 처음 노린 뒤 1.2초 동안 달려드는 속도 배율
+local BOSS_FIRST = 4 * 60 -- 서버가 열리고 첫 보스까지 (초)
+local BOSS_INTERVAL = 15 * 60 -- 보스가 쓰러지거나 사라진 뒤 다음 보스까지
+local BOSS_LIFETIME = 12 * 60 -- 이 시간 안에 못 잡으면 사라진다
+local SLAM_WARN = 1.3 -- 내려찍기 경고 시간 (붉은 원이 차오른다)
+local BOSS_SHARE_MIN = 0.02 -- 이만큼 이상 피해를 줘야 기여 보상
 
 local monstersFolder = Instance.new("Folder")
 monstersFolder.Name = "Monsters"
@@ -167,6 +175,84 @@ local function stepToward(m, dt)
 	return CFrame.lookAt(newPos, newPos + dir)
 end
 
+-- 보스 광역기: 발밑에 붉은 원이 SLAM_WARN초 동안 차오른 뒤 내려찍는다. 그때 원 안(수평 거리)에 있는 플레이어 모두 피해.
+local function bossSlam(model, root, def)
+	local radius = def.slamRadius
+	local groundY = root.Position.Y - def.size / 2
+	local center = Vector3.new(root.Position.X, groundY + 0.15, root.Position.Z)
+	local ring = Instance.new("Part")
+	ring.Name = "BossSlamWarn"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.2, radius * 2, radius * 2)
+	ring.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(255, 60, 40)
+	ring.Transparency = 0.75
+	ring.Parent = workspace
+	local inner = ring:Clone()
+	inner.Size = Vector3.new(0.25, 0.5, 0.5)
+	inner.Transparency = 0.45
+	inner.Parent = workspace
+	model:SetAttribute("WindupTime", SLAM_WARN)
+	model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
+	model:SetAttribute("Roar", (model:GetAttribute("Roar") or 0) + 1)
+	-- 안쪽 원이 바깥 원만큼 차오른다
+	local t0 = os.clock()
+	task.spawn(function()
+		while os.clock() - t0 < SLAM_WARN and inner.Parent do
+			local k = (os.clock() - t0) / SLAM_WARN
+			inner.Size = Vector3.new(0.25, radius * 2 * k + 0.5, radius * 2 * k + 0.5)
+			task.wait(0.05)
+		end
+	end)
+	task.delay(SLAM_WARN, function()
+		ring:Destroy()
+		inner:Destroy()
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if not root.Parent or not hum or hum.Health <= 0 or model:GetAttribute("Stunned") then
+			return
+		end
+		model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1)
+		-- 충격파 (빠르게 퍼지며 사라진다)
+		local wave = Instance.new("Part")
+		wave.Shape = Enum.PartType.Cylinder
+		wave.Size = Vector3.new(0.4, 2, 2)
+		wave.CFrame = CFrame.new(center + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		wave.Anchored, wave.CanCollide, wave.CanQuery, wave.CanTouch = true, false, false, false
+		wave.Material = Enum.Material.Neon
+		wave.Color = Color3.fromRGB(255, 200, 120)
+		wave.Transparency = 0.2
+		wave.Parent = workspace
+		game:GetService("TweenService"):Create(wave, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.4, radius * 2.2, radius * 2.2),
+			Transparency = 1,
+		}):Play()
+		game:GetService("Debris"):AddItem(wave, 0.5)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local char = player.Character
+			local tHum = char and char:FindFirstChildOfClass("Humanoid")
+			local tRoot = char and char:FindFirstChild("HumanoidRootPart")
+			if tHum and tRoot and tHum.Health > 0 and not WorldConfig.isInSafeZone(tRoot.Position) then
+				local off = tRoot.Position - center
+				if Vector3.new(off.X, 0, off.Z).Magnitude <= radius and math.abs(off.Y) < def.size + 8 then
+					local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * 1.4
+					damage *= model:GetAttribute("DamageMult") or 1
+					damage *= 1 - (char:GetAttribute("DamageReduction") or 0)
+					damage = math.max(1, math.floor(damage))
+					tHum:TakeDamage(damage)
+					CombatRules.showDamage(tRoot, tostring(damage), Color3.fromRGB(255, 70, 50))
+					CombatFx.hit({ kind = "player", model = char, root = tRoot }, center, Color3.fromRGB(255, 120, 80))
+				end
+			end
+		end
+	end)
+end
+
 local function createMonster(id, position)
 	local def = MonsterData[id]
 
@@ -198,10 +284,10 @@ local function createMonster(id, position)
 	local nameColor = tier >= 3 and Color3.fromRGB(255, 146, 112) or tier == 2 and Color3.fromRGB(246, 214, 130) or Color3.fromRGB(236, 230, 214)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "NamePlate"
-	gui.Size = UDim2.new(0, 130, 0, 34)
+	gui.Size = def.boss and UDim2.new(0, 220, 0, 44) or UDim2.new(0, 130, 0, 34)
 	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.6, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 150
+	gui.MaxDistance = def.boss and 320 or 150
 	gui.LightInfluence = 0
 	gui.Adornee = root
 	-- 모델이 아니라 파트에 붙인다: 스트리밍으로 파트가 빠지면 모델에 남은 이름판이 원점(시작 광장)에 떠 보였다
@@ -216,12 +302,19 @@ local function createMonster(id, position)
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
 	label.Text = def.name
+	if def.boss then
+		model:SetAttribute("Boss", true)
+		label.Text = "【보스】 " .. def.name
+		label.TextSize = 19
+		label.Size = UDim2.new(1, 0, 0, 24)
+		label.TextColor3 = Color3.fromRGB(255, 200, 80)
+	end
 	label.Parent = gui
 
 	local bar = Instance.new("Frame")
 	bar.Name = "HpBar"
-	bar.Size = UDim2.new(0.8, 0, 0, 9)
-	bar.Position = UDim2.new(0.1, 0, 0, 21)
+	bar.Size = UDim2.new(0.8, 0, 0, def.boss and 12 or 9)
+	bar.Position = UDim2.new(0.1, 0, 0, def.boss and 28 or 21)
 	bar.BackgroundColor3 = Color3.fromRGB(18, 12, 10)
 	bar.BackgroundTransparency = 0.1
 	bar.BorderSizePixel = 0
@@ -270,6 +363,7 @@ end
 -- 스폰 + AI (몬스터마다 스레드를 만들지 않고 하나의 루프에서 모두 처리한다)
 ---------------------------------------------------------------------
 local active = {} -- [model] = { def, root, home, lastAttack }
+local onBossDied -- 필드 보스가 쓰러졌을 때 (아래 보스 루프에서 정의)
 
 local function spawnMonster(spawnPoint)
 	local id = spawnPoint:GetAttribute("Monster")
@@ -293,12 +387,17 @@ local function spawnMonster(spawnPoint)
 
 	-- 맞으면 때린 플레이어를 기억한다 (GameServer가 TakeDamage 직전에 LastHitBy를 적는다)
 	local lastHealth = hum.Health
+	local contrib = def.boss and {} or nil -- 보스: [userId] = 준 피해
 	hum.HealthChanged:Connect(function(h)
 		local m = active[model]
 		if m and h < lastHealth and not m.evading then
-			local attacker = Players:GetPlayerByUserId(model:GetAttribute("LastHitBy") or 0)
+			local uid = model:GetAttribute("LastHitBy") or 0
+			local attacker = Players:GetPlayerByUserId(uid)
 			if attacker then
 				m.provoker, m.provokeUntil = attacker, os.clock() + PROVOKE_TIME
+			end
+			if contrib and uid ~= 0 then
+				contrib[uid] = (contrib[uid] or 0) + (lastHealth - math.max(h, 0))
 			end
 		end
 		lastHealth = h
@@ -310,6 +409,14 @@ local function spawnMonster(spawnPoint)
 		task.delay(2, function()
 			model:Destroy()
 		end)
+		if spawnPoint:GetAttribute("Boss") then
+			-- 필드 보스는 다시 나오지 않는다 (보스 루프가 다음 보스를 부른다)
+			if onBossDied then
+				task.spawn(onBossDied, model, id, def, contrib or {}, model:GetAttribute("LastHitBy"))
+			end
+			spawnPoint:Destroy()
+			return
+		end
 		if spawnPoint:GetAttribute("Night") then
 			-- 밤 몬스터는 아래 밤 루프가 다시 불러낸다 (밤일 때만)
 			spawnPoint:SetAttribute("ReadyAt", os.clock() + NIGHT_RESPAWN)
@@ -523,6 +630,14 @@ task.spawn(function()
 					m.burstUntil = now + 1.2
 					model:SetAttribute("Roar", (model:GetAttribute("Roar") or 0) + 1)
 				end
+				if def.slamRadius and not m.windupUntil and flatDist <= def.slamRadius and now >= (m.nextSlam or now + 4) then
+					-- 보스 광역기: 발밑에 붉은 원 → SLAM_WARN초 뒤 원 안 전원에게 큰 피해 (보법으로 빠져나가면 피한다)
+					m.nextSlam = now + 7 + math.random() * 2
+					m.windupUntil = now + SLAM_WARN + 0.2
+					bossSlam(model, root, def)
+				elseif not m.nextSlam and def.slamRadius then
+					m.nextSlam = now + 4
+				end
 				if m.windupUntil and now < m.windupUntil then
 					-- 공격 준비 중: 멈춰서 노려본다 (이때 보법으로 빠져나가면 피할 수 있다)
 				elseif inReach then
@@ -597,3 +712,216 @@ task.spawn(function()
 		end
 	end
 end)
+
+---------------------------------------------------------------------
+-- 필드 보스
+---------------------------------------------------------------------
+task.spawn(function()
+	local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local bossRemote = remotes:FindFirstChild("BossEvent") or Instance.new("RemoteEvent")
+	bossRemote.Name = "BossEvent" -- S -> C : { state = "spawn"|"dead"|"gone", name, region, pos, killer, ranking }
+	bossRemote.Parent = remotes
+	local summon = ServerStorage:FindFirstChild("SummonBoss") or Instance.new("BindableEvent")
+	summon.Name = "SummonBoss" -- 개발 명령 /보스 (GameServer)
+	summon.Parent = ServerStorage
+
+	local folder = Instance.new("Folder")
+	folder.Name = "BossPoints"
+	folder.Parent = workspace
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
+
+	local bosses = {}
+	for id, d in pairs(MonsterData) do
+		if d.boss then
+			table.insert(bosses, id)
+		end
+	end
+	table.sort(bosses, function(a, b)
+		return MonsterData[a].band[1] < MonsterData[b].band[1]
+	end)
+
+	local current = nil -- { model, id, region, point, untilAt }
+	local nextAt = os.clock() + BOSS_FIRST
+
+	local function setInfo(name, regionName, pos)
+		ReplicatedStorage:SetAttribute("BossName", name)
+		ReplicatedStorage:SetAttribute("BossRegion", regionName)
+		ReplicatedStorage:SetAttribute("BossPos", pos)
+	end
+
+	local function notifyAll(text)
+		if not Api.ready then
+			return
+		end
+		for _, p in ipairs(Players:GetPlayers()) do
+			Api.notify(p, text)
+		end
+	end
+
+	-- 접속자(캐릭터를 고른 사람) 평균 레벨
+	local function averageLevel()
+		local sum, n = 0, 0
+		if Api.ready then
+			for _, p in ipairs(Players:GetPlayers()) do
+				local data = Api.getData(p)
+				if data and data.level then
+					sum += data.level
+					n += 1
+				end
+			end
+		end
+		return n > 0 and sum / n or nil
+	end
+
+	local function groundAt(x, z)
+		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), rp)
+		if hit and hit.Material ~= Enum.Material.Water then
+			return Vector3.new(x, hit.Position.Y, z)
+		end
+	end
+
+	-- 보스 하나를 불러낸다. near: 그 위치 근처 (개발 시험용)
+	local function spawnBoss(near)
+		if current then
+			return false
+		end
+		local lv = averageLevel() or 1
+		local id = bosses[1]
+		for _, b in ipairs(bosses) do
+			local band = MonsterData[b].band
+			if lv >= band[1] and lv <= band[2] then
+				id = b
+			end
+		end
+		local def = MonsterData[id]
+		local pos, regionName
+		if near then
+			pos = groundAt(near.X + 30, near.Z)
+			regionName = "근처"
+		else
+			-- 보스 레벨대에 맞는 사냥터 중 하나 (중심에서 조금 떨어진 곳)
+			local cands = {}
+			for _, r in ipairs(WorldMap.regions) do
+				local lo, hi = tostring(r.level or ""):match("(%d+)%D+(%d+)")
+				lo, hi = tonumber(lo), tonumber(hi)
+				if lo and r.hunt and r.hunt[1] and lo <= def.band[2] and hi >= def.band[1] then
+					table.insert(cands, r)
+				end
+			end
+			for _ = 1, 12 do
+				local r = cands[math.random(1, math.max(1, #cands))]
+				if not r then
+					break
+				end
+				local a = math.random() * math.pi * 2
+				local at = r.hunt[1].at
+				pos = groundAt(at.X + math.cos(a) * 40, at.Z + math.sin(a) * 40)
+				if pos and not WorldConfig.isInSafeZone(pos) then
+					regionName = r.name
+					break
+				end
+				pos = nil
+			end
+		end
+		if not pos then
+			return false
+		end
+		local p = Instance.new("Part")
+		p.Name = "BossPoint"
+		p.Size = Vector3.new(2, 1, 2)
+		p.Position = pos + Vector3.new(0, 1, 0)
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Transparency = 1
+		p:SetAttribute("Monster", id)
+		p:SetAttribute("Boss", true)
+		p.Parent = folder
+		local model = spawnMonster(p)
+		if not model then
+			p:Destroy()
+			return false
+		end
+		current = { model = model, id = id, region = regionName, point = p, untilAt = os.clock() + BOSS_LIFETIME }
+		setInfo(def.name, regionName, pos)
+		bossRemote:FireAllClients({ state = "spawn", name = def.name, region = regionName, pos = pos })
+		notifyAll(string.format("【필드 보스】 %s이(가) %s에 나타났습니다! (지도에 표시)", def.name, regionName))
+		return true
+	end
+
+	onBossDied = function(model, id, def, contrib, killerId)
+		if current and current.model == model then
+			current = nil
+		end
+		nextAt = os.clock() + BOSS_INTERVAL
+		setInfo(nil, nil, nil)
+		-- 기여도: 준 피해 / 최대 체력
+		local ranking = {}
+		for uid, dmg in pairs(contrib) do
+			table.insert(ranking, { uid = uid, dmg = dmg })
+		end
+		table.sort(ranking, function(a, b)
+			return a.dmg > b.dmg
+		end)
+		local goldAvg = (def.gold[1] + def.gold[2]) / 2
+		local lines = {}
+		for i, r in ipairs(ranking) do
+			local player = Players:GetPlayerByUserId(r.uid)
+			local share = math.clamp(r.dmg / def.hp, 0, 1)
+			if player then
+				table.insert(lines, { name = player.DisplayName, pct = math.floor(share * 100 + 0.5) })
+			end
+			local data = player and Api.ready and Api.getData(player)
+			if data and share >= BOSS_SHARE_MIN then
+				local exp = math.floor(def.exp * (0.4 + share))
+				local gold = math.floor(goldAvg * (0.3 + share))
+				data.gold += gold
+				local extra = ""
+				if i == 1 then
+					Api.addItem(data, "scroll_enhance", 1)
+					Api.addItem(data, "scroll_armor", 1)
+					extra = " + 강화 주문서 2장 (기여 1위)"
+				end
+				Api.notify(player, string.format("【필드 보스】 기여도 %d%% — 경험치 %d · 골드 %d%s", math.floor(share * 100 + 0.5), exp, gold, extra))
+				Api.grantExp(player, data, exp)
+				Api.pushState(player)
+			end
+		end
+		local killer = killerId and Players:GetPlayerByUserId(killerId)
+		bossRemote:FireAllClients({ state = "dead", name = def.name, killer = killer and killer.DisplayName or nil, ranking = lines })
+		notifyAll(string.format("【필드 보스】 %s 토벌! 마지막 일격: %s", def.name, killer and killer.DisplayName or "누군가"))
+	end
+
+	summon.Event:Connect(function(player, mode)
+		local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		spawnBoss(mode == 1 and root and root.Position or nil)
+	end)
+
+	while true do
+		task.wait(5)
+		local now = os.clock()
+		if current then
+			if not current.model.Parent then
+				current = nil
+				nextAt = now + BOSS_INTERVAL
+			elseif now > current.untilAt then
+				-- 시간 안에 못 잡았다: 사라진다
+				local def = MonsterData[current.id]
+				active[current.model] = nil
+				current.model:Destroy()
+				current.point:Destroy()
+				current = nil
+				setInfo(nil, nil, nil)
+				bossRemote:FireAllClients({ state = "gone", name = def.name })
+				notifyAll(string.format("【필드 보스】 %s이(가) 모습을 감췄습니다.", def.name))
+				nextAt = now + BOSS_INTERVAL
+			end
+		elseif now >= nextAt and averageLevel() then -- 캐릭터를 고른 사람이 있을 때만
+			if not spawnBoss() then
+				nextAt = now + 30 -- 자리를 못 찾았으면 잠시 뒤 다시
+			end
+		end
+	end
+end)
+
