@@ -46,6 +46,28 @@ local BOSS_LIFETIME = 12 * 60 -- 이 시간 안에 못 잡으면 사라진다
 local SLAM_WARN = 1.3 -- 내려찍기 경고 시간 (붉은 원이 차오른다)
 local BOSS_SHARE_MIN = 0.02 -- 이만큼 이상 피해를 줘야 기여 보상
 
+-- 이름판에 붙일 몬스터 레벨: 그 몬스터가 나오는 사냥터 중 가장 낮은 권장 레벨 (WorldMap "Lv.a~b")
+local monsterLevel = {}
+do
+	local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+	for _, r in ipairs(WorldMap.regions) do
+		local lo = tonumber(tostring(r.level or ""):match("(%d+)")) or 1 -- "낙양 성 밖" 등 숫자가 없으면 1
+		if r.hunt then
+			for _, h in ipairs(r.hunt) do
+				for _, id in ipairs(h.monsters or {}) do
+					monsterLevel[id] = math.min(monsterLevel[id] or 99, lo)
+				end
+			end
+			-- 밤 몬스터는 사냥터 첫 몬스터가 강하면 원귀, 아니면 흑풍랑 (아래 밤 루프와 같은 규칙)
+			local first = r.hunt[1] and MonsterData[r.hunt[1].monsters[1]]
+			if first then
+				local nid = first.exp >= 150 and "wraith" or "night_wolf"
+				monsterLevel[nid] = math.min(monsterLevel[nid] or 99, lo + 3) -- 밤 몬스터는 그곳 낮 몬스터보다 강하다
+			end
+		end
+	end
+end
+
 local monstersFolder = Instance.new("Folder")
 monstersFolder.Name = "Monsters"
 monstersFolder.Parent = workspace
@@ -301,7 +323,7 @@ local function createMonster(id, position)
 	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
-	label.Text = def.name
+	label.Text = monsterLevel[id] and string.format("Lv.%d %s", monsterLevel[id], def.name) or def.name
 	if def.boss then
 		model:SetAttribute("Boss", true)
 		label.Text = "【보스】 " .. def.name
