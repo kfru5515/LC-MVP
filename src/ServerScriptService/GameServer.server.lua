@@ -957,7 +957,7 @@ local function applyDeathPenalty(player)
 	local loss = math.floor(expToNext(data.level) * WorldConfig.deathExpLossRate)
 	loss = math.min(loss, data.exp)
 	data.exp -= loss
-	notify(player, string.format("사망했습니다. 경험치 -%d (마을에서 부활)", loss))
+	notify(player, loss > 0 and string.format("사망했습니다. 경험치 -%d (마을에서 부활)", loss) or "사망했습니다. (마을에서 부활)")
 end
 
 -- 풀카오틱이면 90% 확률로 아이템 1개 (그중 10%는 2개, 그중 10%는 3개)를 바닥에 떨어뜨리거나 잃는다.

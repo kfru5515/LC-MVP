@@ -2374,7 +2374,29 @@ function rebuildInventory()
 		equippedSet[uid] = true
 	end
 
-	for i, item in ipairs(lastState.inventory) do
+	-- 보기 좋게 정렬: 장착 중 → 무기 → 방어구·장신구 → 물약·음식·약초 → 주문서, 같은 종류는 강화 높은 순·이름 순
+	local TYPE_ORDER = { weapon = 1, equip = 2, consumable = 3, scroll = 4 }
+	local sorted = table.clone(lastState.inventory)
+	table.sort(sorted, function(a, b)
+		local ea, eb = equippedSet[a.uid] == true, equippedSet[b.uid] == true
+		if ea ~= eb then
+			return ea
+		end
+		local da, db = ItemData.items[a.id], ItemData.items[b.id]
+		local ta, tb = TYPE_ORDER[da and da.type] or 9, TYPE_ORDER[db and db.type] or 9
+		if ta ~= tb then
+			return ta < tb
+		end
+		if (a.enhance or 0) ~= (b.enhance or 0) then
+			return (a.enhance or 0) > (b.enhance or 0)
+		end
+		if a.name ~= b.name then
+			return a.name < b.name
+		end
+		return a.uid < b.uid
+	end)
+
+	for i, item in ipairs(sorted) do
 		local def = ItemData.items[item.id]
 		local equipped = equippedSet[item.uid] == true
 		local selected = item.uid == selectedScroll
