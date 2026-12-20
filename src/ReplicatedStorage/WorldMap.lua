@@ -254,7 +254,7 @@ end
 
 function WorldMap.stationPos(region)
 	if region.id == "luoyang" then
-		return Vector3.new(0, 0, 38)
+		return Vector3.new(-45, 0, -20) -- 시작 광장 서쪽 (연무장 문을 피해서)
 	end
 	local toTown = -region.pos
 	toTown = Vector3.new(toTown.X, 0, toTown.Z)
