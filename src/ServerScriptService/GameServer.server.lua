@@ -2391,7 +2391,7 @@ local function inOwnedLand(data, position)
 	return bestId ~= nil and hqState:GetAttribute(bestId .. "_owner") == data.clan
 end
 
-killedEvent.Event:Connect(function(userId, monsterId, position)
+killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	local player = userId and Players:GetPlayerByUserId(userId)
 	local def = MonsterData[monsterId]
 	if not player or not def then
@@ -2401,10 +2401,14 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 	if not data then
 		return
 	end
+	local E = elite and CombatRules.ELITE or nil -- 정예 몬스터: 경험치·골드·드롭 확률이 늘어난다
 
 	-- 점령 문파원은 자기 본거지 땅에서 경험치·골드 보너스
 	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
-	local gained = grantExp(player, data, math.floor(def.exp * bonus))
+	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1)))
+	if E then
+		notify(player, string.format("정예 %s 처치! 경험치·골드 %d배", def.name, E.exp))
+	end
 
 	-- 함께 사냥: 근처(40스터드)에서 같이 싸우던 다른 플레이어도 경험치 절반 (레벨 차 10 이내, 보스는 기여 보상이 따로 있어 제외)
 	if not def.boss and position then
@@ -2428,7 +2432,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 
 	-- 골드 드롭
-	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus)
+	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1))
 	createGroundDrop(position, "gold", "💰 골드 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,
@@ -2444,7 +2448,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 			dropId = list and list[drop.weaponTier]
 		end
 		local itemDef = dropId and ItemData.items[dropId]
-		if itemDef and math.random() < drop.chance then
+		if itemDef and math.random() < drop.chance * (E and E.drop or 1) then
 			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255) or Color3.fromRGB(255, 255, 255)
 			createGroundDrop(position, "item", (itemDef.icon or "") .. " " .. itemDef.name, color, {
 				ItemId = dropId,

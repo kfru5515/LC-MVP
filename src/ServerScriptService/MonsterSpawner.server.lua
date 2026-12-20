@@ -263,7 +263,7 @@ local function bossSlam(model, root, def)
 				local off = tRoot.Position - center
 				if Vector3.new(off.X, 0, off.Z).Magnitude <= radius and math.abs(off.Y) < def.size + 8 then
 					local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * 1.4
-					damage *= model:GetAttribute("DamageMult") or 1
+					damage *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1)
 					damage *= 1 - (char:GetAttribute("DamageReduction") or 0)
 					damage = math.max(1, math.floor(damage))
 					tHum:TakeDamage(damage)
@@ -275,8 +275,8 @@ local function bossSlam(model, root, def)
 	end)
 end
 
-local function createMonster(id, position)
-	local def = MonsterData[id]
+local function createMonster(id, position, defOverride)
+	local def = defOverride or MonsterData[id]
 
 	local model = Instance.new("Model")
 	model.Name = def.name
@@ -324,6 +324,11 @@ local function createMonster(id, position)
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
 	label.Text = monsterLevel[id] and string.format("Lv.%d %s", monsterLevel[id], def.name) or def.name
+	if def.elite then
+		model:SetAttribute("Elite", true)
+		label.Text = "【정예】 " .. label.Text
+		label.TextColor3 = Color3.fromRGB(210, 150, 255)
+	end
 	if def.boss then
 		model:SetAttribute("Boss", true)
 		label.Text = "【보스】 " .. def.name
@@ -387,6 +392,25 @@ end
 local active = {} -- [model] = { def, root, home, lastAttack }
 local onBossDied -- 필드 보스가 쓰러졌을 때 (아래 보스 루프에서 정의)
 
+-- 정예 몬스터 데이터 (몬스터마다 한 번 만들어 둔다)
+local eliteDefs = {}
+local function eliteDef(id)
+	if eliteDefs[id] then
+		return eliteDefs[id]
+	end
+	local E = CombatRules.ELITE
+	local base = MonsterData[id]
+	local d = table.clone(base)
+	d.elite = true
+	d.hp = math.floor(base.hp * E.hp)
+	d.size = base.size * E.size
+	d.attackRange = d.size / 2 + 3
+	d.dmgMult = E.dmg
+	d.aggroRange = base.aggroRange + 6
+	eliteDefs[id] = d
+	return d
+end
+
 local function spawnMonster(spawnPoint)
 	local id = spawnPoint:GetAttribute("Monster")
 	local def = MonsterData[id]
@@ -394,12 +418,17 @@ local function spawnMonster(spawnPoint)
 		warn("[MonsterSpawner] 알 수 없는 몬스터 id:", id)
 		return
 	end
+	-- 필드 몬스터는 가끔 정예로 나온다 (보스·밤 몬스터·호법 무사 제외)
+	if not def.boss and not def.night and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
+		and math.random() < CombatRules.ELITE.chance then
+		def = eliteDef(id)
+	end
 
 	local hqId = spawnPoint:GetAttribute("HqId")
 	local rayUp = hqId and 6 or nil -- 대전 안: 지붕 아래에서 바닥을 찾는다
 	local groundY = groundHeightAt(spawnPoint.Position, rayUp)
 	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
-	local model, hum, root = createMonster(id, home)
+	local model, hum, root = createMonster(id, home, def)
 	if hqId then
 		model:SetAttribute("HqId", hqId)
 	end
@@ -427,7 +456,7 @@ local function spawnMonster(spawnPoint)
 
 	hum.Died:Connect(function()
 		active[model] = nil
-		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z))
+		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z), def.elite == true)
 		task.delay(2, function()
 			model:Destroy()
 		end)
@@ -698,7 +727,7 @@ task.spawn(function()
 								return
 							end
 							local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3])
-							damage *= model:GetAttribute("DamageMult") or 1 -- 약화 스킬
+							damage *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1) -- 약화 스킬, 정예
 							damage *= 1 - (victimChar:GetAttribute("DamageReduction") or 0) -- 방어구·방어 버프
 							damage = math.max(1, math.floor(damage))
 							tHum:TakeDamage(damage)

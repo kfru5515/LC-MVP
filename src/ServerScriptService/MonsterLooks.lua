@@ -878,6 +878,17 @@ function M.build(model, root, id, def)
 	if FX[lookId] then
 		pcall(FX[lookId], model, s)
 	end
+	if def.elite then
+		-- 정예: 보랏빛 기운 + 작은 빛
+		local core = model:FindFirstChild("Torso") or model:FindFirstChild("Body") or root
+		emitter(core, { offset = Vector3.new(0, -s * 0.25, 0), color = Color3.fromRGB(170, 90, 255), alpha = 0.6, size0 = s * 0.25, size1 = s * 0.6, rate = 6, light = 0.7, life = NumberRange.new(0.9, 1.5), speed = NumberRange.new(0.5, 1.4), spread = Vector2.new(180, 15), accel = Vector3.new(0, 1.5, 0) })
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(180, 110, 255)
+		l.Range = s * 2.2
+		l.Brightness = 1
+		l.Shadows = false
+		l.Parent = core
+	end
 	if def.boss then
 		-- 보스: 발밑에서 피어오르는 금빛 패기 + 붉은 빛 (멀리서도 보이게)
 		local core = model:FindFirstChild("Torso") or root
