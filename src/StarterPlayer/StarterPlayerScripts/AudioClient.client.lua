@@ -5,6 +5,7 @@
 --   타격      : HitFx(몬스터 맞음), hurt 모션(플레이어 맞음)
 --   스킬      : SkillFx 신호
 --   상태      : 레벨업(징), 골드 증가(동전), 아이템 획득, 사망
+--   환경음    : 비·밤 풀벌레·낮 새소리 (날씨·시각을 따라 서서히 바뀐다)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -131,5 +132,35 @@ task.spawn(function()
 			Sfx.setBgm("town") -- 캐릭터 선택 화면
 		end
 		task.wait(1)
+	end
+end)
+
+---------------------------------------------------------------------
+-- 환경음: 비(GameClock.rain) / 밤 풀벌레 / 낮 새소리. 지붕 아래(대전 안 등)에서는 줄어든다.
+---------------------------------------------------------------------
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local roofRay = RaycastParams.new()
+roofRay.FilterType = Enum.RaycastFilterType.Exclude
+roofRay.IgnoreWater = true
+task.spawn(function()
+	local STEP = 0.5
+	while true do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local rain, night, birds = 0, 0, 0
+		if root then
+			local r = GameClock.rain()
+			local n = GameClock.night()
+			roofRay.FilterDescendantsInstances = { char }
+			local roof = workspace:Raycast(root.Position + Vector3.new(0, 3, 0), Vector3.new(0, 40, 0), roofRay)
+			local open = roof and 0.35 or 1 -- 지붕 아래면 바깥 소리가 작게 들린다
+			rain = r * (roof and 0.45 or 1)
+			night = n * (1 - r * 0.8) * open
+			birds = (1 - n) * (1 - r) * open * (WorldConfig.isInSafeZone(root.Position) and 0.5 or 1)
+		end
+		Sfx.setAmbience("rain", rain, STEP)
+		Sfx.setAmbience("night", night, STEP)
+		Sfx.setAmbience("birds", birds, STEP)
+		task.wait(STEP)
 	end
 end)
