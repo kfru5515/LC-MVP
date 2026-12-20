@@ -3,6 +3,8 @@
 -- 플레이어가 성 근처에 오면 만들고, 멀어지면 지운다. 걷다가 멈춰 쉬고, 다시 다른 곳으로 걸어간다.
 -- 걸을 때는 도포 아래 신발이 번갈아 앞뒤로 나가며 발을 든다. 밤(DayNight의 workspace 속성 "Night")에는
 -- 절반쯤 집으로 들어가 광장이 한산해진다.
+-- 최적화: 모든 마을 사람의 파트를 한 프레임에 workspace:BulkMoveTo 한 번으로 옮기고(모델 PivotTo 대신),
+-- 레이캐스트 제외 목록은 0.5초마다 한 번만 새로 만든다. 카메라에서 먼 사람은 걷기만 계산하고 1초에 10번만 그린다.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -24,7 +26,13 @@ local rng = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
+local ignoreCache, ignoreAt = nil, 0
 local function ignoreList()
+	local now = os.clock()
+	if ignoreCache and now - ignoreAt < 0.5 then
+		return ignoreCache
+	end
+	ignoreAt = now
 	local list = { folder }
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.Character then
@@ -35,6 +43,7 @@ local function ignoreList()
 	if m then
 		table.insert(list, m)
 	end
+	ignoreCache = list
 	return list
 end
 
@@ -100,15 +109,20 @@ local function spawnAll()
 			model.WorldPivot = base
 			model.Parent = folder
 			-- 신발·발목: 걸을 때 번갈아 움직인다 (몸 기준 위치를 기억)
-			local feet = {}
+			local feet, body = {}, {}
 			for _, p in ipairs(model:GetChildren()) do
-				if p:IsA("BasePart") and (p.Name == "Shoe" or p.Name == "Ankle") then
+				if p:IsA("BasePart") then
 					local off = base:ToObjectSpace(p.CFrame)
-					table.insert(feet, { part = p, off = off, side = off.X < 0 and -1 or 1 })
+					if p.Name == "Shoe" or p.Name == "Ankle" then
+						table.insert(feet, { part = p, off = off, side = off.X < 0 and -1 or 1 })
+					else
+						table.insert(body, { part = p, off = off }) -- 몸 기준 위치 (BulkMoveTo용)
+					end
 				end
 			end
 			table.insert(people, {
 				feet = feet,
+				body = body,
 				homeAtNight = i > math.ceil(COUNT / 2),
 				model = model,
 				pos = pos,
@@ -127,6 +141,7 @@ local function despawnAll()
 	end
 	folder = nil
 	people = {}
+	ignoreCache = nil
 end
 
 local function angleTo(a, b)
@@ -148,6 +163,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local now = os.clock()
 	local night = (workspace:GetAttribute("Night") or 0) > 0.6
+	local cam = workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	local moveParts, moveCFrames = {}, {}
 	for _, v in ipairs(people) do
 		-- 밤에는 절반이 집에 들어간다 (보이지 않게 치웠다가 아침에 다시)
 		local away = night and v.homeAtNight
@@ -187,18 +205,32 @@ RunService.Heartbeat:Connect(function(dt)
 		local t = now * 7 + v.phase
 		local bob = walking and math.abs(math.sin(t)) * 0.12 or 0
 		local sway = walking and math.sin(t) * math.rad(3) or 0
+		-- 멀리 있는 사람은 1초에 10번만 그린다 (걷기 위치 계산은 매 프레임)
+		local far = (v.pos - camPos).Magnitude > 90
+		if far and now < (v.drawAt or 0) then
+			continue
+		end
+		v.drawAt = now + 0.1
 		local body = CFrame.new(v.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, v.yaw, 0) * CFrame.Angles(0, 0, sway)
-		v.model:PivotTo(body)
+		for _, b in ipairs(v.body) do
+			table.insert(moveParts, b.part)
+			table.insert(moveCFrames, body * b.off)
+		end
 		-- 발: 한쪽이 앞으로 나갈 때 다른 쪽은 뒤로, 앞으로 나가는 발은 살짝 든다 (몸이 오르내린 만큼은 빼서 땅에 붙인다)
 		local ground = CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0)
 		for _, f in ipairs(v.feet) do
 			if walking then
 				local w = math.sin(t) * f.side
 				local lift = math.max(0, -math.cos(t) * f.side) * 0.22
-				f.part.CFrame = ground * CFrame.new(0, lift, -w * 0.5) * f.off
+				table.insert(moveParts, f.part)
+				table.insert(moveCFrames, ground * CFrame.new(0, lift, -w * 0.5) * f.off)
 			else
-				f.part.CFrame = ground * f.off
+				table.insert(moveParts, f.part)
+				table.insert(moveCFrames, ground * f.off)
 			end
 		end
+	end
+	if #moveParts > 0 then
+		workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end)

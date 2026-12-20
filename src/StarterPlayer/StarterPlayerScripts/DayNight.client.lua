@@ -58,7 +58,7 @@ end
 local lights = {} -- [light] = { brightness, range }
 local function track(d)
 	if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and not lights[d] then
-		lights[d] = { d.Brightness, d.Range }
+		lights[d] = { d.Brightness, d.Range, managed = d.Enabled } -- 처음부터 꺼져 있던 등불은 켜지 않는다
 	end
 end
 for _, d in ipairs(workspace:GetDescendants()) do
@@ -68,6 +68,27 @@ workspace.DescendantAdded:Connect(track) -- 스트리밍으로 새로 들어온 
 workspace.DescendantRemoving:Connect(function(d)
 	lights[d] = nil
 end)
+
+-- 최적화: 카메라에서 LIGHT_RANGE보다 먼 등불은 꺼 둔다 (등불 400여 개를 모두 켜 두면 그래픽 부담이 크다).
+-- 0.5초마다 거리만 확인하고, 상태가 바뀐 등불만 Enabled를 바꾼다.
+local LIGHT_RANGE = 240
+local function cullLights()
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	for l, base in pairs(lights) do
+		local part = l.Parent
+		if base.managed and part and part:IsA("BasePart") then
+			local on = (part.Position - camPos).Magnitude < LIGHT_RANGE + base[2]
+			if base.on ~= on then
+				base.on = on
+				l.Enabled = on
+			end
+		end
+	end
+end
 
 local lastNight = -1
 local function applyLights(n)
@@ -84,6 +105,7 @@ end
 local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 local accum = 0
+local cullAccum = 0
 RunService.Heartbeat:Connect(function(dt)
 	accum += dt
 	if accum < 0.25 then
@@ -115,5 +137,10 @@ RunService.Heartbeat:Connect(function(dt)
 	if math.abs(n - lastNight) > 0.03 then
 		lastNight = n
 		applyLights(n)
+	end
+	cullAccum += 1
+	if cullAccum >= 2 then -- 0.5초마다
+		cullAccum = 0
+		cullLights()
 	end
 end)
