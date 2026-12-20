@@ -91,6 +91,13 @@ end
 ---------------------------------------------------------------------
 -- 위쪽 가운데: 보스 추적 줄 + 체력 바
 ---------------------------------------------------------------------
+-- 추적 줄은 따로 된 화면: 스킬·상점 창(같은 위쪽 가운데)이 열려 있으면 숨는다
+local trackerGui = make("ScreenGui", { Name = "BossTracker", ResetOnSpawn = false, DisplayOrder = 4 }, player:WaitForChild("PlayerGui"))
+local function syncHidden()
+	trackerGui.Enabled = not player:GetAttribute("PanelCenter")
+end
+player:GetAttributeChangedSignal("PanelCenter"):Connect(syncHidden)
+syncHidden()
 local tracker = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
@@ -98,7 +105,7 @@ local tracker = make("Frame", {
 	BackgroundColor3 = PANEL,
 	BackgroundTransparency = 0.15,
 	Visible = false,
-}, gui)
+}, trackerGui)
 make("UICorner", { CornerRadius = UDim.new(0, 6) }, tracker)
 make("UIStroke", { Color = EDGE, Thickness = 1.5 }, tracker)
 local trackText = make("TextLabel", {
