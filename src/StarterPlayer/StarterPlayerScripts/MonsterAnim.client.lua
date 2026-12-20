@@ -306,8 +306,11 @@ RunService.Heartbeat:Connect(function(dt)
 		local root = model.PrimaryPart
 		if root and not dying[model] and (root.Position - camPos).Magnitude < ANIM_RANGE then
 			local s = states[model]
-			if not s or (#s.joints == 0 and #model:GetDescendants() ~= s.count) then
-				s = setup(model) -- 파트가 아직 다 안 왔으면 다시 찾는다
+			if not s or (#s.joints == 0 and now - (s.checkedAt or 0) > 1 and #model:GetDescendants() ~= s.count) then
+				s = setup(model) -- 파트가 아직 다 안 왔으면 다시 찾는다 (관절 없는 몬스터는 1초에 한 번만 센다)
+				s.checkedAt = now
+			elseif #s.joints == 0 and now - (s.checkedAt or 0) > 1 then
+				s.checkedAt = now
 			end
 			if #s.joints > 0 then
 				local pos = root.Position
