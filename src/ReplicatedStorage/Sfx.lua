@@ -46,6 +46,15 @@ local BGM = {
 }
 Sfx.BGM = BGM
 
+-- 환경음 (반복 재생, 배경음악 아래에 깔린다). AudioClient가 날씨·시각에 맞춰 세기(0~1)를 정한다.
+-- 두 번째 값 = 최대 음량 (MASTER_BGM이 더 곱해진다). Pro Sound Effects 무료 효과음.
+local AMBIENT = {
+	rain = { 9112856881, 0.9 }, -- 빗소리
+	night = { 9117114470, 0.45 }, -- 밤 풀벌레
+	birds = { 9112749254, 0.3 }, -- 낮 새소리
+}
+Sfx.AMBIENT = AMBIENT
+
 local MAX_3D_DIST = 120
 local started = false
 local output -- AudioDeviceOutput
@@ -53,6 +62,7 @@ local pool2D = {} -- [이름] = { players, next }
 local voices3D = {} -- { att, emitter, player, busyUntil }
 local nextVoice = 1
 local bgmPlayers = {}
+local ambPlayers = {}
 local currentBgm = nil
 local muted = false
 
@@ -133,6 +143,18 @@ function Sfx.start()
 		p.Parent = folder
 		wire(p, output, p)
 		bgmPlayers[name] = p
+	end
+
+	-- 환경음: 처음엔 소리 없이 재생해 두고 세기만 바꾼다
+	for name, def in pairs(AMBIENT) do
+		local p = Instance.new("AudioPlayer")
+		p.Name = "Amb_" .. name
+		p.Asset = asset(def[1])
+		p.Looping = true
+		p.Volume = 0
+		p.Parent = folder
+		wire(p, output, p)
+		ambPlayers[name] = { player = p, max = def[2] * MASTER_BGM, level = 0 }
 	end
 
 	-- 3D 소리를 듣는 귀: SoundService.DefaultListenerLocation = Camera 로 두어 엔진이 카메라에 만든다.
@@ -227,6 +249,29 @@ function Sfx.setBgm(name)
 				end
 			end)
 		end
+	end
+end
+
+-- 환경음 세기 (0~1). 자주 불러도 된다: 목표 쪽으로 조금씩 다가간다 (dt = 지난 호출 뒤 시간)
+function Sfx.setAmbience(name, level, dt)
+	local a = ambPlayers[name]
+	if not a then
+		return
+	end
+	level = muted and 0 or math.clamp(level or 0, 0, 1)
+	a.level += (level - a.level) * math.min(1, (dt or 0.5) * 0.8)
+	if math.abs(a.level - level) < 0.01 then
+		a.level = level
+	end
+	local p = a.player
+	p.Volume = a.level * a.max
+	if a.level > 0.005 then
+		if not p.IsPlaying then
+			p.TimePosition = math.random() * 20
+			p:Play()
+		end
+	elseif p.IsPlaying then
+		p:Stop()
 	end
 end
 
