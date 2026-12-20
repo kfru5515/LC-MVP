@@ -52,6 +52,12 @@ function CombatRules.hitChance(dex)
 	return math.min(0.95, 0.75 + dex * 0.01)
 end
 
+-- 민첩: 치명타 확률 (5% + 민첩 1당 0.4%, 최대 30%). 치명타는 CRIT_MULT배 피해
+CombatRules.CRIT_MULT = 1.6
+function CombatRules.critChance(dex)
+	return math.min(0.3, 0.05 + (dex or 0) * 0.004)
+end
+
 -- 체력(CON): 최대 HP
 function CombatRules.maxHp(level, con)
 	return 50 + con * 5 + (level - 1) * 8
@@ -71,14 +77,15 @@ end
 ---------------------------------------------------------------------
 -- 데미지 숫자 표시 (서버에서만 호출)
 ---------------------------------------------------------------------
-function CombatRules.showDamage(adornee, text, color)
+-- big: 치명타처럼 크게 보여 준다
+function CombatRules.showDamage(adornee, text, color, big)
 	if not adornee then
 		return
 	end
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "DmgPop" -- 클라이언트 CombatFxClient가 튀어오르는 움직임을 넣는다
-	gui.Size = UDim2.new(0, 90, 0, 36)
+	gui.Size = big and UDim2.new(0, 140, 0, 52) or UDim2.new(0, 90, 0, 36)
 	gui.StudsOffset = Vector3.new(math.random(-10, 10) / 10, adornee.Size.Y / 2 + 3, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = adornee
@@ -92,7 +99,10 @@ function CombatRules.showDamage(adornee, text, color)
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = Color3.fromRGB(60, 30, 20)
 	label.Font = Enum.Font.FredokaOne
-	label.TextSize = 24
+	label.TextSize = big and 36 or 24
+	if big then
+		label.TextStrokeColor3 = Color3.fromRGB(110, 20, 0)
+	end
 	label.Parent = gui
 
 	Debris:AddItem(gui, 0.9)

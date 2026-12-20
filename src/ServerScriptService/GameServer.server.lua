@@ -783,6 +783,7 @@ local function pushState(player)
 		armorReduction = ItemData.armorReduction(defenseOf(data)),
 		damageText = CombatRules.diceText(count, sides, flat),
 		hitChance = hitChanceOf(player, data),
+		critChance = CombatRules.critChance(data.stats.dex),
 		maxHp = maxHpOf(data),
 		maxMp = maxMpOf(data),
 		mpRegen = CombatRules.mpRegen(s.wis),
@@ -1742,7 +1743,8 @@ local function alliesNear(player, center, radius)
 	return list
 end
 
-local function dealDamage(player, victim, damage, color)
+-- canCrit: 기본 공격·공격 스킬 (지속 피해는 치명타 없음)
+local function dealDamage(player, victim, damage, color, canCrit)
 	if victim.kind == "monster" then
 		if victim.model:GetAttribute("Evading") then
 			-- 너무 멀리 끌려와 제자리로 돌아가는 몬스터: 끌고 가서 일방적으로 때리지 못하게
@@ -1756,8 +1758,20 @@ local function dealDamage(player, victim, damage, color)
 		local reduction = victim.model:GetAttribute("DamageReduction") or 0
 		damage = math.max(1, math.floor(damage * (1 - reduction)))
 	end
+	local crit = false
+	if canCrit then
+		local data = PlayerData.Get(player)
+		if data and math.random() < CombatRules.critChance(data.stats.dex) then
+			crit = true
+			damage = math.floor(damage * CombatRules.CRIT_MULT)
+		end
+	end
 	victim.hum:TakeDamage(damage)
-	CombatRules.showDamage(victim.root, tostring(damage), color or Color3.fromRGB(255, 220, 80))
+	if crit then
+		CombatRules.showDamage(victim.root, damage .. "!", Color3.fromRGB(255, 150, 40), true)
+	else
+		CombatRules.showDamage(victim.root, tostring(damage), color or Color3.fromRGB(255, 220, 80))
+	end
 	-- 타격 반응 (번쩍임·파편·밀려남·움찔)
 	local pRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	CombatFx.hit(victim, pRoot and pRoot.Position, color)
@@ -1889,7 +1903,7 @@ attackRemote.OnServerEvent:Connect(function(player, target)
 		return
 	end
 
-	dealDamage(player, victim, rollPlayerDamage(player, data))
+	dealDamage(player, victim, rollPlayerDamage(player, data), nil, true)
 end)
 
 ---------------------------------------------------------------------
@@ -2030,7 +2044,7 @@ local function castAttack(player, data, root, skill, target)
 			for i = 1, hits do
 				for _, v in ipairs(victims) do
 					if v.hum.Health > 0 then
-						dealDamage(player, v, skillDamage(player, data, skill), Color3.fromRGB(255, 170, 60))
+						dealDamage(player, v, skillDamage(player, data, skill), Color3.fromRGB(255, 170, 60), true)
 					end
 				end
 				if i < hits then
