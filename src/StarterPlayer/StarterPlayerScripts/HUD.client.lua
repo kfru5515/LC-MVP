@@ -1964,13 +1964,15 @@ local function rebuildNpc()
 			local effect = def.desc
 			if not effect and def.dice then
 				effect = string.format("피해 %dd%d", def.dice[1], def.dice[2])
-			elseif not effect and def.bonus then
+			elseif not effect and (def.bonus or def.def) then
+				-- (방어력만 있고 bonus가 없는 방어구도 효과가 보이게)
 				local parts = {}
-				if def.bonus.hp then
-					table.insert(parts, "HP+" .. def.bonus.hp)
+				local b = def.bonus or {}
+				if b.hp then
+					table.insert(parts, "HP+" .. b.hp)
 				end
-				if def.bonus.dmg then
-					table.insert(parts, "피해+" .. def.bonus.dmg)
+				if b.dmg then
+					table.insert(parts, "피해+" .. b.dmg)
 				end
 				if def.def then
 					table.insert(parts, "방어+" .. def.def)

@@ -499,3 +499,139 @@ UserInputService.InputBegan:Connect(function(input)
 		setOpen(false)
 	end
 end)
+
+---------------------------------------------------------------------
+-- 미니맵 (왼쪽 위): 강호 지도를 크게 확대해 내 주변만 보여 준다. 누르면 큰 지도가 열린다.
+-- 지도 그림은 위에서 만든 map을 그대로 복제해 쓰고(글자는 숨김), 내 위치를 따라 옮긴다.
+---------------------------------------------------------------------
+do
+	local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local MINI = isMobile and 120 or 168
+	local ZOOM = 2.6 -- 큰 지도 기준(616px) 대비 확대
+	local BASE_W, BASE_H = 616, 616 * H / W
+
+	-- 캐릭터 창(GameUI) 아래에 깔리도록 낮은 DisplayOrder의 별도 화면
+	local miniGui = make("ScreenGui", { Name = "MiniMapUI", ResetOnSpawn = false, DisplayOrder = 1 }, playerGui)
+	local frame = make("Frame", {
+		Name = "MiniMap",
+		Size = UDim2.fromOffset(MINI, MINI),
+		Position = UDim2.new(0, 10, 0, 10),
+		BackgroundColor3 = C.paper,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, miniGui)
+	corner(frame, UDim.new(0, 8))
+	make("UIStroke", { Color = C.edge, Thickness = 3 }, frame)
+
+	local inner = map:Clone()
+	inner.Name = "MiniMapContent"
+	inner.ClipsDescendants = false
+	inner.AnchorPoint = Vector2.zero
+	inner.Size = UDim2.fromOffset(BASE_W, BASE_H)
+	for _, d in ipairs(inner:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			d.Visible = false -- 지역 이름 등 글자는 확대하면 너무 커서 숨긴다
+		elseif d:IsA("UIStroke") or d:IsA("UICorner") then
+			if d.Parent == inner then
+				d:Destroy()
+			end
+		end
+	end
+	make("UIScale", { Scale = ZOOM }, inner)
+	inner.Parent = frame
+
+	-- 가운데 내 화살표 (카메라가 보는 쪽)
+	local arrow = make("TextLabel", {
+		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "▲",
+		Font = Enum.Font.GothamBold, -- (GothamBlack에는 ▲ 글자가 없다)
+		TextSize = 18,
+		TextColor3 = C.me,
+		TextStrokeColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0.2,
+		ZIndex = 20,
+	}, frame)
+	local function mark(text, color)
+		return make("TextLabel", {
+			Size = UDim2.fromOffset(18, 18),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Text = text,
+			Font = Enum.Font.GothamBlack,
+			TextSize = 15,
+			TextColor3 = color,
+			TextStrokeColor3 = Color3.fromRGB(40, 20, 0),
+			TextStrokeTransparency = 0,
+			ZIndex = 21,
+			Visible = false,
+		}, frame)
+	end
+	local qMark = mark("!", Color3.fromRGB(255, 210, 60))
+	local bMark = mark("凶", Color3.fromRGB(255, 90, 60))
+
+	-- 아래 지역 이름
+	local caption = make("TextLabel", {
+		Size = UDim2.fromOffset(MINI, 18),
+		Position = UDim2.new(0, 10, 0, 10 + MINI + 2),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0.25,
+		Text = "",
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = C.gold,
+	}, miniGui)
+	corner(caption, UDim.new(0, 5))
+
+	-- 누르면 큰 지도
+	local click = make("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 30,
+	}, frame)
+	click.Activated:Connect(toggle)
+
+	local function place(markLabel, world, mx, my)
+		if typeof(world) ~= "Vector3" then
+			markLabel.Visible = false
+			return
+		end
+		local tx, ty = toMap(world.X, world.Z)
+		local px = MINI / 2 + (tx - mx) * BASE_W * ZOOM
+		local py = MINI / 2 + (ty - my) * BASE_H * ZOOM
+		-- 미니맵 밖이면 가장자리에 붙여 방향만 알려 준다
+		markLabel.Position = UDim2.fromOffset(math.clamp(px, 9, MINI - 9), math.clamp(py, 9, MINI - 9))
+		markLabel.Visible = true
+	end
+
+	local acc, lastRegion = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.08 then
+			return
+		end
+		acc = 0
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		miniGui.Enabled = root ~= nil and hum ~= nil and hum.Health > 0
+		if not root then
+			return
+		end
+		local p = root.Position
+		local mx, my = toMap(p.X, p.Z)
+		inner.Position = UDim2.fromOffset(MINI / 2 - mx * BASE_W * ZOOM, MINI / 2 - my * BASE_H * ZOOM)
+		local cam = workspace.CurrentCamera
+		local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
+		arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+		place(qMark, player:GetAttribute("QuestTarget"), mx, my)
+		place(bMark, ReplicatedStorage:GetAttribute("BossPos"), mx, my)
+		if os.clock() - lastRegion > 1 then
+			lastRegion = os.clock()
+			caption.Text = nearestRegionName(p)
+		end
+	end)
+end
