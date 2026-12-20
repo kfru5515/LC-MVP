@@ -767,6 +767,26 @@ local function pushState(player)
 		hotbar[i] = data.hotbar[tostring(i)] or false
 	end
 
+	-- 접속자 목록(Tab)에 레벨·직업·문파를 보여 준다 (Roblox 기본 leaderstats)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then
+		ls = Instance.new("Folder")
+		ls.Name = "leaderstats"
+		local lv = Instance.new("IntValue")
+		lv.Name = "레벨"
+		lv.Parent = ls
+		local jb = Instance.new("StringValue")
+		jb.Name = "직업"
+		jb.Parent = ls
+		local cl = Instance.new("StringValue")
+		cl.Name = "문파"
+		cl.Parent = ls
+		ls.Parent = player
+	end
+	ls["레벨"].Value = data.level
+	ls["직업"].Value = job and job.name or "-"
+	ls["문파"].Value = data.clan or "-"
+
 	stateRemote:FireClient(player, {
 		hotbar = hotbar,
 		level = data.level,
