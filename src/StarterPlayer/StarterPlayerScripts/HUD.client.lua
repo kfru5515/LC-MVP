@@ -323,7 +323,8 @@ local function makeText(parent, text, size, position, props)
 	return make("TextLabel", p, parent)
 end
 
-local gui = make("ScreenGui", { Name = "GameUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
+-- DisplayOrder 3: 오른쪽 위 의뢰 추적창(QuestUI, 2) 위에 인벤토리·캐릭터 창이 보이게
+local gui = make("ScreenGui", { Name = "GameUI", ResetOnSpawn = false, DisplayOrder = 3, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
 -- 모든 버튼에 통통 튀는 효과
 local function hookButton(d)
 	if d:IsA("GuiButton") then
@@ -2266,6 +2267,81 @@ local function onSlotClicked(item)
 	end
 end
 
+-- 인벤토리 아이템 설명 (마우스를 올리면 커서 옆에 뜬다)
+local itemTip = makeText(gui, "", UDim2.new(0, 220, 0, 0), UDim2.new(0, 0, 0, 0), {
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.05,
+	TextWrapped = true,
+	RichText = true,
+	AutomaticSize = Enum.AutomaticSize.Y,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextSize = 12,
+	ZIndex = 50,
+	Visible = false,
+})
+corner(itemTip, UDim.new(0, 6))
+stroke(itemTip, C.edge, 1)
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 6) }, itemTip)
+local SLOT_NAMES = {}
+for _, sl in ipairs(ItemData.slots) do
+	SLOT_NAMES[sl.id] = sl.label
+end
+SLOT_NAMES.ring, SLOT_NAMES.bracelet = "반지", "팔찌"
+
+local function itemTipText(item, def, equipped)
+	local lines = { string.format('<b><font color="#F0C670">%s</font></b>%s', itemLabel(item), equipped and '  <font color="#82E696">[장착 중]</font>' or "") }
+	if def.type == "weapon" then
+		local job = def.job and JobData.jobs[def.job]
+		table.insert(lines, string.format("무기 · %s 전용", job and job.name or "공용"))
+		table.insert(lines, string.format("공격 %dd%d%s", def.dice[1], def.dice[2], (item.enhance or 0) > 0 and string.format(" +%d (강화)", item.enhance * ItemData.enhance.damagePerLevel) or ""))
+	elseif def.type == "equip" then
+		table.insert(lines, (SLOT_NAMES[def.slot] or "장비"))
+		local addDef, addHp = ItemData.armorEnhanceBonus(def, item.enhance or 0)
+		if def.def or addDef > 0 then
+			table.insert(lines, string.format("방어 %d%s", def.def or 0, addDef > 0 and string.format(" +%d", addDef) or ""))
+		end
+		local b = def.bonus or {}
+		if (b.hp or 0) + addHp > 0 then
+			table.insert(lines, string.format("최대 HP +%d", (b.hp or 0) + addHp))
+		end
+		if (b.dmg or 0) > 0 then
+			table.insert(lines, string.format("공격 +%d", b.dmg))
+		end
+	elseif def.type == "consumable" and def.use then
+		local parts = {}
+		if def.use.hp then
+			table.insert(parts, "HP +" .. def.use.hp)
+		end
+		if def.use.mp then
+			table.insert(parts, "MP +" .. def.use.mp)
+		end
+		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
+	end
+	if def.level then
+		table.insert(lines, "착용 Lv." .. def.level .. " 이상")
+	end
+	if def.desc then
+		table.insert(lines, '<font color="#A69274">' .. def.desc .. "</font>")
+	end
+	if def.price then
+		table.insert(lines, string.format('<font color="#A69274">판매가 %d골드</font>', math.floor(def.price * 0.4)))
+	end
+	return table.concat(lines, "\n")
+end
+
+RunService.RenderStepped:Connect(function()
+	if itemTip.Visible then
+		local m = UserInputService:GetMouseLocation() -- GameUI는 IgnoreGuiInset이라 화면 좌표 그대로
+		local screen = gui.AbsoluteSize
+		local x = m.X + 16
+		if x + itemTip.AbsoluteSize.X > screen.X - 4 then
+			x = m.X - itemTip.AbsoluteSize.X - 12 -- 오른쪽 끝에서는 커서 왼쪽에
+		end
+		local y = math.min(m.Y + 12, screen.Y - itemTip.AbsoluteSize.Y - 4)
+		itemTip.Position = UDim2.new(0, x, 0, y)
+	end
+end)
+
 function rebuildInventory()
 	for _, child in ipairs(grid:GetChildren()) do
 		if child:IsA("TextButton") then
@@ -2305,11 +2381,21 @@ function rebuildInventory()
 		drawItem(slot, def, caption, 22, 10)
 
 		slot.MouseButton1Click:Connect(function()
+			itemTip.Visible = false
 			onSlotClicked(item)
 			if invPanel.Visible then
 				rebuildInventory()
 			end
 		end)
+		if not isMobile then
+			slot.MouseEnter:Connect(function()
+				itemTip.Text = itemTipText(item, def, equipped)
+				itemTip.Visible = true
+			end)
+			slot.MouseLeave:Connect(function()
+				itemTip.Visible = false
+			end)
+		end
 	end
 end
 
@@ -2391,6 +2477,7 @@ end)
 ---------------------------------------------------------------------
 local function toggleInventory()
 	invPanel.Visible = not invPanel.Visible
+	itemTip.Visible = false
 	Sfx.play2D("click")
 	if invPanel.Visible then
 		rebuildInventory()
