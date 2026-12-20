@@ -58,6 +58,9 @@ function CombatRules.critChance(dex)
 	return math.min(0.3, 0.05 + (dex or 0) * 0.004)
 end
 
+-- 정예 몬스터 (필드 몬스터가 ELITE.chance 확률로 정예로 나온다): 체력·공격·크기가 늘고 경험치·골드·드롭이 많다
+CombatRules.ELITE = { chance = 0.06, hp = 2.5, dmg = 1.35, size = 1.2, exp = 3, gold = 3, drop = 2.5 }
+
 -- 체력(CON): 최대 HP
 function CombatRules.maxHp(level, con)
 	return 50 + con * 5 + (level - 1) * 8
