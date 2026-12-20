@@ -617,7 +617,7 @@ do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		miniGui.Enabled = root ~= nil and hum ~= nil and hum.Health > 0
+		miniGui.Enabled = root ~= nil and hum ~= nil and hum.Health > 0 and not player:GetAttribute("PanelLeft") -- 캐릭터 창(왼쪽 위)이 열리면 숨김
 		if not root then
 			return
 		end

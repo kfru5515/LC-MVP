@@ -57,6 +57,12 @@ local function make(class, props, parent)
 end
 
 local gui = make("ScreenGui", { Name = "QuestUI", ResetOnSpawn = false, DisplayOrder = 2 }, player:WaitForChild("PlayerGui"))
+-- 인벤토리(같은 오른쪽 위)가 열려 있는 동안은 숨는다 (HUD가 LocalPlayer 속성 PanelRight로 알려 준다)
+local function syncHidden()
+	gui.Enabled = not player:GetAttribute("PanelRight")
+end
+player:GetAttributeChangedSignal("PanelRight"):Connect(syncHidden)
+syncHidden()
 local W = isMobile and 210 or 260
 
 local panel = make("Frame", {

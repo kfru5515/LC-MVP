@@ -398,7 +398,7 @@ local function makePanel(title, size, position, anchor)
 		TextStrokeColor3 = C.outline,
 		TextStrokeTransparency = 0.4,
 	})
-	local close = makeButton(f, "✕", UDim2.new(0, 24, 0, 24), UDim2.new(1, -32, 0, 5))
+	local close = makeButton(f, "X", UDim2.new(0, 24, 0, 24), UDim2.new(1, -32, 0, 5))
 	close.BackgroundColor3 = Color3.fromRGB(130, 30, 26)
 	close.TextSize = 13
 	corner(close, UDim.new(0.5, 0))
@@ -1682,7 +1682,7 @@ local SKILL_W, SKILL_H = 300, 340
 local skillPanel = makePanel("스킬", UDim2.new(0, SKILL_W, 0, SKILL_H), UDim2.new(0.5, -SKILL_W / 2, 0, 6))
 fitPanel(skillPanel, SKILL_H + 6)
 
-local skillHint = makeText(skillPanel, "", UDim2.new(1, -20, 0, 32), UDim2.new(0, 10, 0, 30), {
+local skillHint = makeText(skillPanel, "", UDim2.new(1, -20, 0, 28), UDim2.new(0, 10, 0, 36), { -- (제목 줄 아래로: 예전엔 윗부분이 가려졌다)
 	TextWrapped = true,
 	TextSize = 12,
 	TextColor3 = C.gold,
@@ -1879,7 +1879,7 @@ local NPC_W, NPC_H = 360, 350
 local npcPanel, npcTitle = makePanel("대화", UDim2.new(0, NPC_W, 0, NPC_H), UDim2.new(0.5, -NPC_W / 2, 0, 6))
 fitPanel(npcPanel, NPC_H + 6)
 
-local npcGreeting = makeText(npcPanel, "", UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 30), {
+local npcGreeting = makeText(npcPanel, "", UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 0, 36), {
 	TextWrapped = true, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top,
 })
 local tabBuy = makeButton(npcPanel, "구매", UDim2.new(0, 70, 0, 24), UDim2.new(0, 10, 0, 74))
@@ -2269,6 +2269,18 @@ local function onSlotClicked(item)
 		equipRemote:FireServer(item.uid)
 	end
 end
+
+-- 열린 창 위치를 LocalPlayer 속성으로 알린다 → 같은 자리의 다른 화면(의뢰 추적·현상수배 줄·보스 알림·미니맵)이 잠시 숨는다
+--   PanelLeft: 캐릭터 창(왼쪽 위) / PanelRight: 인벤토리(오른쪽 위) / PanelCenter: 스킬·상점·대화 창(위쪽 가운데)
+local function syncPanels()
+	player:SetAttribute("PanelLeft", charPanel.Visible)
+	player:SetAttribute("PanelRight", invPanel.Visible)
+	player:SetAttribute("PanelCenter", skillPanel.Visible or npcPanel.Visible)
+end
+for _, p in ipairs({ charPanel, invPanel, skillPanel, npcPanel }) do
+	p:GetPropertyChangedSignal("Visible"):Connect(syncPanels)
+end
+syncPanels()
 
 -- 인벤토리 아이템 설명 (마우스를 올리면 커서 옆에 뜬다)
 local itemTip = makeText(gui, "", UDim2.new(0, 220, 0, 0), UDim2.new(0, 0, 0, 0), {

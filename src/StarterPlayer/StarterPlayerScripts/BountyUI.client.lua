@@ -265,6 +265,13 @@ end)
 -- 추적 줄: 의뢰 추적창(QuestUI) 바로 아래에 붙는다
 ---------------------------------------------------------------------
 local TW = isMobile and 210 or 260
+-- 추적 줄은 따로 된 화면: 인벤토리(오른쪽 위)가 열려 있으면 의뢰 추적창과 함께 숨는다
+local trackerGui = make("ScreenGui", { Name = "BountyTracker", ResetOnSpawn = false, DisplayOrder = 2 }, player:WaitForChild("PlayerGui"))
+local function syncHidden()
+	trackerGui.Enabled = not player:GetAttribute("PanelRight")
+end
+player:GetAttributeChangedSignal("PanelRight"):Connect(syncHidden)
+syncHidden()
 local tracker = make("TextLabel", {
 	Size = UDim2.fromOffset(TW, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
@@ -279,7 +286,7 @@ local tracker = make("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
 	Visible = false,
-}, gui)
+}, trackerGui)
 make("UICorner", { CornerRadius = UDim.new(0, 6) }, tracker)
 make("UIStroke", { Color = C.edge, Thickness = 1, Transparency = 0.3 }, tracker)
 make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, tracker)
