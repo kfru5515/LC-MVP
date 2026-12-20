@@ -1246,6 +1246,33 @@ charDeleteRemote.OnServerEvent:Connect(function(player, slot)
 	end
 end)
 
+-- 출석 보상: 캐릭터마다 하루(한국 시각 기준) 한 번. 이어서 접속하면 연속 일수가 늘고 보상이 커진다 (7일째 강화 주문서).
+-- data.daily = { last = "YYYY-MM-DD", streak = n }
+local function giveDailyReward(player, data)
+	local today = os.date("!%Y-%m-%d", os.time() + 9 * 3600)
+	local yesterday = os.date("!%Y-%m-%d", os.time() + 9 * 3600 - 86400)
+	local d = data.daily or {}
+	if d.last == today then
+		return
+	end
+	local streak = (d.last == yesterday) and ((d.streak or 0) % 7 + 1) or 1
+	data.daily = { last = today, streak = streak }
+	local gold = 100 * streak
+	data.gold += gold
+	addItem(data, "potion_hp", 3)
+	local extra = ""
+	if streak == 7 then
+		addItem(data, "scroll_enhance", 1)
+		addItem(data, "scroll_armor", 1)
+		extra = " + 무기·방어구 강화 주문서"
+	end
+	task.delay(3, function()
+		if player.Parent then
+			notify(player, string.format("출석 %d일째! 골드 %d · 체력 물약 3개%s (7일마다 주문서)", streak, gold, extra))
+		end
+	end)
+end
+
 charSelectRemote.OnServerEvent:Connect(function(player, slot)
 	if PlayerData.Get(player) or not validSlot(slot) then
 		return
@@ -1267,6 +1294,7 @@ charSelectRemote.OnServerEvent:Connect(function(player, slot)
 	end
 
 	player:LoadCharacter() -- CharacterAdded -> setupCharacter
+	giveDailyReward(player, data)
 	pushState(player)
 	pushVitals(player)
 end)
@@ -1830,7 +1858,24 @@ local function rootsOfPlayers(list)
 end
 
 -- 몬스터 상태이상 (속성 + 토큰으로 만료 처리)
+local bossStunImmune = {} -- [model] = 이 시각까지 기절 면역
 local function setMonsterStatus(model, attr, value, duration)
+	-- 필드 보스: 기절은 짧게(40%) 걸리고 그 뒤 6초 동안 면역, 감속·약화는 절반만
+	if model:GetAttribute("Boss") then
+		if attr == "Stunned" then
+			local now = os.clock()
+			if (bossStunImmune[model] or 0) > now then
+				if model.PrimaryPart then
+					CombatRules.showDamage(model.PrimaryPart, "저항", Color3.fromRGB(200, 200, 200))
+				end
+				return
+			end
+			duration *= 0.4
+			bossStunImmune[model] = now + duration + 6
+		elseif typeof(value) == "number" then
+			value = 1 - (1 - value) * 0.5
+		end
+	end
 	local token = (model:GetAttribute(attr .. "Token") or 0) + 1
 	model:SetAttribute(attr .. "Token", token)
 	model:SetAttribute(attr, value)
@@ -2340,6 +2385,25 @@ killedEvent.Event:Connect(function(userId, monsterId, position)
 	-- 점령 문파원은 자기 본거지 땅에서 경험치·골드 보너스
 	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
 	local gained = grantExp(player, data, math.floor(def.exp * bonus))
+
+	-- 함께 사냥: 근처(40스터드)에서 같이 싸우던 다른 플레이어도 경험치 절반 (레벨 차 10 이내, 보스는 기여 보상이 따로 있어 제외)
+	if not def.boss and position then
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				local oData = PlayerData.Get(other)
+				local oChar = other.Character
+				local oHum = oChar and oChar:FindFirstChildOfClass("Humanoid")
+				local oRoot = oChar and oChar:FindFirstChild("HumanoidRootPart")
+				if oData and oHum and oRoot and oHum.Health > 0
+					and (oRoot.Position - position).Magnitude <= 40
+					and math.abs(oData.level - data.level) <= 10
+					and not WorldConfig.isInSafeZone(oRoot.Position) then
+					grantExp(other, oData, math.floor(def.exp * 0.5))
+					pushState(other)
+				end
+			end
+		end
+	end
 
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 

@@ -3079,6 +3079,33 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+-- 자동 줍기: 가까이(5스터드) 지나가면 내 몫의 골드·아이템, 주인 없는(시간이 지난) 골드를 저절로 줍는다
+task.spawn(function()
+	local AUTO_RANGE = 5
+	local sent = setmetatable({}, { __mode = "k" }) -- 같은 것을 거듭 요청하지 않게
+	while true do
+		task.wait(0.25)
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local folder = workspace:FindFirstChild("GroundItems")
+		if folder and hum and root and hum.Health > 0 and lastState then
+			local now = workspace:GetServerTimeNow()
+			for _, part in ipairs(folder:GetChildren()) do
+				if part:IsA("BasePart") and not sent[part] and (part.Position - root.Position).Magnitude <= AUTO_RANGE then
+					local owner = part:GetAttribute("OwnerId")
+					local mine = owner == player.UserId
+					local free = not owner or now >= (part:GetAttribute("OwnerUntil") or 0)
+					if mine or (free and part:GetAttribute("Kind") == "gold") then
+						sent[part] = true
+						pickupRemote:FireServer(part)
+					end
+				end
+			end
+		end
+	end
+end)
+
 -- 접근 / 공격 / 줍기 (0.2초마다)
 task.spawn(function()
 	local lastSend = 0
