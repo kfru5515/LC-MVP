@@ -1,7 +1,7 @@
 -- ModuleScript | 위치: ReplicatedStorage > WorldMap
--- 필드 월드 설계도: 오악, 구파일방, 오대세가, 강, 사냥터, 역참
+-- 필드 월드 설계도: 오악, 구파일방, 오대세가, 강, 사냥터, 순간이동 도착 지점
 -- 좌표: 낙양 = (0, 0, 0). -Z = 북쪽, +X = 동쪽. 지면 높이 = 0. (1 칸 ≈ 600 스터드)
--- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 역참·지역 이름에만 이 데이터를 쓴다.
+-- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 순간이동·지역 이름에만 이 데이터를 쓴다.
 --
 -- 새외(塞外): 옥문관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단 (tools/_Saewoe.lua)
 -- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500
@@ -19,7 +19,7 @@ WorldMap.saewoe = { minX = -2380, maxX = -1500, minZ = -660, maxZ = 260 }
 
 -- kind: "sect"(구파일방) / "clan"(오대세가) / "mountain"(오악 명소·사냥터) / "town"(낙양)
 --       "frontier"(새외 사냥터) / "demon"(마교)
--- pos      : 마을(산문·장원)의 위치. 역참도 여기에 선다.
+-- pos      : 마을(산문·장원)의 위치. 순간이동 주문서 도착 지점도 이 앞이다 (noStation = 도착 지점 없음).
 -- mountain : { at = 산 중심, height = 높이, radius = 반경, snow = 눈 덮인 정상 }
 -- color    : 문파·세가 색 (깃발·기둥)
 -- hq       : 본거지(별도 맵) 입장 지점이 있는 곳. placeId는 본거지 맵을 만들면 채운다.
@@ -229,7 +229,6 @@ for _, r in ipairs(WorldMap.regions) do
 	WorldMap.byId[r.id] = r
 end
 
--- 역참 위치: 마을 앞 (낙양 쪽으로 26 스터드)
 -- 산 중턱 본거지 배치: 산문(pos) → 돌계단(stairLen) → 앞마당 → 대지(높이 E) 위 본거지
 -- gate: 산문 기준 프레임 (앞 -Z = 산 바깥쪽, +Z = 산 쪽) / hq: 본거지 기준 프레임 (본거지 앞 -Z = 산문 쪽)
 -- rect: gate 프레임 기준 평평한 대지 범위 (x0, x1, z0, z1)
@@ -252,6 +251,7 @@ function WorldMap.terrace(region)
 	}
 end
 
+-- 순간이동 주문서 도착 지점: 마을·산문 앞 (낙양 쪽으로 40 스터드), 낙양은 시작 광장 서쪽
 function WorldMap.stationPos(region)
 	if region.id == "luoyang" then
 		return Vector3.new(-45, 0, -20) -- 시작 광장 서쪽 (연무장 문을 피해서)
