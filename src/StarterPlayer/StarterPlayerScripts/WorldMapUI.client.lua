@@ -180,7 +180,98 @@ end
 ---------------------------------------------------------------------
 local pxPerStud = 616 / W
 
--- 길 (낙양에서 각 지역까지)
+-- 바탕: 실제 지형을 위에서 본 색 지도 (MapRaster). 높이대·지면으로 색을 고르고 북서쪽 빛 음영을 넣은 뒤,
+-- 옛 지도처럼 종이색을 살짝 섞는다
+local MapRaster = require(ReplicatedStorage:WaitForChild("MapRaster"))
+local GROUND = {
+	G = { Color3.fromRGB(150, 178, 108), Color3.fromRGB(126, 154, 92), Color3.fromRGB(106, 128, 86) }, -- 풀 (낮음·중간·높음)
+	D = { Color3.fromRGB(224, 198, 148), Color3.fromRGB(208, 176, 124), Color3.fromRGB(188, 154, 106) }, -- 모래·사암
+	R = { Color3.fromRGB(152, 142, 126), Color3.fromRGB(134, 124, 110), Color3.fromRGB(118, 108, 98) }, -- 바위
+	S = { Color3.fromRGB(226, 232, 238), Color3.fromRGB(212, 220, 230), Color3.fromRGB(202, 210, 222) }, -- 눈
+	C = { Color3.fromRGB(198, 172, 132) }, -- 성·포장길
+	W = { Color3.fromRGB(104, 152, 186) }, -- 물
+	X = { Color3.fromRGB(196, 178, 140) }, -- 아직 없는 땅 (지형 없음)
+}
+local PAPER_MIX = 0.18
+local function rasterColor(key)
+	local set = GROUND[key:sub(1, 1)] or GROUND.G
+	local c = set[math.min(tonumber(key:sub(2, 2)) or 1, #set)]
+	local shade = tonumber(key:sub(3, 3)) or 2
+	local k = shade == 3 and 1.12 or (shade == 1 and 0.76 or 1)
+	c = Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
+	return c:Lerp(C.paper, PAPER_MIX)
+end
+do
+	local nx, nz = MapRaster.nx, MapRaster.nz
+	local colors = {}
+	local holder = make("Frame", { Name = "Terrain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, map)
+	local grid = {} -- [j][i] = 칸 종류 (산 그림을 놓을 자리 찾기용)
+	for n, r in ipairs(MapRaster.rects()) do
+		local key = r[5]
+		colors[key] = colors[key] or rasterColor(key)
+		make("Frame", {
+			Position = UDim2.fromScale(r[1] / nx, r[2] / nz),
+			Size = UDim2.new(r[3] / nx, 1, r[4] / nz, 1), -- 1px 겹쳐 틈이 안 보이게
+			BackgroundColor3 = colors[key],
+			BorderSizePixel = 0,
+			ZIndex = 1,
+		}, holder)
+		for j = r[2], r[2] + r[4] - 1 do
+			grid[j] = grid[j] or {}
+			for i = r[1], r[1] + r[3] - 1 do
+				grid[j][i] = key
+			end
+		end
+	end
+
+	-- 옛 지도식 산 그림: 높은 바위산·눈 덮인 땅에 작은 봉우리(▲)를 듬성듬성 그린다
+	local rng = Random.new(7)
+	local STEP = 5 -- 칸 (약 12px)
+	for j = 2, nz - 3, STEP do
+		for i = 2, nx - 3, STEP do
+			local jj = math.clamp(j + rng:NextInteger(-1, 1), 0, nz - 1)
+			local ii = math.clamp(i + rng:NextInteger(-1, 1), 0, nx - 1)
+			local key = grid[jj] and grid[jj][ii]
+			local g, band = key and key:sub(1, 1), key and tonumber(key:sub(2, 2)) or 1
+			if (g == "R" and band >= 2) or g == "S" or (g == "G" and band >= 3) then
+				make("TextLabel", {
+					Size = UDim2.new(0, 12, 0, 12),
+					Position = UDim2.fromScale((ii + 0.5) / nx, (jj + 0.5) / nz),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundTransparency = 1,
+					Text = "▲",
+					Font = Enum.Font.GothamBold,
+					TextSize = g == "S" and 10 or 11,
+					TextColor3 = g == "S" and Color3.fromRGB(140, 152, 170) or Color3.fromRGB(96, 84, 72),
+					TextTransparency = 0.35,
+					ZIndex = 2,
+				}, holder)
+			end
+		end
+	end
+end
+
+-- 종이 질감: 가장자리로 갈수록 어두워지는 테두리(비네트)
+for _, side in ipairs({
+	{ UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 0), 90 },
+	{ UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 1, -40), -90 },
+	{ UDim2.new(0, 40, 1, 0), UDim2.new(0, 0, 0, 0), 0 },
+	{ UDim2.new(0, 40, 1, 0), UDim2.new(1, -40, 0, 0), 180 },
+}) do
+	local f = make("Frame", {
+		Size = side[1],
+		Position = side[2],
+		BackgroundColor3 = Color3.fromRGB(90, 62, 36),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, map)
+	make("UIGradient", {
+		Rotation = side[3],
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) }),
+	}, f)
+end
+
+-- 길 (낙양에서 각 지역까지): 짙은 흙빛 가는 길
 for _, r in ipairs(WorldMap.regions) do
 	if r.id ~= "luoyang" then
 		local pts = { Vector3.zero }
@@ -189,68 +280,54 @@ for _, r in ipairs(WorldMap.regions) do
 		end
 		table.insert(pts, r.pos)
 		for i = 1, #pts - 1 do
-			line(pts[i], pts[i + 1], 2, C.road, 1, 0.1)
+			line(pts[i], pts[i + 1], 2, Color3.fromRGB(122, 88, 54), 3, 0.35)
 		end
 	end
 end
 
--- 강 / 호수
+-- 강: 지형 물빛 위에 물줄기를 또렷하게 (좁은 강은 칸 그림에서 빠질 수 있어서)
+local RIVER = Color3.fromRGB(92, 142, 182)
 for _, rv in ipairs(WorldMap.rivers) do
 	for i = 1, #rv.points - 1 do
-		line(rv.points[i], rv.points[i + 1], math.max(3, rv.width * pxPerStud), C.water, 2)
+		line(rv.points[i], rv.points[i + 1], math.max(3, rv.width * pxPerStud), RIVER, 3)
 	end
 	local mid = rv.points[math.ceil(#rv.points / 2)]
-	label(rv.name, mid.X, mid.Z, 12, Color3.fromRGB(60, 100, 140), 3, -10)
+	label(rv.name, mid.X, mid.Z, 12, Color3.fromRGB(34, 74, 120), 6, -10)
 end
 for _, lk in ipairs(WorldMap.lakes or {}) do
-	local mx, my = toMap(lk.at.X, lk.at.Z)
-	local d = lk.radius * 2 * pxPerStud
-	local f = make("Frame", {
-		Size = UDim2.new(0, d, 0, d),
-		Position = UDim2.new(mx, 0, my, 0),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = C.water,
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, map)
-	corner(f, UDim.new(0.5, 0))
-	label(lk.name, lk.at.X, lk.at.Z, 12, Color3.fromRGB(40, 80, 120), 3)
+	label(lk.name, lk.at.X, lk.at.Z, 12, Color3.fromRGB(34, 74, 120), 6)
+end
+for _, sea in ipairs(WorldMap.seas or {}) do
+	label(sea.name, sea.at.X, sea.at.Z, 14, Color3.fromRGB(34, 74, 120), 6)
 end
 
--- 바다 (해안선 동쪽): 띠를 쌓아 칠한다
-if WorldMap.coastX then
-	for z = b.minZ, b.maxZ, 20 do
-		local cx = WorldMap.coastX(z + 10)
-		if cx < b.maxX then
-			local x0, y0 = toMap(cx, z)
-			local x1, y1 = toMap(b.maxX, z + 20)
-			make("Frame", {
-				Size = UDim2.new(x1 - x0, 0, y1 - y0, 1),
-				Position = UDim2.new(x0, 0, y0, 0),
-				BackgroundColor3 = C.water,
-				BorderSizePixel = 0,
-				ZIndex = 2,
-			}, map)
-		end
-	end
-	for _, s in ipairs(WorldMap.seas or {}) do
-		label(s.name, s.at.X, s.at.Z, 13, Color3.fromRGB(40, 80, 120), 3)
-	end
-end
-
--- 만리장성
+-- 만리장성: 짙은 성벽 + 밝은 윗면, 군데군데 망루
 local gw = WorldMap.greatWall
 if gw then
 	local x1 = WorldMap.coastX and WorldMap.coastX(gw.z) or b.maxX
 	local prev
+	local n = 0
 	for x = gw.x0, x1, 60 do
 		local p = Vector3.new(x, 0, gw.z + math.sin(x / 80) * 12)
 		if prev then
-			line(prev, p, 3, Color3.fromRGB(120, 96, 70), 3)
+			line(prev, p, 4, Color3.fromRGB(96, 70, 48), 3)
+			line(prev, p, 1.5, Color3.fromRGB(214, 190, 150), 3)
+		end
+		n += 1
+		if n % 4 == 0 then
+			local mx, my = toMap(p.X, p.Z)
+			make("Frame", {
+				Size = UDim2.new(0, 6, 0, 6),
+				Position = UDim2.new(mx, 0, my, 0),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.fromRGB(96, 70, 48),
+				BorderSizePixel = 0,
+				ZIndex = 3,
+			}, map)
 		end
 		prev = p
 	end
-	label(gw.label, -300, gw.z, 12, Color3.fromRGB(110, 80, 56), 4, 12)
+	label(gw.label, -300, gw.z, 12, Color3.fromRGB(96, 64, 40), 6, 12)
 end
 
 -- 도시·관문
@@ -260,38 +337,50 @@ for _, t in ipairs(WorldMap.towns or {}) do
 		Size = UDim2.new(0, 9, 0, 9),
 		Position = UDim2.new(mx, 0, my, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(150, 130, 100),
+		Rotation = 45,
+		BackgroundColor3 = Color3.fromRGB(226, 206, 160),
 		BorderSizePixel = 0,
-		ZIndex = 4,
+		ZIndex = 5,
 	}, map)
 	make("UIStroke", { Color = C.text, Thickness = 1.5 }, f)
-	label(t.name, t.at.X, t.at.Z, 11, C.textDim, 5, 11)
+	label(t.name, t.at.X, t.at.Z, 11, C.text, 6, 12)
 end
 
--- 산
+-- 산 이름 (산 모양은 지형 음영으로 보인다)
 for _, r in ipairs(WorldMap.regions) do
 	local m = r.mountain
-	if m then
-		local mx, my = toMap(m.at.X, m.at.Z)
-		local size = math.clamp(m.radius * 2 * pxPerStud, 26, 60)
-		local col = m.snow and C.snow or (m.desert and C.desert or C.mountain)
-		make("TextLabel", {
-			Size = UDim2.new(0, size, 0, size),
-			Position = UDim2.new(mx, 0, my, 0),
-			AnchorPoint = Vector2.new(0.5, 0.6),
-			BackgroundTransparency = 1,
-			Text = "▲",
-			Font = Enum.Font.GothamBold,
-			TextScaled = true,
-			TextColor3 = col,
-			TextStrokeColor3 = C.mountain,
-			TextStrokeTransparency = m.snow and 0 or 0.6,
-			ZIndex = 3,
-		}, map)
-		if m.label then
-			label(m.label, m.at.X, m.at.Z, 11, C.textDim, 3, size * 0.45)
-		end
+	if m and m.label then
+		label(m.label, m.at.X, m.at.Z, 11, Color3.fromRGB(70, 56, 44), 6, 0)
 	end
+end
+
+-- 나침반 (오른쪽 위)
+do
+	local rose = make("Frame", {
+		Size = UDim2.new(0, 46, 0, 46),
+		Position = UDim2.new(1, -30, 0, 30),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(240, 228, 196),
+		BackgroundTransparency = 0.15,
+		ZIndex = 8,
+	}, map)
+	corner(rose, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(96, 70, 48), Thickness = 2 }, rose)
+	make("Frame", { Size = UDim2.new(0, 2, 0.8, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(96, 70, 48), BorderSizePixel = 0, ZIndex = 8 }, rose)
+	make("Frame", { Size = UDim2.new(0.8, 0, 0, 2), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(96, 70, 48), BorderSizePixel = 0, ZIndex = 8 }, rose)
+	make("TextLabel", {
+		Size = UDim2.new(0, 20, 0, 18),
+		Position = UDim2.new(0.5, 0, 0, -4),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "北",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(150, 30, 24),
+		TextStrokeColor3 = Color3.fromRGB(240, 228, 196),
+		TextStrokeTransparency = 0,
+		ZIndex = 9,
+	}, rose)
 end
 
 -- 사냥터
@@ -334,11 +423,11 @@ end
 
 -- 범례
 local legend = make("TextLabel", {
-	Size = UDim2.new(0, 310, 0, 18),
+	Size = UDim2.new(0, 400, 0, 18),
 	Position = UDim2.new(0, 8, 1, -22),
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.2,
-	Text = "● 문파  ■ 세가  ▲ 산  ⚔ 사냥터  ▲(빨강) 나  ❗ 의뢰",
+	Text = "● 문파  ■ 세가  ◆ 도시·관문  ⚔ 사냥터  ▲(빨강) 나  ❗ 의뢰  凶 보스",
 	Font = Enum.Font.GothamBold,
 	TextSize = 11,
 	TextColor3 = C.textDim,
