@@ -255,6 +255,15 @@ local ItemData = {
 			name = "마나 물약", type = "consumable", stackable = true, use = { mp = 40 }, price = 40,
 			icon = "💧", color = Color3.fromRGB(50, 90, 200),
 		},
+		-- 약초 (필드의 약초 무더기에서 E를 눌러 캔다. 먹거나 상점에 판다. 상점에서는 팔지 않는다 → 판매가는 price의 40%)
+		herb_ginseng = {
+			name = "산삼", type = "consumable", stackable = true, use = { hp = 80, mp = 20 }, price = 60,
+			icon = "🌿", color = Color3.fromRGB(190, 160, 90), desc = "HP 80 · MP 20 회복 (약초 채집)",
+		},
+		herb_lingzhi = {
+			name = "영지버섯", type = "consumable", stackable = true, use = { hp = 200, mp = 80 }, price = 200,
+			icon = "🍄", color = Color3.fromRGB(170, 60, 40), desc = "HP 200 · MP 80 회복 (깊은 산 약초)",
+		},
 		-- 객잔 음식 (buff = { name, duration(초), dmg, hit(확률), speed, reduction })
 		meat_bun = {
 			name = "고기만두", type = "consumable", stackable = true, use = { hp = 150 }, price = 70,
