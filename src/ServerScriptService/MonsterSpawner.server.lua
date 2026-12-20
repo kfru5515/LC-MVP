@@ -22,7 +22,11 @@ local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
 local Api = require(script.Parent:WaitForChild("ServerApi")) -- 문파 확인용 (Api.ready 뒤에만 쓴다)
 
-local LEASH_RANGE = 45 -- 스폰 위치에서 이만큼 벗어나면 복귀
+local LEASH_RANGE = 70 -- 스폰 위치에서 이만큼 벗어나면 싸움을 접고 돌아간다 (돌아가는 동안은 반응하지 않고, 돌아가면 체력이 다 찬다)
+local CHASE_KEEP = 1.6 -- 한번 노린 대상은 인식 범위의 이 배수까지 계속 쫓는다 (경계에서 멈칫거리지 않게)
+local PROVOKE_TIME = 8 -- 맞으면 이 시간 동안 때린 플레이어를 인식 범위와 상관없이 쫓는다 (원거리 공격에 멍하니 맞지 않게)
+local PROVOKE_RANGE = 90
+local EVADE_SPEED = 1.6 -- 복귀할 때 속도 배율
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
 local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
 local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
@@ -286,6 +290,19 @@ local function spawnMonster(spawnPoint)
 	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
 	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp }
 
+	-- 맞으면 때린 플레이어를 기억한다 (GameServer가 TakeDamage 직전에 LastHitBy를 적는다)
+	local lastHealth = hum.Health
+	hum.HealthChanged:Connect(function(h)
+		local m = active[model]
+		if m and h < lastHealth and not m.evading then
+			local attacker = Players:GetPlayerByUserId(model:GetAttribute("LastHitBy") or 0)
+			if attacker then
+				m.provoker, m.provokeUntil = attacker, os.clock() + PROVOKE_TIME
+			end
+		end
+		lastHealth = h
+	end)
+
 	hum.Died:Connect(function()
 		active[model] = nil
 		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z))
@@ -450,10 +467,53 @@ task.spawn(function()
 			end
 
 			local speed = def.speed * (model:GetAttribute("SpeedMult") or 1) -- 감속 스킬
-			local target, dist = nearestPlayer(pos, def.aggroRange, m.hqId)
-			local farFromHome = (pos - home).Magnitude > LEASH_RANGE
+			local flatHome = Vector3.new(pos.X - home.X, 0, pos.Z - home.Z).Magnitude
 
-			if target and not farFromHome then
+			-- 너무 멀리 끌려왔다: 싸움을 접고 집까지 돌아간다 (도중에 다시 덤비며 경계에서 오락가락하지 않게)
+			if not m.evading and flatHome > LEASH_RANGE then
+				m.evading, m.aggro, m.provoker, m.chase, m.wander = true, nil, nil, nil, nil
+			end
+			if m.evading then
+				if flatHome < 3 then
+					m.evading = nil
+					local h = model:FindFirstChildOfClass("Humanoid")
+					if h and h.Health > 0 then
+						h.Health = h.MaxHealth
+					end
+				else
+					m.goal, m.speed, m.stopDist = home, speed * EVADE_SPEED, 0
+					m.groundY = groundHeightAt(pos, m.rayUp)
+					continue
+				end
+			end
+
+			-- 누구를 노릴까: 나를 때린 플레이어 > 쫓던 대상(조금 더 넓게) > 인식 범위 안 가장 가까운 플레이어
+			local target, dist = nil, nil
+			local function pick(player, range)
+				for _, p in ipairs(snapshot) do
+					if p.player == player and not p.safe and not (m.hqId and isHqOwner(p.player, m.hqId)) then
+						local d = (p.pos - pos).Magnitude
+						if d <= range then
+							return p, d
+						end
+					end
+				end
+			end
+			if m.provoker and now < (m.provokeUntil or 0) then
+				target, dist = pick(m.provoker, PROVOKE_RANGE)
+			end
+			if not target and m.chase then
+				target, dist = pick(m.chase, def.aggroRange * CHASE_KEEP)
+			end
+			if not target then
+				target, dist = nearestPlayer(pos, def.aggroRange, m.hqId)
+			end
+			m.chase = target and target.player or nil
+			-- 사거리는 수평 거리로 잰다 (비탈·점프로 높이가 달라도 붙어서 멀뚱히 서 있지 않게)
+			local flatDist = target and Vector3.new(target.pos.X - pos.X, 0, target.pos.Z - pos.Z).Magnitude
+			local inReach = target and flatDist <= def.attackRange and math.abs(target.pos.Y - pos.Y) <= def.size + 5
+
+			if target then
 				-- 처음 노렸을 때: 포효(클라이언트 연출 신호 "Roar") + 잠깐 빠르게 달려든다
 				if not m.aggro then
 					m.aggro = true
@@ -462,7 +522,7 @@ task.spawn(function()
 				end
 				if m.windupUntil and now < m.windupUntil then
 					-- 공격 준비 중: 멈춰서 노려본다 (이때 보법으로 빠져나가면 피할 수 있다)
-				elseif dist <= def.attackRange then
+				elseif inReach then
 					if now - m.lastAttack >= def.attackCooldown then
 						m.lastAttack = now
 						-- 예비 동작: "Windup" 신호 → 붉게 번쩍이며 치켜든다 → WINDUP초 뒤 아직 닿으면 맞힌다
@@ -484,7 +544,8 @@ task.spawn(function()
 							end
 							model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1) -- 클라이언트 공격 동작 신호 (MonsterAnim)
 							CombatFx.lunge(root, tRoot.Position)
-							if (tRoot.Position - root.Position).Magnitude > def.attackRange + DODGE_SLACK then
+							local off = tRoot.Position - root.Position
+							if Vector3.new(off.X, 0, off.Z).Magnitude > def.attackRange + DODGE_SLACK or math.abs(off.Y) > def.size + 6 then
 								CombatRules.showDamage(tRoot, "회피!", Color3.fromRGB(170, 230, 255))
 								return
 							end
@@ -502,8 +563,8 @@ task.spawn(function()
 					local burst = (m.burstUntil and now < m.burstUntil) and AGGRO_BURST or 1
 					m.goal, m.speed, m.stopDist = target.pos, speed * burst, def.attackRange * 0.8
 				end
-			elseif m.aggro then -- 놓쳤거나 너무 멀리 끌려왔다: 경계를 풀고 돌아간다
-				m.aggro = nil
+			elseif m.aggro then -- 놓쳤다: 경계를 풀고 돌아간다
+				m.aggro, m.provoker = nil, nil
 				m.goal, m.speed, m.stopDist = home, speed, 0
 			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
 				-- 플레이어가 근처에 있으면 제자리에 서 있지 않고 둘레를 어슬렁거린다 (뭉쳐 보이지 않게)
