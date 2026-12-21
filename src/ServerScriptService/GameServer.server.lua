@@ -48,7 +48,6 @@ local ATTACK_COOLDOWN = 0.8
 local PICKUP_RANGE = 12
 local DROP_OWNER_SECONDS = 10 -- 처치한 사람만 줍을 수 있는 시간
 local DROP_LIFETIME = 90 -- 바닥에 남아 있는 시간
-local CHAT_MAX_LENGTH = 80
 local BASE_WALKSPEED = 20
 -- 경공(질주·보법·이단 점프): 기력(氣)을 써서 빨리 움직인다
 local STAMINA_MAX = 100
@@ -112,13 +111,12 @@ local shopBuyRemote = newRemote("ShopBuy") -- C -> S (npcId, 아이템 id, 수�
 local shopSellRemote = newRemote("ShopSell") -- C -> S (npcId, uid, 수량)
 local npcServiceRemote = newRemote("NpcService") -- C -> S (npcId, 서비스)
 local clanCreateRemote = newRemote("ClanCreate") -- C -> S (문파 이름)
-local chatSendRemote = newRemote("ChatSend") -- C -> S (문자열)
+local chatSendRemote = newRemote("ChatSend") -- C -> S (문자열, Studio 개발 명령 전용. 채팅은 TextChatService)
 local stateRequestRemote = newRemote("StateRequest") -- C -> S
 local stateRemote = newRemote("StateUpdate") -- S -> C (상태 테이블)
 local vitalsRemote = newRemote("VitalsUpdate") -- S -> C (mp, maxMp, 버프 목록)
 local skillCooldownRemote = newRemote("SkillCooldown") -- S -> C (슬롯 번호, 재사용 시간)
 local notifyRemote = newRemote("Notify") -- S -> C (메시지)
-local chatMessageRemote = newRemote("ChatMessage") -- S -> C (이름, 메시지)
 local skillFxRemote = newRemote("SkillFx") -- S -> C (스킬id, 시전자 캐릭터, 연출 정보) / 근처 플레이어에게만
 local movementRemote = newRemote("Movement") -- C -> S ("sprint", 켜기/끄기) / ("dash") / ("djump")
 
@@ -1262,6 +1260,14 @@ end
 
 local function onJoin(player)
 	PlayerData.Load(player)
+	if not player.Parent then
+		return -- 불러오는 동안 나갔다
+	end
+	-- 실제 서버에서 저장소를 못 읽으면 빈 계정으로 들어가 캐릭터를 잃은 것처럼 보이고 저장도 안 되므로 내보낸다
+	if PlayerData.LoadFailed(player) and not RunService:IsStudio() then
+		player:Kick("캐릭터 정보를 불러오지 못했습니다. 잠시 후 다시 접속해 주세요.")
+		return
+	end
 	rt(player)
 
 	player.CharacterAdded:Connect(function(character)
@@ -1286,9 +1292,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
-	for _, player in ipairs(Players:GetPlayers()) do
-		PlayerData.Save(player)
-	end
+	PlayerData.ReleaseAll()
 end)
 
 -- 클라이언트가 준비되면 호출: 캐릭터를 이미 고른 상태면 상태를, 아니면 선택 화면을 보낸다
@@ -2665,11 +2669,10 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------
--- 채팅 (Enter 키) - Roblox 정책에 따라 서버에서 텍스트 필터링 후 전달
+-- 채팅: 플레이어 사이 채팅은 클라이언트(HUD)가 TextChatService로 보낸다 (필터링·나이 확인은 Roblox가 한다)
 ---------------------------------------------------------------------
-local lastChat = {}
 
--- 개발용 명령어 (Studio 테스트에서만 동작, 실제 서버에서는 무시되어 일반 채팅으로 처리)
+-- 개발용 명령어 (Studio 테스트에서만 동작, 실제 서버에서는 무시된다)
 --   /레벨 20   (또는 /lv 20) : 레벨을 20으로. 오른 만큼 능력치 포인트도 받는다
 --   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
@@ -2755,51 +2758,15 @@ local function devCommand(player, text)
 	return true
 end
 
+-- 채팅은 TextChatService로만 오간다 (Roblox 규정: 플레이어 사이 채팅은 TextChatService 필수, 나이 확인·보호자 설정 반영).
+-- 이 원격은 Studio 시험용 개발 명령(/레벨 등)만 받는다. 실제 서버에서는 아무것도 하지 않는다.
 chatSendRemote.OnServerEvent:Connect(function(player, text)
-	if typeof(text) ~= "string" then
+	if typeof(text) ~= "string" or #text > 200 then
 		return
 	end
-	if devCommand(player, text:match("^%s*(.-)%s*$")) then
-		return
-	end
-
-	local now = os.clock()
-	if lastChat[player] and now - lastChat[player] < 0.6 then
-		return
-	end
-
-	text = text:match("^%s*(.-)%s*$")
-	local length = utf8.len(text)
-	if not length or length == 0 then
-		return
-	end
-	if length > CHAT_MAX_LENGTH then
-		text = text:sub(1, utf8.offset(text, CHAT_MAX_LENGTH + 1) - 1)
-	end
-
-	lastChat[player] = now
-
-	local ok, result = pcall(function()
-		return TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
-	end)
-	if not ok then
-		warn("[Chat] 필터링 실패:", result)
-		return
-	end
-
-	for _, recipient in ipairs(Players:GetPlayers()) do
-		local okChat, filtered = pcall(function()
-			return result:GetChatForUserAsync(recipient.UserId)
-		end)
-		if okChat then
-			chatMessageRemote:FireClient(recipient, player.DisplayName, filtered)
-		end
-	end
+	devCommand(player, text:match("^%s*(.-)%s*$"))
 end)
 
-Players.PlayerRemoving:Connect(function(player)
-	lastChat[player] = nil
-end)
 
 ---------------------------------------------------------------------
 -- 주기 처리: 버프 만료, MP 자연 회복 (1초마다, 값이 바뀐 사람에게만 알린다)

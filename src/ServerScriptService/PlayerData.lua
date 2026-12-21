@@ -118,18 +118,106 @@ local function keyOf(player)
 	return "P_" .. player.UserId
 end
 
-function PlayerData.Load(player)
-	local ok, data = pcall(function()
-		return store:GetAsync(keyOf(player))
+---------------------------------------------------------------------
+-- 세션 잠금: 한 계정을 두 서버가 동시에 쓰지 못하게 한다 (재접속 직후 옛 서버의 저장이
+-- 새 서버의 데이터를 덮어써 아이템이 복사되거나 사라지는 것을 막는다).
+--   저장 기록에 _lock = { job = 서버 JobId, t = 마지막 갱신 시각 } 을 함께 둔다.
+--   - 불러올 때: 다른 서버의 잠금이 살아 있으면 잠시 기다리며 다시 시도, 오래 안 풀리면 가져온다
+--   - 저장할 때: 잠금이 다른 서버로 넘어갔으면 저장하지 않는다 (이후 이 서버에서는 저장 중단)
+--   - 나갈 때: 마지막 저장과 함께 잠금을 푼다
+---------------------------------------------------------------------
+local SERVER_ID = game.JobId ~= "" and game.JobId or ("studio-" .. game:GetService("HttpService"):GenerateGUID(false))
+local AUTOSAVE_SECONDS = 120
+local LOCK_STALE_SECONDS = 330 -- 이보다 오래 갱신되지 않은 잠금은 죽은 서버의 것으로 본다
+local LOCK_WAIT_TRIES = 6 -- 살아 있는 잠금이면 5초 간격으로 이만큼 기다린 뒤 가져온다
+local LOCK_WAIT_SECONDS = 5
+
+-- 시험용: 가짜 저장소로 바꿔 끼운다 (Studio에서는 실제 DataStore를 못 쓰므로)
+function PlayerData._setStore(s, serverId)
+	store = s
+	if serverId then
+		SERVER_ID = serverId
+	end
+end
+
+local function lockHeldByOther(rec, now)
+	local lock = type(rec) == "table" and rec._lock
+	return type(lock) == "table" and lock.job ~= SERVER_ID and type(lock.t) == "number" and now - lock.t < LOCK_STALE_SECONDS
+end
+
+-- 불러오면서 잠금을 잡는다. 성공하면 (true, 기록), 실패하면 (false, 오류)
+local function acquire(key)
+	for try = 1, LOCK_WAIT_TRIES + 1 do
+		local busy = false
+		local ok, rec = pcall(function()
+			return store:UpdateAsync(key, function(old)
+				local now = os.time()
+				if try <= LOCK_WAIT_TRIES and lockHeldByOther(old, now) then
+					busy = true
+					return nil -- 바꾸지 않음
+				end
+				old = type(old) == "table" and old or {}
+				old._lock = { job = SERVER_ID, t = now }
+				return old
+			end)
+		end)
+		if not ok then
+			return false, rec
+		end
+		if not busy then
+			return true, rec
+		end
+		task.wait(LOCK_WAIT_SECONDS)
+	end
+	return false, "잠금을 얻지 못함"
+end
+
+-- 잠금이 이 서버의 것일 때만 쓴다. release면 잠금을 푼다. 반환: "ok" | "stolen" | "error"
+local function writeRecord(key, data, release)
+	local stolen = false
+	local ok, err = pcall(function()
+		store:UpdateAsync(key, function(old)
+			local lock = type(old) == "table" and old._lock
+			if type(lock) == "table" and lock.job ~= SERVER_ID then
+				stolen = true
+				return nil
+			end
+			local rec = {}
+			for k, v in pairs(data) do
+				rec[k] = v
+			end
+			rec._lock = (not release) and { job = SERVER_ID, t = os.time() } or nil
+			return rec
+		end)
 	end)
+	if not ok then
+		warn("[PlayerData] 저장 실패:", key, err)
+		return "error"
+	end
+	return stolen and "stolen" or "ok"
+end
+
+function PlayerData.Load(player)
+	local key = keyOf(player)
+	local ok, data = acquire(key)
 
 	if not ok then
 		warn("[PlayerData] 로드 실패:", player.Name, data)
 		loadFailed[player] = true
 		data = nil
+	elseif not player.Parent then
+		-- 불러오는 동안 나갔다: 잡은 잠금만 풀고 끝낸다
+		if type(data) == "table" then
+			data._lock = nil
+			writeRecord(key, data, true)
+		end
+		return nil
 	end
 
-	if type(data) ~= "table" then
+	if type(data) == "table" then
+		data._lock = nil
+	end
+	if type(data) ~= "table" or next(data) == nil then
 		data = { chars = {} }
 	elseif not data.chars then
 		-- 예전 형식(캐릭터 1개)을 1번 슬롯으로 이전
@@ -144,6 +232,10 @@ function PlayerData.Load(player)
 
 	accounts[player] = data
 	return data
+end
+
+function PlayerData.LoadFailed(player)
+	return loadFailed[player] == true
 end
 
 function PlayerData.Account(player)
@@ -220,25 +312,51 @@ function PlayerData.List(player)
 	return list
 end
 
-function PlayerData.Save(player)
+local saving = {} -- [player] = true (같은 계정 저장이 겹치지 않게)
+
+local function saveInternal(player, release)
 	local data = accounts[player]
 	if not data or loadFailed[player] then
 		return
 	end
-
-	local ok, err = pcall(function()
-		store:SetAsync(keyOf(player), data)
-	end)
-	if not ok then
-		warn("[PlayerData] 저장 실패:", player.Name, err)
+	while saving[player] do
+		task.wait(0.1)
+	end
+	saving[player] = true
+	local result = writeRecord(keyOf(player), data, release)
+	saving[player] = nil
+	if result == "stolen" then
+		-- 다른 서버가 이 계정을 가져갔다: 이 서버의 낡은 데이터로 덮어쓰지 않도록 저장을 멈춘다
+		warn("[PlayerData] 다른 서버가 세션을 가져가 저장 중단:", player.Name)
+		loadFailed[player] = true
 	end
 end
 
+function PlayerData.Save(player)
+	saveInternal(player, false)
+end
+
 function PlayerData.Release(player)
-	PlayerData.Save(player)
+	saveInternal(player, true)
 	accounts[player] = nil
 	active[player] = nil
 	loadFailed[player] = nil
+end
+
+-- 서버 종료: 모두 동시에 저장하고 잠금을 푼다 (차례로 하면 30초 안에 못 끝날 수 있다)
+function PlayerData.ReleaseAll()
+	local pending = 0
+	for player in pairs(accounts) do
+		pending += 1
+		task.spawn(function()
+			PlayerData.Release(player)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + 25
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
 end
 
 function PlayerData.NewUid(data)
@@ -246,12 +364,12 @@ function PlayerData.NewUid(data)
 	return data.nextUid
 end
 
--- 주기적 자동 저장 (5분)
+-- 주기적 자동 저장 (2분)
 task.spawn(function()
 	while true do
-		task.wait(300)
+		task.wait(AUTOSAVE_SECONDS) -- 잠금 갱신도 겸한다 (LOCK_STALE_SECONDS보다 충분히 짧게)
 		for player in pairs(accounts) do
-			PlayerData.Save(player)
+			task.spawn(PlayerData.Save, player)
 		end
 	end
 end)
