@@ -72,13 +72,23 @@ local function publish(id)
 	state:SetAttribute(id .. "_until", o and (o.since + CFG.protectSeconds) or 0)
 end
 
-local function saveOwners()
+-- 서버가 여러 개라 전체 표를 덮어쓰면 다른 서버의 점령이 지워진다: 바뀐 본거지 한 곳만 합쳐 쓴다
+local function saveOwners(id)
 	if not store then
 		return
 	end
+	local mine = owners[id]
 	task.spawn(function()
 		pcall(function()
-			store:SetAsync("owners", owners)
+			store:UpdateAsync("owners", function(old)
+				old = type(old) == "table" and old or {}
+				local cur = old[id]
+				if type(cur) == "table" and type(cur.since) == "number" and mine and cur.since > mine.since then
+					return nil -- 다른 서버가 더 나중에 점령했다
+				end
+				old[id] = mine
+				return old
+			end)
 		end)
 	end)
 end
@@ -334,7 +344,7 @@ local function setup(v)
 				return
 			end
 			owners[id] = { clan = data.clan, since = os.time() }
-			saveOwners()
+			saveOwners(id)
 			refreshOwnerVisuals(id)
 			for _, other in ipairs(Players:GetPlayers()) do
 				Api.notify(other, "⚔ [" .. data.clan .. "] 문파가 " .. regionName(id) .. "을(를) 점령했습니다!")
@@ -394,6 +404,29 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	holding[player] = nil
 end)
+
+---------------------------------------------------------------------
+-- 다른 서버의 점령을 주기적으로 받아온다 (더 나중의 점령이 이긴다)
+---------------------------------------------------------------------
+if store then
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			local ok, saved = pcall(function()
+				return store:GetAsync("owners")
+			end)
+			if ok and type(saved) == "table" then
+				for id, o in pairs(saved) do
+					local cur = owners[id]
+					if type(o) == "table" and type(o.since) == "number" and (not cur or o.since > cur.since) then
+						owners[id] = o
+						refreshOwnerVisuals(id)
+					end
+				end
+			end
+		end
+	end)
+end
 
 ---------------------------------------------------------------------
 -- 문파 녹봉: 주기마다 점령한 본거지 수만큼 접속 중인 문파원에게 골드

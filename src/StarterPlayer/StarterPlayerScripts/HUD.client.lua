@@ -45,7 +45,6 @@ local stateRequestRemote = remotes:WaitForChild("StateRequest")
 local stateRemote = remotes:WaitForChild("StateUpdate")
 local vitalsRemote = remotes:WaitForChild("VitalsUpdate")
 local notifyRemote = remotes:WaitForChild("Notify")
-local chatMessageRemote = remotes:WaitForChild("ChatMessage")
 local clanCreateRemote = remotes:WaitForChild("ClanCreate")
 local charListRemote = remotes:WaitForChild("CharList")
 local charCreateRemote = remotes:WaitForChild("CharCreate")
@@ -101,7 +100,7 @@ task.spawn(function()
 	end
 end)
 
--- 기본 Roblox 채팅창은 끄고, 아래의 자체 채팅을 사용한다
+-- 기본 Roblox 채팅창은 끄고, 아래 로그창에 TextChatService 메시지를 보여 준다 (보내기도 TextChatService)
 pcall(function()
 	TextChatService.ChatWindowConfiguration.Enabled = false
 	TextChatService.ChatInputBarConfiguration.Enabled = false
@@ -1059,15 +1058,65 @@ local function addLog(text)
 end
 
 notifyRemote.OnClientEvent:Connect(addLog)
-chatMessageRemote.OnClientEvent:Connect(function(name, message)
-	pushLog(string.format('<font color="#f0c670">%s</font>: %s', escapeRich(name), escapeRich(message)))
+
+-- 채팅: TextChatService의 기본 채널(RBXGeneral)로 보내고 받는다.
+--   필터링·나이 확인·보호자 채팅 설정은 Roblox가 처리한다 (Roblox 규정상 플레이어 사이 채팅은 TextChatService 필수).
+--   기본 채팅 창·입력줄은 끄고(장소 설정) 이 로그창에 보여 준다. 말풍선(BubbleChat)은 그대로 쓴다.
+local IS_STUDIO = RunService:IsStudio()
+local function generalChannel()
+	local channels = TextChatService:FindFirstChild("TextChannels")
+	return channels and channels:FindFirstChild("RBXGeneral")
+end
+-- 내가 이 채널에서 말할 수 있는가 (나이 확인을 안 했거나 채팅이 막힌 계정은 false)
+local function canSend()
+	local ch = generalChannel()
+	if not ch then
+		return false
+	end
+	for _, src in ipairs(ch:GetChildren()) do
+		if src:IsA("TextSource") and src.UserId == player.UserId then
+			return src.CanSend
+		end
+	end
+	return false
+end
+local function refreshChatHint()
+	chatBox.PlaceholderText = canSend() and "Enter 키를 눌러 채팅" or "채팅을 쓸 수 없습니다 (Roblox 채팅 설정·나이 확인)"
+end
+task.spawn(function()
+	while true do -- 채널·권한은 접속 뒤에 생기거나 바뀔 수 있다
+		refreshChatHint()
+		task.wait(3)
+	end
+end)
+TextChatService.MessageReceived:Connect(function(msg)
+	local src = msg.TextSource
+	if not src then
+		return
+	end
+	local who = Players:GetPlayerByUserId(src.UserId)
+	-- msg.Text는 Roblox가 이미 필터링하고 RichText 기호를 이스케이프한 글이다
+	pushLog(string.format('<font color="#f0c670">%s</font>: %s', escapeRich(who and who.DisplayName or "?"), msg.Text))
 end)
 
 -- Enter로 채팅창을 열고, 다시 Enter로 전송한다
 chatBox.FocusLost:Connect(function(enterPressed)
 	local text = chatBox.Text:match("^%s*(.-)%s*$")
 	if enterPressed and text ~= "" then
-		chatSendRemote:FireServer(text)
+		if IS_STUDIO and text:sub(1, 1) == "/" then
+			chatSendRemote:FireServer(text) -- Studio 시험용 개발 명령
+		elseif canSend() then
+			local ch = generalChannel()
+			if ch then
+				task.spawn(function()
+					pcall(function()
+						ch:SendAsync(text)
+					end)
+				end)
+			end
+		else
+			addLog("채팅을 쓸 수 없는 계정입니다. Roblox 채팅 설정과 나이 확인을 확인해 주세요.")
+		end
 	end
 	chatBox.Text = ""
 	if isMobile then
