@@ -187,7 +187,9 @@ RunService.Heartbeat:Connect(function(dt)
 			elseif not blocked then
 				local wantYaw = math.atan2(-to.X, -to.Z)
 				v.yaw += angleTo(v.yaw, wantYaw) * math.min(1, dt * 5)
-				local step = math.min(dist, WALK_SPEED * dt)
+				-- 출발할 때는 천천히 속도를 올리고, 도착 직전에는 늦춘다
+				local pace = (0.35 + 0.65 * (v.amt or 0)) * math.clamp(dist / 1.5, 0.4, 1)
+				local step = math.min(dist, WALK_SPEED * pace * dt)
 				local nextPos = v.pos + to.Unit * step
 				local y = groundAt(nextPos.X, nextPos.Z)
 				if y then
@@ -201,10 +203,13 @@ RunService.Heartbeat:Connect(function(dt)
 			v.target = pickTarget(v.pos)
 			v.waitUntil = now + 3
 		end
-		-- 걸을 때 몸이 살짝 오르내리고 좌우로 흔들린다
+		-- 걸음 섞기: 걷기 시작·멈춤이 뚝 끊기지 않게 0~1로 서서히 바뀐다
+		v.amt = (v.amt or 0) + ((walking and 1 or 0) - (v.amt or 0)) * math.min(1, dt * 6)
+		local amt = v.amt
+		-- 걸을 때 몸이 살짝 오르내리고 좌우로 흔들린다. 서 있을 때는 숨쉬듯 아주 조금
 		local t = now * 7 + v.phase
-		local bob = walking and math.abs(math.sin(t)) * 0.12 or 0
-		local sway = walking and math.sin(t) * math.rad(3) or 0
+		local bob = math.abs(math.sin(t)) * 0.12 * amt + math.sin(now * 1.6 + v.phase) * 0.025 * (1 - amt)
+		local sway = math.sin(t) * math.rad(3) * amt
 		-- 멀리 있는 사람은 1초에 10번만 그린다 (걷기 위치 계산은 매 프레임)
 		local far = (v.pos - camPos).Magnitude > 90
 		if far and now < (v.drawAt or 0) then
@@ -219,9 +224,9 @@ RunService.Heartbeat:Connect(function(dt)
 		-- 발: 한쪽이 앞으로 나갈 때 다른 쪽은 뒤로, 앞으로 나가는 발은 살짝 든다 (몸이 오르내린 만큼은 빼서 땅에 붙인다)
 		local ground = CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0)
 		for _, f in ipairs(v.feet) do
-			if walking then
-				local w = math.sin(t) * f.side
-				local lift = math.max(0, -math.cos(t) * f.side) * 0.22
+			if amt > 0.02 then
+				local w = math.sin(t) * f.side * amt
+				local lift = math.max(0, -math.cos(t) * f.side) * 0.22 * amt
 				table.insert(moveParts, f.part)
 				table.insert(moveCFrames, ground * CFrame.new(0, lift, -w * 0.5) * f.off)
 			else

@@ -17,7 +17,8 @@ if not talkedEvent then
 	talkedEvent.Parent = ServerStorage
 end
 
-local folder = Instance.new("Folder")
+-- 장문인(Hq)과 같은 폴더를 쓴다 (따로 만들면 NPCs 폴더가 둘이 되어 NpcIdle이 한쪽만 움직였다)
+local folder = workspace:FindFirstChild("NPCs") or Instance.new("Folder")
 folder.Name = "NPCs"
 folder.Parent = workspace
 

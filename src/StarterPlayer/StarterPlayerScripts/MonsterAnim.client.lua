@@ -26,13 +26,25 @@ local IDLE_PARTS = { Tail = true, TailCurl = true } -- 멈춰 있어도 살랑�
 local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
 -- 공격 때 더하는 각도 (라디안). t: 동작 진행 0~1 — 앞 45% 동안 치켜들고, 나머지 동안 내리친다.
 -- X축 + 회전 = 팔·다리 끝이 앞(-Z)으로 나간다.
+-- 치켜들기는 천천히 들어 올렸다가 꼭대기에서 잠깐 버티고(smoothstep), 내리치기는 앞 30% 동안 가속하며 단숨에 내려온 뒤
+-- 반대쪽으로 조금 지나쳤다가(따라 휘두르기) 천천히 제자리로 돌아온다.
 local function attackPose(j, t)
-	local up = math.sin(math.min(t / 0.45, 1) * math.pi * 0.5)
+	local u = math.min(t / 0.45, 1)
+	local up = u * u * (3 - 2 * u)
 	local d = t > 0.45 and (t - 0.45) / 0.55 or 0 -- 내리치기 진행
-	local strike = 1 - d
+	local strike, follow = 1, 0
+	if d > 0 then
+		if d < 0.3 then
+			local x = d / 0.3
+			strike = 1 - x * x
+		else
+			strike = 0
+			follow = math.sin(math.pi * (d - 0.3) / 0.7)
+		end
+	end
 	local name = j.part
 	if name == "Arm2" then
-		return 2.2 * up * strike - 0.3 * math.sin(math.pi * d)
+		return 2.2 * up * strike - 0.4 * follow
 	elseif name == "Forearm" and j.parentName == "Arm2" then
 		return 0.9 * up * strike
 	elseif name == "Arm1" then
@@ -342,6 +354,9 @@ RunService.Heartbeat:Connect(function(dt)
 						if j.idle then
 							-- 멈춰 있을 때 천천히 살랑
 							a += math.sin(now * 1.7 + j.phase + s.seed) * j.amp * 0.45 * idleK
+						elseif j.part == "Arm1" or j.part == "Arm2" then
+							-- 서 있을 때 팔이 숨쉬듯 아주 조금 흔들린다 (완전히 멈춘 팔은 인형처럼 보인다)
+							a += math.sin(now * 1.5 + j.phase + s.seed) * 0.05 * idleK
 						end
 						if attacking then
 							a += attackPose(j, at)
