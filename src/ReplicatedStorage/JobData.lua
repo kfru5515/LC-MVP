@@ -25,6 +25,10 @@
 
 local JobData = {}
 
+-- 이름·자리가 바뀐 스킬 (저장된 단축창을 옮긴다: PlayerData.fillCharacter)
+--   문주는 창을 쓰므로 단결·사기 진작 자리에 창술 회선창·연환창이 들어왔다
+JobData.renamedSkills = { ma_unity = "ma_whirl", ma_rally = "ma_chain" }
+
 JobData.order = { "swordsman", "archer", "taoist", "master", "musician" }
 
 
@@ -95,12 +99,12 @@ JobData.jobs = {
 		hpMult = 1.3, mpMult = 1.0, dmgMult = 0.95, attackRange = 8,
 		canCreateClan = true,
 		skills = {
-			{ id = "ma_command", name = "호령", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "주변 아군의 데미지를 올린다." },
-			{ id = "ma_bash", name = "방패 밀치기", icon = "擊", level = 1, mp = 5, cooldown = 8, kind = "attack", range = 8, mult = 1.0, stun = 1.5, desc = "대상을 밀쳐 1.5초 동안 기절시킨다." },
-			{ id = "ma_unity", name = "단결", icon = "結", level = 3, mp = 10, cooldown = 35, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.2 }, desc = "주변 아군이 받는 피해를 20% 줄인다." },
-			{ id = "ma_awe", name = "위압", icon = "威", level = 4, mp = 12, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 0, weaken = { 0.6, 12 }, slow = { 0.3, 8 }, desc = "주변 적을 약화시키고 느리게 만든다." },
-			{ id = "ma_rally", name = "사기 진작", icon = "振", level = 5, mp = 12, cooldown = 12, kind = "heal", radius = 14, heal = { 2, 6, 3 }, desc = "주변 아군의 체력을 회복한다." },
-			{ id = "ma_banner", name = "군기", icon = "旗", level = 6, mp = 14, cooldown = 45, kind = "buff", radius = 16, buff = { duration = 40, hit = 0.12, speed = 4 }, desc = "주변 아군의 명중률과 이동 속도를 올린다." },
+			{ id = "ma_command", name = "호령", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "창을 치켜들고 호령해 주변 아군의 데미지를 올린다." },
+			{ id = "ma_bash", name = "창대 후려치기", icon = "擊", level = 1, mp = 5, cooldown = 8, kind = "attack", range = 9, mult = 1.0, stun = 1.5, desc = "창대로 대상을 후려쳐 1.5초 동안 기절시킨다." },
+			{ id = "ma_whirl", name = "회선창", icon = "旋", level = 3, mp = 8, cooldown = 9, kind = "attack", selfAoe = true, radius = 10, mult = 1.1, slow = { 0.6, 3 }, desc = "창을 크게 휘둘러 주변 적을 베고 잠시 느리게 만든다." },
+			{ id = "ma_awe", name = "위압", icon = "威", level = 4, mp = 12, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 0, weaken = { 0.6, 12 }, slow = { 0.3, 8 }, desc = "창을 땅에 내리꽂아 주변 적을 약화시키고 느리게 만든다." },
+			{ id = "ma_chain", name = "연환창", icon = "突", level = 5, mp = 7, cooldown = 7, kind = "attack", range = 10, mult = 0.75, hits = 4, desc = "창끝을 네 번 빠르게 찔러 넣는다." },
+			{ id = "ma_banner", name = "군기", icon = "旗", level = 6, mp = 14, cooldown = 45, kind = "buff", radius = 16, buff = { duration = 40, hit = 0.12, speed = 4 }, desc = "창에 군기를 매달아 주변 아군의 명중률과 이동 속도를 올린다." },
 			{ id = "ma_resolve", name = "불굴", icon = "堅", level = 7, mp = 15, cooldown = 50, kind = "buff", buff = { duration = 10, reduction = 0.5 }, desc = "10초 동안 받는 피해가 절반이 된다." },
 			{ id = "ma_charge", name = "총공격 명령", icon = "戰", level = 8, mp = 25, cooldown = 60, kind = "buff", radius = 16, buff = { duration = 20, dmg = 8 }, desc = "주변 아군의 데미지를 크게 올린다." },
 		},
