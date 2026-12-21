@@ -1,6 +1,7 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > EnhanceUI
 -- 강화 창: 인벤토리에서 주문서를 누르면 HUD가 script.Open(BindableEvent)을 불러 연다.
---   무기 강화 주문서면 무기 목록, 방어구 강화 주문서면 방어구(투구·갑옷·망토·방패·벨트·신발) 목록을 보여 준다.
+--   무기 강화 주문서면 무기 목록, 방어구 강화 주문서면 방어구(투구·갑옷·망토·보조·벨트·신발),
+--   장신구 강화 주문서면 장신구(목걸이·반지·팔찌) 목록을 보여 준다.
 --   왼쪽: 내 무기 목록 / 가운데: 고른 무기(돌아가는 금테) / 오른쪽 아래: 확률·피해·위험·주문서 수
 --   [강화하기] → 기를 모으는 연출(약 1.1초) → 서버 판정(UseScrollRequest) → 결과 연출(EnhanceResult)
 --   결과: 성공 = 금빛 섬광·불티·광주 / 실패 = 잿빛 연기·흔들림 / 소실 = 붉은 섬광·무기 파편
@@ -271,9 +272,9 @@ local selectedUid = nil
 local busy = false
 local spinSpeed = 30 -- 금테 회전 속도 (도/초)
 local waiting = nil -- 서버 결과를 기다리는 동안의 BindableEvent
-local mode = "weapon" -- "weapon"(무기 강화) / "armor"(방어구 강화): 연 주문서 종류
+local mode = "weapon" -- "weapon"(무기) / "armor"(방어구) / "accessory"(장신구): 연 주문서 종류
 local function noun()
-	return mode == "armor" and "방어구" or "무기"
+	return ItemData.enhanceNouns[mode] or "무기"
 end
 
 -- 지금 강화할 수 있는 아이템 목록 (이름은 예전 그대로 weapons)
@@ -420,9 +421,27 @@ function refresh()
 			local d0, h0 = ItemData.armorEnhanceBonus(def, lv)
 			local d1, h1 = ItemData.armorEnhanceBonus(def, lv + 1)
 			stepLabel.Text = string.format("+%d → +%d   방어 +%d → +%d · HP +%d → +%d", lv, lv + 1, d0, d1, h0, h1)
+		elseif mode == "accessory" then
+			local h0, a0 = ItemData.accessoryEnhanceBonus(def, lv)
+			local h1, a1 = ItemData.accessoryEnhanceBonus(def, lv + 1)
+			local parts = {}
+			if h1 > 0 then
+				table.insert(parts, string.format("HP +%d → +%d", h0, h1))
+			end
+			if a1 > 0 or a0 > 0 then
+				table.insert(parts, string.format("공격 +%d → +%d", a0, a1))
+			end
+			stepLabel.Text = string.format("+%d → +%d   %s", lv, lv + 1, table.concat(parts, " · "))
 		else
 			local per = cfg.damagePerLevel
-			stepLabel.Text = string.format("+%d  →  +%d      추가 피해 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per)
+			local text = string.format("+%d  →  +%d      추가 피해 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per)
+			-- 이번 강화로 무기 빛이 바뀌면 알려 준다
+			local t0 = ItemData.weaponGlowTier(lv)
+			local t1, g1 = ItemData.weaponGlowTier(lv + 1)
+			if t1 > t0 and g1 then
+				text ..= string.format("   ✦ %s 발현", g1.name)
+			end
+			stepLabel.Text = text
 		end
 		local p = ItemData.enhanceChance(lv)
 		chanceLabel.Text = string.format("성공 확률 %d%%", math.floor(p * 100 + 0.5))
@@ -681,7 +700,7 @@ openEvent.Event:Connect(function(scrollUid, lastState)
 		mode = newMode
 		selectedUid = nil
 	end
-	titleLabel.Text = mode == "armor" and "📜  방어구 강화" or "📜  무기 강화"
+	titleLabel.Text = "📜  " .. noun() .. " 강화"
 	pickLabel.Text = noun() .. " 선택"
 	shownIconFor = nil
 	gui.Enabled = true

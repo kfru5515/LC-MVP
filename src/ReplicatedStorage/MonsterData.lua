@@ -23,6 +23,8 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		drops = {
 			{ weaponTier = tier, chance = tierChance },
 			{ id = "scroll_enhance", chance = 0.1 + tier * 0.06 },
+			{ id = "scroll_armor", chance = 0.07 + tier * 0.04 },
+			{ id = "scroll_accessory", chance = 0.04 + tier * 0.03 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
@@ -124,6 +126,8 @@ local MonsterData = {
 		drops = {
 			{ weaponTier = 1, chance = 0.05 },
 			{ id = "scroll_enhance", chance = 0.15 },
+			{ id = "scroll_armor", chance = 0.1 },
+			{ id = "scroll_accessory", chance = 0.06 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
@@ -145,6 +149,8 @@ local MonsterData = {
 		drops = {
 			{ weaponTier = 2, chance = 0.05 },
 			{ id = "scroll_enhance", chance = 0.2 },
+			{ id = "scroll_armor", chance = 0.14 },
+			{ id = "scroll_accessory", chance = 0.09 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
@@ -166,6 +172,8 @@ local MonsterData = {
 		drops = {
 			{ weaponTier = 3, chance = 0.03 },
 			{ id = "scroll_enhance", chance = 0.3 },
+			{ id = "scroll_armor", chance = 0.2 },
+			{ id = "scroll_accessory", chance = 0.13 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
@@ -175,9 +183,17 @@ local MonsterData = {
 -- 보스는 주문서가 잘 떨어진다
 for _, d in pairs(MonsterData) do
 	if d.boss then
-		d.drops[2].chance = 0.8
-		table.insert(d.drops, { id = "scroll_armor", chance = 0.5 })
-		d.drops[3].chance = 1
+		for _, drop in ipairs(d.drops) do
+			if drop.id == "scroll_enhance" then
+				drop.chance = 0.8
+			elseif drop.id == "scroll_armor" then
+				drop.chance = 0.6
+			elseif drop.id == "scroll_accessory" then
+				drop.chance = 0.45
+			elseif drop.id == "potion_hp" then
+				drop.chance = 1
+			end
+		end
 	end
 end
 

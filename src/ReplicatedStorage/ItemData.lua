@@ -350,6 +350,10 @@ local ItemData = {
 			price = 600, name = "방어구 강화 주문서", type = "scroll", stackable = true, target = "armor",
 			icon = "📜", color = Color3.fromRGB(150, 90, 50), desc = "방어구 강화 (방어·HP 증가)",
 		},
+		scroll_accessory = {
+			price = 700, name = "장신구 강화 주문서", type = "scroll", stackable = true, target = "accessory",
+			icon = "📜", color = Color3.fromRGB(150, 80, 170), desc = "목걸이·반지·팔찌 강화 (HP·공격 증가)",
+		},
 	},
 
 	-- 직업별 무기 단계 (1단계, 2단계, 3단계). MonsterData의 { weaponTier = n } 드롭에 쓰인다.
@@ -393,7 +397,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor" },
+			items = { "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor", "scroll_accessory" },
 		},
 		smith = {
 			title = "대장간",
@@ -435,6 +439,13 @@ local ItemData = {
 		defPerLevel = 1,
 		hpPerLevel = 4,
 		bodyArmorMult = 2,
+		-- 장신구 강화: 목걸이는 HP, 반지는 공격, 팔찌는 둘 다 조금씩
+		accessorySlots = { necklace = true, ring = true, bracelet = true },
+		accessory = {
+			necklace = { hp = 6 }, -- 강화 1당
+			ring = { dmgEvery = 2 }, -- 강화 2당 공격 +1
+			bracelet = { hp = 3, dmgEvery = 3 },
+		},
 	},
 	armorDefScale = 60, -- 받는 피해 감소 = def / (def + armorDefScale)
 	armorMaxReduction = 0.6,
@@ -451,7 +462,55 @@ function ItemData.enhanceTarget(def)
 	if def.type == "equip" and ItemData.enhance.armorSlots[def.slot] then
 		return "armor"
 	end
+	if def.type == "equip" and ItemData.enhance.accessorySlots[def.slot] then
+		return "accessory"
+	end
 	return nil
+end
+
+-- 주문서 종류 이름 (강화 창·안내 문구)
+ItemData.enhanceNouns = { weapon = "무기", armor = "방어구", accessory = "장신구" }
+
+-- 장신구 강화로 늘어나는 최대 HP, 공격
+function ItemData.accessoryEnhanceBonus(def, level)
+	local rule = def and ItemData.enhance.accessory[def.slot]
+	level = level or 0
+	if not rule then
+		return 0, 0
+	end
+	return level * (rule.hp or 0), rule.dmgEvery and math.floor(level / rule.dmgEvery) or 0
+end
+
+-- 강화로 늘어나는 (방어, 최대 HP, 공격): 방어구·장신구 공용 (무기 피해는 damagePerLevel)
+function ItemData.enhanceBonus(def, level)
+	local t = ItemData.enhanceTarget(def)
+	if t == "armor" then
+		local d, h = ItemData.armorEnhanceBonus(def, level)
+		return d, h, 0
+	elseif t == "accessory" then
+		local h, dmg = ItemData.accessoryEnhanceBonus(def, level)
+		return 0, h, dmg
+	end
+	return 0, 0, 0
+end
+
+-- 무기 강화 단계별 빛 (서버 외형과 강화 창이 같이 쓴다). 낮은 단계부터 차례로.
+--   tier: 0 없음 · 1 은빛 반짝임 · 2 푸른 기운 · 3 보랏빛 불꽃 · 4 붉은 화염 · 5 황금 투기(몸 주위 오라)
+ItemData.weaponGlow = {
+	{ from = 3, name = "은빛", color = Color3.fromRGB(225, 232, 245) },
+	{ from = 5, name = "청광", color = Color3.fromRGB(110, 180, 255) },
+	{ from = 7, name = "자염", color = Color3.fromRGB(185, 110, 255) },
+	{ from = 9, name = "적염", color = Color3.fromRGB(255, 96, 60) },
+	{ from = 10, name = "금강투기", color = Color3.fromRGB(255, 205, 90) },
+}
+function ItemData.weaponGlowTier(level)
+	local tier = 0
+	for i, g in ipairs(ItemData.weaponGlow) do
+		if (level or 0) >= g.from then
+			tier = i
+		end
+	end
+	return tier, ItemData.weaponGlow[tier]
 end
 
 -- 방어구 강화로 늘어나는 방어력·최대 HP

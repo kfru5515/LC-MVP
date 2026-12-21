@@ -2,7 +2,7 @@
 -- 현상수배(尋賞急榜): 낙양성 광장 게시판에서 받는 반복 사냥 의뢰. 주 의뢰(Quests)와 따로 진행된다.
 --   게시판의 ProximityPrompt → 내 레벨에 맞는 수배 3건(20분마다 바뀜)이 뜬다. 밤에는 밤 몬스터 수배가 하나 더 붙는다.
 --   하나를 받으면 data.bounty = { id, need, n, exp, gold, night } 로 저장되고, 잡을 때마다 진행된다.
---   다 잡으면 게시판에 돌아와 보상을 받는다. 다섯 번째 완료마다 강화 주문서(무기·방어구 번갈아)를 덤으로 준다.
+--   다 잡으면 게시판에 돌아와 보상을 받는다. 다섯 번째 완료마다 강화 주문서(무기·방어구·장신구 차례로)를 덤으로 준다.
 -- 밤 수배는 Lv.6부터 (흑풍랑, Lv.14부터 원귀).
 -- 보상 기준: 경험치 = 몬스터 경험치 × 마리수 × 0.6, 골드 = 평균 골드 × 마리수 × 1.2 + 40 (밤 수배 × 1.5)
 
@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
 local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
 local Api = require(script.Parent:WaitForChild("ServerApi")).waitReady()
 
 local BOARD_RANGE = 14
@@ -235,9 +236,10 @@ actionRemote.OnServerEvent:Connect(function(player, action, index)
 		data.gold += b.gold
 		local extra = ""
 		if data.bountyDone % BONUS_EVERY == 0 then
-			local scroll = (data.bountyDone / BONUS_EVERY) % 2 == 1 and "scroll_enhance" or "scroll_armor"
+			local order = { "scroll_enhance", "scroll_armor", "scroll_accessory" }
+			local scroll = order[(data.bountyDone // BONUS_EVERY - 1) % #order + 1]
 			Api.addItem(data, scroll, 1)
-			extra = scroll == "scroll_enhance" and " + 무기 강화 주문서" or " + 방어구 강화 주문서"
+			extra = " + " .. ItemData.items[scroll].name
 		end
 		Api.notify(player, string.format("현상수배 완료! 경험치 %d · 골드 %d%s (누적 %d건)", b.exp, b.gold, extra, data.bountyDone))
 		Api.grantExp(player, data, b.exp)
