@@ -77,6 +77,20 @@ local function fillCharacter(c)
 		end
 	end
 
+	-- 보조 칸에 그 직업이 못 쓰는 물건(예: 궁수의 방패)을 차고 있으면 벗긴다 (가방에는 그대로 남는다)
+	local offUid = c.equipment.shield
+	if offUid and c.inventory then
+		for _, it in ipairs(c.inventory) do
+			if it.uid == offUid then
+				local def = ItemData.items[it.id]
+				if def and def.jobs and not def.jobs[c.job] then
+					c.equipment.shield = nil
+				end
+				break
+			end
+		end
+	end
+
 	-- 직업별 무기 도입 전 데이터: 다른 직업이 갖고 있던 목검은 그 직업의 시작 무기로 바꾼다 (강화 수치 유지)
 	local starter = ItemData.starterWeapons[c.job]
 	if starter and starter ~= "wooden_sword" and c.inventory then

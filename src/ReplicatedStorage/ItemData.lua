@@ -29,7 +29,7 @@ local ItemData = {
 		{ id = "necklace", label = "목걸이" },
 		{ id = "armor", label = "갑옷" },
 		{ id = "cloak", label = "망토" },
-		{ id = "shield", label = "방패" },
+		{ id = "shield", label = "보조" }, -- 검사·문주는 방패, 궁수는 화살통, 도사는 법기, 악사는 피리·방울
 		{ id = "belt", label = "벨트" },
 		{ id = "boots", label = "신발" },
 		{ id = "ring1", label = "반지" },
@@ -151,7 +151,7 @@ local ItemData = {
 			icon = "🧥", color = Color3.fromRGB(120, 40, 40),
 		},
 		wooden_shield = {
-			price = 120, name = "나무 방패", type = "equip", slot = "shield", bonus = { hp = 10 }, look = "round", def = 3,
+			price = 120, name = "나무 방패", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 10 }, look = "round", def = 3,
 			icon = "🛡", color = Color3.fromRGB(150, 110, 65),
 		},
 		leather_belt = {
@@ -189,7 +189,7 @@ local ItemData = {
 			icon = "🧥", color = Color3.fromRGB(70, 80, 110),
 		},
 		iron_shield = {
-			price = 450, name = "철 방패", type = "equip", slot = "shield", bonus = { hp = 22 }, look = "kite", def = 6, level = 10,
+			price = 450, name = "철 방패", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 22 }, look = "kite", def = 6, level = 10,
 			icon = "🛡", color = Color3.fromRGB(130, 130, 140),
 		},
 		silk_belt = {
@@ -226,8 +226,46 @@ local ItemData = {
 			icon = "🧥", color = Color3.fromRGB(235, 235, 240),
 		},
 		turtle_shield = {
-			price = 1500, name = "귀갑 방패", type = "equip", slot = "shield", bonus = { hp = 40 }, look = "turtle", def = 9, level = 18,
+			price = 1500, name = "귀갑 방패", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 40 }, look = "turtle", def = 9, level = 18,
 			icon = "🛡", color = Color3.fromRGB(90, 120, 80),
+		},
+		-- 보조 칸(shield) 직업 전용 물건: 방패 대신 (jobs = 착용할 수 있는 직업)
+		--   궁수 화살통(등) / 도사 법기(허리·가슴) / 악사 피리·방울(허리). 방패보다 방어는 낮고 피해를 조금 올린다
+		leather_quiver = {
+			price = 120, name = "가죽 화살통", type = "equip", slot = "shield", jobs = { archer = true }, bonus = { hp = 6, dmg = 1 }, look = "quiver", def = 1,
+			icon = "🏹", color = Color3.fromRGB(130, 86, 50),
+		},
+		iron_quiver = {
+			price = 450, name = "철테 화살통", type = "equip", slot = "shield", jobs = { archer = true }, bonus = { hp = 14, dmg = 2 }, look = "quiver", def = 2, level = 10,
+			icon = "🏹", color = Color3.fromRGB(70, 60, 54),
+		},
+		phoenix_quiver = {
+			price = 1500, name = "봉황 화살통", type = "equip", slot = "shield", jobs = { archer = true }, bonus = { hp = 26, dmg = 3 }, look = "quiver", def = 4, level = 18,
+			icon = "🏹", color = Color3.fromRGB(150, 36, 30),
+		},
+		gourd = {
+			price = 120, name = "호리병", type = "equip", slot = "shield", jobs = { taoist = true }, bonus = { hp = 6, dmg = 1 }, look = "gourd", def = 1,
+			icon = "🍶", color = Color3.fromRGB(196, 150, 70),
+		},
+		bagua_mirror = {
+			price = 450, name = "팔괘경", type = "equip", slot = "shield", jobs = { taoist = true }, bonus = { hp = 14, dmg = 2 }, look = "mirror", def = 2, level = 10,
+			icon = "☯", color = Color3.fromRGB(176, 140, 70),
+		},
+		taiji_seal = {
+			price = 1500, name = "태극 법인", type = "equip", slot = "shield", jobs = { taoist = true }, bonus = { hp = 26, dmg = 3 }, look = "seal", def = 4, level = 18,
+			icon = "☯", color = Color3.fromRGB(110, 200, 150),
+		},
+		bamboo_flute = {
+			price = 120, name = "대나무 피리", type = "equip", slot = "shield", jobs = { musician = true }, bonus = { hp = 6, dmg = 1 }, look = "flute", def = 1,
+			icon = "🎋", color = Color3.fromRGB(150, 170, 90),
+		},
+		jade_xiao = {
+			price = 450, name = "옥소", type = "equip", slot = "shield", jobs = { musician = true }, bonus = { hp = 14, dmg = 2 }, look = "flute", def = 2, level = 10,
+			icon = "🎋", color = Color3.fromRGB(110, 190, 150),
+		},
+		gold_bells = {
+			price = 1500, name = "봉명 금령", type = "equip", slot = "shield", jobs = { musician = true }, bonus = { hp = 26, dmg = 3 }, look = "bells", def = 4, level = 18,
+			icon = "🔔", color = Color3.fromRGB(226, 180, 70),
 		},
 		gold_belt = {
 			price = 1300, name = "금사 요대", type = "equip", slot = "belt", bonus = { hp = 44 }, look = "gold", def = 3, level = 18,
@@ -342,6 +380,15 @@ local ItemData = {
 		musician = "small_gayageum",
 	},
 
+	-- 새 캐릭터가 처음 받는 보조 칸 물건 (GameServer.initNewCharacter)
+	starterOffhand = {
+		swordsman = "wooden_shield",
+		master = "wooden_shield",
+		archer = "leather_quiver",
+		taoist = "gourd",
+		musician = "bamboo_flute",
+	},
+
 	-- 상점 목록 (NPC의 shop 값과 연결)
 	shops = {
 		general = {
@@ -367,6 +414,9 @@ local ItemData = {
 				"war_boots", "silver_necklace", "silver_ring", "silver_bracelet",
 				"bright_helm", "bright_armor", "crane_cloak", "turtle_shield", "gold_belt",
 				"cloud_boots", "jade_necklace", "gold_ring", "jade_bracelet",
+				"leather_quiver", "gourd", "bamboo_flute",
+				"iron_quiver", "bagua_mirror", "jade_xiao",
+				"phoenix_quiver", "taiji_seal", "gold_bells",
 			},
 		},
 		inn = {

@@ -3,6 +3,7 @@
 --   타면 말 모델(MountLooks)을 HumanoidRootPart에 붙이고, HipHeight를 안장 높이로 올려 말 다리가 땅을 딛게 한다.
 --   이동 속도 +16, 말 위 질주(Shift) +8 (GameServer.applyBuffEffects). 보법·이단 점프도 말 위에서 쓴다 (Movement).
 --   물에 들어가면 내린다 (MountClient가 헤엄 상태를 보고 MountToggle).
+--   타는 동안 무기는 등에 비스듬히 멘다 (GameServer.applyVisuals가 "Mounted" 속성을 본다).
 --   공격·스킬을 쓰거나(GameServer.lockMovement) 맞으면 내린다. 최근 5초 안에 맞았으면 탈 수 없다.
 --   캐릭터 속성 "Mounted" = 스킨 id → 모든 클라이언트(MountClient)가 탄 자세와 말 달리기 동작을 그린다.
 -- 원격: MountToggle (C→S)
@@ -88,6 +89,9 @@ local function dismount(player, why)
 		end
 	end
 	char:SetAttribute("Mounted", nil)
+	if Api.refreshVisuals then
+		Api.refreshVisuals(player) -- 등에 멘 무기를 다시 손에
+	end
 	if hum then
 		local base = hum:GetAttribute("BaseHipHeight")
 		if base then
@@ -149,6 +153,9 @@ local function mount(player)
 	j.Parent = root
 	model.Parent = char
 	char:SetAttribute("Mounted", def.mount)
+	if Api.refreshVisuals then
+		Api.refreshVisuals(player) -- 무기를 등에 멘다 (두 손은 고삐)
+	end
 	-- 땅 위로 올려 놓는다 (HipHeight가 늘어난 만큼)
 	root.CFrame = root.CFrame + Vector3.new(0, math.max(0, hum.HipHeight - base), 0)
 	puff(root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0))

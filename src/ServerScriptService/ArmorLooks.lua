@@ -4,7 +4,8 @@
 --   투구  : cap(가죽 두건모) / iron(철 투구: 챙·코가리개·목가리개) / crest(명광 투구: 금 날개 + 붉은 술)
 --   갑옷  : vest(가죽 조끼 + 어깨끈) / lamellar(찰갑: 비늘 판 네 줄 + 겹 견갑) / mingguang(명광개: 가슴 거울 둘 + 큰 견갑 + 허리 갑편)
 --   망토  : short(짧은 망토) / long(긴 피풍의 + 목깃) / crane(학창의: 흰 바탕 검은 테 + 양옆 날개 자락)
---   방패  : round(나무 원방패) / kite(철 방패) / turtle(귀갑 방패: 육각 등딱지 무늬)
+--   방패  : round(나무 원방패) / kite(철 방패) / turtle(귀갑 방패: 육각 등딱지 무늬)  ← 검사·문주
+--   보조  : quiver(궁수 화살통, 등) / gourd·mirror·seal(도사 호리병·팔괘경·태극 법인, 허리) / flute·bells(악사 피리·금방울, 허리)
 --   벨트  : leather(버클) / silk(매듭 + 늘어진 끈) / gold(금 띠판 + 옥 패물)
 --   신발  : low(가죽 신) / war(전투화: 정강이 철판) / cloud(운리화: 들린 코 + 구름 테)
 --   목걸이: bead(구리 구슬) / chain(은 사슬 + 펜던트) / bi(옥 벽)
@@ -244,9 +245,73 @@ function ArmorLooks.apply(ctx, items)
 		end
 	end
 
-	---------------------------------------------------------------- 방패 (왼손)
+	---------------------------------------------------------------- 보조 칸: 직업 전용 물건 (방패 대신)
 	it = items.shield
-	if it and ctx.lHand then
+	local OFFHAND = { quiver = true, gourd = true, mirror = true, seal = true, flute = true, bells = true }
+	if it and OFFHAND[it.def.look] and torso and waist then
+		local c = it.def.color
+		local look = it.def.look
+		local wsz = ctx.ws
+		local wback = wsz.Z / 2
+		if look == "quiver" then
+			-- 화살통: 등 오른쪽에 비스듬히 메고, 위로 화살 깃이 삐죽 나온다
+			local at = CFrame.new(ts.X * 0.22, -ts.Y * 0.05, back + 0.34) * CFrame.Angles(0, 0, math.rad(-18))
+			add("shield", torso, "Quiver", Vector3.new(0.62, 2.1, 0.62), at, c, LEATHER, nil)
+			add("shield", torso, "QuiverRim", Vector3.new(0.72, 0.16, 0.72), at * CFrame.new(0, 1.04, 0), shade(c, 0.55), METAL)
+			add("shield", torso, "QuiverBand", Vector3.new(0.68, 0.12, 0.68), at * CFrame.new(0, -0.6, 0), GOLD, METAL)
+			add("shield", torso, "QuiverBottom", Vector3.new(0.68, 0.14, 0.68), at * CFrame.new(0, -1.04, 0), shade(c, 0.55), METAL)
+			add("shield", torso, "QuiverStrap", Vector3.new(0.14, ts.Y * 1.15, 0.06), CFrame.new(0, 0, back + 0.04) * CFrame.Angles(0, 0, math.rad(38)), shade(c, 0.7), LEATHER)
+			for k, x in ipairs({ -0.16, 0.12, 0.0, 0.2 }) do
+				local z = (k % 2 == 0) and 0.12 or -0.1
+				add("shield", torso, "Arrow", Vector3.new(0.05, 0.7, 0.05), at * CFrame.new(x, 1.35, z), rgb(120, 86, 50), WOOD)
+				add("shield", torso, "Fletch", Vector3.new(0.04, 0.34, 0.18), at * CFrame.new(x, 1.55, z), k % 2 == 0 and rgb(240, 236, 226) or RED, FAB)
+			end
+		elseif look == "gourd" then
+			-- 호리병: 오른쪽 허리에 붉은 끈으로 매단다
+			local at = CFrame.new(wsz.X / 2 + 0.22, -0.25, 0.05)
+			add("shield", waist, "GourdBottom", Vector3.new(0.72, 0.72, 0.72), at * CFrame.new(0, -0.25, 0), c, WOOD, BALL)
+			add("shield", waist, "GourdTop", Vector3.new(0.5, 0.5, 0.5), at * CFrame.new(0, 0.28, 0), c, WOOD, BALL)
+			add("shield", waist, "GourdWaist", Vector3.new(0.3, 0.2, 0.3), at * CFrame.new(0, 0.05, 0), RED, FAB)
+			add("shield", waist, "GourdNeck", Vector3.new(0.2, 0.18, 0.2), at * CFrame.new(0, 0.58, 0), shade(c, 0.8), WOOD)
+			add("shield", waist, "GourdCord", Vector3.new(0.06, 0.4, 0.06), at * CFrame.new(-0.12, 0.75, 0), RED, FAB)
+		elseif look == "mirror" then
+			-- 팔괘경: 왼쪽 허리에 매단 둥근 거울, 둘레에 여덟 괘
+			local at = CFrame.new(-(wsz.X / 2 + 0.1), -0.15, -0.1)
+			add("shield", waist, "Mirror", Vector3.new(0.1, 0.95, 0.95), at, c, METAL, CYL)
+			add("shield", waist, "MirrorFace", Vector3.new(0.04, 0.55, 0.55), at * CFrame.new(-0.05, 0, 0), rgb(220, 236, 240), Mat.Glass, CYL)
+			for k = 0, 7 do
+				local a = k / 8 * math.pi * 2
+				add("shield", waist, "Trigram", Vector3.new(0.05, 0.1, 0.2), at * CFrame.new(-0.05, math.cos(a) * 0.38, math.sin(a) * 0.38) * CFrame.Angles(a, 0, 0), BLACK, SM)
+			end
+			add("shield", waist, "MirrorTassel", Vector3.new(0.06, 0.5, 0.06), at * CFrame.new(0, -0.7, 0), RED, FAB)
+		elseif look == "seal" then
+			-- 태극 법인: 왼쪽 허리에 옥 도장과 붉은 술, 은은한 빛
+			local at = CFrame.new(-(wsz.X / 2 + 0.2), -0.25, 0)
+			add("shield", waist, "Seal", Vector3.new(0.5, 0.5, 0.5), at, c, Mat.Glass)
+			add("shield", waist, "SealKnob", Vector3.new(0.3, 0.3, 0.3), at * CFrame.new(0, 0.38, 0), GOLD, METAL, BALL)
+			add("shield", waist, "SealCord", Vector3.new(0.06, 0.35, 0.06), at * CFrame.new(0, 0.62, 0), RED, FAB)
+			add("shield", waist, "SealTassel", Vector3.new(0.14, 0.55, 0.14), at * CFrame.new(0, -0.55, 0), RED, FAB)
+			local glow = add("shield", waist, "SealGlow", Vector3.new(0.52, 0.06, 0.52), at * CFrame.new(0, -0.26, 0), c, NEON)
+			if glow then
+				glow.Transparency = 0.3
+			end
+		elseif look == "flute" then
+			-- 피리·옥소: 허리띠 뒤에 비스듬히 꽂고 끝에 술을 단다
+			local at = CFrame.new(0, 0.05, wback + 0.12) * CFrame.Angles(0, 0, math.rad(62))
+			add("shield", waist, "Flute", Vector3.new(0.14, 1.9, 0.14), at, c, it.def.name == "옥소" and Mat.Glass or WOOD)
+			for k = -1, 1 do
+				add("shield", waist, "FluteNode", Vector3.new(0.17, 0.06, 0.17), at * CFrame.new(0, k * 0.5, 0), shade(c, 0.7), WOOD)
+			end
+			add("shield", waist, "FluteTassel", Vector3.new(0.12, 0.45, 0.12), at * CFrame.new(0, -1.15, 0), RED, FAB)
+		elseif look == "bells" then
+			-- 봉명 금령: 오른쪽 허리에 금방울 셋을 끈에 매단다
+			for k, dz in ipairs({ -0.25, 0.05, 0.35 }) do
+				local y = -0.35 - (k == 2 and 0.18 or 0)
+				add("shield", waist, "BellCord", Vector3.new(0.05, 0.4 - y * 0.2, 0.05), CFrame.new(wsz.X / 2 + 0.12, y + 0.3, dz), RED, FAB)
+				add("shield", waist, "Bell", Vector3.new(0.34, 0.34, 0.34), CFrame.new(wsz.X / 2 + 0.12, y, dz), c, METAL, BALL)
+			end
+		end
+	elseif it and ctx.lHand then
 		local c = it.def.color
 		local look = it.def.look or "round"
 		local ls = ctx.ls
