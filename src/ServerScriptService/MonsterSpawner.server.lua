@@ -940,7 +940,8 @@ task.spawn(function()
 				if i == 1 then
 					Api.addItem(data, "scroll_enhance", 1)
 					Api.addItem(data, "scroll_armor", 1)
-					extra = " + 강화 주문서 2장 (기여 1위)"
+					Api.addItem(data, "scroll_accessory", 1)
+					extra = " + 강화 주문서 3장 (기여 1위)"
 				end
 				Api.notify(player, string.format("【필드 보스】 기여도 %d%% — 경험치 %d · 골드 %d%s", math.floor(share * 100 + 0.5), exp, gold, extra))
 				if Api.addRecord then

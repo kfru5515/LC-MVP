@@ -286,10 +286,9 @@ local function equipBonus(data)
 				hp += bonus.hp or 0
 				dmg += bonus.dmg or 0
 			end
-			if ItemData.enhanceTarget(def) == "armor" then
-				local _, extraHp = ItemData.armorEnhanceBonus(def, item.enhance)
-				hp += extraHp
-			end
+			local _, extraHp, extraDmg = ItemData.enhanceBonus(def, item.enhance)
+			hp += extraHp
+			dmg += extraDmg
 		end
 	end
 	return hp, dmg
@@ -303,9 +302,7 @@ local function defenseOf(data)
 		if item then
 			local def = ItemData.items[item.id]
 			total += def.def or 0
-			if ItemData.enhanceTarget(def) == "armor" then
-				total += ItemData.armorEnhanceBonus(def, item.enhance)
-			end
+			total += (ItemData.enhanceBonus(def, item.enhance))
 		end
 	end
 	return total
@@ -535,6 +532,179 @@ end
 -- 장비 외형: 캐릭터에 간단한 파트를 붙인다 (다른 플레이어에게도 보인다)
 -- 장착/해제할 때마다 다시 만든다. 나중에 실제 모델로 바꾸려면 이 함수만 고치면 된다.
 ---------------------------------------------------------------------
+---------------------------------------------------------------------
+-- 무기 강화 빛 (ItemData.weaponGlow): +3 은빛 반짝임 → +5 푸른 기운 → +7 보랏빛 불꽃 → +9 붉은 화염 → +10 황금 투기
+-- 무기에서 가장 큰 부품(날·몸통)을 상자 모양으로 감싸 파티클을 뿜고, +7부터는 휘두를 때 잔상(Trail)이 남는다.
+---------------------------------------------------------------------
+local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
+
+local function shadeColor(c, k)
+	return Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
+end
+
+local function addWeaponGlow(model, level, mounted, torso)
+	local tier, glow = ItemData.weaponGlowTier(level)
+	if tier == 0 then
+		return
+	end
+	local main, vol = nil, 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local v = d.Size.X * d.Size.Y * d.Size.Z
+			if v > vol then
+				main, vol = d, v
+			end
+		end
+	end
+	if not main then
+		return
+	end
+	local c = glow.color
+
+	local light = Instance.new("PointLight")
+	light.Name = "EnhanceLight"
+	light.Color = c
+	light.Range = 4 + tier * 1.5
+	light.Brightness = 0.4 + tier * 0.3
+	light.Shadows = false
+	light.Parent = main
+
+	-- 날 전체에서 반짝임
+	local s = Instance.new("ParticleEmitter")
+	s.Name = "EnhanceSpark"
+	s.Texture = SPARK_TEX
+	s.Shape = Enum.ParticleEmitterShape.Box
+	s.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	s.Color = ColorSequence.new(shadeColor(c, 1.2), c)
+	s.LightEmission = 1
+	s.LightInfluence = 0
+	s.Rate = ({ 3, 6, 8, 10, 14 })[tier]
+	s.Lifetime = NumberRange.new(0.35, 0.7)
+	s.Speed = NumberRange.new(0.2, 0.6)
+	s.SpreadAngle = Vector2.new(180, 180)
+	s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18 + tier * 0.03), NumberSequenceKeypoint.new(1, 0) })
+	s.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	s.Parent = main
+
+	-- +5: 날을 감싸는 은은한 기운
+	if tier >= 2 then
+		local a = Instance.new("ParticleEmitter")
+		a.Name = "EnhanceAura"
+		a.Texture = SPARK_TEX
+		a.Shape = Enum.ParticleEmitterShape.Box
+		a.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		a.Color = ColorSequence.new(c)
+		a.LightEmission = 0.8
+		a.LightInfluence = 0
+		a.Rate = 10 + tier * 4
+		a.Lifetime = NumberRange.new(0.25, 0.45)
+		a.Speed = NumberRange.new(0, 0.2)
+		a.LockedToPart = true
+		a.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0.15) })
+		a.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.65), NumberSequenceKeypoint.new(1, 1) })
+		a.Parent = main
+	end
+
+	-- +7: 날에서 피어오르는 불꽃 (+9부터 크고 붉게)
+	if tier >= 3 then
+		local f = Instance.new("ParticleEmitter")
+		f.Name = "EnhanceFlame"
+		f.Texture = FIRE_TEX
+		f.Shape = Enum.ParticleEmitterShape.Box
+		f.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		f.Color = ColorSequence.new(shadeColor(c, 1.3), shadeColor(c, 0.6))
+		f.LightEmission = 1
+		f.LightInfluence = 0
+		f.Rate = tier >= 4 and 22 or 12
+		f.Lifetime = NumberRange.new(0.25, 0.5)
+		f.Speed = NumberRange.new(0.5, 1.5)
+		f.Acceleration = Vector3.new(0, tier >= 4 and 6 or 4, 0)
+		f.RotSpeed = NumberRange.new(-90, 90)
+		f.Rotation = NumberRange.new(0, 360)
+		local sz = tier >= 4 and 0.55 or 0.4
+		f.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, sz), NumberSequenceKeypoint.new(1, 0) })
+		f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		f.Parent = main
+	end
+
+	-- +7: 휘두를 때 잔상 (말 위에서 등에 멘 동안은 없음)
+	if tier >= 3 and not mounted then
+		local ax = main.Size
+		local long = math.max(ax.X, ax.Y, ax.Z)
+		local dir = (long == ax.X and Vector3.xAxis) or (long == ax.Y and Vector3.yAxis) or Vector3.zAxis
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TrailA"
+		a0.Position = dir * (long * 0.1)
+		a0.Parent = main
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TrailB"
+		a1.Position = dir * (long * 0.5)
+		a1.Parent = main
+		local t = Instance.new("Trail")
+		t.Name = "EnhanceTrail"
+		t.Attachment0 = a0
+		t.Attachment1 = a1
+		t.Color = ColorSequence.new(shadeColor(c, 1.2), c)
+		t.LightEmission = 1
+		t.LightInfluence = 0
+		t.Lifetime = 0.18
+		t.MinLength = 0.15
+		t.FaceCamera = false
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
+		t.Parent = main
+	end
+
+	-- +10: 몸 주위로 피어오르는 황금 투기와 발밑 빛
+	if tier >= 5 and torso then
+		local att = Instance.new("Attachment")
+		att.Name = "EnhanceBodyAura"
+		att.Position = Vector3.new(0, -torso.Size.Y * 1.2, 0)
+		att.Parent = torso
+		local o = Instance.new("ParticleEmitter")
+		o.Name = "EnhanceBodyAura"
+		o.Texture = SPARK_TEX
+		o.Shape = Enum.ParticleEmitterShape.Cylinder
+		o.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		o.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+		o.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), c)
+		o.LightEmission = 1
+		o.LightInfluence = 0
+		o.Rate = 18
+		o.Lifetime = NumberRange.new(0.8, 1.3)
+		o.Speed = NumberRange.new(0.2, 0.6)
+		o.Acceleration = Vector3.new(0, 5, 0)
+		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		o.Parent = att
+		local pl = Instance.new("PointLight")
+		pl.Color = c
+		pl.Range = 10
+		pl.Brightness = 0.8
+		pl.Shadows = false
+		pl.Parent = att
+	end
+end
+
+-- 장신구 강화 +5 이상: 반지·팔찌에 작은 반짝임 (+8부터 금빛)
+local function addTrinketGlow(part, level)
+	if not part or (level or 0) < 5 then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "EnhanceGlow"
+	e.Texture = SPARK_TEX
+	e.Color = ColorSequence.new(level >= 8 and Color3.fromRGB(255, 214, 120) or Color3.fromRGB(200, 160, 255))
+	e.LightEmission = 1
+	e.Rate = level >= 8 and 4 or 2
+	e.Lifetime = NumberRange.new(0.4, 0.7)
+	e.Speed = NumberRange.new(0.2, 0.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0) })
+	e.Parent = part
+end
+
 local function applyVisuals(player)
 	local character = player.Character
 	if not character then
@@ -592,6 +762,7 @@ local function applyVisuals(player)
 		weld.Part0 = bodyPart
 		weld.Part1 = p
 		weld.Parent = p
+		return p
 	end
 
 	local function colorOf(slot)
@@ -705,27 +876,32 @@ local function applyVisuals(player)
 			weld.Part0 = holder
 			weld.Part1 = root
 			weld.Parent = root
+			addWeaponGlow(model, weaponItem.enhance or 0, mounted, torso)
 		else
 			add(rHand, Vector3.new(0.2, 0.5, 3.2), CFrame.new(0, handY, -1.7), c, nil, Enum.Material.Metal)
 		end
 	end
 
+	local function levelOf(slot)
+		local item = findItem(data, getSlotUid(data, slot))
+		return item and item.enhance or 0
+	end
 	c = colorOf("ring1")
 	if c then
-		add(rHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(rs.X / 2 + 0.05, handY, 0), c, ball, Enum.Material.Metal)
+		addTrinketGlow(add(rHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(rs.X / 2 + 0.05, handY, 0), c, ball, Enum.Material.Metal), levelOf("ring1"))
 	end
 	c = colorOf("ring2")
 	if c then
-		add(lHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(-(ls.X / 2 + 0.05), handY, 0), c, ball, Enum.Material.Metal)
+		addTrinketGlow(add(lHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(-(ls.X / 2 + 0.05), handY, 0), c, ball, Enum.Material.Metal), levelOf("ring2"))
 	end
 
 	c = colorOf("bracelet1")
 	if c then
-		add(rHand, Vector3.new(rs.X + 0.12, 0.22, rs.Z + 0.12), CFrame.new(0, wristY, 0), c)
+		addTrinketGlow(add(rHand, Vector3.new(rs.X + 0.12, 0.22, rs.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf("bracelet1"))
 	end
 	c = colorOf("bracelet2")
 	if c then
-		add(lHand, Vector3.new(ls.X + 0.12, 0.22, ls.Z + 0.12), CFrame.new(0, wristY, 0), c)
+		addTrinketGlow(add(lHand, Vector3.new(ls.X + 0.12, 0.22, ls.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf("bracelet2"))
 	end
 end
 
@@ -1351,7 +1527,8 @@ local function giveDailyReward(player, data)
 	if streak == 7 then
 		addItem(data, "scroll_enhance", 1)
 		addItem(data, "scroll_armor", 1)
-		extra = " + 무기·방어구 강화 주문서"
+		addItem(data, "scroll_accessory", 1)
+		extra = " + 무기·방어구·장신구 강화 주문서"
 	end
 	task.delay(3, function()
 		if player.Parent then
@@ -2618,7 +2795,9 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	end
 	local target = ItemData.items[scroll.id].target or "weapon"
 	if not weapon or ItemData.enhanceTarget(ItemData.items[weapon.id]) ~= target then
-		notify(player, target == "armor" and "방어구(투구·갑옷·망토·방패·벨트·신발)에만 사용할 수 있습니다." or "무기에만 사용할 수 있습니다.")
+		notify(player, target == "armor" and "방어구(투구·갑옷·망토·보조·벨트·신발)에만 사용할 수 있습니다."
+			or target == "accessory" and "장신구(목걸이·반지·팔찌)에만 사용할 수 있습니다."
+			or "무기에만 사용할 수 있습니다.")
 		return
 	end
 	weapon.enhance = weapon.enhance or 0
@@ -2656,10 +2835,14 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	-- 강화 창이 결과 연출을 하도록 알리고, 주변에도 빛을 뿜는다
 	enhanceResultRemote:FireClient(player, { result = result, id = weapon.id, uid = weapon.uid, from = from, to = weapon.enhance })
 	enhanceFx(player, result)
-	if target == "armor" then
-		-- 방어구 강화: 최대 HP·받는 피해 감소·외형(강화 빛)을 다시 맞춘다
-		refreshMaxHealth(player, data, false)
+	if result ~= "destroy" then
+		-- 최대 HP·받는 피해 감소·외형(무기·방어구·장신구 강화 빛)을 다시 맞춘다
+		if target ~= "weapon" then
+			refreshMaxHealth(player, data, false)
+		end
 		refreshVisuals(player)
+	elseif target ~= "weapon" then
+		refreshMaxHealth(player, data, false)
 	end
 	pushState(player)
 end)
@@ -2718,10 +2901,12 @@ local function devCommand(player, text)
 		end
 		weapon.enhance = math.clamp(n, 0, ItemData.enhance.maxLevel)
 		notify(player, "[개발] 무기 강화 +" .. weapon.enhance)
+		refreshVisuals(player)
 	elseif cmd == "주문서" or cmd == "scroll" then
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		addItem(data, "scroll_armor", math.clamp(n, 1, 99))
-		notify(player, "[개발] 무기·방어구 강화 주문서 +" .. n)
+		addItem(data, "scroll_accessory", math.clamp(n, 1, 99))
+		notify(player, "[개발] 무기·방어구·장신구 강화 주문서 +" .. n)
 	elseif cmd == "이동" or cmd == "travel" then
 		addItem(data, "scroll_teleport", math.clamp(n, 1, 99))
 		addItem(data, "scroll_return", math.clamp(n, 1, 99))

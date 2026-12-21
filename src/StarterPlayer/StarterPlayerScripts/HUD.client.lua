@@ -2364,6 +2364,10 @@ local function itemTipText(item, def, equipped)
 		local job = def.job and JobData.jobs[def.job]
 		table.insert(lines, string.format("무기 · %s 전용", job and job.name or "공용"))
 		table.insert(lines, string.format("공격 %dd%d%s", def.dice[1], def.dice[2], (item.enhance or 0) > 0 and string.format(" +%d (강화)", item.enhance * ItemData.enhance.damagePerLevel) or ""))
+		local _, glow = ItemData.weaponGlowTier(item.enhance or 0)
+		if glow then
+			table.insert(lines, "✦ 강화 빛: " .. glow.name)
+		end
 	elseif def.type == "equip" then
 		local slotLine = SLOT_NAMES[def.slot] or "장비"
 		if def.jobs then
@@ -2377,7 +2381,7 @@ local function itemTipText(item, def, equipped)
 			slotLine ..= " · " .. table.concat(names, "·") .. " 전용"
 		end
 		table.insert(lines, slotLine)
-		local addDef, addHp = ItemData.armorEnhanceBonus(def, item.enhance or 0)
+		local addDef, addHp, addDmg = ItemData.enhanceBonus(def, item.enhance or 0)
 		if def.def or addDef > 0 then
 			table.insert(lines, string.format("방어 %d%s", def.def or 0, addDef > 0 and string.format(" +%d", addDef) or ""))
 		end
@@ -2385,8 +2389,8 @@ local function itemTipText(item, def, equipped)
 		if (b.hp or 0) + addHp > 0 then
 			table.insert(lines, string.format("최대 HP +%d", (b.hp or 0) + addHp))
 		end
-		if (b.dmg or 0) > 0 then
-			table.insert(lines, string.format("공격 +%d", b.dmg))
+		if (b.dmg or 0) + addDmg > 0 then
+			table.insert(lines, string.format("공격 +%d", (b.dmg or 0) + addDmg))
 		end
 	elseif def.type == "consumable" and def.use then
 		local parts = {}
