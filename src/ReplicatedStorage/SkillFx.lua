@@ -1287,9 +1287,28 @@ P.ta_ward = function(info)
 	buff(info, C.gold, "界")
 end
 
--- 문주 ------------------------------------------------------------
+-- 문주 (창) ------------------------------------------------------------
+-- 창끝 찌르기: 내 앞에서 대상 쪽으로 곧게 뻗는 빛줄기
+local function spearThrust(info, color, reach, width, side)
+	local from = info.from + Vector3.new(0, 1.2, 0)
+	local to = (info.to or info.from) + Vector3.new(0, 1.2, 0)
+	local dir = flat(to - from, 0)
+	if dir.Magnitude < 0.1 then
+		dir = Vector3.new(0, 0, -1)
+	end
+	dir = dir.Unit
+	local sideV = Vector3.new(-dir.Z, 0, dir.X) * (side or 0)
+	local a = from + dir * 1.5 + sideV
+	local b = a + dir * (reach or ((to - from).Magnitude + 1.5))
+	streak(a, b, color, width or 0.7, 0.22)
+	burst(b, color, 0.6)
+end
 P.ma_bash = function(info)
-	task.delay(0.1, function()
+	-- 창대를 옆으로 크게 휘둘러 내려친다
+	task.delay(0.06, function()
+		slash(strikeCF(info, 70), C.earth, 5.2, 120, 0.3)
+	end)
+	task.delay(0.14, function()
 		local g = groundAt(info.to)
 		ring(g, 5, C.earth, 0.35, 0.6)
 		crack(g, 4, 1.6)
@@ -1298,8 +1317,47 @@ P.ma_bash = function(info)
 		shake(info.to, 2, 0.25)
 	end)
 end
+P.ma_whirl = function(info)
+	local r = info.radius or 10
+	local g = groundAt(info.from)
+	local cf = CFrame.new(info.from + Vector3.new(0, 0.6, 0))
+	if has("slash") then
+		for k = 0, 2 do
+			task.delay(k * 0.07, function()
+				slashImage(cf * CFrame.Angles(0, k * math.pi * 2 / 3, 0), C.red, r * 0.85, 150, 0.36)
+			end)
+		end
+	else
+		slashSegments(cf, C.red, r * 0.85, 360, 0.36, LOW and 10 or 20)
+	end
+	swirl(g + Vector3.new(0, 0.2, 0), r * 0.7, C.gold, 0.5, 520)
+	ring(g, r, C.red, 0.45, 0.6)
+	smoke(g, Color3.fromRGB(190, 170, 140), 10, 3)
+	task.delay(0.12, function()
+		hitAll(info, C.red, 0.9)
+	end)
+	shake(info.from, 1.3, 0.22)
+end
+P.ma_chain = function(info)
+	-- 네 번 찌르기: 좌우로 조금씩 엇갈리며, 마지막은 길고 굵게
+	local sides = { -0.5, 0.5, -0.25, 0 }
+	for i = 1, 4 do
+		task.delay(0.04 + 0.15 * (i - 1), function()
+			local last = i == 4
+			spearThrust(info, last and C.gold or C.red, nil, last and 1.2 or 0.6, sides[i])
+			hitAll(info, last and C.gold or C.red, last and 1.1 or 0.6)
+			if last then
+				ring(groundAt(info.to), 3.5, C.gold, 0.35, 0.4)
+				shake(info.to, 1.4, 0.2)
+			end
+		end)
+	end
+end
 P.ma_awe = function(info)
 	local g = groundAt(info.from)
+	-- 창을 땅에 내리꽂는다: 발밑 균열과 솟구치는 흙먼지
+	crack(g, 5, 1.6)
+	pillar(g, C.red, 7, 1.2, 0.5)
 	glyph(info.from + Vector3.new(0, 5, 0), "威", C.red, 5.5)
 	ring(g, info.radius or 12, C.red, 0.6, 0.8)
 	task.delay(0.1, function()
@@ -1311,7 +1369,6 @@ P.ma_awe = function(info)
 	shake(info.from, 1.8, 0.3)
 end
 P.ma_command = function(info) buff(info, C.gold, "令") end
-P.ma_unity = function(info) buff(info, C.sky, "結") end
 P.ma_banner = function(info)
 	buff(info, C.red, "旗")
 	pillar(groundAt(info.from), C.red, 9, 1.4, 0.7)
@@ -1324,12 +1381,6 @@ end
 P.ma_resolve = function(info)
 	buff(info, C.gold, "堅")
 	dome(info.from, 4, C.gold, 0.9)
-end
-P.ma_rally = function(info)
-	buff(info, C.heal, "振")
-	eachTarget(info, function(p)
-		emit(p, C.heal, 10, { tex = "glow", size = 0.5, speed = 4, accel = Vector3.new(0, 10, 0), life = 0.7 })
-	end)
 end
 
 -- 악사 ------------------------------------------------------------

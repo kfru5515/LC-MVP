@@ -68,6 +68,15 @@ local function fillCharacter(c)
 		end
 	end
 
+	-- 이름·자리가 바뀐 스킬이 단축창에 있으면 새 스킬로 옮긴다
+	if JobData.renamedSkills then
+		for key, entry in pairs(c.hotbar) do
+			if type(entry) == "string" and JobData.renamedSkills[entry] then
+				c.hotbar[key] = JobData.renamedSkills[entry]
+			end
+		end
+	end
+
 	-- 직업별 무기 도입 전 데이터: 다른 직업이 갖고 있던 목검은 그 직업의 시작 무기로 바꾼다 (강화 수치 유지)
 	local starter = ItemData.starterWeapons[c.job]
 	if starter and starter ~= "wooden_sword" and c.inventory then
