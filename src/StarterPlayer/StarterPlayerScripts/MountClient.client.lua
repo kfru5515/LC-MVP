@@ -2,7 +2,8 @@
 -- 탈것 (서버: Mounts)
 --   Z 키 / 모바일 「騎」 버튼 → MountToggle (타기·내리기)
 --   말 탄 캐릭터(속성 "Mounted")마다: 탄 자세(다리를 벌려 안장에 걸치고 두 손은 고삐)와
---   말 달리기 동작(네 다리 질주, 고개 끄덕임, 꼬리 흔들림, 몸 들썩임, 발굽 먼지)을 그린다. 내 캐릭터뿐 아니라 남의 캐릭터도.
+--   말 달리기 동작(네 다리 질주와 무릎 접기, 고개 끄덕임, 꼬리 흔들림, 몸 들썩임, 발굽 먼지)을 그린다. 내 캐릭터뿐 아니라 남의 캐릭터도.
+--   탄 사람 몸통(Root·Waist)은 말 등을 따라 오르내리고 달릴수록 앞으로 숙인다. 물에 들어가면 내린다.
 --   애니메이터가 돈 뒤(PreSimulation)에 관절 Transform을 덮어쓴다 (Motions와 같은 방식).
 
 local Players = game:GetService("Players")
@@ -65,17 +66,21 @@ end
 ---------------------------------------------------------------------
 local r = math.rad
 local A = CFrame.Angles
+local function ZX(z, x) -- 먼저 옆으로 벌리고(Z) 그다음 앞뒤로(X)
+	return A(0, 0, r(z)) * A(r(x), 0, 0)
+end
+-- R15: 넓적다리는 말 옆구리를 감싸게 벌리고, 무릎을 굽혀 정강이는 아래로 늘어뜨린다 (등자 자리)
 local R15_POSE = {
-	LeftHip = A(r(62), 0, r(-28)),
-	RightHip = A(r(62), 0, r(28)),
-	LeftKnee = A(r(-82), 0, 0),
-	RightKnee = A(r(-82), 0, 0),
-	LeftAnkle = A(r(20), 0, 0),
-	RightAnkle = A(r(20), 0, 0),
-	LeftShoulder = A(r(38), 0, r(-6)),
-	RightShoulder = A(r(38), 0, r(6)),
-	LeftElbow = A(r(48), 0, 0),
-	RightElbow = A(r(48), 0, 0),
+	LeftHip = ZX(-50, 32),
+	RightHip = ZX(50, 32),
+	LeftKnee = ZX(42, -58),
+	RightKnee = ZX(-42, -58),
+	LeftAnkle = A(r(18), 0, 0),
+	RightAnkle = A(r(18), 0, 0),
+	LeftShoulder = ZX(-8, 40),
+	RightShoulder = ZX(8, 40),
+	LeftElbow = A(r(52), 0, 0),
+	RightElbow = A(r(52), 0, 0),
 	LeftWrist = CFrame.new(),
 	RightWrist = CFrame.new(),
 }
@@ -93,7 +98,9 @@ local function collectJoints(char)
 	local j = {}
 	local mount = char:FindFirstChild("Mount")
 	for _, d in ipairs(char:GetDescendants()) do
-		if d:IsA("Motor6D") and not (mount and d:IsDescendantOf(mount)) and d.Name ~= "MountRoot" then
+		-- 아바타에 따라 관절이 Motor6D 또는 AnimationConstraint (둘 다 Transform이 있다)
+		local isJoint = d:IsA("Motor6D") or d:IsA("AnimationConstraint")
+		if isJoint and not (mount and d:IsDescendantOf(mount)) and d.Name ~= "MountRoot" then
 			j[d.Name] = d
 		end
 	end
@@ -158,6 +165,23 @@ local function watchCharacter(char)
 	end)
 end
 
+-- 내 캐릭터가 말을 탄 채 물에 들어가면 내린다 (헤엄 상태는 클라이언트만 정확히 안다)
+local function watchSwim(char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if not hum then
+		return
+	end
+	hum.StateChanged:Connect(function(_, new)
+		if new == Enum.HumanoidStateType.Swimming and char:GetAttribute("Mounted") then
+			toggleRemote:FireServer()
+		end
+	end)
+end
+player.CharacterAdded:Connect(watchSwim)
+if player.Character then
+	task.spawn(watchSwim, player.Character)
+end
+
 local function onPlayer(p)
 	p.CharacterAdded:Connect(watchCharacter)
 	if p.Character then
@@ -186,14 +210,6 @@ RunService.PreSimulation:Connect(function(dt)
 		if not root or not hum then
 			continue
 		end
-		-- 탄 사람
-		local pose = hum.RigType == Enum.HumanoidRigType.R15 and R15_POSE or R6_POSE
-		for name, cf in pairs(pose) do
-			local jt = info.joints[name]
-			if jt and jt.Parent then
-				jt.Transform = cf
-			end
-		end
 		-- 말: 빠르기에 따라 걸음 → 질주
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
@@ -203,30 +219,77 @@ RunService.PreSimulation:Connect(function(dt)
 		info.phase += dt * (3 + speed * 0.42)
 		local ph = info.phase
 		local airborne = hum.FloorMaterial == Enum.Material.Air
+		local horseBob = math.abs(math.sin(ph)) * 0.22 * amp + math.sin(now * 1.6) * 0.03
+		if airborne then
+			horseBob = 0.1
+		end
+
+		-- 탄 사람: 다리·팔은 고정 자세, 몸통은 말 등을 따라 오르내리고 달릴수록 앞으로 숙인다
+		local r15 = hum.RigType == Enum.HumanoidRigType.R15
+		local pose = r15 and R15_POSE or R6_POSE
+		for name, cf in pairs(pose) do
+			local jt = info.joints[name]
+			if jt and jt.Parent then
+				jt.Transform = cf
+			end
+		end
+		if r15 then
+			local rootJ = info.joints.Root
+			if rootJ and rootJ.Parent then
+				-- 말 등이 올라올 때 엉덩이도 따라 올라가고, 조금 늦게 상체가 흔들린다
+				local lean = -(4 + 10 * amp) - (airborne and 10 or 0)
+				rootJ.Transform = CFrame.new(0, horseBob * 0.9, 0) * A(r(lean) + math.sin(ph + 0.6) * r(3) * amp, 0, 0)
+			end
+			local waist = info.joints.Waist
+			if waist and waist.Parent then
+				waist.Transform = A(r(-4 * amp) + math.sin(ph + 1.2) * r(4) * amp, 0, 0)
+			end
+			-- 고삐를 쥔 손이 말 걸음에 맞춰 앞뒤로
+			local swing = math.sin(ph * 2) * r(6) * amp
+			for _, n in ipairs({ "LeftShoulder", "RightShoulder" }) do
+				local jt = info.joints[n]
+				if jt and jt.Parent then
+					jt.Transform = pose[n] * A(swing, 0, 0)
+				end
+			end
+		end
+
+		-- 말 다리: 어깨·엉덩이는 앞뒤로, 무릎은 다리를 앞으로 가져올 때 접힌다
 		for name, off in pairs(LEG_PHASE) do
 			local jt = info.horse[name]
-			if jt then
-				if airborne then
-					-- 뛰어오르면 앞다리는 접고 뒷다리는 뒤로 뻗는다
-					local front = name == "LegFL" or name == "LegFR"
-					jt.Transform = A(front and r(55) or r(-40), 0, 0)
-				else
-					jt.Transform = A(math.sin(ph + off) * r(48) * amp, 0, 0)
+			local knee = info.horse["Knee" .. name:sub(4)]
+			local front = name == "LegFL" or name == "LegFR"
+			if airborne then
+				-- 뛰어오르면 앞다리는 접어 올리고 뒷다리는 뒤로 뻗는다
+				if jt then
+					jt.Transform = A(front and r(50) or r(-35), 0, 0)
+				end
+				if knee then
+					knee.Transform = A(front and r(-95) or r(-20), 0, 0)
+				end
+			else
+				local a = ph + off
+				if jt then
+					jt.Transform = A(math.sin(a) * r(42) * amp + (front and r(4) or 0), 0, 0)
+				end
+				if knee then
+					-- 다리가 앞으로 나아가는 동안(cos > 0) 굽힌다. 서 있을 때는 곧게
+					local bend = math.max(0, math.cos(a)) * (front and 75 or 45) * amp
+					knee.Transform = A(-r(bend), 0, 0)
 				end
 			end
 		end
 		local neck = info.horse.Neck
 		if neck then
 			local idle = math.sin(now * 1.3) * r(3)
-			neck.Transform = A(math.sin(ph * 2) * r(7) * amp + idle - r(6) * amp, 0, 0)
+			neck.Transform = A(math.sin(ph * 2) * r(7) * amp + idle - r(8) * amp, 0, 0)
 		end
 		local tail = info.horse.Tail
 		if tail then
-			tail.Transform = A(-r(35) * amp, math.sin(now * 2.2 + ph) * r(12), 0)
+			tail.Transform = A(-r(40) * amp, math.sin(now * 2.2 + ph) * r(12), 0)
 		end
 		if info.rootJoint and info.rootJoint.Parent then
-			local bob = math.abs(math.sin(ph)) * 0.22 * amp + math.sin(now * 1.6) * 0.03
-			info.rootJoint.Transform = CFrame.new(0, bob - 0.1 * amp, 0) * A(math.sin(ph) * r(4) * amp, 0, 0)
+			info.rootJoint.Transform = CFrame.new(0, horseBob - 0.1 * amp, 0) * A(math.sin(ph) * r(4) * amp + (airborne and r(-8) or 0), 0, 0)
 		end
 		if info.dust then
 			info.dust.Rate = (not airborne and speed > 12) and 26 * amp or 0
