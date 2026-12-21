@@ -2,7 +2,7 @@
 -- 탈것(말) 모델을 파트로 조립한다. NPC·몬스터처럼 로블록스식 블록 모양.
 --   MountLooks.build(skinId) → Model "Mount" (PrimaryPart = Body)
 --   좌표: 안장 위(탄 사람 엉덩이 자리)가 원점, 앞 = -Z, 땅 = y -SADDLE.
---   관절(Motor6D): LegFL·LegFR·LegBL·LegBR(어깨·엉덩이), Neck, Tail → 클라이언트(MountClient)가 달리기 동작을 준다.
+--   관절(Motor6D): LegFL·LegFR·LegBL·LegBR(어깨·엉덩이), KneeFL·KneeFR·KneeBL·KneeBR(무릎), Neck, Tail → 클라이언트(MountClient)가 달리기 동작을 준다.
 --   Body는 서버(Mounts)가 캐릭터 HumanoidRootPart에 Motor6D "MountRoot"로 붙인다.
 -- 스킨(SKINS)은 색만 다르다. 속도는 모두 같다 (외형 상품으로 팔 수 있게 나눠 둠).
 
@@ -130,7 +130,7 @@ function MountLooks.build(skinId)
 	local tail = part(model, "Tail", Vector3.new(0.5, 2.3, 0.5), tailPivot * A(r(-25), 0, 0) * CF(0, -1.05, 0), S.dark)
 	joint("Tail", body, tail, tailPivot)
 
-	-- 다리: 넓적다리 → 정강이 → 발목(밝은 털) → 발굽
+	-- 다리: 넓적다리 →(무릎 관절)→ 정강이 → 발목(밝은 털) → 발굽
 	local legs = {
 		{ "LegFL", -0.75, -2.35 },
 		{ "LegFR", 0.75, -2.35 },
@@ -144,12 +144,14 @@ function MountLooks.build(skinId)
 		local upper = part(model, L[1], Vector3.new(0.75, 1.25, 0.8), CF(x, pivotY - 0.55, z), S.coat)
 		local lowerH = (pivotY - 1.15) - (ground + 0.5)
 		local lower = part(model, "Shin", Vector3.new(0.55, lowerH, 0.55), CF(x, pivotY - 1.15 - lowerH / 2, z), S.coat)
-		weld(upper, lower)
 		local sock = part(model, "Sock", Vector3.new(0.6, 0.32, 0.6), CF(x, ground + 0.4, z), S.light)
-		weld(upper, sock)
+		weld(lower, sock)
 		local hoof = part(model, "Hoof", Vector3.new(0.66, 0.24, 0.7), CF(x, ground + 0.12, z - 0.03), S.dark)
-		weld(upper, hoof)
+		weld(lower, hoof)
+		local knee = part(model, "KneeCap", Vector3.new(0.62, 0.3, 0.66), CF(x, pivotY - 1.15, z), S.coat)
+		weld(upper, knee)
 		joint(L[1], body, upper, CF(x, pivotY, z))
+		joint("Knee" .. L[1]:sub(4), upper, lower, CF(x, pivotY - 1.15, z)) -- KneeFL·KneeFR·KneeBL·KneeBR
 	end
 
 	-- 발굽 먼지 (MountClient가 달리는 빠르기에 맞춰 Rate를 바꾼다)

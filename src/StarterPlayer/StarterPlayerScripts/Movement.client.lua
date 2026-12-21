@@ -47,8 +47,8 @@ local function getHum()
 end
 
 local function canAct(hum)
-	-- 공격 모션 중(서버가 WalkSpeed 0으로 묶음)·말 위(Mounts)에서는 쓸 수 없다
-	return hum.WalkSpeed > 0 and hum.PlatformStand == false and hum.Sit == false and not (hum.Parent and hum.Parent:GetAttribute("Mounted"))
+	-- 공격 모션 중(서버가 WalkSpeed 0으로 묶음)에는 쓸 수 없다 (말 위에서는 쓸 수 있다)
+	return hum.WalkSpeed > 0 and hum.PlatformStand == false and hum.Sit == false
 end
 
 ---------------------------------------------------------------------

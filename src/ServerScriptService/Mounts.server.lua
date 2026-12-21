@@ -1,7 +1,8 @@
 -- Script | 위치: ServerScriptService > Mounts
 -- 탈것: 인벤토리에 탈것 아이템(ItemData type "mount", 예: 준마 고삐)이 있으면 Z 키·모바일 「騎」·인벤토리 클릭으로 타고 내린다.
 --   타면 말 모델(MountLooks)을 HumanoidRootPart에 붙이고, HipHeight를 안장 높이로 올려 말 다리가 땅을 딛게 한다.
---   이동 속도 +16 (GameServer.applyBuffEffects, 질주 대신). 보법·이단 점프는 못 쓴다 (Movement).
+--   이동 속도 +16, 말 위 질주(Shift) +8 (GameServer.applyBuffEffects). 보법·이단 점프도 말 위에서 쓴다 (Movement).
+--   물에 들어가면 내린다 (MountClient가 헤엄 상태를 보고 MountToggle).
 --   공격·스킬을 쓰거나(GameServer.lockMovement) 맞으면 내린다. 최근 5초 안에 맞았으면 탈 수 없다.
 --   캐릭터 속성 "Mounted" = 스킨 id → 모든 클라이언트(MountClient)가 탄 자세와 말 달리기 동작을 그린다.
 -- 원격: MountToggle (C→S)

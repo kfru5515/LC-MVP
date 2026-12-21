@@ -53,7 +53,8 @@ local BASE_WALKSPEED = 20
 -- 경공(질주·보법·이단 점프): 기력(氣)을 써서 빨리 움직인다
 local STAMINA_MAX = 100
 local SPRINT_BONUS = 12 -- 질주 중 추가 이동 속도
-local MOUNT_BONUS = 16 -- 말을 탔을 때 추가 이동 속도 (질주는 더하지 않는다)
+local MOUNT_BONUS = 16 -- 말을 탔을 때 추가 이동 속도
+local MOUNT_SPRINT_BONUS = 8 -- 말 위에서 질주(Shift)하면 더 붙는 속도 (걷는 질주보다 작게)
 local SPRINT_DRAIN = 16 -- 질주 중 초당 기력 소모
 local STAMINA_REGEN = 32 -- 쉬는 동안 초당 기력 회복
 local REGEN_DELAY = 0.7 -- 마지막으로 기력을 쓴 뒤 회복이 시작되기까지
@@ -367,7 +368,7 @@ local function applyBuffEffects(player)
 			hum.WalkSpeed = 0 -- 공격 모션 중에는 멈춰 있는다
 		else
 			local mounted = char:GetAttribute("Mounted") ~= nil
-			local sprint = (not mounted and r.sprinting and (r.stamina or STAMINA_MAX) > 0) and SPRINT_BONUS or 0
+			local sprint = (r.sprinting and (r.stamina or STAMINA_MAX) > 0) and (mounted and MOUNT_SPRINT_BONUS or SPRINT_BONUS) or 0
 			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint + (mounted and MOUNT_BONUS or 0)
 		end
 	end
@@ -2879,7 +2880,7 @@ task.spawn(function()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if r and hum and r.stamina then
 				local moving = hum.MoveDirection.Magnitude > 0.1 and hum.WalkSpeed > 0
-				if r.sprinting and moving and not (char and char:GetAttribute("Mounted")) then
+				if r.sprinting and moving then
 					useStamina(r, SPRINT_DRAIN * dt)
 					if r.stamina <= 0 then
 						setSprint(player, false)
