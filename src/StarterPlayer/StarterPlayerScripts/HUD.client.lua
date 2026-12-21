@@ -1718,7 +1718,7 @@ make("UIGridLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, grid)
 
-local goldLabel = makeText(invPanel, "골드: 0", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -30), {
+local goldLabel = makeText(invPanel, "금전: 0", UDim2.new(1, -20, 0, 24), UDim2.new(0, 12, 1, -30), {
 	TextColor3 = C.gold,
 	Font = Enum.Font.GothamBold,
 	TextSize = 14,
@@ -1984,7 +1984,7 @@ local function rebuildNpc()
 
 	npcTitle.Text = (npc.icon or "") .. " " .. npc.name
 	npcGreeting.Text = npc.greeting or ""
-	npcGold.Text = "골드: " .. lastState.gold
+	npcGold.Text = "금전: " .. lastState.gold
 
 	local isShop = npc.kind == "shop"
 	tabBuy.Visible, tabSell.Visible = isShop, isShop
@@ -2029,7 +2029,7 @@ local function rebuildNpc()
 				effect = table.concat(parts, " ")
 			end
 			local affordable = lastState.gold >= def.price
-			makeText(row, def.price .. " 골드" .. (effect and effect ~= "" and ("  ·  " .. effect) or ""), UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
+			makeText(row, def.price .. " 금전" .. (effect and effect ~= "" and ("  ·  " .. effect) or ""), UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
 				TextSize = 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
 			})
 			local buy1 = rowButton(row, def.stackable and "x1" or "구매", 46, 6)
@@ -2060,7 +2060,7 @@ local function rebuildNpc()
 				end
 				local title = def.name .. ((item.enhance or 0) > 0 and (" +" .. item.enhance) or "") .. (item.count and (" x" .. item.count) or "")
 				makeText(row, title, UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), { TextSize = 13, Font = Enum.Font.GothamBold })
-				makeText(row, "개당 " .. unit .. " 골드", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), { TextSize = 12, TextColor3 = C.gold })
+				makeText(row, "개당 " .. unit .. " 금전", UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), { TextSize = 12, TextColor3 = C.gold })
 				local sell1 = rowButton(row, item.count and "x1" or "판매", 46, 6)
 				sell1.MouseButton1Click:Connect(function()
 					shopSellRemote:FireServer(npc.id, item.uid, 1)
@@ -2084,7 +2084,7 @@ local function rebuildNpc()
 		end)
 
 		local row2 = npcRow(52)
-		makeText(row2, "정화 (300 골드) - 성향 +20\n카오틱일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+		makeText(row2, "정화 (300 금전) - 성향 +20\n카오틱일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
 			TextSize = 12, TextWrapped = true,
 		})
 		rowButton(row2, "받기", 60, 6).MouseButton1Click:Connect(function()
@@ -2112,7 +2112,7 @@ local function rebuildNpc()
 		local mine = lastState and lastState.clan and owner == lastState.clan
 		local blessRow = npcRow(48)
 		makeText(blessRow, string.format("가호 받기 (%d분)\n피해 +%d · 명중 +%d%% · 이동 +%d  —  %s", math.floor(HQ.blessDuration / 60), HQ.blessBuff.dmg, math.floor(HQ.blessBuff.hit * 100), HQ.blessBuff.speed,
-			mine and "점령 문파원 무료" or (HQ.blessCost .. " 골드")), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), { TextSize = 12, TextWrapped = true })
+			mine and "점령 문파원 무료" or (HQ.blessCost .. " 금전")), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), { TextSize = 12, TextWrapped = true })
 		rowButton(blessRow, "받기", 60, 6).MouseButton1Click:Connect(function()
 			local r = remotes:FindFirstChild("HqService")
 			if r then
@@ -2134,13 +2134,13 @@ local function rebuildNpc()
 		end
 		local cost = 100 * lastState.level
 		local row = npcRow(56)
-		makeText(row, string.format("능력치 초기화 (%d 골드)\n찍은 포인트 %d점을 모두 돌려받습니다.", cost, spent), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+		makeText(row, string.format("능력치 초기화 (%d 금전)\n찍은 포인트 %d점을 모두 돌려받습니다.", cost, spent), UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
 			TextSize = 12, TextWrapped = true,
 		})
 		rowButton(row, "받기", 60, 6).MouseButton1Click:Connect(function()
 			npcServiceRemote:FireServer(npc.id, "reset")
 		end)
-		makeText(npcList, "레벨이 오를수록 비용이 늘어납니다. (레벨 × 100 골드)", UDim2.new(1, -8, 0, 30), UDim2.new(0, 0, 0, 0), {
+		makeText(npcList, "레벨이 오를수록 비용이 늘어납니다. (레벨 × 100 금전)", UDim2.new(1, -8, 0, 30), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim,
 		})
 	elseif npc.kind == "guide" then
@@ -2414,7 +2414,7 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, '<font color="#A69274">' .. def.desc .. "</font>")
 	end
 	if def.price then
-		table.insert(lines, string.format('<font color="#A69274">판매가 %d골드</font>', math.floor(def.price * 0.4)))
+		table.insert(lines, string.format('<font color="#A69274">판매가 %d 금전</font>', math.floor(def.price * 0.4)))
 	end
 	return table.concat(lines, "\n")
 end
@@ -2442,7 +2442,7 @@ function rebuildInventory()
 		return
 	end
 
-	goldLabel.Text = "골드: " .. lastState.gold
+	goldLabel.Text = "금전: " .. lastState.gold
 
 	local equippedSet = {}
 	for _, uid in pairs(lastState.equipment) do
@@ -3278,7 +3278,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
--- 자동 줍기: 가까이(5스터드) 지나가면 내 몫의 골드·아이템, 주인 없는(시간이 지난) 골드를 저절로 줍는다
+-- 자동 줍기: 가까이(5스터드) 지나가면 내 몫의 금전·아이템, 주인 없는(시간이 지난) 금전을 저절로 줍는다
 task.spawn(function()
 	local AUTO_RANGE = 5
 	local sent = setmetatable({}, { __mode = "k" }) -- 같은 것을 거듭 요청하지 않게

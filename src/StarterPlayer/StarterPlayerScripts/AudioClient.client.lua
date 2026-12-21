@@ -4,7 +4,7 @@
 --   공격      : 모션 신호(CombatMotion)가 오면 휘두르는 순간에 직업별 소리
 --   타격      : HitFx(몬스터 맞음), hurt 모션(플레이어 맞음)
 --   스킬      : SkillFx 신호
---   상태      : 레벨업(징), 골드 증가(동전), 아이템 획득, 사망
+--   상태      : 레벨업(징), 금전 증가(동전), 아이템 획득, 사망
 --   환경음    : 비·밤 풀벌레·낮 새소리 (날씨·시각을 따라 서서히 바뀐다)
 
 local Players = game:GetService("Players")
@@ -78,7 +78,7 @@ remotes:WaitForChild("SkillFx").OnClientEvent:Connect(function(id, character, in
 end)
 
 ---------------------------------------------------------------------
--- 내 상태 변화: 레벨업 / 골드 / 아이템
+-- 내 상태 변화: 레벨업 / 금전 / 아이템
 ---------------------------------------------------------------------
 local last = nil
 remotes:WaitForChild("StateUpdate").OnClientEvent:Connect(function(state)

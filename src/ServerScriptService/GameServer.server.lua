@@ -178,7 +178,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastRequest[player] = nil
 end)
 
--- 클라이언트가 보낸 수가 정상적인 유한한 수인지 (NaN·무한대는 비교를 모두 통과해 골드를 망가뜨린다)
+-- 클라이언트가 보낸 수가 정상적인 유한한 수인지 (NaN·무한대는 비교를 모두 통과해 금전을 망가뜨린다)
 local function finiteNumber(v)
 	return typeof(v) == "number" and v == v and v > -math.huge and v < math.huge
 end
@@ -548,18 +548,27 @@ local function addWeaponGlow(model, level, mounted, torso)
 	if tier == 0 then
 		return
 	end
-	local main, vol = nil, 0
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d.Transparency < 1 then
-			local v = d.Size.X * d.Size.Y * d.Size.Z
-			if v > vol then
-				main, vol = d, v
-			end
-		end
-	end
-	if not main then
+	-- 무기 전체를 감싸는 보이지 않는 상자에서 뿜는다 (활·부채처럼 가는 부품 여러 개로 된 무기도 고르게)
+	local anchor = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not anchor then
 		return
 	end
+	local boxCf, boxSize = model:GetBoundingBox()
+	local main = Instance.new("Part")
+	main.Name = "EnhanceVolume"
+	main.Size = Vector3.new(math.max(boxSize.X, 0.2), math.max(boxSize.Y, 0.2), math.max(boxSize.Z, 0.2))
+	main.CFrame = boxCf
+	main.Transparency = 1
+	main.CanCollide = false
+	main.CanQuery = false
+	main.CanTouch = false
+	main.Massless = true
+	main.CastShadow = false
+	main.Parent = model
+	local mw = Instance.new("WeldConstraint")
+	mw.Part0 = anchor
+	mw.Part1 = main
+	mw.Parent = main
 	local c = glow.color
 
 	local light = Instance.new("PointLight")
@@ -660,7 +669,7 @@ local function addWeaponGlow(model, level, mounted, torso)
 	if tier >= 5 and torso then
 		local att = Instance.new("Attachment")
 		att.Name = "EnhanceBodyAura"
-		att.Position = Vector3.new(0, -torso.Size.Y * 1.2, 0)
+		att.Position = Vector3.new(0, -torso.Size.Y * 0.9, 0)
 		att.Parent = torso
 		local o = Instance.new("ParticleEmitter")
 		o.Name = "EnhanceBodyAura"
@@ -671,13 +680,13 @@ local function addWeaponGlow(model, level, mounted, torso)
 		o.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), c)
 		o.LightEmission = 1
 		o.LightInfluence = 0
-		o.Rate = 18
+		o.Rate = 30
 		o.Lifetime = NumberRange.new(0.8, 1.3)
-		o.Speed = NumberRange.new(0.2, 0.6)
+		o.Speed = NumberRange.new(0.6, 1.2)
 		o.Acceleration = Vector3.new(0, 5, 0)
-		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
-		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-		o.Parent = att
+		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+		o.Parent = torso -- 몸통 표면(원통)에서 바깥으로 피어오른다
 		local pl = Instance.new("PointLight")
 		pl.Color = c
 		pl.Range = 10
@@ -1074,7 +1083,7 @@ local function refreshMaxHealth(player, data, fullHeal)
 end
 
 ---------------------------------------------------------------------
--- 바닥 드롭 (골드 / 아이템)
+-- 바닥 드롭 (금전 / 아이템)
 ---------------------------------------------------------------------
 local function createGroundDrop(position, kind, labelText, color, attributes)
 	local part = Instance.new("Part")
@@ -1532,7 +1541,7 @@ local function giveDailyReward(player, data)
 	end
 	task.delay(3, function()
 		if player.Parent then
-			notify(player, string.format("출석 %d일째! 골드 %d · 체력 물약 3개%s (7일마다 주문서)", streak, gold, extra))
+			notify(player, string.format("출석 %d일째! 금전 %d · 체력 물약 3개%s (7일마다 주문서)", streak, gold, extra))
 		end
 	end)
 end
@@ -1674,13 +1683,13 @@ shopBuyRemote.OnServerEvent:Connect(function(player, npcId, itemId, count)
 	count = math.clamp(math.floor(count), 1, def.stackable and 99 or 1)
 	local cost = def.price * count
 	if data.gold < cost then
-		notify(player, "골드가 부족합니다.")
+		notify(player, "금전이 부족합니다.")
 		return
 	end
 
 	data.gold -= cost
 	addItem(data, itemId, count)
-	notify(player, string.format("%s x%d 구매 (-%d 골드)", def.name, count, cost))
+	notify(player, string.format("%s x%d 구매 (-%d 금전)", def.name, count, cost))
 	pushState(player)
 end)
 
@@ -1720,12 +1729,12 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	end
 
 	data.gold += unit * amount
-	notify(player, string.format("%s x%d 판매 (+%d 골드)", def.name, amount, unit * amount))
+	notify(player, string.format("%s x%d 판매 (+%d 금전)", def.name, amount, unit * amount))
 	pushState(player)
 end)
 
 local PURIFY_COST = 300
-local STAT_RESET_COST_PER_LEVEL = 100 -- 능력치 초기화 비용 = 레벨 × 100 골드
+local STAT_RESET_COST_PER_LEVEL = 100 -- 능력치 초기화 비용 = 레벨 × 100 금전
 local PURIFY_GAIN = 20
 
 npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
@@ -1752,7 +1761,7 @@ npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
 		if spent <= 0 then
 			notify(player, "되돌릴 능력치가 없습니다.")
 		elseif data.gold < cost then
-			notify(player, "골드가 부족합니다. (" .. cost .. " 골드)")
+			notify(player, "금전이 부족합니다. (" .. cost .. " 금전)")
 		else
 			data.gold -= cost
 			data.stats = table.clone(job.baseStats)
@@ -1777,7 +1786,7 @@ npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
 		if data.lawful >= 0 then
 			notify(player, "정화는 카오틱 상태일 때만 받을 수 있습니다.")
 		elseif data.gold < PURIFY_COST then
-			notify(player, "골드가 부족합니다. (" .. PURIFY_COST .. " 골드)")
+			notify(player, "금전이 부족합니다. (" .. PURIFY_COST .. " 금전)")
 		else
 			data.gold -= PURIFY_COST
 			addLawful(player, PURIFY_GAIN, true)
@@ -2539,7 +2548,7 @@ pickupRemote.OnServerEvent:Connect(function(player, part)
 	if kind == "gold" then
 		local amount = part:GetAttribute("Amount") or 0
 		data.gold += amount
-		notify(player, "골드 +" .. amount)
+		notify(player, "금전 +" .. amount)
 	elseif kind == "item" then
 		local itemId = part:GetAttribute("ItemId")
 		local def = ItemData.items[itemId]
@@ -2625,7 +2634,7 @@ do
 end
 
 ---------------------------------------------------------------------
--- 몬스터 처치: 경험치·성향은 즉시, 골드와 아이템은 바닥에 떨어진다
+-- 몬스터 처치: 경험치·성향은 즉시, 금전과 아이템은 바닥에 떨어진다
 ---------------------------------------------------------------------
 -- 점령한 본거지의 땅인가: 위치에서 가장 가까운 본거지(정전·사냥터 기준)가 그 문파의 것이면 true
 local HQ_CFG = WorldConfig.hq
@@ -2663,13 +2672,13 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	if not data then
 		return
 	end
-	local E = elite and CombatRules.ELITE or nil -- 정예 몬스터: 경험치·골드·드롭 확률이 늘어난다
+	local E = elite and CombatRules.ELITE or nil -- 정예 몬스터: 경험치·금전·드롭 확률이 늘어난다
 
-	-- 점령 문파원은 자기 본거지 땅에서 경험치·골드 보너스
+	-- 점령 문파원은 자기 본거지 땅에서 경험치·금전 보너스
 	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
 	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1)))
 	if E then
-		notify(player, string.format("정예 %s 처치! 경험치·골드 %d배", def.name, E.exp))
+		notify(player, string.format("정예 %s 처치! 경험치·금전 %d배", def.name, E.exp))
 	end
 
 	-- 함께 사냥: 근처(40스터드)에서 같이 싸우던 다른 플레이어도 경험치 절반 (레벨 차 10 이내, 보스는 기여 보상이 따로 있어 제외)
@@ -2693,9 +2702,9 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 
-	-- 골드 드롭
+	-- 금전 드롭
 	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1))
-	createGroundDrop(position, "gold", "💰 골드 " .. gold, Color3.fromRGB(255, 210, 60), {
+	createGroundDrop(position, "gold", "💰 금전 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,
 		OwnerUntil = ownerUntil,
@@ -2857,7 +2866,7 @@ end)
 
 -- 개발용 명령어 (Studio 테스트에서만 동작, 실제 서버에서는 무시된다)
 --   /레벨 20   (또는 /lv 20) : 레벨을 20으로. 오른 만큼 능력치 포인트도 받는다
---   /골드 5000 (또는 /gold 5000) : 골드를 5000으로
+--   /금전 5000 (또는 /골드, /gold, /money) : 금전을 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
 --   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
 --   /이동 5    (또는 /travel 5)  : 순간이동·귀환 주문서 5장씩과 준마 고삐(없으면)
@@ -2888,9 +2897,9 @@ local function devCommand(player, text)
 		end
 		refreshMaxHealth(player, data, true)
 		notify(player, "[개발] 레벨 " .. oldLevel .. " → " .. newLevel)
-	elseif cmd == "골드" or cmd == "gold" then
+	elseif cmd == "금전" or cmd == "골드" or cmd == "gold" or cmd == "money" then
 		data.gold = n
-		notify(player, "[개발] 골드 " .. n)
+		notify(player, "[개발] 금전 " .. n)
 	elseif cmd == "강화" or cmd == "enh" then
 		-- 장착한 무기의 강화 수치를 바꾼다 (강화 창의 실패·소실 연출 시험용)
 		local wuid = getSlotUid(data, "weapon")
