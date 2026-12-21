@@ -346,8 +346,8 @@ function ArmorLooks.apply(ctx, items)
 			e.Name = "EnhanceGlow"
 			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 			e.Color = ColorSequence.new(gold and rgb(255, 214, 120) or rgb(160, 200, 255))
-			e.LightEmission = 1
-			e.Rate = gold and 6 or 2
+			e.LightEmission = 0.5
+			e.Rate = gold and 3 or 1.5
 			e.Lifetime = NumberRange.new(0.5, 0.9)
 			e.Speed = NumberRange.new(0.3, 0.8)
 			e.SpreadAngle = Vector2.new(180, 180)

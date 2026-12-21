@@ -406,9 +406,9 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------
--- 다른 서버의 점령을 주기적으로 받아온다 (더 나중의 점령이 이긴다)
+-- 다른 서버의 점령을 주기적으로 받아온다 (더 나중의 점령이 이긴다). Studio는 서버가 하나뿐이라 하지 않는다
 ---------------------------------------------------------------------
-if store then
+if store and not game:GetService("RunService"):IsStudio() then
 	task.spawn(function()
 		while true do
 			task.wait(60)

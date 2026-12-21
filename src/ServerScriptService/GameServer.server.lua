@@ -96,6 +96,7 @@ local useScrollRemote = newRemote("UseScrollRequest") -- C -> S (scrollUid, weap
 local enhanceResultRemote = newRemote("EnhanceResult") -- S -> C ({ result = "success"/"fail"/"destroy", id, from, to })
 local pickupRemote = newRemote("PickupRequest") -- C -> S (바닥 아이템 Part)
 local pvpRemote = newRemote("PvpToggle") -- C -> S
+local settingsRemote = newRemote("SettingsSave") -- C -> S (설정 표: SettingsUI)
 local equipRemote = newRemote("EquipRequest") -- C -> S (uid)
 local unequipRemote = newRemote("UnequipRequest") -- C -> S (슬롯 id)
 local statRemote = newRemote("StatRequest") -- C -> S (능력치 이름)
@@ -534,7 +535,9 @@ end
 ---------------------------------------------------------------------
 ---------------------------------------------------------------------
 -- 무기 강화 빛 (ItemData.weaponGlow): +3 은빛 반짝임 → +5 푸른 기운 → +7 보랏빛 불꽃 → +9 붉은 화염 → +10 황금 투기
--- 무기에서 가장 큰 부품(날·몸통)을 상자 모양으로 감싸 파티클을 뿜고, +7부터는 휘두를 때 잔상(Trail)이 남는다.
+-- 무기 전체를 감싸는 보이지 않는 상자에서 파티클을 뿜고, +7부터는 휘두를 때 잔상(Trail)이 남는다.
+-- 밝기는 은은하게: 화면을 가리지 않도록 빛·파티클 세기를 낮게 잡았다. 클라이언트 설정(SettingsUI)에서 더 줄이거나 끌 수 있다.
+-- 모든 강화 빛은 캐릭터의 EquipVisuals 폴더 안에 둔다 (장비를 바꾸거나 벗으면 폴더째 다시 만들어 남지 않는다).
 ---------------------------------------------------------------------
 local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
 local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
@@ -543,7 +546,7 @@ local function shadeColor(c, k)
 	return Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
 end
 
-local function addWeaponGlow(model, level, mounted, torso)
+local function addWeaponGlow(model, level, mounted, torso, folder)
 	local tier, glow = ItemData.weaponGlowTier(level)
 	if tier == 0 then
 		return
@@ -574,8 +577,8 @@ local function addWeaponGlow(model, level, mounted, torso)
 	local light = Instance.new("PointLight")
 	light.Name = "EnhanceLight"
 	light.Color = c
-	light.Range = 4 + tier * 1.5
-	light.Brightness = 0.4 + tier * 0.3
+	light.Range = 2 + tier * 0.6
+	light.Brightness = 0.12 + tier * 0.06
 	light.Shadows = false
 	light.Parent = main
 
@@ -586,14 +589,14 @@ local function addWeaponGlow(model, level, mounted, torso)
 	s.Shape = Enum.ParticleEmitterShape.Box
 	s.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	s.Color = ColorSequence.new(shadeColor(c, 1.2), c)
-	s.LightEmission = 1
-	s.LightInfluence = 0
-	s.Rate = ({ 3, 6, 8, 10, 14 })[tier]
+	s.LightEmission = 0.6
+	s.LightInfluence = 0.3
+	s.Rate = ({ 2, 4, 5, 6, 8 })[tier]
 	s.Lifetime = NumberRange.new(0.35, 0.7)
 	s.Speed = NumberRange.new(0.2, 0.6)
 	s.SpreadAngle = Vector2.new(180, 180)
-	s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18 + tier * 0.03), NumberSequenceKeypoint.new(1, 0) })
-	s.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14 + tier * 0.02), NumberSequenceKeypoint.new(1, 0) })
+	s.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
 	s.Parent = main
 
 	-- +5: 날을 감싸는 은은한 기운
@@ -604,14 +607,14 @@ local function addWeaponGlow(model, level, mounted, torso)
 		a.Shape = Enum.ParticleEmitterShape.Box
 		a.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 		a.Color = ColorSequence.new(c)
-		a.LightEmission = 0.8
-		a.LightInfluence = 0
-		a.Rate = 10 + tier * 4
+		a.LightEmission = 0.4
+		a.LightInfluence = 0.4
+		a.Rate = 5 + tier * 2
 		a.Lifetime = NumberRange.new(0.25, 0.45)
 		a.Speed = NumberRange.new(0, 0.2)
 		a.LockedToPart = true
-		a.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0.15) })
-		a.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.65), NumberSequenceKeypoint.new(1, 1) })
+		a.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.12) })
+		a.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.82), NumberSequenceKeypoint.new(1, 1) })
 		a.Parent = main
 	end
 
@@ -623,17 +626,17 @@ local function addWeaponGlow(model, level, mounted, torso)
 		f.Shape = Enum.ParticleEmitterShape.Box
 		f.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 		f.Color = ColorSequence.new(shadeColor(c, 1.3), shadeColor(c, 0.6))
-		f.LightEmission = 1
-		f.LightInfluence = 0
-		f.Rate = tier >= 4 and 22 or 12
+		f.LightEmission = 0.55
+		f.LightInfluence = 0.3
+		f.Rate = tier >= 4 and 12 or 7
 		f.Lifetime = NumberRange.new(0.25, 0.5)
 		f.Speed = NumberRange.new(0.5, 1.5)
 		f.Acceleration = Vector3.new(0, tier >= 4 and 6 or 4, 0)
 		f.RotSpeed = NumberRange.new(-90, 90)
 		f.Rotation = NumberRange.new(0, 360)
-		local sz = tier >= 4 and 0.55 or 0.4
+		local sz = tier >= 4 and 0.45 or 0.32
 		f.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, sz), NumberSequenceKeypoint.new(1, 0) })
-		f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
 		f.Parent = main
 	end
 
@@ -655,22 +658,34 @@ local function addWeaponGlow(model, level, mounted, torso)
 		t.Attachment0 = a0
 		t.Attachment1 = a1
 		t.Color = ColorSequence.new(shadeColor(c, 1.2), c)
-		t.LightEmission = 1
-		t.LightInfluence = 0
-		t.Lifetime = 0.18
+		t.LightEmission = 0.5
+		t.LightInfluence = 0.3
+		t.Lifetime = 0.15
 		t.MinLength = 0.15
 		t.FaceCamera = false
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
 		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
 		t.Parent = main
 	end
 
-	-- +10: 몸 주위로 피어오르는 황금 투기와 발밑 빛
-	if tier >= 5 and torso then
-		local att = Instance.new("Attachment")
-		att.Name = "EnhanceBodyAura"
-		att.Position = Vector3.new(0, -torso.Size.Y * 0.9, 0)
-		att.Parent = torso
+	-- +10: 몸 주위로 피어오르는 황금 투기 (몸통을 감싸는 보이지 않는 원통에서, EquipVisuals 폴더 안)
+	if tier >= 5 and torso and folder then
+		local body = Instance.new("Part")
+		body.Name = "EnhanceBodyAura"
+		body.Shape = Enum.PartType.Cylinder
+		body.Size = Vector3.new(torso.Size.Y * 2.2, torso.Size.X * 1.3, torso.Size.X * 1.3)
+		body.CFrame = torso.CFrame * CFrame.new(0, -torso.Size.Y * 0.35, 0) * CFrame.Angles(0, 0, math.rad(90))
+		body.Transparency = 1
+		body.CanCollide = false
+		body.CanQuery = false
+		body.CanTouch = false
+		body.Massless = true
+		body.CastShadow = false
+		body.Parent = folder
+		local bw = Instance.new("WeldConstraint")
+		bw.Part0 = torso
+		bw.Part1 = body
+		bw.Parent = body
 		local o = Instance.new("ParticleEmitter")
 		o.Name = "EnhanceBodyAura"
 		o.Texture = SPARK_TEX
@@ -678,21 +693,15 @@ local function addWeaponGlow(model, level, mounted, torso)
 		o.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 		o.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 		o.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), c)
-		o.LightEmission = 1
-		o.LightInfluence = 0
-		o.Rate = 30
-		o.Lifetime = NumberRange.new(0.8, 1.3)
-		o.Speed = NumberRange.new(0.6, 1.2)
-		o.Acceleration = Vector3.new(0, 5, 0)
-		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
-		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-		o.Parent = torso -- 몸통 표면(원통)에서 바깥으로 피어오른다
-		local pl = Instance.new("PointLight")
-		pl.Color = c
-		pl.Range = 10
-		pl.Brightness = 0.8
-		pl.Shadows = false
-		pl.Parent = att
+		o.LightEmission = 0.5
+		o.LightInfluence = 0.3
+		o.Rate = 14
+		o.Lifetime = NumberRange.new(0.7, 1.1)
+		o.Speed = NumberRange.new(0.3, 0.7)
+		o.Acceleration = Vector3.new(0, 4, 0)
+		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+		o.Parent = body
 	end
 end
 
@@ -705,8 +714,8 @@ local function addTrinketGlow(part, level)
 	e.Name = "EnhanceGlow"
 	e.Texture = SPARK_TEX
 	e.Color = ColorSequence.new(level >= 8 and Color3.fromRGB(255, 214, 120) or Color3.fromRGB(200, 160, 255))
-	e.LightEmission = 1
-	e.Rate = level >= 8 and 4 or 2
+	e.LightEmission = 0.5
+	e.Rate = level >= 8 and 3 or 1.5
 	e.Lifetime = NumberRange.new(0.4, 0.7)
 	e.Speed = NumberRange.new(0.2, 0.5)
 	e.SpreadAngle = Vector2.new(180, 180)
@@ -741,6 +750,12 @@ local function applyVisuals(player)
 	local old = character:FindFirstChild("EquipVisuals")
 	if old then
 		old:Destroy()
+	end
+	-- 예전 버전이 몸통에 직접 붙였던 황금 투기가 남아 있으면 치운다
+	for _, d in ipairs(character:GetDescendants()) do
+		if d.Name == "EnhanceBodyAura" then
+			d:Destroy()
+		end
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "EquipVisuals"
@@ -885,7 +900,7 @@ local function applyVisuals(player)
 			weld.Part0 = holder
 			weld.Part1 = root
 			weld.Parent = root
-			addWeaponGlow(model, weaponItem.enhance or 0, mounted, torso)
+			addWeaponGlow(model, weaponItem.enhance or 0, mounted, torso, folder)
 		else
 			add(rHand, Vector3.new(0.2, 0.5, 3.2), CFrame.new(0, handY, -1.7), c, nil, Enum.Material.Metal)
 		end
@@ -1054,6 +1069,7 @@ local function pushState(player)
 		equipment = equipment,
 		pvp = pvpMode[player] == true,
 		inventory = inventory,
+		settings = (PlayerData.Account(player) or {}).settings,
 	})
 end
 
@@ -1960,6 +1976,34 @@ unequipRemote.OnServerEvent:Connect(function(player, slot)
 end)
 
 ---------------------------------------------------------------------
+-- 개인 설정 저장 (계정 단위, 모든 캐릭터 공통): 정해진 키와 값만 받는다
+---------------------------------------------------------------------
+local SETTING_VALUES = {
+	enhanceFx = { all = true, mine = true, off = true }, -- 강화 빛 보기: 모두 / 내 것만 / 끄기
+	enhanceDim = { [true] = true, [false] = true }, -- 강화 빛 은은하게
+	shake = { [true] = true, [false] = true }, -- 화면 흔들림
+	bgm = { [true] = true, [false] = true }, -- 배경 음악
+	damageNumbers = { [true] = true, [false] = true }, -- 피해 숫자
+}
+settingsRemote.OnServerEvent:Connect(function(player, t)
+	if typeof(t) ~= "table" or throttled(player, "settings", 0.3) then
+		return
+	end
+	local account = PlayerData.Account(player)
+	if not account then
+		return
+	end
+	local saved = type(account.settings) == "table" and account.settings or {}
+	for key, allowed in pairs(SETTING_VALUES) do
+		local v = t[key]
+		if v ~= nil and allowed[v] then
+			saved[key] = v
+		end
+	end
+	account.settings = saved
+end)
+
+---------------------------------------------------------------------
 -- 플레이어 공격 모드 토글
 ---------------------------------------------------------------------
 pvpRemote.OnServerEvent:Connect(function(player)
@@ -2844,14 +2888,12 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	-- 강화 창이 결과 연출을 하도록 알리고, 주변에도 빛을 뿜는다
 	enhanceResultRemote:FireClient(player, { result = result, id = weapon.id, uid = weapon.uid, from = from, to = weapon.enhance })
 	enhanceFx(player, result)
-	if result ~= "destroy" then
-		-- 최대 HP·받는 피해 감소·외형(무기·방어구·장신구 강화 빛)을 다시 맞춘다
-		if target ~= "weapon" then
-			refreshMaxHealth(player, data, false)
-		end
-		refreshVisuals(player)
-	elseif target ~= "weapon" then
+	-- 최대 HP·받는 피해 감소·외형(무기·방어구·장신구 강화 빛)을 다시 맞춘다 (실패는 바뀐 것이 없다)
+	if result ~= "fail" and target ~= "weapon" then
 		refreshMaxHealth(player, data, false)
+	end
+	if result == "success" then
+		refreshVisuals(player)
 	end
 	pushState(player)
 end)

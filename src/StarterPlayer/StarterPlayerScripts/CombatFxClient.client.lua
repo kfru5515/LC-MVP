@@ -33,8 +33,14 @@ local function animatePop(gui)
 	end)
 end
 
+local localPlayer = game:GetService("Players").LocalPlayer
 workspace.DescendantAdded:Connect(function(d)
 	if d.Name == "DmgPop" and d:IsA("BillboardGui") then
+		-- 설정 창에서 피해 숫자를 끄면 내 화면에서만 숨긴다
+		if localPlayer:GetAttribute("HideDmgPop") then
+			d.Enabled = false
+			return
+		end
 		task.spawn(animatePop, d)
 	end
 end)
