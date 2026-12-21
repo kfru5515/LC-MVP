@@ -1,5 +1,6 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > NpcIdle
--- 마을 NPC·장문인(workspace.NPCs)을 살아 있는 것처럼: 천천히 숨쉬고, 가까이 온 플레이어 쪽으로 고개를 돌린다.
+-- 마을 NPC·장문인(workspace.NPCs)을 살아 있는 것처럼: 천천히 숨쉬고(가슴이 펴졌다 오므라듦), 좌우로 무게를 옮기며,
+-- 가까이 온 플레이어 쪽으로 고개를 돌린다.
 -- NPC 파트는 서버에서 고정(Anchored)되어 있으므로 내 화면에서만 CFrame을 바꾼다 (서버·다른 플레이어에 영향 없음).
 -- 최적화: 한 프레임에 움직일 파트를 모아 workspace:BulkMoveTo로 한 번에 옮긴다 (파트마다 CFrame을 넣는 것보다 훨씬 싸다).
 -- 카메라에서 FAR_RANGE보다 먼 NPC는 1초에 15번만 갱신한다 (숨쉬기·고개 돌리기는 느린 동작이라 티가 나지 않는다).
@@ -39,9 +40,11 @@ local function setup(model)
 	orig[torso] = orig[torso] or torso.CFrame
 	local neck = orig[head].Position - Vector3.new(0, 0.62, 0)
 	local hipY = orig[torso].Position.Y - 1.15
+	local hip = Vector3.new(orig[torso].Position.X, hipY, orig[torso].Position.Z)
 	local s = {
 		head = head,
 		neck = neck,
+		hip = hip,
 		count = #model:GetChildren(),
 		headParts = {},
 		bodyParts = {},
@@ -76,7 +79,16 @@ RunService.RenderStepped:Connect(function(dt)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local now = os.clock()
 	local moveParts, moveCFrames = {}, {}
-	for _, model in ipairs(folder:GetChildren()) do
+	-- NPCs 폴더가 여럿이어도 모두 (예전 서버는 마을 NPC·장문인 폴더를 따로 만들었다)
+	local models = {}
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f.Name == "NPCs" and f:IsA("Folder") then
+			for _, m in ipairs(f:GetChildren()) do
+				table.insert(models, m)
+			end
+		end
+	end
+	for _, model in ipairs(models) do
 		local s = states[model]
 		if s and s.count ~= #model:GetChildren() then
 			s = nil -- 스트리밍으로 파트가 들어오고 나갔으면 다시 찾는다
@@ -106,17 +118,21 @@ RunService.RenderStepped:Connect(function(dt)
 			s.yaw += (wantYaw - s.yaw) * k
 			s.pitch += (wantPitch - s.pitch) * k
 
-			local lift = CFrame.new(0, breath, 0)
+			-- 상체: 숨쉴 때 가슴이 조금 펴지고(앞뒤 기울기), 아주 천천히 좌우로 무게를 옮긴다 (엉덩이를 축으로)
+			local rot = s.facing.Rotation
+			local chest = math.sin(now * 1.5 + s.seed) * math.rad(1.2)
+			local shift = math.sin(now * 0.37 + s.seed * 2) * math.rad(1.6)
+			local bodyT = CFrame.new(0, breath * 0.5, 0)
+				* CFrame.new(s.hip) * rot * CFrame.Angles(-chest, 0, shift) * rot:Inverse() * CFrame.new(-s.hip)
 			for _, r in ipairs(s.bodyParts) do
 				table.insert(moveParts, r.part)
-				table.insert(moveCFrames, lift * r.cf)
+				table.insert(moveCFrames, bodyT * r.cf)
 			end
-			-- 목을 축으로 돌린다 (NPC가 바라보는 방향 기준의 좌우·상하)
-			local rot = s.facing.Rotation
-			local turn = CFrame.new(s.neck + Vector3.new(0, breath, 0)) * rot * CFrame.Angles(0, s.yaw, 0) * CFrame.Angles(s.pitch, 0, 0) * rot:Inverse() * CFrame.new(-s.neck)
+			-- 목을 축으로 돌린다 (NPC가 바라보는 방향 기준의 좌우·상하). 머리는 상체를 따라간 뒤 돈다
+			local turn = CFrame.new(s.neck) * rot * CFrame.Angles(0, s.yaw, 0) * CFrame.Angles(s.pitch, 0, 0) * rot:Inverse() * CFrame.new(-s.neck)
 			for _, r in ipairs(s.headParts) do
 				table.insert(moveParts, r.part)
-				table.insert(moveCFrames, turn * r.cf)
+				table.insert(moveCFrames, bodyT * turn * r.cf)
 			end
 		end
 	end

@@ -299,7 +299,7 @@ do
 end
 
 ---------------------------------------------------------------------
--- 피격: 몸이 뒤로 훅 젖혀지며 밀렸다가 돌아오기
+-- 피격: 몸이 뒤로 훅 젖혀지며 밀렸다가, 살짝 되튀며 자세를 다잡고 돌아오기
 ---------------------------------------------------------------------
 list.hurt = {
 	{ t = 0, pose = {} },
@@ -312,7 +312,17 @@ list.hurt = {
 		RightElbow = { 30, 0, 0 },
 		LeftElbow = { 30, 0, 0 },
 	} },
-	{ t = 0.45, ease = "out", pose = {} },
+	-- 되튀기: 젖혀졌던 몸이 살짝 앞으로 돌아오며 자세를 다잡는다
+	{ t = 0.2, ease = "out", pose = {
+		Root = { 0, 0, 0, 0, -0.05, 0.05 },
+		Waist = { -5, 0, 0 },
+		Neck = { -7, 0, 0 },
+		RightShoulder = { 8, 0, 10 },
+		LeftShoulder = { 8, 0, -10 },
+		RightElbow = { 15, 0, 0 },
+		LeftElbow = { 15, 0, 0 },
+	} },
+	{ t = 0.5, ease = "inout", pose = {} },
 }
 
 ---------------------------------------------------------------------
@@ -348,6 +358,28 @@ function Motions.length(key)
 	local m = list[key]
 	return m and m[#m].t or 0
 end
+
+-- 관절별 늦게 따라오기 (초): 허리가 먼저 돌고 어깨 → 팔꿈치 → 손목 순으로 조금씩 늦게 따라와
+-- 채찍처럼 이어지는 움직임이 된다 (모든 관절이 같은 순간에 서고 출발하면 로봇처럼 보인다).
+-- 무기를 든 오른손목은 짧게 (창·부채가 몸을 뚫지 않도록 맞춘 자세에서 크게 벗어나지 않게)
+Motions.LAG = {
+	Root = 0,
+	RightHip = 0,
+	LeftHip = 0,
+	Waist = 0.012,
+	RightKnee = 0.012,
+	LeftKnee = 0.012,
+	RightShoulder = 0.016,
+	LeftShoulder = 0.022,
+	RightElbow = 0.028,
+	LeftElbow = 0.036,
+	RightWrist = 0.032,
+	LeftWrist = 0.045,
+	Neck = 0.05,
+}
+local MAX_LAG = 0.05
+-- 다른 모션이 재생 중일 때 새 모션을 틀면 이 시간 동안 섞는다 (공격 도중 맞으면 뚝 끊기지 않게)
+local CROSSFADE = 0.12
 
 ---------------------------------------------------------------------
 -- 무기 든 자세 (걷거나 서 있을 때도 유지)
@@ -455,7 +487,16 @@ function Motions.play(model, key, speed)
 	if not model or not list[key] then
 		return
 	end
-	active[model] = { key = key, start = os.clock(), speed = speed or 1 }
+	local now = os.clock()
+	local old = active[model]
+	local entry = { key = key, start = now, speed = speed or 1 }
+	if old and (now - old.start) * old.speed < Motions.length(old.key) + MAX_LAG then
+		-- 이전 모션이 아직 진행 중: 그 모션은 계속 흘러가게 두고 새 모션 쪽으로 섞는다
+		old.from = nil
+		entry.from = old
+		entry.blendStart = now
+	end
+	active[model] = entry
 end
 
 function Motions.stop(model)
@@ -503,6 +544,25 @@ function Motions.start()
 		end
 		joint.Transform = replace and cf or cf * base
 	end
+	-- 관절마다 늦게 따라오는 시간만큼 앞선 시점의 자세를 뽑는다 (늦기 값이 같은 관절끼리 한 번만 계산)
+	local function sampleLagged(key, t, rest)
+		local byLag = {}
+		local out = {}
+		for name, cf in pairs(Motions.sample(key, t, rest)) do
+			local lag = Motions.LAG[name] or 0
+			if lag > 0 then
+				local s = byLag[lag]
+				if not s then
+					s = Motions.sample(key, math.max(0, t - lag), rest)
+					byLag[lag] = s
+				end
+				out[name] = s[name] or cf
+			else
+				out[name] = cf
+			end
+		end
+		return out
+	end
 	local Players = game:GetService("Players")
 	RunService.PreSimulation:Connect(function()
 		local now = os.clock()
@@ -512,13 +572,28 @@ function Motions.start()
 				continue
 			end
 			local t = (now - a.start) * a.speed
-			if t >= Motions.length(a.key) then
+			if t >= Motions.length(a.key) + MAX_LAG then
 				active[model] = nil
 				continue
 			end
 			local joints = jointsOf(model)
 			local holdPose = holdOf(model)
-			for name, cf in pairs(Motions.sample(a.key, t, holdPose)) do
+			local pose = sampleLagged(a.key, t, holdPose)
+			-- 섞기: 이전 모션 자세 → 새 모션 자세
+			local f = a.from
+			if f and a.blendStart then
+				local k = (now - a.blendStart) / CROSSFADE
+				if k >= 1 then
+					a.from = nil
+				else
+					k = k * k * (3 - 2 * k)
+					local fromPose = sampleLagged(f.key, (now - f.start) * f.speed, holdPose)
+					for name, cf in pairs(fromPose) do
+						pose[name] = cf:Lerp(pose[name] or CFrame.identity, k) -- 새 모션에 없는 관절은 기본 자세로
+					end
+				end
+			end
+			for name, cf in pairs(pose) do
 				local joint = joints[name]
 				if joint then
 					setJoint(joint, cf, holdPose ~= nil and holdPose[name] ~= nil)
