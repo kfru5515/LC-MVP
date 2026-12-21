@@ -8,9 +8,9 @@
 --             그 플레이어의 문파(data.clan)가 본거지를 차지한다. 버티는 동안 피해를 받으면 실패.
 --             점령 직후 protectSeconds 동안은 다시 빼앗을 수 없다. 점령 현황은 DataStore에 저장된다.
 --             인장석 둘레의 호법 무사(MonsterSpawner, Attribute "HqId")를 모두 쓰러뜨려야 점령할 수 있다.
---  가호     : 장문인에게 받는 버프. 점령 문파원은 무료, 그 밖에는 blessCost 골드.
---  녹봉     : incomeInterval마다 본거지 하나당 incomeGold 골드를 접속한 점령 문파원에게 지급.
---  사냥 보너스: GameServer가 처리 (본거지 근처에서 점령 문파원 경험치·골드 +huntBonus).
+--  가호     : 장문인에게 받는 버프. 점령 문파원은 무료, 그 밖에는 blessCost 금전.
+--  녹봉     : incomeInterval마다 본거지 하나당 incomeGold 금전을 접속한 점령 문파원에게 지급.
+--  사냥 보너스: GameServer가 처리 (본거지 근처에서 점령 문파원 경험치·금전 +huntBonus).
 --  현황 공유: ReplicatedStorage.HqState 의 속성  <id>_owner (문파 이름) / <id>_until (보호 끝나는 os.time)
 
 local Players = game:GetService("Players")
@@ -384,7 +384,7 @@ hqServiceRemote.OnServerEvent:Connect(function(player, id, action)
 	local free = o and data.clan and o.clan == data.clan
 	if not free then
 		if data.gold < CFG.blessCost then
-			Api.notify(player, "골드가 부족합니다. (" .. CFG.blessCost .. " 골드)")
+			Api.notify(player, "금전이 부족합니다. (" .. CFG.blessCost .. " 금전)")
 			return
 		end
 		data.gold -= CFG.blessCost
@@ -429,7 +429,7 @@ if store then
 end
 
 ---------------------------------------------------------------------
--- 문파 녹봉: 주기마다 점령한 본거지 수만큼 접속 중인 문파원에게 골드
+-- 문파 녹봉: 주기마다 점령한 본거지 수만큼 접속 중인 문파원에게 금전
 ---------------------------------------------------------------------
 task.spawn(function()
 	while true do
@@ -444,7 +444,7 @@ task.spawn(function()
 			if n and n > 0 then
 				local gold = n * (CFG.incomeGold or 100)
 				data.gold += gold
-				Api.notify(player, string.format("⚑ [%s] 본거지 %d곳의 녹봉 %d 골드를 받았습니다.", data.clan, n, gold))
+				Api.notify(player, string.format("⚑ [%s] 본거지 %d곳의 녹봉 %d 금전을 받았습니다.", data.clan, n, gold))
 				Api.pushState(player)
 			end
 		end

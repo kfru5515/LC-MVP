@@ -166,7 +166,7 @@ function QuestData.rewardText(q, itemNames)
 		table.insert(parts, "경험치 " .. r.exp)
 	end
 	if r.gold then
-		table.insert(parts, "골드 " .. r.gold)
+		table.insert(parts, "금전 " .. r.gold)
 	end
 	for _, it in ipairs(r.items or {}) do
 		table.insert(parts, (itemNames[it[1]] or it[1]) .. " x" .. it[2])

@@ -4,7 +4,7 @@
 --   하나를 받으면 data.bounty = { id, need, n, exp, gold, night } 로 저장되고, 잡을 때마다 진행된다.
 --   다 잡으면 게시판에 돌아와 보상을 받는다. 다섯 번째 완료마다 강화 주문서(무기·방어구·장신구 차례로)를 덤으로 준다.
 -- 밤 수배는 Lv.6부터 (흑풍랑, Lv.14부터 원귀).
--- 보상 기준: 경험치 = 몬스터 경험치 × 마리수 × 0.6, 골드 = 평균 골드 × 마리수 × 1.2 + 40 (밤 수배 × 1.5)
+-- 보상 기준: 경험치 = 몬스터 경험치 × 마리수 × 0.6, 금전 = 평균 금전 × 마리수 × 1.2 + 40 (밤 수배 × 1.5)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -241,7 +241,7 @@ actionRemote.OnServerEvent:Connect(function(player, action, index)
 			Api.addItem(data, scroll, 1)
 			extra = " + " .. ItemData.items[scroll].name
 		end
-		Api.notify(player, string.format("현상수배 완료! 경험치 %d · 골드 %d%s (누적 %d건)", b.exp, b.gold, extra, data.bountyDone))
+		Api.notify(player, string.format("현상수배 완료! 경험치 %d · 금전 %d%s (누적 %d건)", b.exp, b.gold, extra, data.bountyDone))
 		Api.grantExp(player, data, b.exp)
 		Api.pushState(player)
 	else
