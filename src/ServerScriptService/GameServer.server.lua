@@ -657,7 +657,9 @@ local function applyVisuals(player)
 	if c then
 		local weaponItem = findItem(data, getSlotUid(data, "weapon"))
 		local def = weaponItem and ItemData.items[weaponItem.id]
-		if def and r15 and (def.hold == "fan" or def.hold == "chest") then
+		-- 말 위에서는 무기를 등에 메므로(아래) 무기 든 자세도 쓰지 않는다 (두 손은 고삐)
+		local mounted = character:GetAttribute("Mounted") ~= nil
+		if def and r15 and not mounted and (def.hold == "fan" or def.hold == "chest") then
 			character:SetAttribute("HoldPose", def.hold)
 		end
 		local template = def and def.model and WeaponModels:FindFirstChild(def.model)
@@ -667,7 +669,12 @@ local function applyVisuals(player)
 			local model = template:Clone()
 			local root = model.PrimaryPart
 			local holder, target
-			if def.hold == "chest" and r15 then
+			if mounted then
+				-- 말 탄 동안: 등에 비스듬히 멘다 (손잡이는 왼쪽 허리 뒤, 날·끝은 오른쪽 어깨 위로)
+				holder = torso
+				target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + 0.35)
+					* CFrame.lookAt(Vector3.zero, Vector3.new(0.55, 1, 0), Vector3.new(0, 0, 1))
+			elseif def.hold == "chest" and r15 then
 				-- 현악기: 왼손으로 받쳐 든다 (연주 모션에서 왼팔이 들려 악기가 가슴 앞에 온다)
 				holder = lHand
 				target = lHand.CFrame * WEAPON_ZITHER
@@ -1213,7 +1220,6 @@ local STARTER_GEAR = {
 	"copper_necklace",
 	"leather_armor",
 	"old_cloak",
-	"wooden_shield",
 	"leather_belt",
 	"leather_boots",
 	"copper_ring",
@@ -1234,6 +1240,8 @@ local function initNewCharacter(data)
 	for _, itemId in ipairs(STARTER_GEAR) do
 		addItem(data, itemId, 1)
 	end
+	-- 보조 칸: 검사·문주 나무 방패, 궁수 화살통, 도사 호리병, 악사 대나무 피리
+	addItem(data, ItemData.starterOffhand[data.job] or "wooden_shield", 1)
 
 	-- 1레벨에 쓸 수 있는 스킬은 미리 단축창에 넣어 둔다 (이후 변경은 스킬창에서)
 	local job = JobData.jobs[data.job]
@@ -1706,6 +1714,17 @@ equipRemote.OnServerEvent:Connect(function(player, uid)
 	if def.job and def.job ~= data.job then
 		local jobDef = JobData.jobs[def.job]
 		notify(player, (jobDef and jobDef.name or "다른 직업") .. " 전용 무기입니다.")
+		return
+	end
+	-- 보조 칸 물건(방패·화살통·법기·피리)은 jobs에 적힌 직업만
+	if def.jobs and not def.jobs[data.job] then
+		local names = {}
+		for _, jid in ipairs(JobData.order) do
+			if def.jobs[jid] then
+				table.insert(names, JobData.jobs[jid].name)
+			end
+		end
+		notify(player, def.name .. "은(는) " .. table.concat(names, "·") .. " 전용입니다.")
 		return
 	end
 
@@ -2404,6 +2423,9 @@ do
 	end
 	Api.removeItem = removeItem
 	Api.refreshMove = applyBuffEffects -- 이동 속도 다시 계산 (탈것 타기/내리기)
+	Api.refreshVisuals = function(player) -- 장비 외형 다시 붙이기 (말 타면 무기를 등으로)
+		refreshVisuals(player)
+	end
 	-- 버프 걸기: buff = { name, duration(초), dmg, hit, speed, reduction }
 	Api.addBuff = function(player, id, buff)
 		local r = rt(player)
