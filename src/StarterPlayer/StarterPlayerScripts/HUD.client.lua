@@ -1196,11 +1196,12 @@ local pvpOn = false
 ---------------------------------------------------------------------
 -- 스킬 단축창 (오른쪽 하단, 8칸 = F1~F8)
 ---------------------------------------------------------------------
-local HOT_SIZE, HOT_GAP = isMobile and 42 or 40, isMobile and 3 or 4
+-- 모바일은 손가락 크기에 맞춰 46px (권장 최소 44px)
+local HOT_SIZE, HOT_GAP = isMobile and 46 or 40, isMobile and 3 or 4
 local hotbar = make("Frame", {
 	Size = UDim2.new(0, 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP, 0, 2 * (HOT_SIZE + HOT_GAP) - HOT_GAP),
 	-- 모바일은 오른쪽 아래 점프 버튼을 피해 왼쪽으로 띄운다
-	Position = UDim2.new(1, -((isMobile and 112 or 10) + 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP), 0, isMobile and 15 or 40),
+	Position = UDim2.new(1, -((isMobile and 112 or 10) + 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP), 0, isMobile and 12 or 40),
 	BackgroundTransparency = 1,
 }, bar)
 
