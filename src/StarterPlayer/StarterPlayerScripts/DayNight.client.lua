@@ -60,6 +60,9 @@ local lights = {} -- [light] = { brightness, range }
 local function track(d)
 	if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and not lights[d] then
 		lights[d] = { d.Brightness, d.Range, managed = d.Enabled } -- 처음부터 꺼져 있던 등불은 켜지 않는다
+		-- 본거지 대전 안 등불은 낮밤에 따라 줄이지 않는다 (낮에도 대전 안은 등불로 밝혀야 보인다)
+		local interiors = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("HqInteriors")
+		lights[d].interior = interiors ~= nil and d:IsDescendantOf(interiors)
 	end
 end
 for _, d in ipairs(workspace:GetDescendants()) do
@@ -96,7 +99,10 @@ local function applyLights(n)
 	local kB = lerp(0.6, 1.6, n)
 	local kR = lerp(0.85, 1.35, n)
 	for l, base in pairs(lights) do
-		if l.Parent then
+		if l.Parent and base.interior then
+			l.Brightness = base[1]
+			l.Range = base[2]
+		elseif l.Parent then
 			l.Brightness = base[1] * kB
 			l.Range = math.min(60, base[2] * kR)
 		end
@@ -107,9 +113,12 @@ local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 local localPlayer = game:GetService("Players").LocalPlayer
 local indoor = 0 -- 0 = 바깥, 1 = 대전 안 (약 1초에 걸쳐 바뀐다)
-local INDOOR_AMB = c(54, 46, 40)
-local INDOOR_OUT = c(74, 64, 56)
-local INDOOR_TINT = c(255, 232, 206)
+-- 대전 안: 바깥 시간(밤·비)과 상관없이 항상 같은 밝고 따뜻한 실내 조명 (예전 값은 바깥을 절반으로 줄여 밤에는 거의 안 보였다)
+local INDOOR_AMB = c(112, 98, 84)
+local INDOOR_OUT = c(132, 116, 100)
+local INDOOR_TINT = c(255, 238, 216)
+local INDOOR_BRIGHT = 2.2
+local INDOOR_EXPO = 0.1
 local accum = 0
 local cullAccum = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -132,10 +141,12 @@ RunService.Heartbeat:Connect(function(dt)
 		r = r * (1 - k) -- 대전 안에는 비가 오지 않는다
 	end
 	Lighting.ClockTime = h
-	Lighting.Brightness = s.bright * (1 - 0.35 * r) * (1 - 0.5 * k)
-	Lighting.Ambient = s.amb:Lerp(INDOOR_AMB, 0.6 * k)
-	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r):Lerp(INDOOR_OUT, 0.65 * k)
-	Lighting.ExposureCompensation = s.expo - 0.08 * r - 0.4 * k
+	local outB = s.bright * (1 - 0.35 * r)
+	Lighting.Brightness = outB + (INDOOR_BRIGHT - outB) * k
+	Lighting.Ambient = s.amb:Lerp(INDOOR_AMB, k)
+	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r):Lerp(INDOOR_OUT, k)
+	local outE = s.expo - 0.08 * r
+	Lighting.ExposureCompensation = outE + (INDOOR_EXPO - outE) * k
 	if atmo then
 		atmo.Color = s.atmo:Lerp(GREY, 0.55 * r)
 		atmo.Decay = s.decay:Lerp(Color3.fromRGB(96, 102, 112), 0.5 * r)
