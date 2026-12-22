@@ -660,37 +660,26 @@ player.CharacterAdded:Connect(function()
 end)
 
 if isMobile then
-	local function roundButton(text, pos)
-		local b = Instance.new("TextButton")
-		b.AnchorPoint = Vector2.new(0.5, 0.5)
-		b.Position = pos
-		b.Size = UDim2.new(0, 56, 0, 56)
-		b.BackgroundColor3 = Color3.fromRGB(78, 26, 22)
-		b.BackgroundTransparency = 0.15
-		b.Font = Enum.Font.GothamBlack
-		b.Text = text
-		b.TextSize = 24
-		b.TextColor3 = GOLD
-		b.AutoButtonColor = true
-		b.Parent = gui
-		Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
-		local st = Instance.new("UIStroke")
-		st.Color = GOLD
-		st.Thickness = 2
-		st.Parent = b
-		return b, st
-	end
 	-- 오른손 엄지 자리: 공격(HUD, 가장 큼) 왼쪽 아래에 閃, 왼쪽 위에 疾, 위에 騎(MountClient). 서로 겹치지 않는다
-	local sprintBtn, sprintStroke = roundButton("疾", UDim2.new(1, -119, 1, -(BAR_HEIGHT + 107)))
-	local dashBtn = roundButton("閃", UDim2.new(1, -125, 1, -(BAR_HEIGHT + 32)))
+	-- 모양은 TouchButton 공용 (금테 칠기 원 + 금박 한자 + 한글 이름)
+	local TouchButton = require(ReplicatedStorage:WaitForChild("TouchButton"))
+	local sprintBtn = TouchButton.new({
+		parent = gui, name = "SprintButton", size = 56, glyph = "疾", label = "질주", tint = TouchButton.TINT.sprint,
+		position = UDim2.new(1, -119, 1, -(BAR_HEIGHT + 107)),
+	})
+	local dashBtn = TouchButton.new({
+		parent = gui, name = "DashButton", size = 56, glyph = "閃", label = "보법", tint = TouchButton.TINT.dash,
+		position = UDim2.new(1, -125, 1, -(BAR_HEIGHT + 32)),
+	})
 	sprintBtn.Activated:Connect(function()
 		setSprint(not sprintWanted)
 	end)
 	dashBtn.Activated:Connect(dash)
 	RunService.Heartbeat:Connect(function()
-		sprintStroke.Thickness = sprintWanted and 4 or 2
-		sprintBtn.BackgroundColor3 = sprintWanted and Color3.fromRGB(150, 96, 36) or Color3.fromRGB(78, 26, 22)
+		sprintBtn.setActive(sprintWanted) -- 질주 중이면 후광이 밝아진다
+		dashBtn.setCooldown((dashReadyAt - os.clock()) / DASH_COOLDOWN) -- 보법 대기 시간이 차오른다
 		local visible = player.Character ~= nil
-		sprintBtn.Visible, dashBtn.Visible = visible, visible
+		sprintBtn.setVisible(visible)
+		dashBtn.setVisible(visible)
 	end)
 end
