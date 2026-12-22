@@ -607,9 +607,9 @@ local hint = Instance.new("TextLabel")
 hint.BackgroundTransparency = 1
 hint.AnchorPoint = Vector2.new(0.5, 1)
 hint.Position = UDim2.new(0.5, 0, 0, -2)
-hint.Size = UDim2.new(0, 360, 0, 16)
+hint.Size = UDim2.new(0, isMobile and 460 or 360, 0, isMobile and 18 or 16)
 hint.Font = Enum.Font.GothamMedium
-hint.TextSize = 12
+hint.TextSize = isMobile and 14 or 12
 hint.TextColor3 = Color3.fromRGB(236, 224, 200)
 hint.TextStrokeTransparency = 0.3
 hint.Text = isMobile and "疾 질주 · 閃 보법 · 騎 말 타기 · 공중에서 점프 = 이단 점프" or "Shift 질주 · Q 보법 · Z 말 타기 · 공중에서 Space = 이단 점프"
@@ -664,7 +664,7 @@ if isMobile then
 		local b = Instance.new("TextButton")
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
 		b.Position = pos
-		b.Size = UDim2.new(0, 58, 0, 58)
+		b.Size = UDim2.new(0, 56, 0, 56)
 		b.BackgroundColor3 = Color3.fromRGB(78, 26, 22)
 		b.BackgroundTransparency = 0.15
 		b.Font = Enum.Font.GothamBlack
@@ -680,8 +680,9 @@ if isMobile then
 		st.Parent = b
 		return b, st
 	end
-	local sprintBtn, sprintStroke = roundButton("疾", UDim2.new(1, -150, 1, -(BAR_HEIGHT + 60)))
-	local dashBtn = roundButton("閃", UDim2.new(1, -78, 1, -(BAR_HEIGHT + 96)))
+	-- 오른손 엄지 자리: 공격(HUD, 가장 큼) 왼쪽 아래에 閃, 왼쪽 위에 疾, 위에 騎(MountClient). 서로 겹치지 않는다
+	local sprintBtn, sprintStroke = roundButton("疾", UDim2.new(1, -119, 1, -(BAR_HEIGHT + 107)))
+	local dashBtn = roundButton("閃", UDim2.new(1, -125, 1, -(BAR_HEIGHT + 32)))
 	sprintBtn.Activated:Connect(function()
 		setSprint(not sprintWanted)
 	end)
