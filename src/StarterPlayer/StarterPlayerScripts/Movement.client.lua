@@ -20,7 +20,7 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Movement")
 local CameraFx = require(ReplicatedStorage:WaitForChild("CameraFx"))
 local dashBurst = 0 -- 보법 직후 속도선 세기 (1에서 줄어든다)
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 local DASH_COST = 22
 local DASH_COOLDOWN = 0.85

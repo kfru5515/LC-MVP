@@ -17,7 +17,7 @@ local openRemote = remotes:WaitForChild("BountyOpen")
 local updateRemote = remotes:WaitForChild("BountyUpdate")
 local actionRemote = remotes:WaitForChild("BountyAction")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 local C = {
 	panel = Color3.fromRGB(24, 18, 16),

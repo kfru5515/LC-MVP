@@ -19,7 +19,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local saveRemote = remotes:WaitForChild("SettingsSave")
 local stateRemote = remotes:WaitForChild("StateUpdate")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true }
 local settings = table.clone(DEFAULTS)

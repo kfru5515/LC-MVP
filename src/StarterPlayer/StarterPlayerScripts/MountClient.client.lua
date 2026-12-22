@@ -15,7 +15,7 @@ local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local toggleRemote = remotes:WaitForChild("MountToggle")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 local BAR_HEIGHT = isMobile and 118 or 156
 local GOLD = Color3.fromRGB(240, 198, 112)
 

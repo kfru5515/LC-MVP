@@ -1489,7 +1489,7 @@ end
 
 function SkillFx.start()
 	-- 터치 전용 기기(모바일)이거나 그래픽 품질이 낮으면 가벼운 모드
-	LOW = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	LOW = require(script.Parent:WaitForChild("Device")).isMobile
 	pcall(function()
 		local q = UserSettings().GameSettings.SavedQualityLevel.Value
 		if q > 0 and q <= 3 then

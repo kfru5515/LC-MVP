@@ -19,7 +19,7 @@ local pickRemote = remotes:WaitForChild("TeleportPick")
 local castRemote = remotes:WaitForChild("TeleportCast")
 local arriveRemote = remotes:WaitForChild("TeleportArrive")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 local BAR_HEIGHT = isMobile and 118 or 156
 
 local C = {

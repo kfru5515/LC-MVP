@@ -18,7 +18,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local updateRemote = remotes:WaitForChild("QuestUpdate")
 local claimRemote = remotes:WaitForChild("QuestClaim")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 -- 이름표 (몬스터·NPC·지역·아이템)
 local names = { monster = {}, npc = {}, region = {} }

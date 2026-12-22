@@ -65,7 +65,7 @@ local attackRange = 8 -- 직업에 따라 서버가 알려준다
 local PICKUP_RANGE = 7
 
 -- 터치 기기(키보드 없음)면 모바일 레이아웃
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 -- 무림 테마 (어두운 칠기 + 금장). 색은 모두 여기서 바꾼다.
 local C = {
