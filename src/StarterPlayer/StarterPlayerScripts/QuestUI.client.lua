@@ -262,11 +262,49 @@ claimBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
+-- 말을 걸어야 하는 NPC 머리 위에 금색 ❗ (위아래로 둥실). 누구에게 가야 하는지 한눈에 보이게
+local marker = Instance.new("BillboardGui")
+marker.Name = "QuestMarker"
+marker.Size = UDim2.fromOffset(44, 54)
+marker.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+marker.AlwaysOnTop = true
+marker.LightInfluence = 0
+marker.MaxDistance = 220
+marker.ResetOnSpawn = false
+local mark = Instance.new("TextLabel")
+mark.Size = UDim2.fromScale(1, 1)
+mark.BackgroundTransparency = 1
+mark.Font = Enum.Font.GothamBlack
+mark.Text = "!"
+mark.TextScaled = true
+mark.TextColor3 = Color3.fromRGB(255, 214, 92)
+mark.TextStrokeColor3 = Color3.fromRGB(70, 34, 10)
+mark.TextStrokeTransparency = 0
+mark.AutoLocalize = false
+mark.Parent = marker
+marker.Parent = player:WaitForChild("PlayerGui")
+local function updateMarker(q)
+	local npc = nil
+	if q and not cur.done and q.goal.kind == "talk" then
+		local folder = workspace:FindFirstChild("NPCs")
+		local m = folder and folder:FindFirstChild(q.goal.npc)
+		npc = m and (m:FindFirstChild("Head") or m.PrimaryPart)
+	end
+	marker.Adornee = npc
+	marker.Enabled = npc ~= nil
+end
+game:GetService("RunService").RenderStepped:Connect(function()
+	if marker.Enabled then
+		marker.StudsOffsetWorldSpace = Vector3.new(0, 3.4 + math.sin(os.clock() * 3) * 0.35, 0)
+	end
+end)
+
 -- 방향·거리 안내 + 지도 표시용 목적지 (0.5초마다)
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		local q = QuestData.main[cur.i]
+		updateMarker(q)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if q and root and not cur.done then
 			local t = targetOf(q, root.Position)
