@@ -1187,6 +1187,9 @@ end
 local lastState = nil
 local currentJob = nil
 local target = nil -- 몬스터 또는 플레이어 캐릭터 Model
+-- 사냥 모드 (모바일 공격 버튼): 잡은 뒤 근처(30스터드) 다음 몬스터를 자동으로 노린다. 중지를 누르면 끝
+local huntMode = false
+local HUNT_RADIUS = 30
 local pickupTarget = nil -- 바닥 아이템 Part
 local pvpOn = false
 
@@ -2078,7 +2081,7 @@ local function rebuildNpc()
 			if not equipped[item.uid] then
 				any = true
 				local def = ItemData.items[item.id]
-				local unit = math.max(1, math.floor((def.price or 5) * 0.4))
+				local unit = math.max(1, math.floor((def.price or 5) * (def.type == "scroll" and 0.1 or 0.4))) -- 서버와 같은 판매가
 				local row = npcRow(40)
 				if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
 					makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
@@ -2439,7 +2442,7 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, '<font color="#A69274">' .. def.desc .. "</font>")
 	end
 	if def.price then
-		table.insert(lines, string.format('<font color="#A69274">판매가 %d 금전</font>', math.floor(def.price * 0.4)))
+		table.insert(lines, string.format('<font color="#A69274">판매가 %d 금전</font>', math.floor(def.price * (def.type == "scroll" and 0.1 or 0.4))))
 	end
 	return table.concat(lines, "\n")
 end
@@ -3252,7 +3255,7 @@ if isMobile then
 	local attackButton = attack.button
 	local wasBusy = false
 	RunService.Heartbeat:Connect(function()
-		local busy = (target and targetAlive(target)) or pickupTarget ~= nil
+		local busy = huntMode or (target and targetAlive(target)) or pickupTarget ~= nil
 		attack.setVisible(not charSelectModal.Visible)
 		if busy ~= wasBusy then
 			wasBusy = busy
@@ -3262,7 +3265,8 @@ if isMobile then
 		end
 	end)
 	attackButton.MouseButton1Click:Connect(function()
-		if target or pickupTarget then
+		if huntMode or target or pickupTarget then
+			huntMode = false
 			target = nil
 			pickupTarget = nil
 			return
@@ -3283,6 +3287,7 @@ if isMobile then
 		end
 		if best then
 			target = best
+			huntMode = true
 		else
 			addLog("근처에 몬스터가 없습니다.")
 		end
@@ -3363,6 +3368,7 @@ end)
 task.spawn(function()
 	local lastSend = 0
 	local approaching = false
+	local tried = setmetatable({}, { __mode = "k" }) -- 사냥 모드에서 주우러 간 바닥 물건
 	while true do
 		task.wait(0.2)
 
@@ -3387,9 +3393,46 @@ task.spawn(function()
 						pickupTarget = nil
 					end
 				end
-			elseif target then
-				if not targetAlive(target) then
+			elseif target or huntMode then
+				if target and not targetAlive(target) then
 					target = nil
+				end
+				if not target and huntMode then
+					-- 사냥 모드: 쓰러뜨렸으면 먼저 근처(15스터드)에 떨어진 것을 줍고,
+					-- 그다음 근처 다음 몬스터 (없으면 사냥 모드 끝)
+					local loot, lootDist = nil, 15
+					local now = workspace:GetServerTimeNow()
+					for _, g in ipairs(groundFolder:GetChildren()) do
+						local owner = g:GetAttribute("OwnerId")
+						local mineOrFree = owner == player.UserId or not owner or now >= (g:GetAttribute("OwnerUntil") or 0)
+						if g:IsA("BasePart") and not tried[g] and mineOrFree then
+							local d = (g.Position - root.Position).Magnitude
+							if d < lootDist then
+								loot, lootDist = g, d
+							end
+						end
+					end
+					if loot then
+						tried[loot] = true -- 남의 물건이라 못 줍는 경우 다시 시도하지 않게
+						pickupTarget = loot
+						continue
+					end
+					local best, bestDist = nil, HUNT_RADIUS
+					for _, m in ipairs(monstersFolder:GetChildren()) do
+						if targetAlive(m) then
+							local d = (m.PrimaryPart.Position - root.Position).Magnitude
+							if d < bestDist then
+								best, bestDist = m, d
+							end
+						end
+					end
+					target = best
+					if not best then
+						huntMode = false
+					end
+				end
+				if not target then
+					-- 노릴 것이 없다
 				else
 					local pos = target.PrimaryPart.Position
 					local dist = (pos - root.Position).Magnitude

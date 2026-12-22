@@ -115,7 +115,7 @@ local function mount(player)
 	end
 	local def = ownedMount(data)
 	if not def then
-		Api.notify(player, "탈것이 없습니다. 낙양 잡화상에서 「준마 고삐」를 살 수 있습니다.")
+		Api.notify(player, "탈것이 없습니다. 서쪽 저잣거리 만물상 왕노인에게서 「준마 고삐」(Lv.5)를 살 수 있습니다.")
 		return
 	end
 	if def.level and (data.level or 1) < def.level then

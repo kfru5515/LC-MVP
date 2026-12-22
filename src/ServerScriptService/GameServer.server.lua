@@ -1732,7 +1732,8 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	if not def then
 		return
 	end
-	local unit = math.max(1, math.floor((def.price or 5) * 0.4))
+	-- 강화 주문서는 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
+	local unit = math.max(1, math.floor((def.price or 5) * (def.type == "scroll" and 0.1 or 0.4)))
 
 	local amount = 1
 	if def.stackable then

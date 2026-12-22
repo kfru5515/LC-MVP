@@ -22,9 +22,11 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		respawn = 10 + math.floor(hp / 40),
 		drops = {
 			{ weaponTier = tier, chance = tierChance },
-			{ id = "scroll_enhance", chance = 0.1 + tier * 0.06 },
-			{ id = "scroll_armor", chance = 0.07 + tier * 0.04 },
-			{ id = "scroll_accessory", chance = 0.04 + tier * 0.03 },
+			-- 주문서는 귀하게 (1단계: 무기 4.5% · 방어구 3% · 장신구 2%). 예전 값(16%·11%·7%)은
+			-- 들개 다섯 마리에 주문서 두 장이 나와 강화가 너무 쉽고, 팔면 사냥 금전의 열 배가 넘었다
+			{ id = "scroll_enhance", chance = 0.03 + tier * 0.015 },
+			{ id = "scroll_armor", chance = 0.02 + tier * 0.01 },
+			{ id = "scroll_accessory", chance = 0.01 + tier * 0.01 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
