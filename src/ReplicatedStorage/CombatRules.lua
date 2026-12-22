@@ -98,6 +98,7 @@ function CombatRules.showDamage(adornee, text, color, big)
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
 	label.Text = text
+	label.AutoLocalize = false -- 숫자뿐이라 번역 대상이 아니다 (자동 번역이 숫자마다 따로 모아 한도를 낭비하지 않게)
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = Color3.fromRGB(60, 30, 20)

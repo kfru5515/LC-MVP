@@ -475,6 +475,7 @@ local function refreshNameTag(player)
 
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
+		label.AutoLocalize = false -- 플레이어 이름은 번역하지 않는다
 		label.Size = UDim2.new(1, 0, 0, 22)
 		label.Position = UDim2.new(0, 0, 1, -22)
 		label.BackgroundTransparency = 1
