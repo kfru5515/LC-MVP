@@ -7,6 +7,7 @@ M.HOLD = {
 	up = CFrame.Angles(math.rad(90), 0, 0),
 	forward = CFrame.new(),
 }
+M.ZITHER = CFrame.new(1.165, -0.012, -0.514, -0.1227, 0.0223, 0.9922, -0.9658, 0.2276, -0.1246, -0.2286, -0.9735, -0.0064)
 M.CHEST = CFrame.new(0, -0.5, -1.15) * CFrame.lookAt(Vector3.zero, Vector3.new(-1, -0.18, 0), Vector3.new(0, 0.55, -1).Unit)
 
 function M.clear()
@@ -37,7 +38,11 @@ function M.place(folder, job, pose, base, weaponName, hold, holdOverride, chestO
 		local t = RS.WeaponModels[weaponName]:Clone()
 		local target
 		if hold == "chest" then
-			target = rig.UpperTorso.CFrame * (chestOverride or M.CHEST)
+			-- 게임과 같이 왼손에 붙인다 (GameServer WEAPON_ZITHER)
+			target = chestOverride and rig.UpperTorso.CFrame * chestOverride or rig.LeftHand.CFrame * M.ZITHER
+		elseif hold == "bow" then
+			-- 활은 왼손에 세워 든다 (GameServer와 같음)
+			target = rig.LeftHand.CFrame * M.HOLD.up
 		else
 			target = rig.RightHand.CFrame * (holdOverride or M.HOLD[hold] or M.HOLD.forward)
 		end
@@ -61,5 +66,25 @@ function M.strip(job, key, weaponName, hold, origin, times, opts)
 		M.place(folder, job, pose, CFrame.new(origin + Vector3.new((i - 1) * 6, 0, 0)), weaponName, hold, opts.hold, opts.chest)
 	end
 	return #times
+end
+-- 여러 모션을 줄마다 늘어놓기 (rows = { {key, times?}, ... }), 무기 든 자세(rest)를 함께 쓴다
+function M.sheet(job, rows, weaponName, hold, origin, rest)
+	local Motions = require(RS.Motions:Clone())
+	local folder = M.clear()
+	for r, row in rows do
+		local key = row[1]
+		local times = row[2]
+		if not times then
+			times = {}
+			for _, k in Motions.list[key] do
+				table.insert(times, k.t)
+			end
+		end
+		for i, t in times do
+			local pose = Motions.sample(key, t, rest)
+			M.place(folder, job, pose, CFrame.new(origin + Vector3.new((i - 1) * 6, 0, (r - 1) * -9)), weaponName, hold)
+		end
+	end
+	return folder
 end
 return M

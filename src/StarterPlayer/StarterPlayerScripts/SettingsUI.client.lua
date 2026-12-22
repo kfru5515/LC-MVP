@@ -3,7 +3,7 @@
 --   강화 빛 보기   : 모두 / 내 것만 / 끄기  (다른 사람 무기·방어구·장신구의 강화 빛)
 --   강화 빛 세기   : 보통 / 은은하게      (파티클 수·빛 밝기를 줄인다)
 --   화면 흔들림    : 켜기 / 끄기          (CameraFx)
---   배경 음악      : 켜기 / 끄기          (Sfx.setMuted, 효과음은 그대로)
+--   배경 음악      : 켜기 / 끄기          (Sfx.setBgmMuted, 효과음은 그대로)
 --   피해 숫자      : 켜기 / 끄기          (머리 위에 뜨는 데미지 숫자, CombatFxClient가 LocalPlayer 속성 HideDmgPop을 본다)
 -- 강화 빛은 서버가 캐릭터의 EquipVisuals 폴더 안에 만든다. 여기서는 내 화면에서만 켜고 끄거나 줄인다.
 
@@ -121,7 +121,7 @@ end
 local function applyAll()
 	reapplyAll()
 	CameraFx.setEnabled(settings.shake)
-	Sfx.setMuted(not settings.bgm)
+	Sfx.setBgmMuted(not settings.bgm)
 	player:SetAttribute("HideDmgPop", not settings.damageNumbers)
 end
 
