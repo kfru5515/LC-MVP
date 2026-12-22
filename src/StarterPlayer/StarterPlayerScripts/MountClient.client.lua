@@ -37,27 +37,19 @@ if isMobile then
 	gui.Name = "MountButton"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local b = Instance.new("TextButton")
-	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = UDim2.new(1, -44, 1, -(BAR_HEIGHT + 122)) -- 공격 버튼 바로 위 (Movement의 疾·閃과 겹치지 않게)
-	b.Size = UDim2.new(0, 52, 0, 52)
-	b.BackgroundColor3 = Color3.fromRGB(78, 26, 22)
-	b.BackgroundTransparency = 0.15
-	b.Font = Enum.Font.GothamBlack
-	b.Text = "騎"
-	b.TextSize = 22
-	b.TextColor3 = GOLD
-	b.Parent = gui
-	Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
-	local st = Instance.new("UIStroke")
-	st.Color = GOLD
-	st.Thickness = 2
-	st.Parent = b
+	-- 공격 버튼 바로 위 (Movement의 疾·閃과 겹치지 않게). 모양은 TouchButton 공용
+	local TouchButton = require(ReplicatedStorage:WaitForChild("TouchButton"))
+	local b = TouchButton.new({
+		parent = gui, name = "MountButton", size = 52, glyph = "騎", label = "말", tint = TouchButton.TINT.mount,
+		position = UDim2.new(1, -44, 1, -(BAR_HEIGHT + 122)),
+	})
 	b.Activated:Connect(toggle)
 	RunService.Heartbeat:Connect(function()
 		local char = player.Character
-		b.Visible = char ~= nil
-		st.Thickness = (char and char:GetAttribute("Mounted")) and 4 or 2
+		local mounted = char and char:GetAttribute("Mounted") == true
+		b.setVisible(char ~= nil)
+		b.setActive(mounted)
+		b.setText(nil, mounted and "내리기" or "말")
 	end)
 end
 

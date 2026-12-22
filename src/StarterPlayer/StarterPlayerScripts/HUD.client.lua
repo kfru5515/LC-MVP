@@ -3238,23 +3238,22 @@ if isMobile then
 	end)
 
 	-- 공격 버튼: 가장 가까운 몬스터를 타겟으로 잡는다 (이미 타겟이 있으면 해제)
-	local attackButton = makeButton(gui, "공격", UDim2.new(0, 72, 0, 72), UDim2.new(1, -48, 1, -BAR_HEIGHT - 44))
-	attackButton.AnchorPoint = Vector2.new(0.5, 0.5)
-	attackButton.TextSize = 18
-	attackButton.BackgroundColor3 = C.hp
-	local oldCorner = attackButton:FindFirstChildOfClass("UICorner")
-	if oldCorner then
-		oldCorner.CornerRadius = UDim.new(0.5, 0) -- makeButton이 이미 둥근 모서리(8)를 달아서, 새로 달지 않고 바꾼다
-	else
-		corner(attackButton, UDim.new(0.5, 0))
-	end
-	-- 지금 자동 공격 중이면 "중지"로 보여 준다 (다시 누르면 멈춘다는 걸 알 수 있게)
+	-- 모양은 TouchButton 공용 (질주·보법·말 버튼과 같은 금테 칠기 원). 자동 공격 중이면 "중지"로 바뀐다
+	local TouchButton = require(ReplicatedStorage:WaitForChild("TouchButton"))
+	local attack = TouchButton.new({
+		parent = gui, name = "AttackButton", size = 74, glyph = "攻", label = "공격", tint = TouchButton.TINT.attack,
+		position = UDim2.new(1, -48, 1, -BAR_HEIGHT - 44),
+	})
+	local attackButton = attack.button
+	local wasBusy = false
 	RunService.Heartbeat:Connect(function()
 		local busy = (target and targetAlive(target)) or pickupTarget ~= nil
-		local want = busy and "중지" or "공격"
-		if attackButton.Text ~= want then
-			attackButton.Text = want
-			attackButton.BackgroundColor3 = busy and C.slot or C.hp
+		attack.setVisible(not charSelectModal.Visible)
+		if busy ~= wasBusy then
+			wasBusy = busy
+			attack.setText(busy and "止" or "攻", busy and "중지" or "공격")
+			attack.setTint(busy and TouchButton.TINT.stop or TouchButton.TINT.attack)
+			attack.setActive(busy)
 		end
 	end)
 	attackButton.MouseButton1Click:Connect(function()
