@@ -23,6 +23,7 @@ end
 ---------------------------------------------------------------------
 -- 공격 모션 → 휘두르는 소리 (모션 안에서 실제로 내리치는 시점에 맞춰 튼다)
 ---------------------------------------------------------------------
+local PLUCKS = { "pluck_a", "pluck_b", "pluck_e" }
 local SWING = {
 	slash = { "slash", 0.17 },
 	slash2 = { "slash", 0.16 },
@@ -55,7 +56,11 @@ ReplicatedStorage:WaitForChild("CombatMotion").OnClientEvent:Connect(function(ch
 	for i = 2, #s do
 		task.delay(s[i] / speed, function()
 			if root.Parent then
-				Sfx.play3D(s[1], root.Position, pitch + (i - 2) * 0.06)
+				local name = s[1]
+				if name == "strum" then
+					name = PLUCKS[math.random(#PLUCKS)] -- 하프 단음 셋 중 하나 (매번 같은 음이면 단조롭다)
+				end
+				Sfx.play3D(name, root.Position, pitch + (i - 2) * 0.06)
 			end
 		end)
 	end
@@ -85,6 +90,9 @@ remotes:WaitForChild("SkillFx").OnClientEvent:Connect(function(id, character, in
 	end
 	if id:sub(1, 3) == "mu_" then
 		Sfx.play3D("song", pos)
+		task.delay(0.14, function()
+			Sfx.play3D("song2", pos)
+		end)
 	else
 		Sfx.play3D("cast", pos, 0.9 + math.random() * 0.2)
 	end

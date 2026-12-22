@@ -18,12 +18,17 @@ local SOUNDS = {
 	thrust = { 9120718279, 0.55, 1.35, 0.9 }, -- 창: 찌르기
 	bow = { 9126284289, 0.6, 1.6 }, -- 활: 시위 놓기
 	fan = { 9126283272, 0.6, 0.75 }, -- 부채: 바람
-	strum = { 9039611645, 0.7, 1.0, 1.6 }, -- 악기: 현 튕기기
+	-- 악기: 현 튕기기. 예전 긴 화음(9039611645, 3.5초)은 연타·스킬이 겹치면 시끄러워서
+	--   짧고 부드러운 하프 단음 셋으로 바꿨다 (AudioClient가 셋 중 하나를 골라 튼다)
+	pluck_a = { 95248490728253, 0.45, 1.0, 1.1 },
+	pluck_b = { 123291467199662, 0.45, 1.0, 1.1 },
+	pluck_e = { 123289843214717, 0.45, 1.0, 1.1 },
 	spin = { 9120718279, 0.6, 0.9, 1.0 }, -- 회전 공격
 	hit = { 9120888980, 0.8, 1.0 }, -- 몬스터 맞음
 	hurt = { 9119330371, 0.8, 1.0 }, -- 내가(플레이어가) 맞음
 	cast = { 9114157694, 0.55, 1.1, 1.2 }, -- 스킬 시전
-	song = { 9039611645, 0.7, 1.15, 2.2 }, -- 악사 스킬
+	song = { 123289843214717, 0.5, 0.9, 1.4 }, -- 악사 스킬: 하프 두 음 (AudioClient가 song2를 조금 뒤에 겹친다)
+	song2 = { 95248490728253, 0.4, 1.12, 1.4 },
 	levelup = { 9125585534, 0.8, 1.0, 3.5 }, -- 레벨업: 징
 	death = { 9125585534, 0.7, 0.7, 4 }, -- 사망: 낮은 징
 	coin = { 130378474223829, 0.6, 1.0 }, -- 금전 줍기
@@ -64,7 +69,8 @@ local nextVoice = 1
 local bgmPlayers = {}
 local ambPlayers = {}
 local currentBgm = nil
-local muted = false
+local muted = false -- 모든 소리
+local bgmMuted = false -- 배경 음악만 (설정 창)
 
 local function asset(id)
 	return "rbxassetid://" .. tostring(id)
@@ -234,7 +240,7 @@ function Sfx.setBgm(name)
 	end
 	currentBgm = name
 	for n, p in pairs(bgmPlayers) do
-		if n == name and not muted then
+		if n == name and not muted and not bgmMuted then
 			if not p.IsPlaying then
 				p.TimePosition = 0
 				p:Play()
@@ -287,6 +293,23 @@ function Sfx.setMuted(on)
 	else
 		muted = false
 		currentBgm = nil
+		Sfx.setBgm(keep)
+	end
+end
+
+-- 배경 음악만 끄기/켜기 (효과음·환경음은 그대로). 설정 창(SettingsUI)이 쓴다
+function Sfx.setBgmMuted(on)
+	on = on == true
+	if bgmMuted == on then
+		return
+	end
+	local keep = currentBgm
+	bgmMuted = on
+	currentBgm = nil
+	if on then
+		Sfx.setBgm(keep) -- 같은 곡이라도 다시 불러 소리를 줄여 끈다
+		currentBgm = keep
+	else
 		Sfx.setBgm(keep)
 	end
 end

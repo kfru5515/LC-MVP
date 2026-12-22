@@ -168,12 +168,16 @@ do
 		LeftShoulder = { 120, 30, -10 },
 		LeftElbow = { 0, 0, 0 },
 		LeftWrist = { -80, 50, -40 },
-		RightHip = { -8, 0, 0 },
-		LeftHip = { 8, 0, 0 },
+		RightHip = { -2, 0, 0 },
+		RightKnee = { -10, 0, 0 },
+		LeftHip = { 14, 0, 0 },
+		LeftKnee = { -12, 0, 0 },
 	}
 	local aim = with(stance, { RightShoulder = { 115, 0, -80 }, RightElbow = { 0, 0, 0 } })
-	local draw = with(stance, { RightShoulder = { 140, 60, -80 }, RightElbow = { 100, 0, 0 } })
+	local draw = with(stance, { Root = { 0, 0, 0, 0, -0.2, 0.05 }, Waist = { 4, -54, 0 }, RightShoulder = { 140, 60, -80 }, RightElbow = { 100, 0, 0 } })
 	local release = with(stance, {
+		Root = { 0, 0, 0, 0, -0.18, 0.12 },
+		Waist = { 7, -56, 0 },
 		RightShoulder = { 145, 70, -95 },
 		RightElbow = { 118, 0, 0 },
 		LeftWrist = { -72, 50, -40 },
@@ -411,9 +415,14 @@ end
 ---------------------------------------------------------------------
 do
 	local hold = {
+		Root = { 0, 0, 0, 0, -0.08, 0 },
 		Neck = { -15, 0, 0 },
 		LeftShoulder = { 24, 0, 12 },
 		LeftElbow = { 16, 0, 0 },
+		RightHip = { 6, 0, 0 },
+		RightKnee = { -10, 0, 0 },
+		LeftHip = { 6, 0, 0 },
+		LeftKnee = { -10, 0, 0 },
 	}
 	local play = with(hold, {
 		RightShoulder = { 86, 0, -30 },
@@ -421,6 +430,9 @@ do
 		RightWrist = { -15, 0, 0 },
 	})
 	local pluck = with(hold, {
+		Root = { 0, 0, 0, 0, -0.12, 0 },
+		Waist = { -3, 5, 0 },
+		Neck = { -18, 3, 0 },
 		RightShoulder = { 76, 0, -42 },
 		RightElbow = { 8, 0, 0 },
 		RightWrist = { -45, 0, 0 },
@@ -583,25 +595,6 @@ list.hurt = {
 ---------------------------------------------------------------------
 -- 샘플링
 ---------------------------------------------------------------------
-local EASE = {
-	linear = function(a)
-		return a
-	end,
-	out = function(a)
-		return 1 - (1 - a) * (1 - a)
-	end,
-	["in"] = function(a)
-		return a * a
-	end,
-	inout = function(a)
-		return a < 0.5 and 2 * a * a or 1 - (-2 * a + 2) ^ 2 / 2
-	end,
-	back = function(a)
-		local c1, c3 = 1.70158, 2.70158
-		return 1 + c3 * (a - 1) ^ 3 + c1 * (a - 1) ^ 2
-	end,
-}
-
 local function toCF(v)
 	if not v then
 		return CFrame.identity
@@ -660,6 +653,89 @@ Motions.HOLD = {
 	},
 }
 
+-- 키프레임 사이를 잇는 방법
+-- 예전에는 구간마다 따로 가감속을 걸어서 모든 관절이 키프레임마다 멈췄다가 다시 출발했다 (로봇처럼 뚝뚝 끊김).
+-- 지금은 관절마다 키프레임을 지나는 "거리"를 매끄러운 곡선(단조 3차 보간)으로 시간에 맞춘다.
+--  - 지나가는 길(자세)은 키프레임 사이를 최단 회전으로 잇는 그대로라서, 무기가 몸을 뚫지 않게 맞춘 자세 검사가 그대로 유효하다.
+--  - 속도만 매끄러워진다: 같은 방향으로 이어지는 키프레임은 멈추지 않고 흘러 지나가고,
+--    방향이 꺾이는 곳(칼을 치켜든 꼭대기 등)과 멈춰 있는 구간에서만 속도가 0이 된다.
+local function relVec(a, b)
+	-- a에서 b로 가는 회전·이동을 부모 좌표 기준 6차원 벡터로 (회전은 라디안, 이동 1스터드 ≈ 0.7라디안)
+	local rel = a:Inverse() * b
+	local axis, ang = rel:ToAxisAngle()
+	local r = a:VectorToWorldSpace(axis) * ang
+	local d = (b.Position - a.Position) * 0.7
+	return r, d, math.sqrt(r:Dot(r) + d:Dot(d))
+end
+
+local splineCache = setmetatable({}, { __mode = "k" })
+local NO_REST = {}
+local function buildTracks(m, rest)
+	local names = {}
+	for _, k in ipairs(m) do
+		for n in pairs(k.pose) do
+			names[n] = true
+		end
+	end
+	if rest then
+		for n in pairs(rest) do
+			names[n] = true
+		end
+	end
+	local n = #m
+	local tracks = {}
+	for name in pairs(names) do
+		local cfs, s = {}, { 0 }
+		for i, k in ipairs(m) do
+			cfs[i] = toCF(k.pose[name] or (rest and rest[name]))
+		end
+		local vr, vd = {}, {}
+		for i = 1, n - 1 do
+			local r, d, len = relVec(cfs[i], cfs[i + 1])
+			vr[i], vd[i] = r, d
+			s[i + 1] = s[i] + len
+		end
+		local slope, sec = {}, {}
+		for i = 1, n - 1 do
+			local dt = m[i + 1].t - m[i].t
+			sec[i] = dt > 0 and (s[i + 1] - s[i]) / dt or 0
+		end
+		-- 시작은 조금 빠르게 (공격 반응이 굼뜨지 않게), 끝은 완전히 멈춘다
+		slope[1] = n > 1 and sec[1] * 0.6 or 0
+		slope[n] = 0
+		for i = 2, n - 1 do
+			local a, b = sec[i - 1], sec[i]
+			if a <= 1e-4 or b <= 1e-4 then
+				slope[i] = 0
+			else
+				-- 들어오는 방향과 나가는 방향이 얼마나 같은지 (반대로 꺾이면 그 자리에서 멈춘다)
+				local la = math.sqrt(vr[i - 1]:Dot(vr[i - 1]) + vd[i - 1]:Dot(vd[i - 1]))
+				local lb = math.sqrt(vr[i]:Dot(vr[i]) + vd[i]:Dot(vd[i]))
+				local cos = (vr[i - 1]:Dot(vr[i]) + vd[i - 1]:Dot(vd[i])) / (la * lb)
+				local keep = math.clamp((cos - 0.2) / 0.6, 0, 1)
+				slope[i] = 2 * a * b / (a + b) * keep
+			end
+		end
+		tracks[name] = { cfs = cfs, s = s, m = slope }
+	end
+	return tracks
+end
+
+local function tracksOf(m, rest)
+	local byRest = splineCache[m]
+	if not byRest then
+		byRest = setmetatable({}, { __mode = "k" })
+		splineCache[m] = byRest
+	end
+	local r = rest or NO_REST
+	local t = byRest[r]
+	if not t then
+		t = buildTracks(m, rest)
+		byRest[r] = t
+	end
+	return t
+end
+
 -- t초 시점의 관절별 CFrame
 -- rest: 키프레임에 없는 관절의 기본 자세 (무기 든 자세). 없으면 0(기본 자세)
 function Motions.sample(key, t, rest)
@@ -667,34 +743,33 @@ function Motions.sample(key, t, rest)
 	if not m then
 		return {}
 	end
-	local a, b = m[1], m[#m]
-	for i = 1, #m - 1 do
-		if t <= m[i + 1].t then
-			a, b = m[i], m[i + 1]
+	local n = #m
+	local i = n - 1
+	for j = 1, n - 1 do
+		if t <= m[j + 1].t then
+			i = j
 			break
 		end
 	end
-	local span = b.t - a.t
-	local alpha = span > 0 and math.clamp((t - a.t) / span, 0, 1) or 1
-	alpha = (EASE[b.ease or "inout"] or EASE.inout)(alpha)
+	if n < 2 then
+		i = 1
+	end
+	local t0, t1 = m[i].t, (m[i + 1] or m[i]).t
+	local h = t1 - t0
+	local u = h > 0 and math.clamp((t - t0) / h, 0, 1) or 1
+	local u2, u3 = u * u, u * u * u
+	local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2
 	local out = {}
-	local names = {}
-	for n in pairs(a.pose) do
-		names[n] = true
-	end
-	for n in pairs(b.pose) do
-		names[n] = true
-	end
-	if rest then
-		for n in pairs(rest) do
-			names[n] = true
+	for name, tr in pairs(tracksOf(m, rest)) do
+		local a, b = tr.cfs[i], tr.cfs[i + 1] or tr.cfs[i]
+		local sa, sb = tr.s[i], tr.s[i + 1] or tr.s[i]
+		local ds = sb - sa
+		if ds <= 1e-5 then
+			out[name] = a
+		else
+			local sv = h00 * sa + h10 * h * tr.m[i] + h01 * sb + h11 * h * (tr.m[i + 1] or 0)
+			out[name] = a:Lerp(b, math.clamp((sv - sa) / ds, 0, 1))
 		end
-	end
-	for n in pairs(names) do
-		-- 회전은 최단 경로로 섞는다 (각도 숫자를 따로 섞으면 무기가 엉뚱한 쪽으로 휘돌아 몸을 통과한다)
-		local pa = a.pose[n] or (rest and rest[n])
-		local pb = b.pose[n] or (rest and rest[n])
-		out[n] = toCF(pa):Lerp(toCF(pb), alpha)
 	end
 	return out
 end
