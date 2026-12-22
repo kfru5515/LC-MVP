@@ -1732,7 +1732,8 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	if not def then
 		return
 	end
-	local unit = math.max(1, math.floor((def.price or 5) * 0.4))
+	-- 강화 주문서는 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
+	local unit = math.max(1, math.floor((def.price or 5) * (def.type == "scroll" and 0.1 or 0.4)))
 
 	local amount = 1
 	if def.stackable then
@@ -2648,7 +2649,28 @@ local function grantExp(player, data, amount)
 		if job then
 			for _, skill in ipairs(job.skills) do
 				if skill.level > oldLevel and skill.level <= data.level then
-					notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+					-- 새 스킬은 단축창 빈칸(1~6)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
+					local placed = nil
+					local onBar = false
+					for i = 1, 8 do
+						if data.hotbar[tostring(i)] == skill.id then
+							onBar = true
+						end
+					end
+					if not onBar then
+						for i = 1, 6 do
+							if not data.hotbar[tostring(i)] then
+								data.hotbar[tostring(i)] = skill.id
+								placed = i
+								break
+							end
+						end
+					end
+					if placed then
+						notify(player, "새 스킬 습득: " .. skill.name .. " (단축창 " .. placed .. "번 칸에 넣었습니다)")
+					else
+						notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+					end
 				end
 			end
 		end

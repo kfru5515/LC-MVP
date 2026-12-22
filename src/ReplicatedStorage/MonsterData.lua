@@ -22,9 +22,11 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		respawn = 10 + math.floor(hp / 40),
 		drops = {
 			{ weaponTier = tier, chance = tierChance },
-			{ id = "scroll_enhance", chance = 0.1 + tier * 0.06 },
-			{ id = "scroll_armor", chance = 0.07 + tier * 0.04 },
-			{ id = "scroll_accessory", chance = 0.04 + tier * 0.03 },
+			-- 주문서는 귀하게 (1단계: 무기 4.5% · 방어구 3% · 장신구 2%). 예전 값(16%·11%·7%)은
+			-- 들개 다섯 마리에 주문서 두 장이 나와 강화가 너무 쉽고, 팔면 사냥 금전의 열 배가 넘었다
+			{ id = "scroll_enhance", chance = 0.03 + tier * 0.015 },
+			{ id = "scroll_armor", chance = 0.02 + tier * 0.01 },
+			{ id = "scroll_accessory", chance = 0.01 + tier * 0.01 },
 			{ id = "potion_hp", chance = 0.12 },
 			{ id = "potion_mp", chance = 0.06 },
 		},
@@ -38,9 +40,10 @@ end
 local MonsterData = {
 	-- 무협 필드 몬스터 (WorldMap의 사냥터에 배치). 낙양 근처가 약하고 가장자리로 갈수록 강하다.
 	--                   이름        HP   공격          경험치 금전        크기  색                                 속도 무기단계 확률
-	wild_dog = m("들개", 40, { 1, 4, 0 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05),
-	bandit = m("산적", 70, { 1, 6, 1 }, 22, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
-	boar = m("멧돼지", 110, { 1, 6, 2 }, 35, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
+	-- 처음 사냥하는 세 몬스터는 체력을 낮게 (궁사 1레벨 기준 들개 6~8대, 첫 사냥이 지루하지 않게)
+	wild_dog = m("들개", 26, { 1, 4, 0 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05),
+	bandit = m("산적", 52, { 1, 6, 1 }, 22, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
+	boar = m("멧돼지", 88, { 1, 6, 2 }, 35, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
 	wolf = m("늑대", 140, { 1, 8, 2 }, 48, { 18, 34 }, 3.6, Color3.fromRGB(125, 125, 130), 14, 2, 0.04),
 	monkey = m("원숭이", 130, { 1, 6, 3 }, 46, { 18, 32 }, 3, Color3.fromRGB(165, 125, 82), 15, 2, 0.04),
 	snake = m("독사", 120, { 1, 6, 3 }, 45, { 16, 30 }, 3, Color3.fromRGB(78, 140, 62), 10, 2, 0.04),
