@@ -72,6 +72,15 @@ local function spawnNpc(def, base, style)
 		talkedEvent:Fire(player, def.id)
 	end)
 
+	-- 최적화: NPC는 밟거나 부딪힐 일(Touched)이 없고, 장신구 같은 작은 파트의 그림자는 보이지도 않는다
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanTouch = false
+			if math.max(d.Size.X, d.Size.Y, d.Size.Z) < 2 then
+				d.CastShadow = false
+			end
+		end
+	end
 	model.Parent = folder
 	return model
 end

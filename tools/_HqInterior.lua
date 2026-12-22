@@ -85,7 +85,7 @@ local function lantern(parent, cf, scale)
 	cyl(parent, 2.4 * scale, 0.5 * scale, cf * CFrame.new(0, 2.1 * scale, 0), GOLD, Mat.Metal, "LanternCap")
 	cyl(parent, 2.4 * scale, 0.5 * scale, cf * CFrame.new(0, -2.1 * scale, 0), GOLD, Mat.Metal, "LanternCap")
 	P(parent, Vector3.new(0.3, 1.6 * scale, 0.3), cf * CFrame.new(0, -3.1 * scale, 0), rgb(220, 60, 40), Mat.Fabric, "Tassel")
-	light(body, 24, 0.8, rgb(255, 170, 110))
+	light(body, 32, 1.6, rgb(255, 176, 118)) -- 대전이 어둡지 않게 (예전 24 / 0.8)
 end
 
 local function brazier(parent, cf)
@@ -103,7 +103,7 @@ local function brazier(parent, cf)
 	f.Color = rgb(255, 150, 50)
 	f.SecondaryColor = rgb(255, 70, 20)
 	f.Parent = fireP
-	light(bowl, 20, 1, rgb(255, 150, 70))
+	light(bowl, 28, 1.8, rgb(255, 158, 80))
 end
 
 local function swordRack(parent, cf, n, color)
@@ -143,7 +143,7 @@ local function statue(parent, cf, color, scale, mat)
 	P(parent, Vector3.new(s(1.4), s(1.4), s(1.4)), cf * CFrame.new(0, s(13.1), 0), color, mat or Mat.Metal, "StatueUshnisha", Enum.PartType.Ball)
 	local halo = cyl(parent, s(9), s(0.3), cf * CFrame.new(0, s(11.4), s(2.2)) * CFrame.Angles(math.rad(90), 0, 0), rgb(255, 210, 120), Mat.Neon, "Halo")
 	halo.Transparency = 0.45
-	light(halo, s(18), 0.6, rgb(255, 220, 150))
+	light(halo, s(24), 1.1, rgb(255, 222, 156))
 end
 
 local function bambooCluster(parent, cf, n)

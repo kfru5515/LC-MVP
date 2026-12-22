@@ -450,9 +450,12 @@ end
 ---------------------------------------------------------------- 사냥터 스폰 지점
 -- only: { [지역id] = true } 를 주면 그 지역 스폰 지점만 다시 만든다 (나머지는 그대로)
 function M.spawns(only)
-	-- 사냥터마다 몬스터 자리를 넓게 흩뜨린다: 반경 20~60 안에서 서로 22 이상 떨어지고,
+	-- 사냥터마다 몬스터 자리를 넓게 흩뜨린다: 반경 18~62 안에서 서로 16 이상 떨어지고,
 	-- 평평한 땅(물·가파른 비탈·건물 위 제외)만 고른다. 시작하자마자 한데 뭉쳐 보이지 않게.
+	-- 밀도: 몬스터 항목 하나당 낙양 시작 사냥터 2마리, 그 밖은 1.5마리 (여럿이 사냥해도 모자라지 않게)
+	-- 피하는 곳: 마을 경계 45 안(성문 앞에서 바로 맞지 않게), 길 22 안, 문파 입구 40 안
 	local W = wm()
+	local WC = require(game:GetService("ReplicatedStorage"):WaitForChild("WorldConfig"))
 	local f = workspace:FindFirstChild("SpawnPoints") or Instance.new("Folder")
 	f.Name = "SpawnPoints"
 	if only then
@@ -468,7 +471,39 @@ function M.spawns(only)
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
 	rp.FilterDescendantsInstances = { f }
+	local roads, entrances = {}, {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Name == "HqEntrance" then
+				table.insert(entrances, d.Position)
+			elseif d.Name:lower():find("road") then
+				table.insert(roads, d)
+			end
+		end
+	end
+	local tb = WC.townBounds
+	local function blocked(x, z)
+		local p = Vector3.new(x, 0, z)
+		if math.max(math.abs(x - tb.center.X), math.abs(z - tb.center.Z)) - tb.half < 45 then
+			return true
+		end
+		for _, e in ipairs(entrances) do
+			if (Vector3.new(e.X, 0, e.Z) - p).Magnitude < 40 then
+				return true
+			end
+		end
+		for _, r in ipairs(roads) do
+			local lp = r.CFrame:PointToObjectSpace(Vector3.new(x, r.Position.Y, z))
+			if math.abs(lp.X) < r.Size.X / 2 + 22 and math.abs(lp.Z) < r.Size.Z / 2 + 22 then
+				return true
+			end
+		end
+		return false
+	end
 	local function groundOK(x, z)
+		if blocked(x, z) then
+			return nil
+		end
 		local r = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), rp)
 		if not r or r.Instance ~= workspace.Terrain or r.Material == Mat.Water or r.Normal.Y < 0.88 then
 			return nil
@@ -480,15 +515,22 @@ function M.spawns(only)
 		for hi, h in ipairs((not only or only[r.id]) and r.hunt or {}) do
 			local rnd = Random.new(#r.id * 97 + hi * 13)
 			local placed = {}
-			for _, mid in ipairs(h.monsters) do
+			-- 몬스터 목록을 밀도만큼 늘린다 (앞에서부터 고르게 반복)
+			local mult = r.kind == "town" and 2 or 1.5
+			local list = {}
+			local total = math.floor(#h.monsters * mult + 0.5)
+			for i = 1, total do
+				table.insert(list, h.monsters[(i - 1) % #h.monsters + 1])
+			end
+			for _, mid in ipairs(list) do
 				local pos
-				for _ = 1, 60 do
+				for _ = 1, 120 do
 					local ang = rnd:NextNumber(0, math.pi * 2)
-					local rad = rnd:NextNumber(20, 60)
+					local rad = rnd:NextNumber(18, 62)
 					local x, z = h.at.X + math.cos(ang) * rad, h.at.Z + math.sin(ang) * rad
 					local ok = true
 					for _, q in ipairs(placed) do
-						if (Vector3.new(x, 0, z) - Vector3.new(q.X, 0, q.Z)).Magnitude < 22 then
+						if (Vector3.new(x, 0, z) - Vector3.new(q.X, 0, q.Z)).Magnitude < 16 then
 							ok = false
 							break
 						end
@@ -500,10 +542,8 @@ function M.spawns(only)
 					end
 				end
 				if not pos then
-					-- 자리를 못 찾으면 사냥터 둘레에 고르게
-					local ang = (#placed + 1) / #h.monsters * math.pi * 2
-					pos = h.at + Vector3.new(math.cos(ang) * 30, 2, math.sin(ang) * 30)
-					fallback += 1
+					fallback += 1 -- 알맞은 자리가 없으면 이 몬스터는 두지 않는다 (물·비탈·길 위에 억지로 두지 않게)
+					continue
 				end
 				table.insert(placed, pos)
 				local p = Instance.new("Part")
@@ -522,7 +562,7 @@ function M.spawns(only)
 			end
 		end
 	end
-	return "spawns " .. n .. " (fallback " .. fallback .. ")"
+	return "spawns " .. n .. " (skipped " .. fallback .. ")"
 end
 
 ---------------------------------------------------------------- 경계
