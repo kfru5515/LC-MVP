@@ -3164,6 +3164,7 @@ mouse.Button1Down:Connect(function()
 	if model.Parent == monstersFolder then
 		target = model
 		pickupTarget = nil
+		huntMode = true -- PC도 잡은 뒤 근처 다음 몬스터로 이어 간다 (WASD로 움직이면 멈춤)
 		return
 	end
 
@@ -3220,6 +3221,7 @@ local function tapPick(screenPos)
 	elseif bestKind == "target" then
 		target = bestObj
 		pickupTarget = nil
+		huntMode = bestObj.Parent == monstersFolder
 	end
 end
 
@@ -3381,12 +3383,43 @@ task.spawn(function()
 	local lastSend = 0
 	local approaching = false
 	local tried = setmetatable({}, { __mode = "k" }) -- 사냥 모드에서 주우러 간 바닥 물건
+	-- 직접 움직이는 중인지 (WASD·조이스틱). 자동 공격이 몬스터 쪽으로 끌어당겨 조작이 엉키지 않게 직접 움직이면 자동을 푼다
+	-- 자동으로 걷게 할 때(MoveTo)는 이동 방향이 목표 쪽이고, 플레이어가 조작하면 그와 다른 쪽이 된다
+	local autoGoal = nil -- 자동으로 걸어가는 목표 (없으면 제자리)
+	local handTicks = 0
+	local function steeringByHand(hum, root)
+		local md = hum.MoveDirection
+		if md.Magnitude < 0.5 then
+			return false
+		end
+		if not autoGoal then
+			return true
+		end
+		local to = (autoGoal - root.Position) * Vector3.new(1, 0, 1)
+		if to.Magnitude < 1 then
+			return false
+		end
+		return md.Unit:Dot(to.Unit) < 0.3
+	end
 	while true do
 		task.wait(0.2)
 
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		-- 두 번 연속(0.4초) 직접 조작이 보일 때만 푼다 (멈춘 직후 남은 움직임에 잘못 풀리지 않게)
+		if hum and root and (target or huntMode or pickupTarget) and steeringByHand(hum, root) then
+			handTicks += 1
+			if handTicks >= 2 then
+				target, pickupTarget, huntMode = nil, nil, false
+				approaching = false
+				handTicks = 0
+			end
+		else
+			handTicks = 0
+		end
+		autoGoal = nil
 
 		if target and Players:GetPlayerFromCharacter(target) and not pvpOn then
 			target = nil
@@ -3400,6 +3433,7 @@ task.spawn(function()
 					local dist = (pickupTarget.Position - root.Position).Magnitude
 					if dist > PICKUP_RANGE then
 						hum:MoveTo(pickupTarget.Position)
+						autoGoal = pickupTarget.Position
 					else
 						pickupRemote:FireServer(pickupTarget)
 						pickupTarget = nil
@@ -3452,6 +3486,7 @@ task.spawn(function()
 						target = nil -- 너무 멀어지면 자동 해제
 					elseif dist > attackRange - 1 then
 						hum:MoveTo(pos)
+						autoGoal = pos
 						approaching = true
 					else
 						-- 사거리에 들어오면 걷기를 멈춘다 (안 멈추면 몬스터 쪽으로 계속 파고들어 덜덜 떨린다)
