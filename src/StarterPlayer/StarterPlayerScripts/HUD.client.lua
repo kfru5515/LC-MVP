@@ -1072,8 +1072,13 @@ local function pushLog(richLine)
 	logLabel.Text = table.concat(logLines, "\n")
 end
 
+-- 알림 줄은 한 줄씩 번역한다 (해외 유저). 채팅 줄(플레이어가 쓴 글)은 번역하지 않는다 → Roblox 채팅 번역에 맡김
+local Tr = require(ReplicatedStorage:WaitForChild("Tr"))
+logLabel.AutoLocalize = false
+logLabel:SetAttribute("TrSkip", true) -- 여러 줄이 합쳐진 글자라 통째로 번역하지 않는다
+
 local function addLog(text)
-	pushLog(escapeRich(text))
+	pushLog(escapeRich(Tr.t(text)))
 end
 
 notifyRemote.OnClientEvent:Connect(addLog)

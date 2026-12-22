@@ -176,6 +176,7 @@ local function ownerLabel(id)
 				if not l then
 					l = Instance.new("TextLabel")
 					l.Name = "OwnerLabel"
+					l.AutoLocalize = false -- 플레이어가 지은 문파 이름
 					l.BackgroundTransparency = 1
 					l.AnchorPoint = Vector2.new(0.5, 0)
 					l.Position = UDim2.new(0.5, 0, 1, 0)
