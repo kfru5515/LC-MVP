@@ -3365,6 +3365,28 @@ task.spawn(function()
 	end
 end)
 
+-- 자동 물약 (설정 창에서 켬): 체력이 정한 비율 아래로 떨어지면 체력 물약을 마신다 (2.5초에 한 번)
+task.spawn(function()
+	local lastDrink = 0
+	while true do
+		task.wait(0.3)
+		local pct = player:GetAttribute("AutoPotion")
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if type(pct) == "number" and pct > 0 and hum and hum.Health > 0 and hum.MaxHealth > 0 and lastState then
+			if hum.Health / hum.MaxHealth * 100 <= pct and os.clock() - lastDrink >= 2.5 then
+				for _, it in ipairs(lastState.inventory) do
+					if it.id == "potion_hp" then
+						lastDrink = os.clock()
+						useItemRemote:FireServer(it.uid)
+						break
+					end
+				end
+			end
+		end
+	end
+end)
+
 -- 접근 / 공격 / 줍기 (0.2초마다)
 task.spawn(function()
 	local lastSend = 0

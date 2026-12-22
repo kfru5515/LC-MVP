@@ -5,6 +5,7 @@
 --   화면 흔들림    : 켜기 / 끄기          (CameraFx)
 --   배경 음악      : 켜기 / 끄기          (Sfx.setBgmMuted, 효과음은 그대로)
 --   피해 숫자      : 켜기 / 끄기          (머리 위에 뜨는 데미지 숫자, CombatFxClient가 LocalPlayer 속성 HideDmgPop을 본다)
+--   자동 물약      : 끄기 / 30% / 50%     (체력이 이만큼 아래로 떨어지면 체력 물약을 저절로 마신다. HUD가 속성 AutoPotion을 본다)
 -- 강화 빛은 서버가 캐릭터의 EquipVisuals 폴더 안에 만든다. 여기서는 내 화면에서만 켜고 끄거나 줄인다.
 
 local Players = game:GetService("Players")
@@ -21,7 +22,7 @@ local stateRemote = remotes:WaitForChild("StateUpdate")
 
 local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
-local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true }
+local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true, autoPotion = 0 }
 local settings = table.clone(DEFAULTS)
 local loaded = false
 
@@ -123,6 +124,7 @@ local function applyAll()
 	CameraFx.setEnabled(settings.shake)
 	Sfx.setBgmMuted(not settings.bgm)
 	player:SetAttribute("HideDmgPop", not settings.damageNumbers)
+	player:SetAttribute("AutoPotion", settings.autoPotion)
 end
 
 ---------------------------------------------------------------------
@@ -181,7 +183,7 @@ local W = isMobile and 380 or 440
 local panel = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.45),
-	Size = UDim2.fromOffset(W, 330),
+	Size = UDim2.fromOffset(W, 378),
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.04,
 	Visible = false,
@@ -310,6 +312,22 @@ addRow(2, "강화 빛 세기", "enhanceDim", { { false, "보통" }, { true, "은
 addRow(3, "화면 흔들림", "shake", { { true, "켜기" }, { false, "끄기" } })
 addRow(4, "배경 음악", "bgm", { { true, "켜기" }, { false, "끄기" } })
 addRow(5, "피해 숫자", "damageNumbers", { { true, "켜기" }, { false, "끄기" } })
+addRow(6, "자동 물약", "autoPotion", { { 0, "끄기" }, { 30, "체력 30%" }, { 50, "체력 50%" } })
+
+-- 화면이 낮으면(폰) Roblox 상단 바 아래 남은 높이에 맞춰 창을 줄인다
+do
+	local GuiService = game:GetService("GuiService")
+	local scale = make("UIScale", {}, panel)
+	local function fit()
+		local top = math.max(GuiService.TopbarInset.Height, 0)
+		local room = gui.AbsoluteSize.Y - top - 12
+		scale.Scale = math.clamp(room / 378, 0.5, 1)
+		panel.Position = UDim2.new(0.5, 0, 0.5, top / 2)
+	end
+	fit()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit)
+end
 
 local function refreshButtons()
 	for _, f in ipairs(refreshers) do
