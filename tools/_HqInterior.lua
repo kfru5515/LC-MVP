@@ -85,7 +85,7 @@ local function lantern(parent, cf, scale)
 	cyl(parent, 2.4 * scale, 0.5 * scale, cf * CFrame.new(0, 2.1 * scale, 0), GOLD, Mat.Metal, "LanternCap")
 	cyl(parent, 2.4 * scale, 0.5 * scale, cf * CFrame.new(0, -2.1 * scale, 0), GOLD, Mat.Metal, "LanternCap")
 	P(parent, Vector3.new(0.3, 1.6 * scale, 0.3), cf * CFrame.new(0, -3.1 * scale, 0), rgb(220, 60, 40), Mat.Fabric, "Tassel")
-	light(body, 34, 1.6, rgb(255, 170, 110))
+	light(body, 24, 0.8, rgb(255, 170, 110))
 end
 
 local function brazier(parent, cf)
@@ -103,7 +103,7 @@ local function brazier(parent, cf)
 	f.Color = rgb(255, 150, 50)
 	f.SecondaryColor = rgb(255, 70, 20)
 	f.Parent = fireP
-	light(bowl, 26, 2, rgb(255, 150, 70))
+	light(bowl, 20, 1, rgb(255, 150, 70))
 end
 
 local function swordRack(parent, cf, n, color)
@@ -143,7 +143,7 @@ local function statue(parent, cf, color, scale, mat)
 	P(parent, Vector3.new(s(1.4), s(1.4), s(1.4)), cf * CFrame.new(0, s(13.1), 0), color, mat or Mat.Metal, "StatueUshnisha", Enum.PartType.Ball)
 	local halo = cyl(parent, s(9), s(0.3), cf * CFrame.new(0, s(11.4), s(2.2)) * CFrame.Angles(math.rad(90), 0, 0), rgb(255, 210, 120), Mat.Neon, "Halo")
 	halo.Transparency = 0.45
-	light(halo, s(24), 1.2, rgb(255, 220, 150))
+	light(halo, s(18), 0.6, rgb(255, 220, 150))
 end
 
 local function bambooCluster(parent, cf, n)
@@ -395,11 +395,13 @@ function M.build(id, origin)
 	end
 	local HW, HD, HH = 48, 70, 44 -- 반폭, 반깊이, 높이
 	local col = T.column or LACQUER
-	local wall = T.wall or rgb(196, 176, 150)
+	-- 실내는 차분하게: 벽·바닥 색을 어둡게 눌러 둔다 (밝은 회벽이 하늘빛을 받아 눈부셨다)
+	local DIM = rgb(40, 30, 24)
+	local wall = (T.wall or rgb(196, 176, 150)):Lerp(DIM, 0.38)
 	local sect = r.color or LACQUER
 
 	-- 바닥: 돌판 + 이음줄 + 가운데 붉은 융단
-	P(f, Vector3.new(HW * 2, 2, HD * 2), at(0, -1, 0), T.stone or STONE, Mat.Slate, "Floor")
+	P(f, Vector3.new(HW * 2, 2, HD * 2), at(0, -1, 0), (T.stone or STONE):Lerp(DIM, 0.3), Mat.Slate, "Floor")
 	for x = -HW + 8, HW - 8, 8 do
 		P(f, Vector3.new(0.25, 0.05, HD * 2), at(x, 0.02, 0), STONE_D, Mat.Slate, "FloorSeam")
 	end
@@ -421,8 +423,8 @@ function M.build(id, origin)
 	for _, sx in ipairs({ -1, 1 }) do
 		for z = -45, 45, 30 do
 			local c = at(sx * (HW - 1.4), 18, z) * CFrame.Angles(0, math.rad(90), 0)
-			local glass = P(f, Vector3.new(14, 14, 0.4), c, rgb(255, 228, 170), Mat.Neon, "WindowGlow")
-			glass.Transparency = 0.35
+			local glass = P(f, Vector3.new(14, 14, 0.4), c, rgb(214, 176, 120), Mat.Neon, "WindowGlow")
+			glass.Transparency = 0.62
 			for k = -2, 2 do
 				P(f, Vector3.new(0.5, 14, 0.6), c * CFrame.new(k * 3.2, 0, 0), WOOD_D, Mat.Wood, "Lattice")
 				P(f, Vector3.new(14, 0.5, 0.6), c * CFrame.new(0, k * 3.2, 0), WOOD_D, Mat.Wood, "Lattice")
@@ -507,7 +509,7 @@ function M.build(id, origin)
 	P(f, Vector3.new(7, 1.2, 7), sealBase * CFrame.new(0, 1.6, 0), GOLD, Mat.Metal, "SealTrim")
 	local seal = P(f, Vector3.new(4.6, 4.6, 4.6), sealBase * CFrame.new(0, 4.1, 0) * CFrame.Angles(0, math.rad(45), 0), rgb(80, 200, 150), Mat.Glass, "HqSeal")
 	seal.Transparency = 0.15
-	light(seal, 22, 2, rgb(120, 255, 190))
+	light(seal, 16, 1, rgb(120, 255, 190))
 	local glow = P(f, Vector3.new(2.6, 2.6, 2.6), seal.CFrame, rgb(150, 255, 210), Mat.Neon, "SealCore")
 	glow.CanCollide = false
 	-- 점령 현수막 (인장석 위에 매달림)

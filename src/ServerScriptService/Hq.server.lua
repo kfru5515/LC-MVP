@@ -262,12 +262,14 @@ local function setup(v)
 	prompt(entrance, "들어가기", r.name .. " 대전", 0.3, 12).Triggered:Connect(function(player)
 		if spawn then
 			teleport(player, spawn.CFrame)
+			player:SetAttribute("InHq", id) -- 클라이언트 DayNight가 실내 조명으로 바꾼다
 		end
 	end)
 	if exitDoor then
 		prompt(exitDoor, "나가기", r.name, 0.3, 12).Triggered:Connect(function(player)
 			local out = entrance.CFrame * CFrame.new(0, -entrance.Size.Y / 2, -10) -- 문 아래 바닥 높이
 			teleport(player, CFrame.lookAt(out.Position, out.Position + entrance.CFrame.LookVector)) -- 정전 앞(-Z)이 바깥
+			player:SetAttribute("InHq", nil)
 		end)
 	end
 
@@ -354,7 +356,7 @@ local function setup(v)
 			if light then
 				light.Brightness = 6
 				task.delay(1.2, function()
-					light.Brightness = 2
+					light.Brightness = 1
 				end)
 			end
 		end)
@@ -450,3 +452,14 @@ task.spawn(function()
 		end
 	end
 end)
+
+-- 죽거나 다른 곳으로 옮겨지면(부활·순간이동) 실내 표시를 지운다
+local function watchInHq(player)
+	player.CharacterAdded:Connect(function()
+		player:SetAttribute("InHq", nil)
+	end)
+end
+for _, p in ipairs(Players:GetPlayers()) do
+	watchInHq(p)
+end
+Players.PlayerAdded:Connect(watchInHq)

@@ -5,6 +5,7 @@
 --   비가 오면(GameClock.rain) 흐리고 어둡고 안개가 짙어진다 (빗줄기는 Weather 스크립트).
 --   시각마다 밝기·주변광·대기색·색보정을 키프레임 사이로 부드럽게 바꾸고,
 --   밤에는 등불·횃불(PointLight·SpotLight·SurfaceLight)을 더 밝고 넓게 켠다.
+--   본거지 대전 안(LocalPlayer 속성 InHq, 서버 Hq가 붙인다)에서는 실내 조명: 햇빛·주변광·노출을 낮추고 따뜻하게.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -104,6 +105,11 @@ end
 
 local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+local localPlayer = game:GetService("Players").LocalPlayer
+local indoor = 0 -- 0 = 바깥, 1 = 대전 안 (약 1초에 걸쳐 바뀐다)
+local INDOOR_AMB = c(54, 46, 40)
+local INDOOR_OUT = c(74, 64, 56)
+local INDOOR_TINT = c(255, 232, 206)
 local accum = 0
 local cullAccum = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -116,19 +122,28 @@ RunService.Heartbeat:Connect(function(dt)
 	local s = sample(h)
 	local r = GameClock.rain()
 	local GREY = Color3.fromRGB(150, 156, 166)
+	local goal = localPlayer:GetAttribute("InHq") and 1 or 0
+	indoor += (goal - indoor) * 0.45
+	if math.abs(goal - indoor) < 0.02 then
+		indoor = goal
+	end
+	local k = indoor
+	if k > 0 then
+		r = r * (1 - k) -- 대전 안에는 비가 오지 않는다
+	end
 	Lighting.ClockTime = h
-	Lighting.Brightness = s.bright * (1 - 0.35 * r)
-	Lighting.Ambient = s.amb
-	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r)
-	Lighting.ExposureCompensation = s.expo - 0.08 * r
+	Lighting.Brightness = s.bright * (1 - 0.35 * r) * (1 - 0.5 * k)
+	Lighting.Ambient = s.amb:Lerp(INDOOR_AMB, 0.6 * k)
+	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r):Lerp(INDOOR_OUT, 0.65 * k)
+	Lighting.ExposureCompensation = s.expo - 0.08 * r - 0.4 * k
 	if atmo then
 		atmo.Color = s.atmo:Lerp(GREY, 0.55 * r)
 		atmo.Decay = s.decay:Lerp(Color3.fromRGB(96, 102, 112), 0.5 * r)
-		atmo.Haze = s.haze + 1.1 * r
-		atmo.Density = 0.3 + 0.16 * r
+		atmo.Haze = (s.haze + 1.1 * r) * (1 - 0.7 * k)
+		atmo.Density = (0.3 + 0.16 * r) * (1 - 0.6 * k)
 	end
 	if cc then
-		cc.TintColor = s.tint:Lerp(Color3.fromRGB(226, 232, 240), 0.6 * r)
+		cc.TintColor = s.tint:Lerp(Color3.fromRGB(226, 232, 240), 0.6 * r):Lerp(INDOOR_TINT, 0.5 * k)
 		cc.Saturation = 0.1 - 0.22 * r
 	end
 	workspace:SetAttribute("Rain", r) -- Weather 스크립트용

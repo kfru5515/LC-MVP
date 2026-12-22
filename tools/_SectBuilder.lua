@@ -117,9 +117,11 @@ local function stoneLantern(parent, cf)
 	P(parent, Vector3.new(2.2, 0.8, 2.2), cf * CFrame.new(0, 0.4, 0), STONE_D, Mat.Slate, "SL_Base")
 	P(parent, Vector3.new(0.9, 3, 0.9), cf * CFrame.new(0, 2.3, 0), STONE, Mat.Slate, "SL_Post")
 	P(parent, Vector3.new(2, 0.5, 2), cf * CFrame.new(0, 4, 0), STONE, Mat.Slate, "SL_Top")
-	local l = P(parent, Vector3.new(1.3, 1.3, 1.3), cf * CFrame.new(0, 4.9, 0), Color3.fromRGB(255, 196, 120), Mat.Neon, "SL_Light")
+	-- 본거지가 2.6배라 등롱 빛도 커진다: 눈부시지 않게 어둡고 반투명한 불빛
+	local l = P(parent, Vector3.new(1.3, 1.3, 1.3), cf * CFrame.new(0, 4.9, 0), Color3.fromRGB(196, 140, 84), Mat.Neon, "SL_Light")
+	l.Transparency = 0.35
 	l.CastShadow = false
-	light(l, 12, 1.2)
+	light(l, 12, 0.6)
 	W(parent, Vector3.new(2.4, 0.9, 1.2), cf * CFrame.new(0, 6, 0.6), STONE_D, "SL_Cap")
 	W(parent, Vector3.new(2.4, 0.9, 1.2), cf * CFrame.new(0, 6, -0.6) * CFrame.Angles(0, math.pi, 0), STONE_D, "SL_Cap")
 end

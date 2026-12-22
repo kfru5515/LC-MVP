@@ -294,7 +294,7 @@ function M.rebuildAll()
 end
 
 -- 본거지 크기 키우기: 모든 문파·세가 모델을 WorldMap.HQ_SCALE배로 (장식 포함 통째로)
---   산문파: 1배 대지 프레임 → HQ_SCALE배 대지 프레임으로 옮긴 뒤 그 자리를 중심으로 확대
+--   산문파: 지금 배율(속성 HqScale)의 대지 프레임 → HQ_SCALE배 대지 프레임으로 옮긴 뒤 그 자리를 중심으로 확대
 --   평지 본거지: 정문 쪽 지면 프레임을 중심으로 확대 (개방은 새 자리로 옮김)
 -- oldPos: 위치가 바뀐 문파의 예전 pos (예: { beggars = Vector3.new(130, 0, 150) })
 function M.scaleAll(oldPos)
@@ -308,8 +308,10 @@ function M.scaleAll(oldPos)
 		if v and r.hq and (v:GetAttribute("HqScale") or 1) ~= k then
 			local t = W.terrace(r)
 			local frame
+			local oldK = v:GetAttribute("HqScale") or 1
 			if t then
-				local hq1 = t.gate * CFrame.new(0, t.E, t.stairLen + 70)
+				-- 지금 크기(oldK)일 때의 대지 프레임 → 새 크기(k)의 대지 프레임 (WorldMap.terrace의 hq와 같은 식)
+				local hq1 = t.gate * CFrame.new(0, t.E, t.stairLen + 70 * oldK)
 				frame = t.hq
 				v:PivotTo(frame * hq1:Inverse() * v:GetPivot())
 				clearNature(t)
