@@ -397,9 +397,10 @@ local function makePanel(title, size, position, anchor)
 		TextStrokeColor3 = C.outline,
 		TextStrokeTransparency = 0.4,
 	})
-	local close = makeButton(f, "X", UDim2.new(0, 24, 0, 24), UDim2.new(1, -32, 0, 5))
+	-- 모바일은 손가락으로 누르기 쉽게 크게
+	local close = makeButton(f, "X", isMobile and UDim2.new(0, 34, 0, 34) or UDim2.new(0, 24, 0, 24), isMobile and UDim2.new(1, -40, 0, 1) or UDim2.new(1, -32, 0, 5))
 	close.BackgroundColor3 = Color3.fromRGB(130, 30, 26)
-	close.TextSize = 13
+	close.TextSize = isMobile and 16 or 13
 	corner(close, UDim.new(0.5, 0))
 	close.MouseButton1Click:Connect(function()
 		f.Visible = false
@@ -594,14 +595,32 @@ for i, y in ipairs({ 0, 5 }) do
 end
 
 -- 창이 하단 바(경험치 바)를 가리지 않도록, 화면이 작으면 창 전체를 줄인다
+-- 모바일: 화면 높이가 낮아서 하단 바 위에만 맞추면 글씨가 9px까지 작아진다.
+--   대신 Roblox 상단 바(메뉴 버튼) 아래부터 화면 끝까지 쓰고, 창이 열려 있는 동안은 하단 바를 덮는다.
+--   (창 제목이 왼쪽 위 Roblox 메뉴 버튼에 가려지지 않게 위쪽도 피한다)
 local function fitPanel(panel, panelHeight)
 	local scale = make("UIScale", {}, panel)
+	local base = panel.Position
+	local GuiService = game:GetService("GuiService")
 	local function update()
-		local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
-		scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+		if isMobile then
+			local top = math.max(GuiService.TopbarInset.Height, 0)
+			local available = gui.AbsoluteSize.Y - top - 8
+			scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+			if not panel.Visible then
+				panel.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + top - 2)
+			end
+		else
+			local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
+			scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+		end
 	end
 	update()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
+	if isMobile then
+		panel.ZIndex = 20 -- 하단 바·단축창 위로
+	end
 end
 
 local function makeOrb(position, color)
@@ -2659,7 +2678,7 @@ do
 		local top = math.max(GuiService.TopbarInset.Height, 0)
 		local roomY = gui.AbsoluteSize.Y - top
 		local cramped = roomY < 520
-		local s = math.min((gui.AbsoluteSize.X - 20) / 650, (roomY - (cramped and 12 or 90)) / 430)
+		local s = math.min((gui.AbsoluteSize.X - 20) / 650, (roomY - (cramped and 24 or 90)) / 430)
 		scale.Scale = math.clamp(s, 0.4, 1)
 		selBox.Position = UDim2.new(0.5, 0, 0.5, top / 2 + (cramped and 0 or 33))
 		selBox:SetAttribute("Cramped", cramped)
