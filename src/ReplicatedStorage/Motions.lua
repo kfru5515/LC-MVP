@@ -15,7 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Motions = {}
 
--- 직업별 기본 공격 모션
+-- 직업별 기본 공격 모션 (직업 선택 화면 미리보기·첫 타)
 Motions.JOB_ATTACK = {
 	swordsman = "slash",
 	archer = "bow",
@@ -23,6 +23,16 @@ Motions.JOB_ATTACK = {
 	master = "thrust",
 	musician = "strum",
 }
+
+-- 연속 공격 (기본 공격을 이어서 누르면 1 → 2 → 3타(마무리) → 다시 1타). 서버 GameServer가 고른다.
+Motions.JOB_COMBO = {
+	swordsman = { "slash", "slash2", "slash3" }, -- 대각 내리베기 → 역수 가로베기 → 뛰어올라 내려찍기
+	archer = { "bow", "bow2", "bow3" }, -- 정자세 → 빠른 속사 → 낮게 앉아 강하게 쏘기
+	taoist = { "fan", "fan2", "fan3" }, -- 부채 바람 → 왼손 장법 + 부채 펼치기 → 부채 들고 한 바퀴
+	master = { "thrust", "thrust2", "thrust3" }, -- 찌르기 → 연속 두 번 찌르기 → 창 휘둘러 한 바퀴 돌고 찌르기
+	musician = { "strum", "strum2", "strum3" }, -- 두 번 튕기기 → 빠른 연타 → 크게 긁어내리기
+}
+Motions.COMBO_WINDOW = 1.5 -- 이전 공격에서 이 시간(초) 안에 다시 공격하면 다음 타로 이어진다
 
 local function with(base, extra)
 	local t = table.clone(base)
@@ -72,6 +82,77 @@ do
 		{ t = 0.33, ease = "out", pose = with(strike, { Waist = { 8, 36, 0 }, RightShoulder = { 35, 0, -55 }, RightWrist = { -85, 0, -15 } }) },
 		{ t = 0.62, ease = "inout", pose = {} },
 	}
+
+	-- 2타: 칼을 왼쪽 옆구리로 감아 들었다가 오른쪽으로 크게 가로베기 (역수 베기)
+	local coil = {
+		Root = { 0, 0, 0, 0, -0.2, 0 },
+		Waist = { 0, 38, 0 },
+		Neck = { 0, -28, 0 },
+		RightShoulder = { 80, 0, -75 },
+		RightElbow = { 65, 0, 0 },
+		RightWrist = { -20, 0, 0 },
+		LeftShoulder = { 20, 0, -15 },
+		LeftElbow = { 40, 0, 0 },
+		RightHip = { -10, 0, 0 },
+		LeftHip = { 12, 0, 0 },
+	}
+	local sweep = {
+		Root = { 0, 0, 0, 0, -0.35, -0.15 },
+		Waist = { 0, -38, 0 },
+		Neck = { 0, 28, 0 },
+		RightShoulder = { 82, 0, 62 },
+		RightElbow = { 6, 0, 0 },
+		RightWrist = { -18, 0, 0 },
+		LeftShoulder = { 35, 0, -55 },
+		LeftElbow = { 25, 0, 0 },
+		RightHip = { 24, 0, 0 },
+		RightKnee = { -28, 0, 0 },
+		LeftHip = { -16, 0, 0 },
+		LeftKnee = { -10, 0, 0 },
+	}
+	list.slash2 = {
+		{ t = 0, pose = {} },
+		{ t = 0.11, ease = "out", pose = coil },
+		{ t = 0.21, ease = "in", pose = sweep },
+		{ t = 0.3, ease = "out", pose = with(sweep, { Waist = { 0, -48, 0 }, RightShoulder = { 78, 0, 78 } }) },
+		{ t = 0.58, ease = "inout", pose = {} },
+	}
+
+	-- 3타(마무리): 몸을 띄우며 칼을 머리 위로 치켜들었다가, 앞으로 내딛으며 힘껏 내려찍기
+	local rise = {
+		Root = { 0, 0, 0, 0, 0.35, 0.1 },
+		Waist = { 12, 0, 0 },
+		Neck = { 8, 0, 0 },
+		RightShoulder = { 172, 0, 12 },
+		RightElbow = { 38, 0, 0 },
+		RightWrist = { 10, 0, 0 },
+		LeftShoulder = { 150, 0, -18 },
+		LeftElbow = { 45, 0, 0 },
+		RightHip = { -12, 0, 0 },
+		LeftHip = { 30, 0, 0 },
+		LeftKnee = { -40, 0, 0 },
+	}
+	local chop = {
+		Root = { 0, 0, 0, 0, -0.65, -0.35 },
+		Waist = { -24, 0, 0 },
+		Neck = { -14, 0, 0 },
+		RightShoulder = { 62, 0, -4 },
+		RightElbow = { 0, 0, 0 },
+		RightWrist = { -55, 0, 0 },
+		LeftShoulder = { 50, 0, 12 },
+		LeftElbow = { 14, 0, 0 },
+		RightHip = { 46, 0, 0 },
+		RightKnee = { -62, 0, 0 },
+		LeftHip = { -26, 0, 0 },
+		LeftKnee = { -22, 0, 0 },
+	}
+	list.slash3 = {
+		{ t = 0, pose = {} },
+		{ t = 0.17, ease = "out", pose = rise },
+		{ t = 0.28, ease = "in", pose = chop },
+		{ t = 0.42, ease = "out", pose = with(chop, { Root = { 0, 0, 0, 0, -0.7, -0.4 }, RightWrist = { -62, 0, 0 } }) },
+		{ t = 0.78, ease = "inout", pose = {} },
+	}
 end
 
 ---------------------------------------------------------------------
@@ -107,6 +188,38 @@ do
 	}
 	-- 시위: pull부터 당기기 시작, full에 끝까지, release에 탁 놓는다 (초)
 	list.bow.string = { pull = 0.12, full = 0.34, release = 0.41 }
+
+	-- 활 모션 변형: 같은 팔 자세(활·시위 위치를 맞춘 값)에 시간 배율과 몸·다리 자세만 더한다
+	local function variant(scale, extra)
+		local out = {}
+		for i, k in ipairs(list.bow) do
+			local pose = k.pose
+			if i > 1 and i < #list.bow then
+				pose = with(pose, extra)
+			end
+			out[i] = { t = k.t * scale, ease = k.ease, pose = pose }
+		end
+		local st = list.bow.string
+		out.string = { pull = st.pull * scale, full = st.full * scale, release = st.release * scale }
+		return out
+	end
+	-- 2타: 빠른 속사 (몸을 앞으로 숙이고 짧게 당겨 바로 놓는다)
+	list.bow2 = variant(0.72, {
+		Root = { 0, 0, 0, 0, -0.25, -0.1 },
+		Waist = { -10, -50, 0 },
+		RightHip = { 18, 0, 0 },
+		RightKnee = { -18, 0, 0 },
+		LeftHip = { -10, 0, 0 },
+	})
+	-- 3타(마무리): 낮게 앉아 끝까지 당겼다가 강하게 쏘기
+	list.bow3 = variant(1.12, {
+		Root = { 0, 0, 0, 0, -0.75, 0 },
+		Waist = { 4, -50, 0 },
+		RightHip = { 40, 0, 0 },
+		RightKnee = { -55, 0, 0 },
+		LeftHip = { 30, 0, 0 },
+		LeftKnee = { -50, 0, 0 },
+	})
 end
 
 ---------------------------------------------------------------------
@@ -155,6 +268,51 @@ do
 		{ t = 0.4, ease = "out", pose = thrust },
 		{ t = 0.52, ease = "out", pose = with(thrust, { RightWrist = { -58, 0, 0 } }) },
 		{ t = 0.82, ease = "inout", pose = {} },
+	}
+
+	-- 2타: 부채는 든 자세 그대로 두고 왼손 장법(손바닥 밀기)으로 먼저 치고, 이어서 부채를 활짝 펼친다
+	local chamber = {
+		Root = { 0, 0, 0, 0, -0.15, 0 },
+		Waist = { 0, -22, 0 },
+		Neck = { 0, 18, 0 },
+		LeftShoulder = { 35, 0, -25 },
+		LeftElbow = { 105, 0, 0 },
+		LeftWrist = { 0, 0, 0 },
+		RightHip = { -8, 0, 0 },
+	}
+	local palm = {
+		Root = { 0, 0, 0, 0, -0.3, -0.2 },
+		Waist = { 0, 24, 0 },
+		Neck = { 0, -18, 0 },
+		LeftShoulder = { 88, 0, 8 },
+		LeftElbow = { 4, 0, 0 },
+		LeftWrist = { -70, 0, 0 },
+		LeftHip = { 30, 0, 0 },
+		LeftKnee = { -32, 0, 0 },
+		RightHip = { -18, 0, 0 },
+	}
+	list.fan2 = {
+		{ t = 0, pose = {} },
+		{ t = 0.12, ease = "out", pose = chamber },
+		{ t = 0.21, ease = "in", pose = palm },
+		{ t = 0.3, ease = "out", pose = palm },
+		{ t = 0.42, ease = "out", pose = spread },
+		{ t = 0.74, ease = "inout", pose = {} },
+	}
+
+	-- 3타(마무리): 부채를 펼친 채 제자리 한 바퀴 돌며 바람을 휘감고, 마지막에 앞으로 내뻗기
+	local function whirl(deg)
+		return with(spread, { Root = { 0, deg, 0, 0, -0.25, 0 } })
+	end
+	list.fan3 = {
+		{ t = 0, pose = {} },
+		{ t = 0.1, ease = "out", pose = gather },
+		{ t = 0.2, ease = "in", pose = whirl(0) },
+		{ t = 0.31, ease = "linear", pose = whirl(120) },
+		{ t = 0.42, ease = "linear", pose = whirl(240) },
+		{ t = 0.52, ease = "out", pose = whirl(360) },
+		{ t = 0.62, ease = "out", pose = with(thrust, { Root = { 0, 360, 0, 0, -0.3, 0 } }) },
+		{ t = 0.9, ease = "inout", pose = { Root = { 0, 360, 0 } } },
 	}
 end
 
@@ -211,6 +369,39 @@ do
 		{ t = 0.66, ease = "inout", pose = lower },
 		{ t = 0.8, ease = "inout", pose = {} },
 	}
+
+	-- 2타: 허리에 당긴 창으로 짧고 빠르게 두 번 찌르기
+	local jab = with(thrust, { Root = { 0, 0, 0, 0, -0.35, -0.3 } })
+	list.thrust2 = {
+		{ t = 0, pose = {} },
+		{ t = 0.08, ease = "out", pose = lower },
+		{ t = 0.16, ease = "inout", pose = load },
+		{ t = 0.24, ease = "in", pose = jab },
+		{ t = 0.31, ease = "out", pose = load },
+		{ t = 0.39, ease = "in", pose = thrust },
+		{ t = 0.48, ease = "out", pose = with(thrust, { Root = { 0, 0, 0, 0, -0.42, -0.6 } }) },
+		{ t = 0.58, ease = "inout", pose = load },
+		{ t = 0.68, ease = "inout", pose = lower },
+		{ t = 0.82, ease = "inout", pose = {} },
+	}
+
+	-- 3타(마무리): 창을 허리에 수평으로 끼고 한 바퀴 휘둘러 돈 뒤, 그 기세로 찌르기
+	local function sweep(deg)
+		return with(load, { Root = { 0, deg, 0, 0, -0.45, 0 } })
+	end
+	list.thrust3 = {
+		{ t = 0, pose = {} },
+		{ t = 0.1, ease = "out", pose = lower },
+		{ t = 0.2, ease = "inout", pose = sweep(0) },
+		{ t = 0.31, ease = "in", pose = sweep(120) },
+		{ t = 0.41, ease = "linear", pose = sweep(240) },
+		{ t = 0.51, ease = "out", pose = sweep(360) },
+		{ t = 0.61, ease = "in", pose = with(thrust, { Root = { 0, 360, 0, 0, -0.45, -0.6 } }) },
+		{ t = 0.72, ease = "out", pose = with(thrust, { Root = { 0, 360, 0, 0, -0.45, -0.7 } }) },
+		{ t = 0.82, ease = "inout", pose = with(load, { Root = { 0, 360, 0, 0, -0.3, 0 } }) },
+		{ t = 0.92, ease = "inout", pose = with(lower, { Root = { 0, 360, 0, 0, -0.15, 0 } }) },
+		{ t = 1.05, ease = "inout", pose = { Root = { 0, 360, 0 } } },
+	}
 end
 
 ---------------------------------------------------------------------
@@ -251,6 +442,70 @@ do
 		{ t = 0.48, ease = "back", pose = flourish },
 		{ t = 0.6, ease = "out", pose = flourish },
 		{ t = 0.9, ease = "inout", pose = {} },
+	}
+
+	-- 2타: 빠르게 네 번 연타하고 오른손을 위로 털어 올리기
+	local flick = with(hold, {
+		Root = { 0, 0, 0, 0, -0.1, 0 },
+		Waist = { 6, 12, 0 },
+		Neck = { 12, 0, 0 },
+		RightShoulder = { 140, 0, 35 },
+		RightElbow = { 20, 0, 0 },
+		RightWrist = { 20, 0, 0 },
+	})
+	list.strum2 = {
+		{ t = 0, pose = {} },
+		{ t = 0.1, ease = "out", pose = play },
+		{ t = 0.15, ease = "in", pose = pluck },
+		{ t = 0.2, ease = "out", pose = play },
+		{ t = 0.25, ease = "in", pose = pluck },
+		{ t = 0.3, ease = "out", pose = play },
+		{ t = 0.35, ease = "in", pose = pluck },
+		{ t = 0.4, ease = "out", pose = play },
+		{ t = 0.45, ease = "in", pose = pluck },
+		{ t = 0.58, ease = "back", pose = flick },
+		{ t = 0.68, ease = "out", pose = flick },
+		{ t = 0.92, ease = "inout", pose = {} },
+	}
+
+	-- 3타(마무리): 오른손을 높이 들었다가 줄 전체를 크게 긁어내리고, 몸을 낮추며 두 팔을 펼치기
+	local high = with(hold, {
+		Waist = { 8, 0, 0 },
+		Neck = { 5, 0, 0 },
+		RightShoulder = { 118, 0, -18 },
+		RightElbow = { 30, 0, 0 },
+		RightWrist = { 10, 0, 0 },
+	})
+	local rake = with(hold, {
+		Root = { 0, 0, 0, 0, -0.25, 0 },
+		Waist = { -10, 0, 0 },
+		Neck = { -20, 0, 0 },
+		RightShoulder = { 62, 0, -46 },
+		RightElbow = { 10, 0, 0 },
+		RightWrist = { -55, 0, 0 },
+		RightHip = { 12, 0, 0 },
+		RightKnee = { -18, 0, 0 },
+	})
+	local finale = with(hold, {
+		Root = { 0, 0, 0, 0, -0.35, 0 },
+		Waist = { -6, -18, 0 },
+		Neck = { 10, -12, 0 },
+		RightShoulder = { 88, 0, 92 },
+		RightElbow = { 6, 0, 0 },
+		RightWrist = { 0, 0, 35 },
+		RightHip = { 18, 0, 0 },
+		RightKnee = { -24, 0, 0 },
+		LeftHip = { -12, 0, 0 },
+	})
+	list.strum3 = {
+		{ t = 0, pose = {} },
+		{ t = 0.12, ease = "out", pose = play },
+		{ t = 0.24, ease = "out", pose = high },
+		{ t = 0.32, ease = "in", pose = rake },
+		{ t = 0.4, ease = "out", pose = rake },
+		{ t = 0.54, ease = "back", pose = finale },
+		{ t = 0.66, ease = "out", pose = finale },
+		{ t = 0.98, ease = "inout", pose = {} },
 	}
 end
 

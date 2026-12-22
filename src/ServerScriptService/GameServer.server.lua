@@ -2257,13 +2257,21 @@ attackRemote.OnServerEvent:Connect(function(player, target)
 		return
 	end
 
+	-- 연속 공격: 직전 공격에서 COMBO_WINDOW초 안이면 다음 타(1 → 2 → 3타 마무리 → 1), 아니면 1타부터
+	if now - (r.lastAttack or -99) <= Motions.COMBO_WINDOW then
+		r.combo = (r.combo or 0) % 3 + 1
+	else
+		r.combo = 1
+	end
 	r.lastAttack = now
+	local combo = Motions.JOB_COMBO[data.job]
+	local motionKey = combo and combo[r.combo] or Motions.JOB_ATTACK[data.job] or "slash"
 
-	-- 공격 모션: 직업별 동작 재생
+	-- 공격 모션: 직업별 연속 동작 재생
 	-- (대상 쪽으로 몸 돌리기는 클라이언트 HUD가 한다. 서버가 플레이어 캐릭터의 CFrame을 바꾸면
 	--  클라이언트 위치가 강제로 덮어써져 화면이 툭 끊기기 때문)
-	CombatFx.attack(player.Character, data.job)
-	lockMovement(player, Motions.JOB_ATTACK[data.job] or "slash", 1)
+	CombatFx.play(player.Character, motionKey, 1)
+	lockMovement(player, motionKey, 1)
 	if range > 14 then
 		fireFx("basic:" .. tostring(data.job), player.Character, { from = root.Position, to = tRoot.Position })
 	end
@@ -2545,8 +2553,11 @@ skillRemote.OnServerEvent:Connect(function(player, slotIndex, target)
 			CombatFx.play(player.Character, "spin", 1.2)
 			lockMovement(player, "spin", 1.2)
 		else
-			CombatFx.attack(player.Character, data.job, 1.1)
-			lockMovement(player, Motions.JOB_ATTACK[data.job] or "slash", 1.1)
+			-- 단일 대상 스킬은 연속 공격 2타 동작 (기본 공격과 달라 보이게)
+			local combo = Motions.JOB_COMBO[data.job]
+			local key = combo and combo[2] or Motions.JOB_ATTACK[data.job] or "slash"
+			CombatFx.play(player.Character, key, 1.1)
+			lockMovement(player, key, 1.1)
 		end
 	else
 		CombatFx.play(player.Character, "raise", 1.2)
