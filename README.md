@@ -120,7 +120,6 @@ src/
    ├─ WorldMapUI.client.lua    # 강호 지도 (M)
    ├─ AudioClient.client.lua   # 상황별 BGM·효과음
    ├─ MonsterAnim.client.lua   # 몬스터 걷기 흔들림
-   ├─ StatsUI.client.lua
    ├─ CombatMotionClient.client.lua
    ├─ CombatFxClient.client.lua
    └─ SkillFxClient.client.lua

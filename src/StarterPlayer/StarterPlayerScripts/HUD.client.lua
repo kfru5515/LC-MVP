@@ -88,17 +88,6 @@ local C = {
 	outline = Color3.fromRGB(8, 6, 5), -- 글씨 테두리
 }
 
--- 예전 능력치 창(StatsUI)이 남아 있으면 정리한다
-task.spawn(function()
-	for _ = 1, 10 do
-		local old = playerGui:FindFirstChild("StatsUI")
-		if old then
-			old:Destroy()
-			break
-		end
-		task.wait(0.5)
-	end
-end)
 
 -- 기본 Roblox 채팅창은 끄고, 아래 로그창에 TextChatService 메시지를 보여 준다 (보내기도 TextChatService)
 pcall(function()
