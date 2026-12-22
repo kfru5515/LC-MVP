@@ -15,7 +15,7 @@ local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local toggleRemote = remotes:WaitForChild("MountToggle")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 local BAR_HEIGHT = isMobile and 118 or 156
 local GOLD = Color3.fromRGB(240, 198, 112)
 
@@ -39,7 +39,7 @@ if isMobile then
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local b = Instance.new("TextButton")
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = UDim2.new(1, -150, 1, -(BAR_HEIGHT + 132))
+	b.Position = UDim2.new(1, -44, 1, -(BAR_HEIGHT + 122)) -- 공격 버튼 바로 위 (Movement의 疾·閃과 겹치지 않게)
 	b.Size = UDim2.new(0, 52, 0, 52)
 	b.BackgroundColor3 = Color3.fromRGB(78, 26, 22)
 	b.BackgroundTransparency = 0.15

@@ -18,7 +18,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local updateRemote = remotes:WaitForChild("QuestUpdate")
 local claimRemote = remotes:WaitForChild("QuestClaim")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 -- 이름표 (몬스터·NPC·지역·아이템)
 local names = { monster = {}, npc = {}, region = {} }
@@ -118,17 +118,18 @@ local headerText = make("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 }, header)
 local foldBtn = make("TextButton", {
-	Size = UDim2.new(0, 20, 0, 18),
-	Position = UDim2.new(1, -20, 0, 0),
+	-- 모바일은 손가락으로 누르기 쉽게 크게 (보이는 글자는 그대로, 누르는 영역만 넓다)
+	Size = isMobile and UDim2.new(0, 40, 0, 32) or UDim2.new(0, 20, 0, 18),
+	Position = isMobile and UDim2.new(1, -34, 0, -8) or UDim2.new(1, -20, 0, 0),
 	BackgroundTransparency = 1,
 	Text = "−",
-	TextSize = 16,
+	TextSize = isMobile and 22 or 16,
 	Font = Enum.Font.GothamBold,
 	TextColor3 = C.gold,
 }, header)
 
 local titleLabel = label(2, isMobile and 14 or 16, C.gold, true)
-local descLabel = label(3, isMobile and 11 or 12, C.textDim, false, true)
+local descLabel = label(3, 12, C.textDim, false, true)
 local goalLabel = label(4, isMobile and 13 or 14, C.text, true)
 local hintLabel = label(5, isMobile and 11 or 12, Color3.fromRGB(150, 200, 255), false)
 local rewardLabel = label(6, isMobile and 11 or 12, C.textDim, false, true)

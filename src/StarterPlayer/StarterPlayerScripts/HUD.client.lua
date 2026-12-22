@@ -65,7 +65,7 @@ local attackRange = 8 -- 직업에 따라 서버가 알려준다
 local PICKUP_RANGE = 7
 
 -- 터치 기기(키보드 없음)면 모바일 레이아웃
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 -- 무림 테마 (어두운 칠기 + 금장). 색은 모두 여기서 바꾼다.
 local C = {
@@ -397,9 +397,10 @@ local function makePanel(title, size, position, anchor)
 		TextStrokeColor3 = C.outline,
 		TextStrokeTransparency = 0.4,
 	})
-	local close = makeButton(f, "X", UDim2.new(0, 24, 0, 24), UDim2.new(1, -32, 0, 5))
+	-- 모바일은 손가락으로 누르기 쉽게 크게
+	local close = makeButton(f, "X", isMobile and UDim2.new(0, 34, 0, 34) or UDim2.new(0, 24, 0, 24), isMobile and UDim2.new(1, -40, 0, 1) or UDim2.new(1, -32, 0, 5))
 	close.BackgroundColor3 = Color3.fromRGB(130, 30, 26)
-	close.TextSize = 13
+	close.TextSize = isMobile and 16 or 13
 	corner(close, UDim.new(0.5, 0))
 	close.MouseButton1Click:Connect(function()
 		f.Visible = false
@@ -594,14 +595,32 @@ for i, y in ipairs({ 0, 5 }) do
 end
 
 -- 창이 하단 바(경험치 바)를 가리지 않도록, 화면이 작으면 창 전체를 줄인다
+-- 모바일: 화면 높이가 낮아서 하단 바 위에만 맞추면 글씨가 9px까지 작아진다.
+--   대신 Roblox 상단 바(메뉴 버튼) 아래부터 화면 끝까지 쓰고, 창이 열려 있는 동안은 하단 바를 덮는다.
+--   (창 제목이 왼쪽 위 Roblox 메뉴 버튼에 가려지지 않게 위쪽도 피한다)
 local function fitPanel(panel, panelHeight)
 	local scale = make("UIScale", {}, panel)
+	local base = panel.Position
+	local GuiService = game:GetService("GuiService")
 	local function update()
-		local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
-		scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+		if isMobile then
+			local top = math.max(GuiService.TopbarInset.Height, 0)
+			local available = gui.AbsoluteSize.Y - top - 8
+			scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+			if not panel.Visible then
+				panel.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + top - 2)
+			end
+		else
+			local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
+			scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+		end
 	end
 	update()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
+	if isMobile then
+		panel.ZIndex = 20 -- 하단 바·단축창 위로
+	end
 end
 
 local function makeOrb(position, color)
@@ -1244,6 +1263,7 @@ for i = 1, 8 do
 		Position = UDim2.new(0, 2, 0, 0),
 		BackgroundTransparency = 1,
 		Text = "F" .. i,
+		Visible = not isMobile, -- 모바일엔 F키가 없다
 		TextSize = 10,
 		Font = Enum.Font.GothamBold,
 		TextColor3 = C.gold,
@@ -2652,11 +2672,19 @@ stroke(selBox, C.edge, 4)
 shine(selBox)
 do
 	local scale = make("UIScale", {}, selBox)
+	-- 위쪽 Roblox 상단 바(메뉴 버튼)를 피해서 그 아래 남은 높이에 맞춘다. 공간이 좁으면(폰) 위의 "武林" 제목은 숨긴다
+	local GuiService = game:GetService("GuiService")
 	local function update()
-		local s = math.min((gui.AbsoluteSize.X - 20) / 650, (gui.AbsoluteSize.Y - 20) / 430)
+		local top = math.max(GuiService.TopbarInset.Height, 0)
+		local roomY = gui.AbsoluteSize.Y - top
+		local cramped = roomY < 520
+		local s = math.min((gui.AbsoluteSize.X - 20) / 650, (roomY - (cramped and 24 or 90)) / 430)
 		scale.Scale = math.clamp(s, 0.4, 1)
+		selBox.Position = UDim2.new(0.5, 0, 0.5, top / 2 + (cramped and 0 or 33))
+		selBox:SetAttribute("Cramped", cramped)
 	end
 	update()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 end
 
@@ -2715,10 +2743,17 @@ do
 		TextStrokeColor3 = C.outline, TextStrokeTransparency = 0.2,
 	})
 	make("UIGradient", { Color = METAL, Rotation = 90 }, title)
-	makeText(selBox, "강호에 발을 들이다", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, -24), {
+	local sub = makeText(selBox, "강호에 발을 들이다", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, -24), {
 		TextSize = 14, TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Center,
 		TextStrokeColor3 = C.outline, TextStrokeTransparency = 0.4,
 	})
+	-- 폰처럼 세로 공간이 좁으면 창 위의 제목은 숨긴다 (상단 바와 겹치지 않게)
+	local function applyCramped()
+		local cramped = selBox:GetAttribute("Cramped") == true
+		title.Visible, sub.Visible = not cramped, not cramped
+	end
+	applyCramped()
+	selBox:GetAttributeChangedSignal("Cramped"):Connect(applyCramped)
 	-- 시네마틱 카메라 (캐릭터가 없는 동안)
 	local FOCUS = Vector3.new(-38, 12, 2)
 	local cineConn
@@ -3203,10 +3238,25 @@ if isMobile then
 	end)
 
 	-- 공격 버튼: 가장 가까운 몬스터를 타겟으로 잡는다 (이미 타겟이 있으면 해제)
-	local attackButton = makeButton(gui, "공격", UDim2.new(0, 64, 0, 64), UDim2.new(1, -78, 1, -BAR_HEIGHT - 76))
-	attackButton.TextSize = 16
+	local attackButton = makeButton(gui, "공격", UDim2.new(0, 72, 0, 72), UDim2.new(1, -48, 1, -BAR_HEIGHT - 44))
+	attackButton.AnchorPoint = Vector2.new(0.5, 0.5)
+	attackButton.TextSize = 18
 	attackButton.BackgroundColor3 = C.hp
-	corner(attackButton, UDim.new(0.5, 0))
+	local oldCorner = attackButton:FindFirstChildOfClass("UICorner")
+	if oldCorner then
+		oldCorner.CornerRadius = UDim.new(0.5, 0) -- makeButton이 이미 둥근 모서리(8)를 달아서, 새로 달지 않고 바꾼다
+	else
+		corner(attackButton, UDim.new(0.5, 0))
+	end
+	-- 지금 자동 공격 중이면 "중지"로 보여 준다 (다시 누르면 멈춘다는 걸 알 수 있게)
+	RunService.Heartbeat:Connect(function()
+		local busy = (target and targetAlive(target)) or pickupTarget ~= nil
+		local want = busy and "중지" or "공격"
+		if attackButton.Text ~= want then
+			attackButton.Text = want
+			attackButton.BackgroundColor3 = busy and C.slot or C.hp
+		end
+	end)
 	attackButton.MouseButton1Click:Connect(function()
 		if target or pickupTarget then
 			target = nil

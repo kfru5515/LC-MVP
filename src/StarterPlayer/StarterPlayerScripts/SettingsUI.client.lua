@@ -19,7 +19,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local saveRemote = remotes:WaitForChild("SettingsSave")
 local stateRemote = remotes:WaitForChild("StateUpdate")
 
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true }
 local settings = table.clone(DEFAULTS)
@@ -163,6 +163,19 @@ local gear = make("TextButton", {
 	AutoButtonColor = true,
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, gear)
+do
+	-- Roblox 상단 버튼(메뉴·채팅 등)이 차지한 자리 오른쪽에 붙인다. 기기·버튼 수마다 폭이 달라서 고정 좌표면 가려진다
+	local GuiService = game:GetService("GuiService")
+	local function place()
+		local r = GuiService.TopbarInset
+		local h = r.Height > 0 and r.Height or 58
+		local size = math.clamp(h - 14, 36, 44)
+		gear.Size = UDim2.fromOffset(size, size)
+		gear.Position = UDim2.fromOffset(math.max(r.Min.X, 0) + 8, math.max(r.Min.Y, 0) + (h - size) / 2)
+	end
+	place()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+end
 
 local W = isMobile and 380 or 440
 local panel = make("Frame", {

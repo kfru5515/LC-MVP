@@ -13,7 +13,7 @@ local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
 
 local player = Players.LocalPlayer
 local bossRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BossEvent")
-local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
 local GOLD = Color3.fromRGB(255, 200, 80)
 local PANEL = Color3.fromRGB(24, 16, 14)

@@ -600,7 +600,7 @@ end)
 -- 지도 그림은 위에서 만든 map을 그대로 복제해 쓰고(글자는 숨김), 내 위치를 따라 옮긴다.
 ---------------------------------------------------------------------
 do
-	local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 	local MINI = isMobile and 120 or 168
 	local ZOOM = 2.6 -- 큰 지도 기준(616px) 대비 확대
 	local BASE_W, BASE_H = 616, 616 * H / W
