@@ -3164,6 +3164,7 @@ mouse.Button1Down:Connect(function()
 	if model.Parent == monstersFolder then
 		target = model
 		pickupTarget = nil
+		huntMode = true -- PC도 잡은 뒤 근처 다음 몬스터로 이어 간다 (WASD로 움직이면 멈춤)
 		return
 	end
 
@@ -3220,6 +3221,7 @@ local function tapPick(screenPos)
 	elseif bestKind == "target" then
 		target = bestObj
 		pickupTarget = nil
+		huntMode = bestObj.Parent == monstersFolder
 	end
 end
 
@@ -3381,12 +3383,25 @@ task.spawn(function()
 	local lastSend = 0
 	local approaching = false
 	local tried = setmetatable({}, { __mode = "k" }) -- 사냥 모드에서 주우러 간 바닥 물건
+	-- 직접 움직이는 중인지 (WASD·조이스틱). 자동 공격이 몬스터 쪽으로 끌어당겨 조작이 엉키지 않게 직접 움직이면 자동을 푼다
+	local controls = nil
+	pcall(function()
+		controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+	end)
 	while true do
 		task.wait(0.2)
 
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		if controls and (target or huntMode or pickupTarget) then
+			local ok, mv = pcall(controls.GetMoveVector, controls)
+			if ok and typeof(mv) == "Vector3" and mv.Magnitude > 0.3 then
+				target, pickupTarget, huntMode = nil, nil, false
+				approaching = false
+			end
+		end
 
 		if target and Players:GetPlayerFromCharacter(target) and not pvpOn then
 			target = nil
