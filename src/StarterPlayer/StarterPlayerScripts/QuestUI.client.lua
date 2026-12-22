@@ -180,7 +180,7 @@ local function huntSpotsOf(monsterId)
 	return spots
 end
 
-local function targetOf(q, from)
+local function targetOf(q, from, qi)
 	local g = q.goal
 	if g.kind == "visit" then
 		local r = WorldMap.byId[g.region]
@@ -191,9 +191,23 @@ local function targetOf(q, from)
 				return WorldConfig.townCenter + n.offset
 			end
 		end
-	elseif g.kind == "kill" then
+	elseif g.kind == "kill" or g.kind == "level" then
+		-- 레벨 달성 의뢰: 바로 앞 사냥 의뢰의 몬스터 사냥터를 알려 준다 (어디서 수련할지 몰라 헤매지 않게)
+		local monster = g.monster
+		if g.kind == "level" then
+			for i = (qi or 1) - 1, 1, -1 do
+				local prev = QuestData.main[i]
+				if prev and prev.goal.kind == "kill" then
+					monster = prev.goal.monster
+					break
+				end
+			end
+			if not monster then
+				return nil
+			end
+		end
 		local best, bd = nil, math.huge
-		for _, p in ipairs(huntSpotsOf(g.monster)) do
+		for _, p in ipairs(huntSpotsOf(monster)) do
 			local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(from.X, 0, from.Z)).Magnitude
 			if d < bd then
 				best, bd = p, d
@@ -307,9 +321,12 @@ task.spawn(function()
 		updateMarker(q)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if q and root and not cur.done then
-			local t = targetOf(q, root.Position)
+			local t = targetOf(q, root.Position, cur.i)
 			player:SetAttribute("QuestTarget", t)
 			hintLabel.Text = t and directionText(root.Position, t) or ""
+			if t and q.goal.kind == "level" and hintLabel.Text ~= "목적지 근처" then
+				hintLabel.Text = hintLabel.Text .. " (추천 사냥터)"
+			end
 		else
 			player:SetAttribute("QuestTarget", nil)
 			hintLabel.Text = ""
