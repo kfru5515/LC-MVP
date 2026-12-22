@@ -25,10 +25,20 @@ end
 ---------------------------------------------------------------------
 local SWING = {
 	slash = { "slash", 0.17 },
+	slash2 = { "slash", 0.16 },
+	slash3 = { "slash", 0.24 },
 	thrust = { "thrust", 0.24 },
+	thrust2 = { "thrust", 0.2, 0.39 }, -- 두 번 찌르기: 두 번 소리
+	thrust3 = { "spin", 0.22, 0.58 }, -- 휘두르는 소리 + 마지막 찌르기
 	bow = { "bow", 0.41 },
+	bow2 = { "bow", 0.3 },
+	bow3 = { "bow", 0.46 },
 	fan = { "fan", 0.22 },
+	fan2 = { "fan", 0.36 },
+	fan3 = { "spin", 0.2, 0.56 },
 	strum = { "strum", 0.12 },
+	strum2 = { "strum", 0.12, 0.33 },
+	strum3 = { "strum", 0.3 },
 	spin = { "spin", 0.12 },
 	hurt = { "hurt", 0 },
 }
@@ -41,11 +51,14 @@ ReplicatedStorage:WaitForChild("CombatMotion").OnClientEvent:Connect(function(ch
 	end
 	speed = typeof(speed) == "number" and speed or 1
 	local pitch = 0.95 + math.random() * 0.1
-	task.delay(s[2] / speed, function()
-		if root.Parent then
-			Sfx.play3D(s[1], root.Position, pitch)
-		end
-	end)
+	-- s[2], s[3]... = 소리를 낼 시점들 (연속 찌르기처럼 한 모션에 두 번 칠 때)
+	for i = 2, #s do
+		task.delay(s[i] / speed, function()
+			if root.Parent then
+				Sfx.play3D(s[1], root.Position, pitch + (i - 2) * 0.06)
+			end
+		end)
+	end
 end)
 
 -- 몬스터가 맞음
