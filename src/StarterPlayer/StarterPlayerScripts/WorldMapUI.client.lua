@@ -406,6 +406,7 @@ end
 for _, r in ipairs(WorldMap.regions) do
 	local p = r.pos
 	if r.kind == "town" then
+		p = WorldConfig.townBounds and WorldConfig.townBounds.center or p -- 성벽 가운데
 		local d = math.max(14, (WorldConfig.townRadius or 50) * 2 * pxPerStud)
 		local f = dot(p.X, p.Z, d, C.gold, 6, false)
 		corner(f, UDim.new(0, 3))
@@ -484,6 +485,11 @@ local bossMark = make("TextLabel", {
 -- 열기 / 닫기
 ---------------------------------------------------------------------
 local function nearestRegionName(pos)
+	-- 본거지 대전 안 (대전은 맵 바깥 먼 곳에 따로 있어서 가장 가까운 지역으로 찾으면 엉뚱한 이름이 나온다)
+	local hq = player:GetAttribute("InHq")
+	if hq and WorldMap.byId[hq] then
+		return WorldMap.byId[hq].name .. " 대전"
+	end
 	if WorldConfig.isInSafeZone(pos) then
 		return "낙양성"
 	end

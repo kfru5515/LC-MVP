@@ -28,24 +28,17 @@ local function groundHeight(x, z)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { folder }
-	local hit = workspace:Raycast(Vector3.new(x, center.Y + 100, z), Vector3.new(0, -300, 0), params)
+	-- 마을 땅은 평평하다: 지붕(연무장 정자 등) 위에 서지 않도록 땅 바로 위에서 쏜다
+	local hit = workspace:Raycast(Vector3.new(x, center.Y + 9, z), Vector3.new(0, -40, 0), params)
 	return hit and hit.Position.Y or center.Y
 end
 
-for _, def in ipairs(WorldConfig.npcs) do
-	if def.hq then
-		continue -- 본거지 장문인은 Hq 스크립트가 본거지 안에 세운다
-	end
-	local x, z = center.X + def.offset.X, center.Z + def.offset.Z
-	local y = groundHeight(x, z)
-
-	-- 마을 중앙을 바라보게 세운다
-	local base = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(center.X, y, center.Z))
-
+-- NPC 하나 세우기 (base = 발밑 CFrame, 바라보는 방향 포함)
+local function spawnNpc(def, base, style)
 	local model = Instance.new("Model")
 	model.Name = def.id
 
-	local style = NpcLooks.STYLES[def.id] or { robe = def.color }
+	style = style or NpcLooks.STYLES[def.id] or { robe = def.color }
 	local torso = NpcLooks.build(model, base, style, "stand")
 	model.PrimaryPart = torso
 
@@ -61,10 +54,10 @@ for _, def in ipairs(WorldConfig.npcs) do
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
 	label.Text = (def.icon or "") .. " " .. def.name
-	label.TextColor3 = Color3.fromRGB(255, 235, 150)
+	label.TextColor3 = def.sect and Color3.fromRGB(220, 230, 255) or Color3.fromRGB(255, 235, 150)
 	label.TextStrokeTransparency = 0.3
 	label.Font = Enum.Font.GothamBold
-	label.TextSize = 15
+	label.TextSize = def.sect and 13 or 15
 	label.Parent = gui
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -80,4 +73,82 @@ for _, def in ipairs(WorldConfig.npcs) do
 	end)
 
 	model.Parent = folder
+	return model
+end
+
+-- 낙양성 NPC
+for _, def in ipairs(WorldConfig.npcs) do
+	if def.hq or def.sect then
+		continue -- 본거지 장문인은 Hq 스크립트가 대전 안에, 문파 제자는 아래에서 본거지 마당에 세운다
+	end
+	local x, z = center.X + def.offset.X, center.Z + def.offset.Z
+	local y = groundHeight(x, z)
+	-- face 지점(가게 앞이면 거리 쪽)을, 없으면 마을 중앙을 바라보게 세운다
+	local f = def.face and (center + def.face) or center
+	spawnNpc(def, CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(f.X, y, f.Z)))
+end
+
+---------------------------------------------------------------------
+-- 문파 제자: 본거지 정전 문(HqEntrance) 앞 양옆에 세운다. 본거지 크기가 바뀌어도 문을 기준으로 따라간다.
+---------------------------------------------------------------------
+-- 장문인 차림새를 바탕으로 젊은 제자 차림을 만든다 (수염·노인 표시를 빼고 소품을 바꾼다)
+local BLACK = Color3.fromRGB(26, 22, 20)
+local function discipleStyle(def)
+	local base = NpcLooks.STYLES["master_" .. def.sect] or {}
+	local st = table.clone(base)
+	st.old = nil
+	st.beard = nil
+	st.beardColor = nil
+	st.female = def.female or nil
+	if st.hairStyle ~= "bald" then
+		st.hair = BLACK
+		st.hairStyle = def.female and "bun" or (st.hairStyle == "messy" and "messy" or "topknot")
+	end
+	if def.female and st.hat ~= "nun" then
+		st.hat = nil
+	end
+	if def.slot == 1 then
+		st.prop = def.sect == "shaolin" and "beads" or nil
+		st.back = nil
+	else
+		st.prop = def.sect == "beggars" and "dogstaff" or (def.sect == "shaolin" and "staff" or nil)
+		st.back = (def.sect == "shaolin" or def.sect == "beggars") and nil or "sword"
+	end
+	return st
+end
+
+local function groundBelow(x, topY, z)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { folder }
+	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -40, 0), params)
+	return hit and hit.Position.Y
+end
+
+local villages = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Villages")
+local entranceOf = {}
+if villages then
+	for _, v in ipairs(villages:GetChildren()) do
+		local id = v:GetAttribute("RegionId")
+		local e = v:FindFirstChild("HqEntrance")
+		if id and e then
+			entranceOf[id] = e
+		end
+	end
+end
+for _, def in ipairs(WorldConfig.npcs) do
+	local e = def.sect and entranceOf[def.sect]
+	if e then
+		local cf = e.CFrame
+		local foot = cf.Position - Vector3.new(0, e.Size.Y / 2, 0) -- 문 아래 바닥
+		local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit -- 정전 밖(마당) 방향
+		local right = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z).Unit
+		local side = def.slot == 1 and 1 or -1
+		-- 정전 계단을 다 내려온 마당, 가운데 길 양옆 (문 폭 기준이라 본거지 크기를 따라간다)
+		local spot = foot + look * (e.Size.X * 3.6) + right * side * (e.Size.X * 1.25)
+		local y = groundBelow(spot.X, foot.Y + 8, spot.Z) or foot.Y
+		local p = Vector3.new(spot.X, y, spot.Z)
+		local faceAt = foot + look * (e.Size.X * 5.5) -- 마당 가운데 길 쪽(들어오는 손님)을 비스듬히 바라본다
+		spawnNpc(def, CFrame.lookAt(p, Vector3.new(faceAt.X, y, faceAt.Z)), discipleStyle(def))
+	end
 end

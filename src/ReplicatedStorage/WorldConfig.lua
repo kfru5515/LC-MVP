@@ -2,43 +2,47 @@
 -- 월드 설정: 마을 위치/크기, 사망 페널티
 
 local WorldConfig = {
-	townCenter = Vector3.new(0, 0, 0),
-	townRadius = 50, -- 이 반경 안이 안전지대 (공격·피격 불가)
+	townCenter = Vector3.new(0, 0, 0), -- NPC offset 기준점 (시작 광장의 스폰 자리)
+	-- 안전지대 = 낙양성 성벽 안 (공격·피격 불가). 성벽은 (-38, 2)를 가운데로 ±92에 있고, 안쪽 면까지 ±88.
+	--   예전에는 (0,0) 반경 50 원이라 동쪽 연무장·서쪽 저잣거리가 "성 밖"으로 잡혔다.
+	townBounds = { center = Vector3.new(-38, 0, 2), half = 88 },
+	townRadius = 88, -- 지도에 그리는 성 크기 (반폭)
 	deathExpLossRate = 0.05, -- 사망 시 현재 레벨 필요 경험치의 5% 손실 (레벨 다운 없음)
 }
 
--- 마을 NPC (townCenter 기준 offset 위치에 생성됨, 마을 중앙을 바라본다)
+-- 마을 NPC (townCenter 기준 offset 위치에 생성됨). face가 있으면 그 지점을, 없으면 마을 중앙을 바라본다.
+-- 서쪽 저잣거리(가게 건물 x≈-117, 노점 x≈-96) / 동쪽 연무장(울타리 x 6~50, z 18~88, 입구는 서쪽 z 31~62)
 -- kind: "shop"(상점, shop = ItemData.shops의 키) / "healer"(치료·정화) / "trainer"(능력치 초기화) / "guide"(안내)
 WorldConfig.npcs = {
 	-- 위치: 낙양성 안 (서쪽 저잣거리 / 동쪽 연무장 / 광장 스폰 옆)
 	{
 		id = "merchant", name = "만물상 왕노인", kind = "shop", shop = "general",
-		offset = Vector3.new(-54, 0, -25), color = Color3.fromRGB(205, 165, 70), icon = "🧪",
+		offset = Vector3.new(-89, 0, -16), face = Vector3.new(-60, 0, -16), color = Color3.fromRGB(205, 165, 70), icon = "🧪", -- 저잣거리 노점 앞
 		greeting = "어서 오시게! 금창약이며 주문서며 없는 게 없다네. 쓰지 않는 물건은 값을 쳐 주지.",
 	},
 	{
 		id = "smith", name = "대장장이 마철산", kind = "shop", shop = "smith",
-		offset = Vector3.new(60, 0, 25), color = Color3.fromRGB(120, 120, 130), icon = "⚒",
+		offset = Vector3.new(20, 0, 30), face = Vector3.new(6, 0, 46), color = Color3.fromRGB(120, 120, 130), icon = "⚒", -- 연무장 병기대 옆
 		greeting = "병장기를 찾는가? 이 마철산이 두드린 쇠는 쉽게 부러지지 않네.",
 	},
 	{
 		id = "healer", name = "의녀 백소소", kind = "healer",
-		offset = Vector3.new(-66, 0, -22), color = Color3.fromRGB(235, 235, 245), icon = "💚",
+		offset = Vector3.new(-101, 0, -23), face = Vector3.new(-60, 0, -23), color = Color3.fromRGB(235, 235, 245), icon = "💚", -- 약방 앞
 		greeting = "어디 다친 데는 없으신지요? 상처도, 흐트러진 기운도 다스려 드릴게요.",
 	},
 	{
 		id = "armorer", name = "갑주 장인 한철", kind = "shop", shop = "armor",
-		offset = Vector3.new(66, 0, 8), color = Color3.fromRGB(150, 110, 70), icon = "🛡",
+		offset = Vector3.new(36, 0, 30), face = Vector3.new(6, 0, 46), color = Color3.fromRGB(150, 110, 70), icon = "🛡", -- 연무장 병기대 옆
 		greeting = "몸을 지켜야 칼도 휘두르는 법. 가죽부터 명광개까지, 레벨에 맞는 걸 골라 보게.",
 	},
 	{
 		id = "innkeeper", name = "객잔 주인 소이랑", kind = "shop", shop = "inn",
-		offset = Vector3.new(-80, 0, 14), color = Color3.fromRGB(200, 90, 70), icon = "🍶",
+		offset = Vector3.new(-101, 0, -64), face = Vector3.new(-60, 0, -64), color = Color3.fromRGB(200, 90, 70), icon = "🍶", -- 객잔 앞
 		greeting = "어서 오세요, 객관! 따끈한 만두에 화주 한 잔이면 산적 열 놈도 거뜬하답니다.",
 	},
 	{
 		id = "trainer", name = "무관 사범 곽정천", kind = "trainer",
-		offset = Vector3.new(66, 0, 56), color = Color3.fromRGB(60, 60, 70), icon = "🥋",
+		offset = Vector3.new(32, 0, 58), face = Vector3.new(6, 0, 46), color = Color3.fromRGB(60, 60, 70), icon = "🥋", -- 연무장 나무 인형 옆
 		greeting = "기초가 흔들리면 무공도 흔들린다. 잘못 쌓은 내공이 있다면 처음부터 다시 다져 주마.",
 	},
 	{
@@ -92,6 +96,66 @@ for _, m in ipairs(MASTERS) do
 	})
 end
 
+-- 본거지 바깥 마당의 문파 제자 (각 본거지 2명). Npcs 스크립트가 정전 문(HqEntrance) 앞 양옆에 세운다.
+--   첫째(지객) : 손님 맞이, 장문인·가호 안내 / 둘째(수련) : 문파 이야기와 점령전 안내
+--   { 문파 id, 지객 이름, 지객 여성?, 수련 이름, 수련 여성?, 지객 인사, 수련 인사 }
+local DISCIPLES = {
+	{ "shaolin", "지객승 혜명", false, "수련승 혜각", false, "아미타불, 먼 길 오셨습니다. 방장께서는 대웅보전 안에 계십니다.", "새벽마다 나한권을 천 번 칩니다. 소림의 무공은 땀으로 쌓는 것이지요." },
+	{ "wudang", "지객 도사 청운", false, "수련 도사 청풍", false, "무량수불. 무당산에 오신 것을 환영합니다. 장문인께서는 자소전 안에 계십니다.", "태극은 힘을 빼는 데서 시작합니다. 아직도 어깨에 힘이 들어가서 사부님께 혼나지요." },
+	{ "huashan", "화산 제자 매운", false, "화산 여제자 매설", true, "화산에 오신 걸 환영하오. 장문인께서는 정전 안에 계시오.", "매화검법의 검화는 스물네 송이. 저는 아직 일곱 송이밖에 피우지 못했어요." },
+	{ "emei", "아미 제자 정연", true, "아미 제자 정수", true, "아미타불. 금정까지 오르시느라 고생하셨어요. 장문 사태께서는 전각 안에 계십니다.", "아미의 검은 자비를 잃지 않아요. 그래도 산적에게는 자비가 조금 줄어들지요." },
+	{ "kunlun", "곤륜 제자 설봉", false, "곤륜 제자 운봉", false, "설산까지 오다니 대단하군. 장문인께서는 대전 안에 계시네.", "운룡대팔식을 익히면 구름을 밟듯 몸이 가벼워진다네. 아직은 눈밭에 자주 구르지만." },
+	{ "kongtong", "공동 제자 철우", false, "공동 제자 철석", false, "공동산에 온 걸 환영한다. 장문인께서는 대전 안에 계신다.", "칠상권은 먼저 내 몸을 단련해야 쓸 수 있다. 비석의 구결을 읽고 또 읽는 중이다." },
+	{ "diancang", "점창 제자 단풍", false, "점창 제자 단우", false, "창산과 이해가 내려다보이는 점창에 잘 오셨소. 장문인께서는 대전에 계시오.", "점창의 쾌검은 한 번이면 족하다지만, 나는 아직 세 번은 휘둘러야 하오." },
+	{ "qingcheng", "청성 제자 송운", false, "청성 제자 송죽", false, "천하제일유 청성산이오. 장문인께서는 대전 안에서 기다리고 계시오.", "송풍검법은 대숲의 바람을 닮았지. 바람 소리를 들으며 검을 휘둘러 보게." },
+	{ "zhongnan", "종남 제자 현청", false, "종남 제자 현송", false, "종남산에 오신 것을 환영하오. 장문인께서는 중양궁 대전 안에 계시오.", "비석 숲의 구결을 다 외우면 하산해도 된다는데, 아직 반도 못 외웠소." },
+	{ "beggars", "개방 제자 왕대", false, "개방 제자 소이", false, "어이쿠 손님! 방주님은 저 안 대청에서 술 드시고 계시우.", "타구봉법은 개를 때리는 봉법이지만, 요즘은 산적을 더 많이 때린다우." },
+	{ "namgung", "남궁 무사 남궁호", false, "남궁 시비 연화", true, "남궁세가에 오신 것을 환영합니다. 가주님께서는 본채 대청에 계십니다.", "창궁무애검법을 수련하는 도련님들 뒷바라지에 하루가 짧답니다." },
+	{ "zhuge", "제갈 서생 제갈원", false, "제갈 기관사 공수", false, "제갈세가에 잘 오셨소. 가주께서는 대청에 계시니 진법에 길을 잃지 마시오.", "이 정원의 돌 하나도 진법의 일부요. 함부로 옮기면 길을 잃을 거요." },
+	{ "peng", "팽가 무사 팽호", false, "팽가 무사 팽웅", false, "팽가에 온 걸 환영한다! 가주님은 대청에 계시다!", "오호단문도는 무거워서 팔이 굵어진다. 이 팔을 보라!" },
+	{ "tang", "당가 무사 당소", false, "당가 시녀 당매", true, "사천당가에 오셨군요. 가주님은 대청에 계십니다. 정원의 꽃은 만지지 마세요.", "저 꽃 하나에도 독이 있어요. 해독약은 제가 가지고 있으니 너무 걱정 마세요." },
+	{ "murong", "모용 무사 모용추", false, "모용 시녀 아벽", true, "모용세가에 오신 걸 환영합니다. 가주님은 연못 너머 본채에 계십니다.", "두전성이는 상대의 힘을 돌려주는 묘리예요. 배우기 전에 먼저 많이 맞아 봐야 한대요." },
+}
+local masterName = {}
+local masterLore = {}
+for _, m in ipairs(MASTERS) do
+	masterName[m[1]] = m[2]
+	masterLore[m[1]] = m[4]
+end
+for _, d in ipairs(DISCIPLES) do
+	local sect = d[1]
+	table.insert(WorldConfig.npcs, {
+		id = "disciple_" .. sect .. "_1",
+		sect = sect,
+		slot = 1,
+		female = d[3],
+		name = d[2],
+		kind = "guide",
+		icon = "🙏",
+		greeting = d[6],
+		tips = {
+			"• " .. masterLore[sect],
+			"• 정전 문으로 들어가면 대전 안에 " .. masterName[sect] .. "이(가) 계십니다. 가호를 받으면 한동안 피해·명중·이동 속도가 오릅니다. (점령 문파원은 무료)",
+			"• 문파에 들어가 문파원과 함께 대전의 인장석을 차지하면 이곳이 그 문파의 본거지가 됩니다.",
+		},
+	})
+	table.insert(WorldConfig.npcs, {
+		id = "disciple_" .. sect .. "_2",
+		sect = sect,
+		slot = 2,
+		female = d[5],
+		name = d[4],
+		kind = "guide",
+		icon = "⚔",
+		greeting = d[7],
+		tips = {
+			"• 점령전: 대전 안 문파 인장석을 지키는 호법 무사를 모두 쓰러뜨린 뒤, 인장석을 눌러 8초를 버티면 점령합니다. 버티는 동안 맞으면 실패해요.",
+			"• 점령한 뒤 15분 동안은 다시 빼앗기지 않습니다.",
+			"• 점령 문파원은 10분마다 녹봉을 받고, 이 근처 사냥터에서 경험치·금전을 10% 더 얻습니다.",
+		},
+	})
+end
+
 -- 본거지 점령전
 WorldConfig.hq = {
 	captureHold = 8, -- 인장석을 누르고 버텨야 하는 시간 (초) — 그 사이 피해를 받으면 실패
@@ -108,9 +172,8 @@ WorldConfig.hq = {
 }
 
 function WorldConfig.isInSafeZone(position)
-	local c = WorldConfig.townCenter
-	local flat = Vector3.new(position.X - c.X, 0, position.Z - c.Z)
-	return flat.Magnitude <= WorldConfig.townRadius
+	local b = WorldConfig.townBounds
+	return math.abs(position.X - b.center.X) <= b.half and math.abs(position.Z - b.center.Z) <= b.half
 end
 
 return WorldConfig

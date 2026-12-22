@@ -9,7 +9,7 @@
 local WorldMap = {}
 
 -- 문파·세가 본거지 크기 배율 (본거지 모델은 _Terrace.scaleAll로 이 배율에 맞춘다)
-WorldMap.HQ_SCALE = 2
+WorldMap.HQ_SCALE = 2.6 -- 2 → 2.6 (본거지가 캐릭터에 비해 작았다)
 
 WorldMap.bounds = { minX = -2500, maxX = 1500, minZ = -900, maxZ = 1500 }
 -- 원래 중원 지도 서쪽 끝 (이 서쪽은 새외 분지와 그 둘레 산)
@@ -137,7 +137,7 @@ WorldMap.regions = {
 	{
 		id = "murong", name = "모용세가", kind = "clan", pos = Vector3.new(1080, 0, 1150), color = Color3.fromRGB(170, 60, 160),
 		hq = true, level = "Lv.20~28",
-		hunt = { { at = Vector3.new(860, 0, 1250), monsters = { "mounted_bandit", "tiger", "mounted_bandit", "tiger" } } },
+		hunt = { { at = Vector3.new(815, 0, 1272), monsters = { "mounted_bandit", "tiger", "mounted_bandit", "tiger" } } },
 	},
 
 	-- 새외 (옥문관 서쪽)

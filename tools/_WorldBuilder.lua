@@ -334,8 +334,8 @@ local function compound(parent, r, frame)
 	gable(parent, at(0, 11.4, 23), 32, 20, 6, TILE)
 	-- 본거지 대전 입구 (Hq 스크립트가 대전 안으로 순간이동)
 	if r.hq then
-		local door = P(parent, Vector3.new(6, 8, 0.6), at(0, 5.4, 15.9), Color3.fromRGB(255, 210, 120), Mat.Neon, "HqEntrance")
-		door.Transparency = 0.35
+		local door = P(parent, Vector3.new(6, 8, 0.6), at(0, 5.4, 15.9), Color3.fromRGB(210, 160, 90), Mat.Neon, "HqEntrance")
+		door.Transparency = 0.55
 		door.CanCollide = false
 		door:SetAttribute("RegionId", r.id)
 		-- "들어가기" 버튼은 게임 중에 Hq 스크립트가 붙인다
