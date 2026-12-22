@@ -2648,7 +2648,28 @@ local function grantExp(player, data, amount)
 		if job then
 			for _, skill in ipairs(job.skills) do
 				if skill.level > oldLevel and skill.level <= data.level then
-					notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+					-- 새 스킬은 단축창 빈칸(1~6)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
+					local placed = nil
+					local onBar = false
+					for i = 1, 8 do
+						if data.hotbar[tostring(i)] == skill.id then
+							onBar = true
+						end
+					end
+					if not onBar then
+						for i = 1, 6 do
+							if not data.hotbar[tostring(i)] then
+								data.hotbar[tostring(i)] = skill.id
+								placed = i
+								break
+							end
+						end
+					end
+					if placed then
+						notify(player, "새 스킬 습득: " .. skill.name .. " (단축창 " .. placed .. "번 칸에 넣었습니다)")
+					else
+						notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+					end
 				end
 			end
 		end
