@@ -988,6 +988,31 @@ if not isMobile then
 		b.Size = b.Size + UDim2.new(0, 18, 0, 0)
 	end
 end
+-- 남은 능력치 포인트 알림: 캐릭터 버튼 왼쪽 위에 붉은 점과 숫자 (레벨 업하고 포인트를 안 찍는 사람이 많다)
+-- (이 파일은 지역 변수 레지스터가 200개 한도에 닿아 있어서 do 블록 안에서 만들고, 상태 수신은 플레이어 속성 StatPoints로 전한다)
+do
+	local badge = make("TextLabel", {
+		Name = "StatBadge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 6, 0, 4), -- 왼쪽 위 (오른쪽 위는 PK 문양에 가린다)
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundColor3 = Color3.fromRGB(200, 40, 34),
+		Font = Enum.Font.GothamBlack,
+		TextSize = 11,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = "",
+		Visible = false,
+		ZIndex = (charButton.ZIndex or 1) + 2,
+	}, charButton)
+	corner(badge, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(255, 220, 160), Thickness = 1.2 }, badge)
+	badge:SetAttribute("TrSkip", true)
+	player:GetAttributeChangedSignal("StatPoints"):Connect(function()
+		local n = player:GetAttribute("StatPoints") or 0
+		badge.Visible = n > 0
+		badge.Text = n > 99 and "99+" or tostring(n)
+	end)
+end
 mapButton.MouseButton1Click:Connect(function()
 	local ui = script.Parent:FindFirstChild("WorldMapUI")
 	local ev = ui and ui:FindFirstChild("ToggleMap")
@@ -2547,6 +2572,7 @@ stateRemote.OnClientEvent:Connect(function(state)
 	expText.Text = string.format("Lv.%d   %.2f%%", state.level, ratio * 100)
 	setPkVisual(pvpOn)
 	refreshHotbar()
+	player:SetAttribute("StatPoints", state.statPoints or 0) -- 캐릭터 버튼의 남은 포인트 표시 (아래 StatBadge)
 
 	-- 선택해 둔 주문서가 사라졌으면 선택 해제
 	if selectedScroll then
