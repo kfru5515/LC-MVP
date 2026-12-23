@@ -6,6 +6,7 @@
 --   최근 8초 안에 피해를 받았으면 시전을 시작할 수 없다 (싸움·PK 도중 달아나기 막기).
 --   지역 가까이(70스터드) 지나가면 그 지역을 「발견」한다 (data.stations[id] = true, 저장됨). 낙양은 처음부터 안다.
 --   도착 지점은 WorldMap.stationPos(지역): 마을·산문 앞 길목.
+--   내 문파가 점령한 본거지로는 주문서 없이(소모 없이) 순간이동할 수 있다 (목록에 旗 무료).
 -- 원격: TeleportOpen (S→C 목록), TeleportPick (C→S 지역 id), TeleportCast (S→C 시전 시작/끊김),
 --       TeleportArrive (S→C 도착 이름, false = 끊김)
 
@@ -90,6 +91,13 @@ local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- 내 문파가 점령한 본거지인가 (주문서 없이 이동)
+local function ownHq(data, placeId)
+	local st = ReplicatedStorage:FindFirstChild("HqState")
+	local r = byId[placeId] and byId[placeId].region
+	return data.clan ~= nil and r ~= nil and r.hq ~= nil and st ~= nil and st:GetAttribute(placeId .. "_owner") == data.clan
+end
+
 local function buildView(data, root)
 	local k = known(data)
 	local list = {}
@@ -98,7 +106,8 @@ local function buildView(data, root)
 			id = p.id,
 			name = p.name,
 			level = p.level,
-			known = k[p.id] == true,
+			free = ownHq(data, p.id),
+			known = k[p.id] == true or ownHq(data, p.id), -- 점령한 본거지는 가 본 적 없어도 간다
 			dist = math.floor((flat(p.base) - flat(root.Position)).Magnitude),
 		})
 	end
@@ -181,7 +190,7 @@ local function startCast(player, data, placeId, itemId)
 		return
 	end
 	local def = itemId == "scroll_return" and "귀환" or "순간이동"
-	if not stackOf(data, itemId) then
+	if itemId and not stackOf(data, itemId) then
 		Api.notify(player, def .. " 주문서가 없습니다.")
 		return
 	end
@@ -227,18 +236,20 @@ local function startCast(player, data, placeId, itemId)
 		return
 	end
 
-	-- 주문서 1장 소모 (시전 중 버렸을 수도 있으니 다시 찾는다)
-	local stack = stackOf(data, itemId)
-	if not stack then
-		casting[player] = nil
-		castRemote:FireClient(player, false)
-		return
+	-- 주문서 1장 소모 (시전 중 버렸을 수도 있으니 다시 찾는다). itemId가 없으면 무료 (점령 본거지)
+	if itemId then
+		local stack = stackOf(data, itemId)
+		if not stack then
+			casting[player] = nil
+			castRemote:FireClient(player, false)
+			return
+		end
+		stack.count = (stack.count or 1) - 1
+		if stack.count <= 0 then
+			Api.removeItem(data, stack.uid)
+		end
+		Api.pushState(player)
 	end
-	stack.count = (stack.count or 1) - 1
-	if stack.count <= 0 then
-		Api.removeItem(data, stack.uid)
-	end
-	Api.pushState(player)
 
 	local at = landing(dest)
 	pcall(function()
@@ -286,11 +297,28 @@ pickRemote.OnServerEvent:Connect(function(player, id)
 	if not data then
 		return
 	end
-	if not known(data)[id] then
+	if not known(data)[id] and not ownHq(data, id) then
 		Api.notify(player, "아직 가 보지 않은 지역입니다.")
 		return
 	end
-	startCast(player, data, id, "scroll_teleport")
+	startCast(player, data, id, (not ownHq(data, id)) and "scroll_teleport" or nil)
+end)
+
+-- 지도의 「旗 본거지로」 버튼: 점령 본거지가 있는 문파원은 주문서 없이도 목록을 연다 (무료 칸만 이동 가능)
+local openRequest = remote("TeleportOpenRequest")
+openRequest.OnServerEvent:Connect(function(player)
+	local data = Api.getData(player)
+	local root = rootOf(player)
+	if not (data and root) then
+		return
+	end
+	for _, p in ipairs(places) do
+		if ownHq(data, p.id) then
+			openRemote:FireClient(player, buildView(data, root))
+			return
+		end
+	end
+	Api.notify(player, "점령한 본거지가 없습니다.")
 end)
 
 Players.PlayerRemoving:Connect(function(p)

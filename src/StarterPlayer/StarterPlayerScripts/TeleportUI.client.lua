@@ -160,12 +160,12 @@ local function render(v)
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, row)
 		local near = s.dist < 60
-		local can = s.known and not near and (v.scrolls or 0) > 0
+		local can = s.known and not near and ((v.scrolls or 0) > 0 or s.free)
 		local b = make("TextButton", {
 			Size = UDim2.fromOffset(118, 32),
 			Position = UDim2.new(1, -126, 0.5, -16),
 			BackgroundColor3 = can and C.btn or C.btnOff,
-			Text = (not s.known) and "직접 찾아가기" or (near and "가까이 있음" or "이동"),
+			Text = (not s.known) and "직접 찾아가기" or (near and "가까이 있음" or (s.free and "旗 무료 이동" or "이동")),
 			Font = Enum.Font.GothamBold,
 			TextSize = 13,
 			TextColor3 = C.btnText,
