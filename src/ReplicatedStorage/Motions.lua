@@ -118,16 +118,31 @@ do
 		{ t = 0.58, ease = "inout", pose = {} },
 	}
 
-	-- 3타(마무리): 몸을 띄우며 칼을 머리 위로 치켜들었다가, 앞으로 내딛으며 힘껏 내려찍기
+	-- 3타(마무리): 양손으로 칼자루를 모아 쥐고 → 무릎을 굽혀 모았다가 → 몸을 띄우며 머리 위로 치켜들고 → 앞으로 내딛으며 힘껏 내려찍기
+	-- 왼손은 오른손 바로 아래 칼자루(0.5~0.6스터드)를 잡도록 관절 각도를 계산(tools/_PoseFK)으로 맞췄다.
+	local gather = {
+		Root = { 0, 0, 0, 0, -0.3, 0 },
+		Waist = { 8, -10, 0 },
+		Neck = { -6, 10, 0 },
+		RightShoulder = { 54, 0, -60 },
+		RightElbow = { 70, 0, 0 },
+		RightWrist = { 20, 0, -40 },
+		LeftShoulder = { 45, 20, 65 },
+		LeftElbow = { 50, 0, 0 },
+		RightHip = { 22, 0, 0 },
+		RightKnee = { -34, 0, 0 },
+		LeftHip = { 14, 0, 0 },
+		LeftKnee = { -30, 0, 0 },
+	}
 	local rise = {
 		Root = { 0, 0, 0, 0, 0.35, 0.1 },
 		Waist = { 12, 0, 0 },
 		Neck = { 8, 0, 0 },
-		RightShoulder = { 172, 0, 12 },
-		RightElbow = { 38, 0, 0 },
-		RightWrist = { 10, 0, 0 },
-		LeftShoulder = { 150, 0, -18 },
-		LeftElbow = { 45, 0, 0 },
+		RightShoulder = { 160, 0, -32 }, -- 손을 머리 위로 높이 (칼날이 뒤통수에 닿지 않게)
+		RightElbow = { 0, 0, 0 },
+		RightWrist = { 10, 0, -90 }, -- 칼날은 등 뒤로 거의 수평
+		LeftShoulder = { 140, 0, 55 },
+		LeftElbow = { 0, 0, 0 },
 		RightHip = { -12, 0, 0 },
 		LeftHip = { 30, 0, 0 },
 		LeftKnee = { -40, 0, 0 },
@@ -136,11 +151,11 @@ do
 		Root = { 0, 0, 0, 0, -0.65, -0.35 },
 		Waist = { -24, 0, 0 },
 		Neck = { -14, 0, 0 },
-		RightShoulder = { 62, 0, -4 },
+		RightShoulder = { 66, 0, -36 },
 		RightElbow = { 0, 0, 0 },
-		RightWrist = { -55, 0, 0 },
-		LeftShoulder = { 50, 0, 12 },
-		LeftElbow = { 14, 0, 0 },
+		RightWrist = { -55, -28, -60 },
+		LeftShoulder = { 75, -40, 70 },
+		LeftElbow = { 30, 0, 0 },
 		RightHip = { 46, 0, 0 },
 		RightKnee = { -62, 0, 0 },
 		LeftHip = { -26, 0, 0 },
@@ -148,10 +163,11 @@ do
 	}
 	list.slash3 = {
 		{ t = 0, pose = {} },
-		{ t = 0.17, ease = "out", pose = rise },
-		{ t = 0.28, ease = "in", pose = chop },
-		{ t = 0.42, ease = "out", pose = with(chop, { Root = { 0, 0, 0, 0, -0.7, -0.4 }, RightWrist = { -62, 0, 0 } }) },
-		{ t = 0.78, ease = "inout", pose = {} },
+		{ t = 0.1, ease = "out", pose = gather },
+		{ t = 0.25, ease = "out", pose = rise },
+		{ t = 0.35, ease = "in", pose = chop },
+		{ t = 0.47, ease = "out", pose = with(chop, { Root = { 0, 0, 0, 0, -0.7, -0.4 }, Waist = { -27, 0, 0 } }) },
+		{ t = 0.85, ease = "inout", pose = {} },
 	}
 end
 
