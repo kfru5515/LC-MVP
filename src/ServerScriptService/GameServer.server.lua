@@ -1449,11 +1449,24 @@ local function initNewCharacter(data)
 	addItem(data, "scroll_enhance", 3)
 	addItem(data, "potion_hp", 5)
 	addItem(data, "potion_mp", 3)
+	-- 시작 장비는 바로 입혀 준다 (가방에 넣어만 두면 처음 하는 사람은 맨몸으로 사냥하러 나간다)
+	local function wear(it)
+		local def = it and ItemData.items[it.id]
+		if not (def and def.slot) then
+			return
+		end
+		for _, slot in ipairs(ItemData.slotGroups[def.slot] or { def.slot }) do
+			if not getSlotUid(data, slot) then
+				setSlotUid(data, slot, it.uid)
+				return
+			end
+		end
+	end
 	for _, itemId in ipairs(STARTER_GEAR) do
-		addItem(data, itemId, 1)
+		wear(addItem(data, itemId, 1))
 	end
 	-- 보조 칸: 검사·문주 나무 방패, 궁수 화살통, 도사 호리병, 악사 대나무 피리
-	addItem(data, ItemData.starterOffhand[data.job] or "wooden_shield", 1)
+	wear(addItem(data, ItemData.starterOffhand[data.job] or "wooden_shield", 1))
 
 	-- 1레벨에 쓸 수 있는 스킬은 미리 단축창에 넣어 둔다 (이후 변경은 스킬창에서)
 	local job = JobData.jobs[data.job]

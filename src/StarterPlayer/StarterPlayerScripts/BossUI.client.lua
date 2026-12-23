@@ -108,16 +108,29 @@ local tracker = make("Frame", {
 }, trackerGui)
 make("UICorner", { CornerRadius = UDim.new(0, 6) }, tracker)
 make("UIStroke", { Color = EDGE, Thickness = 1.5 }, tracker)
+-- 오른쪽 위 의뢰창과 겹치지 않는 너비 (화면이 좁으면 줄인다)
+local function trackW()
+	local base = isMobile and 280 or 360
+	local q = player.PlayerGui:FindFirstChild("QuestUI")
+	local qp = q and q:FindFirstChild("QuestPanel")
+	if qp and qp.Visible then
+		local center = trackerGui.AbsoluteSize.X / 2
+		base = math.min(base, math.floor(2 * (qp.AbsolutePosition.X - center) - 16))
+	end
+	return math.max(base, 200)
+end
 local trackText = make("TextLabel", {
 	Size = UDim2.new(1, -12, 0, 26),
 	Position = UDim2.fromOffset(6, 2),
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBold,
 	TextSize = 14,
+	TextScaled = true, -- 좁아지면 글자를 줄인다 (최대 14)
 	TextColor3 = GOLD,
 	RichText = true,
 	Text = "",
 }, tracker)
+make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9 }, trackText)
 local hpBack = make("Frame", {
 	Size = UDim2.new(1, -16, 0, 10),
 	Position = UDim2.fromOffset(8, 30),
@@ -170,7 +183,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if left and left > 0 and left <= 180 then
 			trackText.Text = string.format("<font color=\"#FF6A4A\">凶</font> 곧 필드 보스가 나타납니다 <font color=\"#D8C8A8\">· %d:%02d</font>", math.floor(left / 60), math.floor(left % 60))
 			hpBack.Visible = false
-			tracker.Size = UDim2.new(0, isMobile and 280 or 360, 0, 30)
+			tracker.Size = UDim2.new(0, trackW(), 0, 30)
 			tracker.Visible = true
 		else
 			tracker.Visible = false
@@ -192,10 +205,10 @@ RunService.Heartbeat:Connect(function(dt)
 		local r = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
 		hpFill.Size = UDim2.fromScale(r, 1)
 		hpBack.Visible = true
-		tracker.Size = UDim2.new(0, isMobile and 280 or 360, 0, 46)
+		tracker.Size = UDim2.new(0, trackW(), 0, 46)
 	else
 		hpBack.Visible = false
-		tracker.Size = UDim2.new(0, isMobile and 280 or 360, 0, 30)
+		tracker.Size = UDim2.new(0, trackW(), 0, 30)
 	end
 	tracker.Visible = true
 end)
