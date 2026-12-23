@@ -3,7 +3,7 @@
 --   L.sea()        -- 발해·동해 해안선 (지형을 깎아 바다·모래사장)
 --   L.towns()      -- 장안·개봉·북평·성도·무창·소주 성읍 + 옥문관 (WorldMap.towns) + 둘레 밭·논
 --   L.wall()       -- 만리장성 + 거용관 + 산해관 (WorldMap.greatWall)
---   L.roads()      -- 길가 가로수·이정표·객잔·십리정
+--   L.roads()      -- 길가 가로수·이정표·객잔
 --   L.hamlets()    -- 길가 농촌 마을 + 밭·논
 --   L.rivers()     -- 황하·장강 돛단배와 나루
 --   L.biomes()     -- 파촉 대숲, 강남 버드나무·연못, 서역 낙타 행렬·봉수대, 화북 양 떼
@@ -1130,7 +1130,6 @@ function L.roads()
 	local trees = model(f, "Trees")
 	local rnd = Random.new(31)
 	local nT, nInn, nStone = 0, 0, 0
-	local pavs = {} -- 길이 겹치는 낙양 근처에 정자가 둘씩 서지 않게
 	for _, rt in ipairs(routes(W)) do
 		local pts = rt.pts
 		local walked = 0
@@ -1139,7 +1138,6 @@ function L.roads()
 			total += (pts[i + 1] - pts[i]).Magnitude
 		end
 		local innAt = total > 460 and total * 0.55 or nil
-		local pavAt = total > 300 and 250 or nil
 		for i = 1, #pts - 1 do
 			local a, b = pts[i], pts[i + 1]
 			local len = (b - a).Magnitude
@@ -1177,30 +1175,6 @@ function L.roads()
 						local li = math.floor(d / 30 + 0.5) * 1
 						milestone(f, CFrame.lookAt(Vector3.new(q.X, gy, q.Z), Vector3.new(p.X, gy, p.Z)), "洛陽\n" .. li .. "里")
 						nStone += 1
-					end
-				end
-				-- 십리정 (낙양에서 조금 나와 쉬는 정자)
-				local nearPav = false
-				for _, pp in ipairs(pavs) do
-					if (pp - p).Magnitude < 90 then
-						nearPav = true
-					end
-				end
-				if pavAt and not nearPav and d >= pavAt and d - 26 < pavAt then
-					for _, sgn in ipairs({ 1, -1 }) do
-						local q = p + side * sgn * 22
-						if isFree(q.X, q.Z, 9) then
-							local y = flat(q.X, q.Z, 9, 2.5)
-							if y then
-								local pv = model(f, "Pavilion", CFrame.new(q.X, y, q.Z))
-								SB().pavilion(pv, CFrame.lookAt(Vector3.new(q.X, y, q.Z), Vector3.new(p.X, y, p.Z)), 9, 7, { column = LACQUER }, TILE)
-								nameTag(pv, Vector3.new(q.X, y + 18, q.Z), "십리정", "十里亭", 260)
-								occupy(q.X, q.Z, 12)
-								clearNature(q.X, q.Z, 12)
-								table.insert(pavs, p)
-								break
-							end
-						end
 					end
 				end
 				-- 객잔
