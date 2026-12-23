@@ -124,13 +124,19 @@ QuestData.main = {
 		id = "q_cultist", title = "마교 교도 토벌",
 		desc = "총단 앞을 지키는 마교 교도 8명을 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "demon_cultist", count = 8 },
-		reward = { exp = 7000, gold = 3500, items = { { "scroll_enhance", 4 } } },
+		reward = { exp = 9000, gold = 4500, items = { { "scroll_enhance", 4 } } },
+	},
+	{
+		id = "q_demonblade", title = "혈마검수",
+		desc = "핏빛 살기를 두른 혈마검수 5명을 쓰러뜨리자. 교도보다 빠르고 날카롭다.",
+		goal = { kind = "kill", monster = "demon_blade", count = 5 },
+		reward = { exp = 11000, gold = 5500, items = { { "scroll_enhance", 4 }, { "scroll_armor", 2 } } },
 	},
 	{
 		id = "q_elder", title = "마교 장로",
-		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 혼자서는 버거울 수 있다.",
+		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 땅을 내려찍는 마공을 쓰니 붉은 원을 피하자. 혼자서는 버거울 수 있다.",
 		goal = { kind = "kill", monster = "demon_elder", count = 1 },
-		reward = { exp = 9000, gold = 5000, items = { { "scroll_enhance", 5 } } },
+		reward = { exp = 15000, gold = 8000, items = { { "scroll_enhance", 6 }, { "scroll_accessory", 2 } } },
 	},
 	{
 		id = "q_lv30", title = "절정 고수",

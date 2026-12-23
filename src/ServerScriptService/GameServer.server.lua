@@ -3006,6 +3006,7 @@ end)
 --   /레벨 20   (또는 /lv 20) : 레벨을 20으로. 오른 만큼 능력치 포인트도 받는다
 --   /금전 5000 (또는 /골드, /gold, /money) : 금전을 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
+--   /장비 4    (또는 /gear 4)    : 직업 4단계 무기 +5와 Lv18 방어구 한 벌 +3을 받아 착용
 --   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
 --   /이동 5    (또는 /travel 5)  : 순간이동·귀환 주문서 5장씩과 준마 고삐(없으면)
 --   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
@@ -3053,6 +3054,25 @@ local function devCommand(player, text)
 		weapon.enhance = math.clamp(n, 0, ItemData.enhance.maxLevel)
 		notify(player, "[개발] 무기 강화 +" .. weapon.enhance)
 		refreshVisuals(player)
+	elseif cmd == "장비" or cmd == "gear" then
+		-- 직업 N단계 무기(+5)와 상점 최고 방어구 한 벌(+3)을 받아 바로 착용한다 (고레벨 사냥터 시험용)
+		local tier = math.clamp(n, 1, 4)
+		local list = ItemData.jobWeapons[data.job]
+		if list and list[tier] then
+			local w = addItem(data, list[tier], 1)
+			w.enhance = 5
+			setSlotUid(data, "weapon", w.uid)
+		end
+		for id, def in pairs(ItemData.items) do
+			if def.slot and def.slot ~= "weapon" and def.def and def.level == 18 and (not def.jobs or def.jobs[data.job]) then
+				local it = addItem(data, id, 1)
+				it.enhance = 3
+				setSlotUid(data, (ItemData.slotGroups[def.slot] or { def.slot })[1], it.uid)
+			end
+		end
+		refreshMaxHealth(player, data, true)
+		refreshVisuals(player)
+		notify(player, "[개발] " .. tier .. "단계 무기 +5 · 방어구 한 벌 +3 착용")
 	elseif cmd == "주문서" or cmd == "scroll" then
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		addItem(data, "scroll_armor", math.clamp(n, 1, 99))

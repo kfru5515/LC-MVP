@@ -155,8 +155,8 @@ WorldMap.regions = {
 		mountain = { at = Vector3.new(-2330, 0, -560), height = 300, radius = 230, snow = true, label = "천산" },
 		level = "Lv.24~30",
 		hunt = {
-			{ at = Vector3.new(-2020, 0, -430), monsters = { "demon_cultist", "demon_cultist", "demon_cultist", "demon_elder" } },
-			{ at = Vector3.new(-2260, 0, -60), monsters = { "demon_cultist", "demon_cultist", "blood_wolf", "blood_wolf" } },
+			{ at = Vector3.new(-2020, 0, -430), monsters = { "demon_cultist", "demon_cultist", "demon_blade", "demon_elder" } },
+			{ at = Vector3.new(-2260, 0, -60), monsters = { "demon_cultist", "demon_blade", "demon_cultist", "blood_wolf" } },
 		},
 	},
 }
