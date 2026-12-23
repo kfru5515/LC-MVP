@@ -28,7 +28,8 @@ local RED = rgb(190, 40, 34)
 ---------------------------------------------------------------------
 -- skin, robe, trim, inner(속옷 깃), sash, pants, boots, hair, hairStyle("topknot"|"bun"|"twinbun"|"bald"|"long"|"messy"),
 -- hat("scholar"|"taoist"|"straw"|"band"|"nun"|"noble"), hatColor, beard("long"|"goatee"|"full"), beardColor,
--- female, old, burly, apron, vest, kasaya, patches, bareArms, prop, back(등에 멘 것: "sword"|"bundle")
+-- female, old, burly, apron, vest, kasaya, patches, bareArms, prop, back(등에 멘 것: "sword"|"bundle"),
+-- brows("stern"|"kind"|"bold"), browColor, mask(복면 색)
 local SKIN = rgb(234, 198, 160)
 M.STYLES = {
 	merchant = { robe = rgb(150, 96, 50), trim = rgb(214, 170, 70), sash = rgb(90, 50, 30), hair = rgb(200, 200, 196), hairStyle = "topknot", hat = "scholar", hatColor = rgb(40, 34, 30), beard = "goatee", beardColor = rgb(226, 226, 222), old = true, prop = "abacus" },
@@ -55,6 +56,58 @@ M.STYLES = {
 	master_tang = { robe = rgb(30, 50, 40), trim = rgb(120, 200, 120), sash = rgb(120, 200, 120), hair = BLACK, hairStyle = "topknot", hat = "noble", hatColor = BLACK, beard = "goatee", beardColor = BLACK, gloves = rgb(20, 30, 24) },
 	master_murong = { robe = rgb(196, 180, 220), trim = rgb(90, 70, 130), sash = rgb(90, 70, 130), inner = WHITE, hair = BLACK, hairStyle = "long", hat = "noble", hatColor = rgb(90, 70, 130), prop = "fan" },
 }
+
+-- 본거지 문파 제자 (각 문파 둘: _1 지객 · _2 수련). 같은 문파라도 맡은 일과 성격에 따라 차림이 다르다
+local D = {
+	-- 소림: 웃는 얼굴의 지객승 / 덩치 큰 막내 나한
+	disciple_shaolin_1 = { robe = rgb(214, 160, 90), trim = rgb(130, 50, 34), sash = rgb(130, 50, 34), hairStyle = "bald", kasaya = rgb(150, 50, 36), prop = "beads", brows = "kind" },
+	disciple_shaolin_2 = { robe = rgb(230, 140, 40), trim = rgb(90, 40, 26), sash = rgb(90, 40, 26), hairStyle = "bald", burly = true, bareArms = true, vest = rgb(200, 110, 30), prop = "staff", brows = "bold", browColor = rgb(60, 40, 30) },
+	-- 무당: 단정한 도동 / 검을 멘 삼대제자
+	disciple_wudang_1 = { robe = rgb(90, 110, 150), trim = WHITE, sash = rgb(40, 48, 66), inner = WHITE, hair = BLACK, hairStyle = "topknot", hat = "taoist", prop = "whisk", brows = "kind" },
+	disciple_wudang_2 = { robe = rgb(236, 238, 244), trim = rgb(64, 84, 120), sash = rgb(64, 84, 120), hair = BLACK, hairStyle = "long", back = "sword", brows = "stern" },
+	-- 화산: 매화 머리띠의 남검수 / 쌍상투 여검수
+	disciple_huashan_1 = { robe = rgb(244, 240, 246), trim = rgb(176, 50, 110), sash = rgb(176, 50, 110), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(200, 70, 130), back = "sword", brows = "stern" },
+	disciple_huashan_2 = { robe = rgb(250, 214, 230), trim = rgb(170, 60, 110), sash = rgb(240, 240, 246), inner = WHITE, hair = BLACK, hairStyle = "twinbun", female = true, prop = "plumsword", brows = "kind" },
+	-- 아미: 두건 쓴 비구니 / 속가 여제자 (검을 멘)
+	disciple_emei_1 = { robe = rgb(168, 168, 180), trim = rgb(100, 100, 114), sash = rgb(100, 100, 114), inner = WHITE, hat = "nun", hatColor = rgb(124, 124, 138), female = true, prop = "beads", brows = "kind" },
+	disciple_emei_2 = { robe = rgb(214, 196, 232), trim = rgb(120, 96, 150), sash = rgb(120, 96, 150), inner = WHITE, hair = BLACK, hairStyle = "bun", female = true, back = "sword", brows = "stern" },
+	-- 곤륜: 설산 문지기 (삿갓·덩치) / 긴 머리의 신법 수련생
+	disciple_kunlun_1 = { robe = rgb(226, 234, 244), trim = rgb(90, 130, 180), sash = rgb(90, 130, 180), vest = rgb(200, 196, 186), hair = BLACK, hairStyle = "topknot", hat = "straw", burly = true, back = "sword", brows = "bold" },
+	disciple_kunlun_2 = { robe = rgb(190, 214, 240), trim = WHITE, sash = rgb(110, 150, 200), hair = BLACK, hairStyle = "long", prop = "fan", brows = "kind" },
+	-- 공동: 웃통 벗은 권사 / 구결을 외는 서생
+	disciple_kongtong_1 = { robe = rgb(150, 104, 60), trim = rgb(70, 50, 30), sash = rgb(200, 60, 40), pants = rgb(90, 66, 44), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(200, 60, 40), burly = true, bareArms = true, brows = "bold", skin = rgb(214, 166, 120) },
+	disciple_kongtong_2 = { robe = rgb(196, 160, 100), trim = rgb(110, 80, 46), sash = rgb(110, 80, 46), hair = BLACK, hairStyle = "topknot", hat = "scholar", hatColor = rgb(70, 50, 30), prop = "scroll", brows = "kind" },
+	-- 점창: 삿갓 쓴 쾌검수 / 등짐 진 한량
+	disciple_diancang_1 = { robe = rgb(140, 190, 224), trim = WHITE, sash = rgb(50, 90, 130), hair = BLACK, hairStyle = "topknot", hat = "straw", back = "sword", brows = "stern" },
+	disciple_diancang_2 = { robe = rgb(230, 236, 240), trim = rgb(60, 100, 140), sash = rgb(60, 100, 140), hair = BLACK, hairStyle = "messy", back = "bundle", prop = "jug", brows = "kind" },
+	-- 청성: 지객 도사 / 대숲의 여검수
+	disciple_qingcheng_1 = { robe = rgb(80, 130, 90), trim = rgb(220, 230, 200), sash = rgb(40, 70, 46), hair = BLACK, hairStyle = "topknot", hat = "taoist", prop = "whisk", brows = "kind" },
+	disciple_qingcheng_2 = { robe = rgb(170, 210, 160), trim = rgb(50, 90, 56), sash = rgb(50, 90, 56), inner = WHITE, hair = BLACK, hairStyle = "bun", female = true, back = "sword", brows = "stern" },
+	-- 종남: 두루마리 든 지객 / 머리띠 묶은 수련생
+	disciple_zhongnan_1 = { robe = rgb(60, 72, 104), trim = WHITE, sash = WHITE, hair = BLACK, hairStyle = "topknot", hat = "taoist", prop = "scroll", brows = "kind" },
+	disciple_zhongnan_2 = { robe = rgb(90, 100, 130), trim = rgb(220, 220, 230), sash = rgb(30, 36, 56), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(30, 36, 56), back = "sword", brows = "stern" },
+	-- 개방: 술병 든 오결 제자 / 꼬마 여거지
+	disciple_beggars_1 = { robe = rgb(140, 116, 84), trim = rgb(90, 74, 54), sash = rgb(70, 110, 60), hair = rgb(60, 50, 40), hairStyle = "messy", beard = "goatee", beardColor = rgb(60, 50, 40), patches = true, prop = "jug", back = "gourd", brows = "bold" },
+	disciple_beggars_2 = { robe = rgb(160, 134, 96), trim = rgb(100, 80, 58), sash = rgb(200, 80, 60), hair = rgb(40, 34, 30), hairStyle = "twinbun", female = true, patches = true, prop = "dogstaff", brows = "kind" },
+	-- 남궁: 호위무사 / 찻주전자 든 시비
+	disciple_namgung_1 = { robe = rgb(40, 80, 150), trim = GOLD, sash = GOLD, inner = WHITE, vest = rgb(30, 50, 90), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(30, 50, 90), back = "sword", brows = "stern", burly = true },
+	disciple_namgung_2 = { robe = rgb(170, 200, 236), trim = rgb(40, 80, 150), sash = rgb(40, 80, 150), inner = WHITE, hair = BLACK, hairStyle = "bun", female = true, apron = rgb(244, 240, 230), prop = "jug", brows = "kind" },
+	-- 제갈: 진법 서생 / 앞치마 두른 기관사
+	disciple_zhuge_1 = { robe = rgb(236, 236, 230), trim = rgb(60, 60, 70), sash = rgb(60, 60, 70), hair = BLACK, hairStyle = "topknot", hat = "scholar", hatColor = rgb(40, 40, 50), prop = "fan", brows = "kind" },
+	disciple_zhuge_2 = { robe = rgb(110, 100, 86), trim = rgb(60, 56, 50), sash = rgb(60, 56, 50), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(80, 70, 60), apron = rgb(130, 96, 60), burly = true, prop = "hammer", beard = "goatee", beardColor = BLACK, brows = "bold" },
+	-- 팽가: 큰 칼 든 수문 무사 / 팔뚝 자랑하는 도객
+	disciple_peng_1 = { robe = rgb(140, 40, 34), trim = rgb(40, 30, 26), sash = rgb(40, 30, 26), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(40, 30, 26), burly = true, prop = "saber", beard = "full", beardColor = BLACK, brows = "bold" },
+	disciple_peng_2 = { robe = rgb(100, 30, 26), trim = rgb(220, 170, 70), sash = rgb(220, 170, 70), pants = rgb(40, 30, 26), hair = BLACK, hairStyle = "messy", burly = true, bareArms = true, vest = rgb(60, 40, 30), prop = "saber", brows = "stern", skin = rgb(214, 166, 120) },
+	-- 당가: 복면 쓴 암기 호위 / 약초 든 시녀
+	disciple_tang_1 = { robe = rgb(24, 40, 32), trim = rgb(110, 190, 110), sash = rgb(110, 190, 110), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(20, 30, 24), mask = rgb(20, 30, 24), gloves = rgb(20, 30, 24), vest = rgb(36, 54, 44), brows = "stern" },
+	disciple_tang_2 = { robe = rgb(150, 200, 150), trim = rgb(40, 80, 56), sash = rgb(40, 80, 56), inner = WHITE, hair = BLACK, hairStyle = "twinbun", female = true, apron = rgb(230, 240, 220), prop = "herbs", brows = "kind" },
+	-- 모용: 관 쓴 호위무사 / 부채 든 시녀
+	disciple_murong_1 = { robe = rgb(150, 120, 190), trim = rgb(70, 50, 110), sash = rgb(70, 50, 110), inner = WHITE, hair = BLACK, hairStyle = "topknot", hat = "noble", hatColor = rgb(70, 50, 110), back = "sword", brows = "stern" },
+	disciple_murong_2 = { robe = rgb(226, 210, 240), trim = rgb(120, 90, 160), sash = rgb(120, 90, 160), inner = WHITE, hair = BLACK, hairStyle = "twinbun", female = true, prop = "fan", brows = "kind" },
+}
+for id, st in pairs(D) do
+	M.STYLES[id] = st
+end
 
 -- 마을 사람(구경꾼) 차림새를 무작위로: 수수한 무명옷, 삿갓·두건·쪽머리, 가끔 수염·등짐
 local PLAIN = { rgb(120, 104, 84), rgb(96, 110, 120), rgb(140, 120, 90), rgb(84, 96, 74), rgb(150, 140, 120), rgb(110, 80, 70), rgb(70, 84, 110) }
@@ -341,6 +394,19 @@ function M.build(model, base, st, pose)
 		for _, sx in ipairs({ -1, 1 }) do
 			ell("Moustache", Vector3.new(0.38, 0.1, 0.12), CFrame.new(sx * 0.17, headY - 0.26, -0.5) * CFrame.Angles(0, 0, math.rad(sx * (st.beard == "long" and 28 or 14))), bc, FAB)
 		end
+	end
+
+	-- 얼굴 표정: 눈썹 (stern 매서운 / kind 순한 / bold 굵은) · 복면(mask, 당가 암기 호위처럼 코 아래를 가림)
+	if st.brows then
+		local tilt = (st.brows == "stern" and 16) or (st.brows == "kind" and -14) or 0
+		local thick = st.brows == "bold" and 0.11 or 0.07
+		for _, sx in ipairs({ -1, 1 }) do
+			P("Brow", Vector3.new(0.24, thick, 0.05), CFrame.new(sx * 0.17, headY + 0.2, -0.53) * CFrame.Angles(0, 0, math.rad(sx * tilt)), st.browColor or hair or BLACK, SM)
+		end
+	end
+	if st.mask then
+		P("Mask", Vector3.new(0.98, 0.42, 0.08), CFrame.new(0, headY - 0.2, -0.5), st.mask, FAB)
+		P("MaskTie", Vector3.new(1.06, 0.1, 1.0), CFrame.new(0, headY - 0.06, 0.02), st.mask, FAB)
 	end
 
 	-- 모자·관
