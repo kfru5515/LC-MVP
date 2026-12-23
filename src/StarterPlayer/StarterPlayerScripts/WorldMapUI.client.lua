@@ -107,6 +107,22 @@ local closeBtn = make("TextButton", {
 }, panel)
 corner(closeBtn, UDim.new(0.5, 0))
 
+-- 점령 본거지로 순간이동 (내 문파가 본거지를 가지고 있을 때만 보인다)
+local closeMap -- 아래 setOpen이 정해지면 채운다
+local hqGoBtn = make("TextButton", {
+	Size = UDim2.new(0, 132, 0, 30),
+	Position = UDim2.new(0, 150, 0, 11),
+	BackgroundColor3 = Color3.fromRGB(120, 34, 28),
+	Text = "⚑ 본거지로 이동",
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	TextColor3 = C.btnText,
+	AutoButtonColor = true,
+	Visible = false,
+}, panel)
+corner(hqGoBtn, UDim.new(0, 8))
+make("UIStroke", { Color = C.gold, Thickness = 1.5 }, hqGoBtn)
+
 local map = make("Frame", {
 	Name = "Map",
 	Size = UDim2.new(1, -24, 1, -58),
@@ -422,6 +438,49 @@ for _, r in ipairs(WorldMap.regions) do
 	end
 end
 
+-- 본거지 주인 표시: 문파 이름 아래 "⚑ [문파]" (문파 색). 주인이 바뀌면 바로 고친다
+local ownerTags = {}
+local function refreshOwners()
+	local st = ReplicatedStorage:FindFirstChild("HqState")
+	local myClan = player:GetAttribute("Clan")
+	local mine = false
+	for id, t in pairs(ownerTags) do
+		local owner = st and st:GetAttribute(id .. "_owner") or ""
+		local color = st and st:GetAttribute(id .. "_color")
+		t.Text = owner ~= "" and ("⚑ [" .. owner .. "]") or ""
+		t.TextColor3 = typeof(color) == "Color3" and color or C.text
+		if owner ~= "" and owner == myClan then
+			mine = true
+		end
+	end
+	hqGoBtn.Visible = mine
+end
+for _, r in ipairs(WorldMap.regions) do
+	if r.hq then
+		local t = label("", r.pos.X, r.pos.Z, 11, C.text, 8, r.level and 26 or 13, true)
+		t.AutoLocalize = false
+		t:SetAttribute("TrSkip", true) -- 플레이어가 지은 문파 이름
+		ownerTags[r.id] = t
+	end
+end
+task.spawn(function()
+	local st = ReplicatedStorage:WaitForChild("HqState", 60)
+	if st then
+		st.AttributeChanged:Connect(refreshOwners)
+	end
+	player:GetAttributeChangedSignal("Clan"):Connect(refreshOwners)
+	refreshOwners()
+end)
+hqGoBtn.MouseButton1Click:Connect(function()
+	local r = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("TeleportOpenRequest")
+	if r then
+		r:FireServer()
+	end
+	if closeMap then
+		closeMap() -- 지도는 닫는다 (열린 채로 두면 순간이동 목록 창과 겹친다)
+	end
+end)
+
 -- 범례
 local legend = make("TextLabel", {
 	Size = UDim2.new(0, 400, 0, 18),
@@ -570,6 +629,9 @@ end
 
 local function toggle()
 	setOpen(not panel.Visible)
+end
+closeMap = function()
+	setOpen(false)
 end
 closeBtn.MouseButton1Click:Connect(function()
 	setOpen(false)

@@ -12,6 +12,10 @@
 --  녹봉     : incomeInterval마다 본거지 하나당 incomeGold 금전을 접속한 점령 문파원에게 지급.
 --  사냥 보너스: GameServer가 처리 (본거지 근처에서 점령 문파원 경험치·금전 +huntBonus).
 --  현황 공유: ReplicatedStorage.HqState 의 속성  <id>_owner (문파 이름) / <id>_until (보호 끝나는 os.time)
+--             / <id>_color (문파 색, 지도·영토 표시용)
+--  점령 표시: 정문 양옆에 문파 색 깃발, 대전 현판·머리 위 점령 글자도 그 색. 점령 순간 정문에서 폭죽,
+--             모든 접속자에게 HqCaptured 알림(큰 배너). 점령 문파원은 그 본거지로 주문서 없이 순간이동(Teleport).
+--  녹봉 창고: 녹봉을 받을 때마다 본거지 하나당 15% 확률로 강화 주문서 1장
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +32,9 @@ local npcOpenRemote = remotes:WaitForChild("NpcOpen")
 local hqServiceRemote = Instance.new("RemoteEvent")
 hqServiceRemote.Name = "HqService" -- C -> S (본거지 id, "bless")
 hqServiceRemote.Parent = remotes
+local capturedRemote = Instance.new("RemoteEvent")
+capturedRemote.Name = "HqCaptured" -- S -> C 전체 { region, clan, color, by } : 점령 배너
+capturedRemote.Parent = remotes
 
 local talkedEvent = ServerStorage:FindFirstChild("NpcTalked")
 if not talkedEvent then
@@ -66,9 +73,31 @@ pcall(function()
 end)
 local owners = {} -- [id] = { clan = 문파 이름, since = os.time() }
 
+-- 문파마다 고정 색 (이름으로 정한다: 같은 문파는 어디서나 같은 색)
+local CLAN_COLORS = {
+	Color3.fromRGB(196, 44, 40), -- 주홍
+	Color3.fromRGB(40, 110, 196), -- 청
+	Color3.fromRGB(46, 150, 84), -- 녹
+	Color3.fromRGB(150, 60, 170), -- 자
+	Color3.fromRGB(214, 150, 30), -- 황금
+	Color3.fromRGB(30, 150, 160), -- 청록
+	Color3.fromRGB(120, 72, 40), -- 갈
+	Color3.fromRGB(210, 80, 130), -- 연지
+	Color3.fromRGB(70, 70, 86), -- 먹
+	Color3.fromRGB(236, 232, 220), -- 백
+}
+local function clanColor(clan)
+	local h = 0
+	for i = 1, #clan do
+		h = (h * 31 + clan:byte(i)) % 1000003
+	end
+	return CLAN_COLORS[h % #CLAN_COLORS + 1]
+end
+
 local function publish(id)
 	local o = owners[id]
 	state:SetAttribute(id .. "_owner", o and o.clan or "")
+	state:SetAttribute(id .. "_color", o and clanColor(o.clan) or nil)
 	state:SetAttribute(id .. "_until", o and (o.since + CFG.protectSeconds) or 0)
 end
 
@@ -193,12 +222,101 @@ local function ownerLabel(id)
 	end
 end
 
+-- 정문 양옆 깃발 (점령 문파 색 + 문파 이름). 주인이 없으면 없앤다
+local entrances = {} -- [id] = 바깥 정문 파트 (setup에서 채운다)
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.FilterDescendantsInstances = { workspace.Terrain }
+local function buildFlags(id, o)
+	local entrance = entrances[id]
+	if not entrance then
+		return
+	end
+	local old = entrance.Parent:FindFirstChild("ClanFlags")
+	if old then
+		old:Destroy()
+	end
+	if not o then
+		return
+	end
+	local color = clanColor(o.clan)
+	local m = Instance.new("Model")
+	m.Name = "ClanFlags"
+	for _, side in ipairs({ -1, 1 }) do
+		local foot = entrance.CFrame * CFrame.new(side * (entrance.Size.X / 2 + 6), -entrance.Size.Y / 2, -7)
+		local hit = workspace:Raycast(foot.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), groundParams)
+		local y = hit and hit.Position.Y or foot.Position.Y
+		local base = CFrame.new(foot.Position.X, y, foot.Position.Z) * foot.Rotation
+		local pole = Instance.new("Part")
+		pole.Name = "Pole"
+		pole.Shape = Enum.PartType.Cylinder
+		pole.Size = Vector3.new(22, 0.7, 0.7)
+		pole.CFrame = base * CFrame.new(0, 11, 0) * CFrame.Angles(0, 0, math.rad(90))
+		pole.Material = Enum.Material.Wood
+		pole.Color = Color3.fromRGB(70, 42, 26)
+		local tip = Instance.new("Part")
+		tip.Name = "Tip"
+		tip.Shape = Enum.PartType.Ball
+		tip.Size = Vector3.new(1.3, 1.3, 1.3)
+		tip.CFrame = base * CFrame.new(0, 22.4, 0)
+		tip.Material = Enum.Material.Metal
+		tip.Color = Color3.fromRGB(232, 190, 92)
+		-- 깃발: 기둥 옆으로 늘어진 천 (바람에 살짝 기운 듯)
+		local cloth = Instance.new("Part")
+		cloth.Name = "Banner"
+		cloth.Size = Vector3.new(0.25, 10, 5.5)
+		cloth.CFrame = base * CFrame.new(0, 16.4, side * 3.2) * CFrame.Angles(0, 0, math.rad(side * 3))
+		cloth.Material = Enum.Material.Fabric
+		cloth.Color = color
+		local trim = Instance.new("Part")
+		trim.Name = "Trim"
+		trim.Size = Vector3.new(0.3, 0.6, 5.7)
+		trim.CFrame = cloth.CFrame * CFrame.new(0, -5.1, 0)
+		trim.Material = Enum.Material.Metal
+		trim.Color = Color3.fromRGB(232, 190, 92)
+		for _, part in ipairs({ pole, tip, cloth, trim }) do
+			part.Anchored = true
+			part.CanCollide = part == pole
+			part.CanTouch = false
+			part.CanQuery = false
+			part.Parent = m
+		end
+		for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
+			local g = Instance.new("SurfaceGui")
+			g.Face = face
+			g.CanvasSize = Vector2.new(110, 200)
+			g.LightInfluence = 0.4
+			g.Parent = cloth
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.fromScale(1, 1)
+			t.BackgroundTransparency = 1
+			t.Font = Enum.Font.GothamBlack
+			t.TextScaled = true
+			t.TextColor3 = Color3.fromRGB(255, 232, 170)
+			t.TextStrokeTransparency = 0.3
+			t.AutoLocalize = false -- 플레이어가 지은 문파 이름
+			-- 세로쓰기 (한 글자씩 줄바꿈)
+			local chars = {}
+			for _, c in utf8.codes(o.clan) do
+				table.insert(chars, utf8.char(c))
+			end
+			t.Text = "⚑\n" .. table.concat(chars, "\n", 1, math.min(#chars, 6))
+			t.Parent = g
+		end
+	end
+	m.Parent = entrance.Parent
+end
+
 local function refreshOwnerVisuals(id)
 	publish(id)
 	local o = owners[id]
+	local color = o and clanColor(o.clan)
 	local l = ownerLabel(id)
 	if l then
 		l.Text = o and ("⚑ 점령: [" .. o.clan .. "]") or ""
+		if color then
+			l.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
+		end
 	end
 	local inside = interiors and interiors:FindFirstChild(id)
 	local banner = inside and inside:FindFirstChild("OwnerBanner", true)
@@ -207,6 +325,55 @@ local function refreshOwnerVisuals(id)
 		if t then
 			t.Text = o and ("점령 문파\n" .. o.clan) or "주인 없는 본거지"
 		end
+		if banner:IsA("BasePart") then
+			banner:SetAttribute("BaseColor", banner:GetAttribute("BaseColor") or banner.Color)
+			banner.Color = color or banner:GetAttribute("BaseColor")
+		end
+	end
+	buildFlags(id, o)
+	if Api.refreshNameTags then
+		Api.refreshNameTags() -- 이름표의 ⚑ 표시 (다른 서버에서 바뀐 것도 여기로 온다)
+	end
+end
+
+-- 점령 순간: 정문에서 폭죽 (문파 색·금빛 불꽃이 터지고 빛이 번쩍)
+local function celebrate(id, clan)
+	local entrance = entrances[id]
+	if not entrance then
+		return
+	end
+	local color = clanColor(clan)
+	for k = 0, 4 do
+		task.delay(k * 0.45, function()
+			local spark = Instance.new("Part")
+			spark.Anchored, spark.CanCollide, spark.CanQuery, spark.CanTouch = true, false, false, false
+			spark.Transparency = 1
+			spark.Size = Vector3.new(1, 1, 1)
+			spark.CFrame = entrance.CFrame * CFrame.new((k - 2) * 7, entrance.Size.Y / 2 + 14 + (k % 2) * 6, -12)
+			local e = Instance.new("ParticleEmitter")
+			e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.2), Color3.fromRGB(255, 214, 120))
+			e.LightEmission = 1
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+			e.Lifetime = NumberRange.new(0.9, 1.5)
+			e.Speed = NumberRange.new(18, 30)
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Drag = 3
+			e.Acceleration = Vector3.new(0, -14, 0)
+			e.Rate = 0
+			e.Parent = spark
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Brightness = 5
+			light.Range = 40
+			light.Parent = spark
+			spark.Parent = workspace
+			e:Emit(70)
+			task.delay(0.35, function()
+				light.Enabled = false
+			end)
+			game:GetService("Debris"):AddItem(spark, 2.5)
+		end)
 	end
 end
 
@@ -249,6 +416,7 @@ local function setup(v)
 		warn("[Hq] 본거지 준비 안 됨:", id, entrance, inside)
 		return
 	end
+	entrances[id] = entrance
 	local spawn = inside:FindFirstChild("HqSpawn")
 	local exitDoor = inside:FindFirstChild("HqExit")
 	local seal = inside:FindFirstChild("HqSeal")
@@ -352,6 +520,8 @@ local function setup(v)
 			for _, other in ipairs(Players:GetPlayers()) do
 				Api.notify(other, "⚔ [" .. data.clan .. "] 문파가 " .. regionName(id) .. "을(를) 점령했습니다!")
 			end
+			capturedRemote:FireAllClients({ region = regionName(id), clan = data.clan, color = clanColor(data.clan), by = player.DisplayName })
+			celebrate(id, data.clan)
 			-- 인장석이 번쩍
 			local light = seal:FindFirstChildWhichIsA("PointLight")
 			if light then
@@ -448,6 +618,14 @@ task.spawn(function()
 				local gold = n * (CFG.incomeGold or 100)
 				data.gold += gold
 				Api.notify(player, string.format("⚑ [%s] 본거지 %d곳의 녹봉 %d 금전을 받았습니다.", data.clan, n, gold))
+				-- 본거지 창고: 본거지 하나당 15% 확률로 강화 주문서
+				local SCROLLS = { "scroll_enhance", "scroll_armor", "scroll_accessory" }
+				for _ = 1, n do
+					if math.random() < 0.15 then
+						Api.addItem(data, SCROLLS[math.random(#SCROLLS)], 1)
+						Api.notify(player, "⚑ 본거지 창고에서 주문서를 받았습니다.")
+					end
+				end
 				Api.pushState(player)
 			end
 		end

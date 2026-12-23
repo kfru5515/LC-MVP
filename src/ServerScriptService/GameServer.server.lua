@@ -505,10 +505,22 @@ local function refreshNameTag(player)
 	local label = tag:FindFirstChild("Label")
 	local text = player.DisplayName
 	if data.clan then
-		text = "[" .. data.clan .. "] " .. text
+		-- 본거지를 가진 문파는 이름 앞에 ⚑ (점령한 곳이 여럿이면 ⚑2 처럼 수)
+		local owned = 0
+		local hqState = ReplicatedStorage:FindFirstChild("HqState")
+		if hqState then
+			for key, v in pairs(hqState:GetAttributes()) do
+				if v == data.clan and key:sub(-6) == "_owner" then
+					owned += 1
+				end
+			end
+		end
+		local flag = owned > 1 and ("⚑" .. owned .. " ") or (owned == 1 and "⚑ " or "")
+		text = flag .. "[" .. data.clan .. "] " .. text
 	end
 	label.Text = text
 	label.TextColor3 = lawfulColor(data.lawful)
+	player:SetAttribute("Clan", data.clan) -- 클라이언트 영토 표시가 쓴다
 end
 
 -- 사냥 기록 (칭호 조건). n = 0 이면 칭호만 다시 확인한다 (레벨업 등)
@@ -2696,6 +2708,11 @@ do
 		refreshVisuals(player)
 	end
 	-- 버프 걸기: buff = { name, duration(초), dmg, hit, speed, reduction }
+	Api.refreshNameTags = function() -- 본거지 주인이 바뀌면 (Hq) 모든 이름표를 다시
+		for _, p in ipairs(Players:GetPlayers()) do
+			refreshNameTag(p)
+		end
+	end
 	Api.addBuff = function(player, id, buff)
 		local r = rt(player)
 		r.buffs[id] = {
