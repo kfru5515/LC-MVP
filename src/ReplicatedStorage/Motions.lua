@@ -894,6 +894,8 @@ function Motions.start()
 		return out
 	end
 	local Players = game:GetService("Players")
+	local holdBlend = setmetatable({}, { __mode = "k" }) -- [character] = { name, applied, from, t0 }
+	local HOLD_BLEND = 0.22
 	RunService.PreSimulation:Connect(function()
 		local now = os.clock()
 		for model, a in pairs(active) do
@@ -931,19 +933,52 @@ function Motions.start()
 			end
 		end
 		-- 공격 중이 아닌 캐릭터: 무기 든 자세 유지
+		-- 무기를 바꾸거나 빼서 든 자세가 바뀌면 0.22초 동안 이전 자세에서 새 자세(또는 걷기 애니메이션)로 섞는다
 		for _, p in ipairs(Players:GetPlayers()) do
 			local char = p.Character
 			if char and not active[char] then
+				local name = char:GetAttribute("HoldPose")
 				local _, cfs = holdOf(char)
-				if cfs then
-					local joints = jointsOf(char)
-					for name, cf in pairs(cfs) do
-						local joint = joints[name]
+				local hb = holdBlend[char]
+				if not hb then
+					hb = { name = name, applied = {} }
+					holdBlend[char] = hb
+				end
+				if hb.name ~= name then
+					hb.from, hb.t0, hb.name = hb.applied, now, name
+				end
+				local joints = jointsOf(char)
+				local applied = {}
+				local k = hb.from and math.clamp((now - hb.t0) / HOLD_BLEND, 0, 1) or 1
+				if k < 1 then
+					k = k * k * (3 - 2 * k)
+					for jn, fcf in pairs(hb.from) do
+						local joint = joints[jn]
+						if joint then
+							local v = fcf:Lerp((cfs and cfs[jn]) or joint.Transform, k)
+							setJoint(joint, v, true)
+							applied[jn] = v
+						end
+					end
+					for jn, cf in pairs(cfs or {}) do
+						local joint = joints[jn]
+						if joint and not hb.from[jn] then
+							local v = joint.Transform:Lerp(cf, k)
+							setJoint(joint, v, true)
+							applied[jn] = v
+						end
+					end
+				else
+					hb.from = nil
+					for jn, cf in pairs(cfs or {}) do
+						local joint = joints[jn]
 						if joint then
 							setJoint(joint, cf, true)
+							applied[jn] = cf
 						end
 					end
 				end
+				hb.applied = applied
 			end
 		end
 	end)
