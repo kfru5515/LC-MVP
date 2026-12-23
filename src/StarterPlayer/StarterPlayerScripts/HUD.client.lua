@@ -2179,8 +2179,8 @@ local function rebuildNpc()
 				r:FireServer(npc.hq, "bless")
 			end
 		end)
-		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 인장석을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.",
-			HQ.captureHold, math.floor(HQ.protectSeconds / 60)), UDim2.new(1, -8, 0, 64), UDim2.new(0, 0, 0, 0), {
+		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 인장석을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.\n\n점령하면: 정문에 문파 깃발 · 영토(정문·사냥터 주변)에서 경험치·금전 +%d%% · 주문서 없이 무료 순간이동 · %d분마다 녹봉 %d 금전(가끔 주문서) · 가호 무료.",
+			HQ.captureHold, math.floor(HQ.protectSeconds / 60), math.floor((HQ.huntBonus or 0.1) * 100 + 0.5), math.floor((HQ.incomeInterval or 600) / 60), HQ.incomeGold or 100), UDim2.new(1, -8, 0, 140), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,
 		})
 	elseif npc.kind == "trainer" then
@@ -2204,7 +2204,11 @@ local function rebuildNpc()
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim,
 		})
 	elseif npc.kind == "guide" then
-		makeText(npcList, table.concat(npc.tips or {}, "\n\n"), UDim2.new(1, -8, 0, 220), UDim2.new(0, 0, 0, 0), {
+		-- 높이를 글에 맞춘다 (예전 220px 고정이라 뒤쪽 안내 다섯 줄이 잘려 안 보였다). 넘치면 목록이 스크롤된다
+		-- (ScrollingFrame 안에서는 AutomaticSize가 창 높이에서 멈춰서 TextService로 직접 잰다)
+		local tipText = table.concat(npc.tips or {}, "\n\n")
+		local tipH = game:GetService("TextService"):GetTextSize(tipText, 13, Enum.Font.Gotham, Vector2.new(NPC_W - 30, 10000)).Y + 12
+		makeText(npcList, tipText, UDim2.new(1, -8, 0, tipH), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top,
 		})
 	end
@@ -2509,13 +2513,14 @@ function rebuildInventory()
 		equippedSet[uid] = true
 	end
 
-	-- 보기 좋게 정렬: 장착 중 → 무기 → 방어구·장신구 → 물약·음식·약초 → 주문서, 같은 종류는 강화 높은 순·이름 순
+	-- 보기 좋게 정렬: 무기 → 방어구·장신구 → 물약·음식·약초 → 주문서 → (맨 뒤) 장착 중, 같은 종류는 강화 높은 순·이름 순
+	-- 장착 중인 것은 캐릭터 창에도 보이니 뒤로: 시작 장비 열세 개가 앞을 차지해 새로 주운 물건이 밀려나지 않게
 	local TYPE_ORDER = { weapon = 1, equip = 2, consumable = 3, scroll = 4 }
 	local sorted = table.clone(lastState.inventory)
 	table.sort(sorted, function(a, b)
 		local ea, eb = equippedSet[a.uid] == true, equippedSet[b.uid] == true
 		if ea ~= eb then
-			return ea
+			return eb
 		end
 		local da, db = ItemData.items[a.id], ItemData.items[b.id]
 		local ta, tb = TYPE_ORDER[da and da.type] or 9, TYPE_ORDER[db and db.type] or 9
