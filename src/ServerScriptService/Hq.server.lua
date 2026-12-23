@@ -404,6 +404,33 @@ local function regionName(id)
 	return r and r.name or id
 end
 
+-- 점령 성공 처리 (인장석 Triggered, Studio 시험용 신호가 함께 쓴다)
+local function completeCapture(id, clan, player)
+	owners[id] = { clan = clan, since = os.time() }
+	saveOwners(id)
+	refreshOwnerVisuals(id)
+	for _, other in ipairs(Players:GetPlayers()) do
+		Api.notify(other, "⚔ [" .. clan .. "] 문파가 " .. regionName(id) .. "을(를) 점령했습니다!")
+	end
+	capturedRemote:FireAllClients({ region = regionName(id), clan = clan, color = clanColor(clan), by = player and player.DisplayName or "?" })
+	celebrate(id, clan)
+end
+
+-- Studio 전용 시험 신호: ServerStorage.HqDebugCapture:Fire(본거지 id, 문파 이름 또는 nil=주인 없앰)
+if game:GetService("RunService"):IsStudio() then
+	local dbg = Instance.new("BindableEvent")
+	dbg.Name = "HqDebugCapture"
+	dbg.Parent = game:GetService("ServerStorage")
+	dbg.Event:Connect(function(id, clan)
+		if clan then
+			completeCapture(id, clan, Players:GetPlayers()[1])
+		else
+			owners[id] = nil
+			refreshOwnerVisuals(id)
+		end
+	end)
+end
+
 local function setup(v)
 	local id = v:GetAttribute("RegionId")
 	local r = id and WorldMap.byId[id]
@@ -514,14 +541,7 @@ local function setup(v)
 				Api.notify(player, "인장석을 지키는 동안 피해를 받아 점령에 실패했습니다!")
 				return
 			end
-			owners[id] = { clan = data.clan, since = os.time() }
-			saveOwners(id)
-			refreshOwnerVisuals(id)
-			for _, other in ipairs(Players:GetPlayers()) do
-				Api.notify(other, "⚔ [" .. data.clan .. "] 문파가 " .. regionName(id) .. "을(를) 점령했습니다!")
-			end
-			capturedRemote:FireAllClients({ region = regionName(id), clan = data.clan, color = clanColor(data.clan), by = player.DisplayName })
-			celebrate(id, data.clan)
+			completeCapture(id, data.clan, player)
 			-- 인장석이 번쩍
 			local light = seal:FindFirstChildWhichIsA("PointLight")
 			if light then
