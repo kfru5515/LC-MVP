@@ -214,6 +214,30 @@ local pxPerStud = 616 / W
 -- 바탕: 실제 지형을 위에서 본 색 지도 (MapRaster). 높이대·지면으로 색을 고르고 북서쪽 빛 음영을 넣은 뒤,
 -- 옛 지도처럼 종이색을 살짝 섞는다
 local MapRaster = require(ReplicatedStorage:WaitForChild("MapRaster"))
+
+-- 그려 둔 지도 그림 (tools/mapimage/render_map.py → 1024x614 조각 4장, [가로][세로]).
+-- 번호가 다 있으면 이 그림을 바탕으로 쓰고 칸 그림·길·강줄기·장성 선은 그리지 않는다 (그림 안에 있다).
+-- 번호가 없으면(0) 예전처럼 칸 그림으로 그린다.
+local MAP_TILES = {
+	{ 0, 0 }, -- 왼쪽 열: 위, 아래
+	{ 0, 0 }, -- 오른쪽 열: 위, 아래
+}
+local USE_IMAGE = MAP_TILES[1][1] ~= 0 and MAP_TILES[1][2] ~= 0 and MAP_TILES[2][1] ~= 0 and MAP_TILES[2][2] ~= 0
+if USE_IMAGE then
+	for tx = 1, 2 do
+		for ty = 1, 2 do
+			make("ImageLabel", {
+				Name = "MapTile" .. tx .. ty,
+				Size = UDim2.fromScale(0.5, 0.5),
+				Position = UDim2.fromScale((tx - 1) * 0.5, (ty - 1) * 0.5),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://" .. MAP_TILES[tx][ty],
+				ScaleType = Enum.ScaleType.Stretch,
+				ZIndex = 1,
+			}, canvas)
+		end
+	end
+end
 local GROUND = {
 	G = { Color3.fromRGB(150, 178, 108), Color3.fromRGB(126, 154, 92), Color3.fromRGB(106, 128, 86) }, -- 풀 (낮음·중간·높음)
 	D = { Color3.fromRGB(224, 198, 148), Color3.fromRGB(208, 176, 124), Color3.fromRGB(188, 154, 106) }, -- 모래·사암
@@ -232,7 +256,7 @@ local function rasterColor(key)
 	c = Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
 	return c:Lerp(C.paper, PAPER_MIX)
 end
-do
+if not USE_IMAGE then
 	local nx, nz = MapRaster.nx, MapRaster.nz
 	local colors = {}
 	local holder = make("Frame", { Name = "Terrain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, canvas)
@@ -303,7 +327,7 @@ for _, side in ipairs({
 end
 
 -- 길 (낙양에서 각 지역까지): 옛 지도처럼 끊어진 흙빛 점선. 여러 길이 같이 지나는 구간은 한 번만 그린다
-do
+if not USE_IMAGE then
 	local ROAD = Color3.fromRGB(110, 76, 44)
 	local seen = {}
 	local function key(v)
@@ -344,7 +368,9 @@ end
 local RIVER = Color3.fromRGB(92, 142, 182)
 for _, rv in ipairs(WorldMap.rivers) do
 	for i = 1, #rv.points - 1 do
-		line(rv.points[i], rv.points[i + 1], math.max(3, rv.width * pxPerStud), RIVER, 3)
+		if not USE_IMAGE then
+			line(rv.points[i], rv.points[i + 1], math.max(3, rv.width * pxPerStud), RIVER, 3)
+		end
 	end
 	local mid = rv.points[math.ceil(#rv.points / 2)]
 	label(rv.name, mid.X, mid.Z, 12, Color3.fromRGB(34, 74, 120), 6, -10, nil, 1)
@@ -362,7 +388,7 @@ if gw then
 	local x1 = WorldMap.coastX and WorldMap.coastX(gw.z) or b.maxX
 	local prev
 	local n = 0
-	for x = gw.x0, x1, 60 do
+	for x = gw.x0, USE_IMAGE and gw.x0 - 1 or x1, 60 do -- 그림을 쓰면 장성은 그림 안에 있다
 		local p = Vector3.new(x, 0, gw.z + math.sin(x / 80) * 12)
 		if prev then
 			line(prev, p, 4, Color3.fromRGB(96, 70, 48), 3)
