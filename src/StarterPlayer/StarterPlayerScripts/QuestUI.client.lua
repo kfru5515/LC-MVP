@@ -321,10 +321,18 @@ task.spawn(function()
 		local q = QuestData.main[cur.i]
 		updateMarker(q)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		-- 본거지 대전 안은 맵 밖 먼 곳에 있다: 거리·방향은 바깥 정문 기준으로 (안 그러면 "2018보" 같은 엉뚱한 값)
+		local here = root and root.Position
+		local inHq = player:GetAttribute("InHq")
+		local hqState = inHq and ReplicatedStorage:FindFirstChild("HqState")
+		local gate = hqState and hqState:GetAttribute(inHq .. "_gate")
+		if typeof(gate) == "Vector3" then
+			here = gate
+		end
 		if q and root and not cur.done then
-			local t = targetOf(q, root.Position, cur.i)
+			local t = targetOf(q, here, cur.i)
 			player:SetAttribute("QuestTarget", t)
-			hintLabel.Text = t and directionText(root.Position, t) or ""
+			hintLabel.Text = t and directionText(here, t) or ""
 			if t and q.goal.kind == "level" and hintLabel.Text ~= "목적지 근처" then
 				hintLabel.Text = hintLabel.Text .. " (추천 사냥터)"
 			end

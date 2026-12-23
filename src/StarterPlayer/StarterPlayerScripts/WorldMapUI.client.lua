@@ -543,6 +543,14 @@ local bossMark = make("TextLabel", {
 ---------------------------------------------------------------------
 -- 열기 / 닫기
 ---------------------------------------------------------------------
+-- 지도에 쓸 내 위치: 본거지 대전 안이면 바깥 정문 자리 (대전은 맵 밖 먼 곳에 따로 있다)
+local function mapPos(p)
+	local hq = player:GetAttribute("InHq")
+	local st = hq and ReplicatedStorage:FindFirstChild("HqState")
+	local gate = st and st:GetAttribute(hq .. "_gate")
+	return typeof(gate) == "Vector3" and gate or p
+end
+
 local function nearestRegionName(pos)
 	-- 본거지 대전 안 (대전은 맵 바깥 먼 곳에 따로 있어서 가장 가까운 지역으로 찾으면 엉뚱한 이름이 나온다)
 	local hq = player:GetAttribute("InHq")
@@ -574,7 +582,7 @@ local function update()
 		here.Text = ""
 		return
 	end
-	local p = root.Position
+	local p = mapPos(root.Position)
 	local mx, my = toMap(math.clamp(p.X, b.minX, b.maxX), math.clamp(p.Z, b.minZ, b.maxZ))
 	me.Position = UDim2.new(mx, 0, my, 0)
 	local look = root.CFrame.LookVector
@@ -778,7 +786,7 @@ do
 		if not root then
 			return
 		end
-		local p = root.Position
+		local p = mapPos(root.Position)
 		local mx, my = toMap(p.X, p.Z)
 		inner.Position = UDim2.fromOffset(MINI / 2 - mx * BASE_W * ZOOM, MINI / 2 - my * BASE_H * ZOOM)
 		local cam = workspace.CurrentCamera
