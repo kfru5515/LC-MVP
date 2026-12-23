@@ -39,12 +39,12 @@ JobData.jobs = {
 		desc = "가장 앞에서 싸우는 근접 전투 직업. 체력이 높고 공격이 강하다.",
 		baseStats = { str = 14, dex = 10, con = 13, int = 8, wis = 8 },
 		damageStat = "str",
-		hpMult = 1.2, mpMult = 0.8, dmgMult = 1.1, attackRange = 8,
+		hpMult = 1.2, mpMult = 0.8, dmgMult = 1.2, attackRange = 8, -- 2026-12 밸런스: 사냥 속도가 다른 직업의 2/3 수준이라 1.1 → 1.2
 		skills = {
-			{ id = "sw_strike", name = "강타", icon = "斬", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 8, mult = 1.6, desc = "대상에게 강한 일격을 가한다." },
-			{ id = "sw_combo", name = "연속 베기", icon = "連", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 8, mult = 0.7, hits = 3, desc = "대상을 3번 연속으로 벤다." },
+			{ id = "sw_strike", name = "강타", icon = "斬", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 8, mult = 1.9, desc = "대상에게 강한 일격을 가한다." },
+			{ id = "sw_combo", name = "연속 베기", icon = "連", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 8, mult = 0.85, hits = 3, desc = "대상을 3번 연속으로 벤다." },
 			{ id = "sw_guard", name = "방어 태세", icon = "守", level = 3, mp = 8, cooldown = 25, kind = "buff", buff = { duration = 20, reduction = 0.3 }, desc = "20초 동안 받는 피해가 30% 줄어든다." },
-			{ id = "sw_spin", name = "회전 베기", icon = "旋", level = 4, mp = 10, cooldown = 8, kind = "attack", selfAoe = true, radius = 9, mult = 1.0, desc = "주변의 모든 적을 벤다." },
+			{ id = "sw_spin", name = "회전 베기", icon = "旋", level = 4, mp = 10, cooldown = 8, kind = "attack", selfAoe = true, radius = 10, mult = 1.3, desc = "주변의 모든 적을 벤다." },
 			{ id = "sw_spirit", name = "투지", icon = "鬪", level = 5, mp = 10, cooldown = 40, kind = "buff", buff = { duration = 30, dmg = 4, hit = 0.1 }, desc = "30초 동안 데미지와 명중률이 오른다." },
 			{ id = "sw_charge", name = "돌진 베기", icon = "突", level = 6, mp = 12, cooldown = 12, kind = "attack", range = 18, mult = 1.8, rush = true, stun = 1.5, desc = "대상 앞으로 돌진해 베고 기절시킨다." },
 			{ id = "sw_wall", name = "철벽", icon = "鐵", level = 7, mp = 15, cooldown = 45, kind = "buff", buff = { duration = 8, reduction = 0.6 }, desc = "8초 동안 받는 피해가 60% 줄어든다." },

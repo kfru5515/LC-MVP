@@ -47,14 +47,57 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	if pass then
 		player:SetAttribute(pass.attr, true)
 		Api.notify(player, "구매 완료: " .. pass.name .. " — " .. pass.desc)
+		if pass.key == "title" then
+			Api.refreshNameTags()
+		elseif pass.key == "glow" then
+			Api.notify(player, "상점에서 강화 빛 색을 고르세요.")
+		end
 	end
 end)
+
+-- 계정에 저장된 시간제 효과·외형 선택을 플레이어 속성으로 옮긴다 (접속·캐릭터 선택 뒤 몇 초 안에)
+task.spawn(function()
+	while true do
+		task.wait(2)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local account = PlayerData.Account(player)
+			if account then
+				local untilT = account.expBoostUntil or 0
+				if player:GetAttribute("ExpBoostUntil") ~= untilT then
+					player:SetAttribute("ExpBoostUntil", untilT)
+				end
+				local glow = player:GetAttribute("PassGlow") and RobuxShop.glowColor(account.glowColor or "default")
+				local want = glow and glow.color or nil
+				if player:GetAttribute("GlowColor") ~= want then
+					player:SetAttribute("GlowColor", want)
+					Api.refreshVisuals(player)
+				end
+			end
+		end
+	end
+end)
+
+-- 협객 표식: 패스가 확인되면 이름표를 다시 그린다 (이 스크립트가 늦게 시작해도 이미 들어온 사람까지)
+local function watchTitle(player)
+	player:GetAttributeChangedSignal("PassTitle"):Connect(function()
+		Api.refreshNameTags()
+	end)
+end
+Players.PlayerAdded:Connect(watchTitle)
+for _, p in ipairs(Players:GetPlayers()) do
+	watchTitle(p)
+end
 
 ---------------------------------------------------------------------
 -- 개발자 상품
 ---------------------------------------------------------------------
-local function grant(player, data, product)
+local function grant(player, data, product, account)
 	local g = product.grant
+	if g.expBoost then
+		local now = os.time()
+		account.expBoostUntil = math.max(account.expBoostUntil or 0, now) + g.expBoost
+		player:SetAttribute("ExpBoostUntil", account.expBoostUntil)
+	end
 	if g.gold then
 		data.gold += g.gold
 	end
@@ -92,7 +135,7 @@ MarketplaceService.ProcessReceipt = function(info)
 		end
 	end
 	if not already then
-		grant(player, data, product)
+		grant(player, data, product, account)
 		table.insert(receipts, info.PurchaseId)
 		while #receipts > MAX_RECEIPTS do
 			table.remove(receipts, 1)
@@ -126,6 +169,15 @@ buyRemote.OnServerEvent:Connect(function(player, kind, key)
 		return
 	end
 	lastBuy[player] = now
+	-- 강화 빛 색 고르기 (패스가 있어야)
+	if kind == "glow" then
+		local account = PlayerData.Account(player)
+		if account and player:GetAttribute("PassGlow") and RobuxShop.glowColor(key) then
+			account.glowColor = key
+			Api.notify(player, "강화 빛 색: " .. RobuxShop.glowColor(key).name)
+		end
+		return
+	end
 	local list = kind == "pass" and RobuxShop.passes or kind == "product" and RobuxShop.products or nil
 	if not list then
 		return
