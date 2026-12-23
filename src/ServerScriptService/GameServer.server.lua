@@ -1524,6 +1524,9 @@ end)
 
 -- 클라이언트가 준비되면 호출: 캐릭터를 이미 고른 상태면 상태를, 아니면 선택 화면을 보낸다
 stateRequestRemote.OnServerEvent:Connect(function(player)
+	if throttled(player, "stateReq", 0.2) then
+		return -- 연타로 전체 상태를 계속 보내게 하지 못하게
+	end
 	if PlayerData.Get(player) then
 		pushState(player)
 		pushVitals(player)

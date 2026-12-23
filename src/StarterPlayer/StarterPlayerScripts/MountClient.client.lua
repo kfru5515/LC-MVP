@@ -44,10 +44,30 @@ if isMobile then
 		position = UDim2.new(1, -44, 1, -(BAR_HEIGHT + 122)),
 	})
 	b.Activated:Connect(toggle)
+	-- 탈것(준마 고삐 등)이 가방에 있을 때만 버튼을 보인다 (처음 하는 사람 화면에 쓸 수 없는 버튼이 없게)
+	local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+	local hasMount = false
+	remotes:WaitForChild("StateUpdate").OnClientEvent:Connect(function(state)
+		if type(state) ~= "table" or type(state.inventory) ~= "table" then
+			return
+		end
+		hasMount = false
+		for _, it in ipairs(state.inventory) do
+			local def = ItemData.items[it.id]
+			if def and def.type == "mount" then
+				hasMount = true
+				break
+			end
+		end
+	end)
+	-- 이 스크립트가 늦게 떠서 첫 상태를 놓쳤을 수 있으니 한 번 더 받는다
+	task.delay(3, function()
+		remotes:WaitForChild("StateRequest"):FireServer()
+	end)
 	RunService.Heartbeat:Connect(function()
 		local char = player.Character
-		local mounted = char and char:GetAttribute("Mounted") == true
-		b.setVisible(char ~= nil)
+		local mounted = char and char:GetAttribute("Mounted") ~= nil
+		b.setVisible(char ~= nil and (hasMount or mounted))
 		b.setActive(mounted)
 		b.setText(nil, mounted and "내리기" or "말")
 	end)

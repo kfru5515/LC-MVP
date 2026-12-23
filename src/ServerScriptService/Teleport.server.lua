@@ -306,7 +306,13 @@ end)
 
 -- 지도의 「旗 본거지로」 버튼: 점령 본거지가 있는 문파원은 주문서 없이도 목록을 연다 (무료 칸만 이동 가능)
 local openRequest = remote("TeleportOpenRequest")
+local lastOpen = {}
 openRequest.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if lastOpen[player] and now - lastOpen[player] < 0.5 then
+		return
+	end
+	lastOpen[player] = now
 	local data = Api.getData(player)
 	local root = rootOf(player)
 	if not (data and root) then
@@ -323,6 +329,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(p)
 	lastHurt[p] = nil
+	lastOpen[p] = nil
 	casting[p] = nil
 end)
 
