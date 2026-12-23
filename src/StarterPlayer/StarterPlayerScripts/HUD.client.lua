@@ -1677,7 +1677,7 @@ local function refreshPreview()
 			d:Destroy()
 		elseif d:IsA("BasePart") then
 			d.Anchored = true
-		elseif d:IsA("Motor6D") then
+		elseif d:IsA("Motor6D") or d:IsA("AnimationConstraint") then -- 2027-02부터 R15 관절은 AnimationConstraint
 			d.Transform = CFrame.new()
 		end
 	end
