@@ -1973,7 +1973,8 @@ end
 -- NPC 창 (상점 / 치료 / 안내)
 ---------------------------------------------------------------------
 local NPC_W, NPC_H = 360, 350
-local npcPanel, npcTitle = makePanel("대화", UDim2.new(0, NPC_W, 0, NPC_H), UDim2.new(0.5, -NPC_W / 2, 0, 6))
+-- PC에서는 가운데보다 조금 왼쪽: 오른쪽 위 의뢰창과 겹치지 않게
+local npcPanel, npcTitle = makePanel("대화", UDim2.new(0, NPC_W, 0, NPC_H), UDim2.new(0.5, -NPC_W / 2 - (isMobile and 0 or 34), 0, 6))
 fitPanel(npcPanel, NPC_H + 6)
 
 local npcGreeting = makeText(npcPanel, "", UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 0, 36), {
@@ -2043,19 +2044,27 @@ local function rebuildNpc()
 
 	if isShop and npcTab == "buy" then
 		local shop = ItemData.shops[npc.shop]
+		local owned = {} -- 이미 가진 장비는 이름 옆에 「보유」 (시작 장비를 또 사는 일 방지)
+		for _, it in ipairs(lastState.inventory) do
+			owned[it.id] = true
+		end
 		for _, itemId in ipairs(shop.items) do
 			local def = ItemData.items[itemId]
 			-- 다른 직업 전용 무기는 목록에서 숨긴다
 			if def.job and lastState.job and def.job ~= lastState.job then
 				continue
 			end
-			local row = npcRow(40)
+			local long = def.desc and utf8.len(def.desc) and utf8.len(def.desc) > 16 -- 설명이 길면 두 줄로
+			local row = npcRow(long and 54 or 40)
 			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 2)) then
 				makeText(row, def.icon or "?", UDim2.new(0, 34, 1, 0), UDim2.new(0, 2, 0, 0), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
 			end
 			local lowLevel = def.level and lastState.level < def.level
-			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or ""), UDim2.new(1, -150, 0, 20), UDim2.new(0, 38, 0, 2), {
+			-- 글자 폭: 버튼이 둘(x10·x1)이면 150, 하나(구매)면 100을 비운다. 넘치면 … 으로 자른다 (버튼 밑으로 겹치지 않게)
+			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or "") .. ((owned[itemId] and not def.stackable) and '  <font color="#8FBF7A" size="11">· 보유</font>' or ""), UDim2.new(1, def.stackable and -150 or -100, 0, 20), UDim2.new(0, 38, 0, 2), {
+				RichText = true,
 				TextSize = 13, Font = Enum.Font.GothamBold, TextColor3 = lowLevel and Color3.fromRGB(220, 120, 100) or C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			-- 가격 + 효과 한 줄 (무기 피해 주사위 / 방어구 보너스 / 음식 효과)
 			local effect = def.desc
@@ -2077,8 +2086,11 @@ local function rebuildNpc()
 				effect = table.concat(parts, " ")
 			end
 			local affordable = lastState.gold >= def.price
-			makeText(row, def.price .. " 금전" .. (effect and effect ~= "" and ("  ·  " .. effect) or ""), UDim2.new(1, -150, 0, 16), UDim2.new(0, 38, 0, 21), {
-				TextSize = 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
+			makeText(row, def.price .. " 금전" .. (effect and effect ~= "" and ("  ·  " .. effect) or ""), UDim2.new(1, def.stackable and -150 or -100, 0, long and 30 or 16), UDim2.new(0, 38, 0, 21), {
+				TextSize = long and 11 or 12, TextColor3 = affordable and C.gold or Color3.fromRGB(205, 200, 200),
+				TextWrapped = long or nil,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			local buy1 = rowButton(row, def.stackable and "x1" or "구매", 46, 6)
 			buy1.MouseButton1Click:Connect(function()
