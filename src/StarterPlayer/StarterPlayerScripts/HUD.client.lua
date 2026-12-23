@@ -3418,12 +3418,19 @@ task.spawn(function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if type(pct) == "number" and pct > 0 and hum and hum.Health > 0 and hum.MaxHealth > 0 and lastState then
 			if hum.Health / hum.MaxHealth * 100 <= pct and os.clock() - lastDrink >= 2.5 then
+				local found = false
 				for _, it in ipairs(lastState.inventory) do
 					if it.id == "potion_hp" then
 						lastDrink = os.clock()
 						useItemRemote:FireServer(it.uid)
+						found = true
 						break
 					end
+				end
+				-- 물약이 다 떨어졌으면 알려 준다 (30초에 한 번까지)
+				if not found and os.clock() - lastDrink >= 30 then
+					lastDrink = os.clock()
+					addLog("생기 물약이 다 떨어졌습니다. 마을 잡화상에서 살 수 있습니다.")
 				end
 			end
 		end
