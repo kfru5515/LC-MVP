@@ -66,6 +66,36 @@ end
 placeButton()
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placeButton)
 
+-- 수련 단약이 남아 있으면 「寶」 오른쪽에 남은 시간
+local boostPill = make("TextLabel", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Size = UDim2.fromOffset(104, 26),
+	BackgroundColor3 = Color3.fromRGB(18, 14, 12),
+	BackgroundTransparency = 0.25,
+	Text = "",
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	TextColor3 = Color3.fromRGB(140, 230, 160),
+	Visible = false,
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, boostPill)
+task.spawn(function()
+	while true do
+		local left = (player:GetAttribute("ExpBoostUntil") or 0) - workspace:GetServerTimeNow()
+		if left > 0 and openBtn.Visible then
+			boostPill.Visible = true
+			boostPill.Position = UDim2.fromOffset(openBtn.Position.X.Offset + openBtn.Size.X.Offset + 8, openBtn.Position.Y.Offset + openBtn.Size.Y.Offset / 2)
+			local m = math.floor(left / 60)
+			boostPill.Text = m >= 60 and string.format("丹 경험치2배 %d:%02d:%02d", m // 60, m % 60, math.floor(left) % 60)
+				or string.format("丹 경험치2배 %d:%02d", m, math.floor(left) % 60)
+			boostPill.Size = UDim2.fromOffset(m >= 60 and 150 or 130, 26)
+		else
+			boostPill.Visible = false
+		end
+		task.wait(1)
+	end
+end)
+
 ---------------------------------------------------------------------
 -- 창
 ---------------------------------------------------------------------
@@ -250,6 +280,45 @@ header(1, "게임패스 (한 번 사면 영구)")
 for i, pass in ipairs(RobuxShop.passes) do
 	row(1 + i, "pass", pass)
 end
+-- 「강화 빛 물들이기」를 가진 사람만: 색 고르기 줄
+do
+	local pick = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = C.row,
+		BackgroundTransparency = 0.4,
+		LayoutOrder = 10,
+		Visible = false,
+	}, list)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, pick)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6),
+	}, pick)
+	for i, g in ipairs(RobuxShop.glowColors) do
+		local b = make("TextButton", {
+			Size = UDim2.fromOffset(70, 28),
+			BackgroundColor3 = g.color or C.off,
+			Text = g.name,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextColor3 = g.color and Color3.fromRGB(20, 16, 14) or C.text,
+			LayoutOrder = i,
+		}, pick)
+		make("UICorner", { CornerRadius = UDim.new(0, 5) }, b)
+		b.Activated:Connect(function()
+			Sfx.play2D("click")
+			buyRemote:FireServer("glow", g.key)
+		end)
+	end
+	local function show()
+		pick.Visible = player:GetAttribute("PassGlow") == true
+	end
+	show()
+	player:GetAttributeChangedSignal("PassGlow"):Connect(show)
+end
+
 header(20, "상품")
 for i, product in ipairs(RobuxShop.products) do
 	row(20 + i, "product", product)

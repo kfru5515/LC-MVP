@@ -496,10 +496,18 @@ local function refreshNameTag(player)
 	end
 
 	local best = Titles.best(data)
+	local supporter = player:GetAttribute("PassTitle") == true -- 상점 「협객 표식」
 	local titleLabel = tag:FindFirstChild("Title")
 	if titleLabel then
-		titleLabel.Text = best and ("〔" .. best.name .. "〕") or ""
-		titleLabel.TextColor3 = best and best.color or Color3.new(1, 1, 1)
+		if best then
+			titleLabel.Text = "〔" .. best.name .. "〕"
+			titleLabel.TextColor3 = best.color
+		elseif supporter then
+			titleLabel.Text = "〔협객〕"
+			titleLabel.TextColor3 = Color3.fromRGB(240, 198, 112)
+		else
+			titleLabel.Text = ""
+		end
 	end
 
 	local label = tag:FindFirstChild("Label")
@@ -517,6 +525,9 @@ local function refreshNameTag(player)
 		end
 		local flag = owned > 1 and ("旗" .. owned .. " ") or (owned == 1 and "旗 " or "")
 		text = flag .. "[" .. data.clan .. "] " .. text
+	end
+	if supporter then
+		text = "俠 " .. text
 	end
 	label.Text = text
 	label.TextColor3 = lawfulColor(data.lawful)
@@ -585,7 +596,10 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 	mw.Part0 = anchor
 	mw.Part1 = main
 	mw.Parent = main
-	local c = glow.color
+	-- 상점 「강화 빛 물들이기」로 고른 색 (Monetization이 플레이어 속성 GlowColor에 둔다)
+	local owner = torso and Players:GetPlayerFromCharacter(torso.Parent)
+	local picked = owner and owner:GetAttribute("GlowColor")
+	local c = typeof(picked) == "Color3" and picked or glow.color
 
 	local light = Instance.new("PointLight")
 	light.Name = "EnhanceLight"
@@ -2799,7 +2813,9 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	-- 점령 문파원은 자기 본거지 땅에서 경험치·금전 보너스
 	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
 	-- 게임패스 「수련 비급」: 처치 경험치 +50% (Monetization이 PassExp 속성을 켠다)
-	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1) * (player:GetAttribute("PassExp") and 1.5 or 1)))
+	-- 수련 단약(상점): 남은 시간 동안 처치 경험치 2배
+	local boost = (player:GetAttribute("ExpBoostUntil") or 0) > os.time() and 2 or 1
+	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1) * (player:GetAttribute("PassExp") and 1.5 or 1) * boost))
 	if E then
 		notify(player, string.format("정예 %s 처치! 경험치·금전 %d배", def.name, E.exp))
 	end
