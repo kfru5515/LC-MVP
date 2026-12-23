@@ -22,7 +22,7 @@ local stateRemote = remotes:WaitForChild("StateUpdate")
 
 local isMobile = require(ReplicatedStorage:WaitForChild("Device")).isMobile
 
-local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true, autoPotion = 0 }
+local DEFAULTS = { enhanceFx = "all", enhanceDim = false, shake = true, bgm = true, damageNumbers = true, autoPotion = 30 } -- 자동 물약은 처음부터 켜 둔다 (처음 하는 사람이 물약을 잊고 쓰러지지 않게)
 local settings = table.clone(DEFAULTS)
 local loaded = false
 
