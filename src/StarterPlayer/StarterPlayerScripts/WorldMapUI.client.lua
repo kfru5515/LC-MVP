@@ -134,6 +134,17 @@ local map = make("Frame", {
 corner(map, UDim.new(0, 10))
 make("UIStroke", { Color = C.edge, Thickness = 2, Transparency = 0.4 }, map)
 
+-- 지도 그림은 모두 canvas 안에 그린다. 확대하면 canvas 크기만 키우고(글자·점 크기는 그대로), 끌어서 옮긴다.
+local BASE_W, BASE_H = 616, 616 * H / W
+local canvas = make("Frame", {
+	Name = "Canvas",
+	Size = UDim2.fromOffset(BASE_W, BASE_H),
+	BackgroundTransparency = 1,
+	ZIndex = 1,
+}, map)
+local zoomLevel = 1 -- 아래 「확대·이동」에서 바꾼다
+local declutter = {} -- { label, priority, mx, my, offsetY } : 확대 배율마다 겹치는 작은 글자를 숨긴다
+
 -- 월드 좌표(x, z) → 지도 안 비율 (북쪽 -Z가 위)
 local function toMap(x, z)
 	return (x - b.minX) / W, (z - b.minZ) / H
@@ -146,7 +157,7 @@ local function line(a, bb, thickness, color, z, transparency)
 	local dx, dy = (bx - ax) * mapW, (by - ay) * mapH
 	local len = math.sqrt(dx * dx + dy * dy)
 	make("Frame", {
-		Size = UDim2.new(0, len + thickness * 0.5, 0, thickness),
+		Size = UDim2.new((len + thickness * 0.5) / BASE_W, 0, 0, thickness), -- 길이는 canvas 비율이라 확대해도 맞는다
 		Position = UDim2.new((ax + bx) / 2, 0, (ay + by) / 2, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Rotation = math.deg(math.atan2(dy, dx)),
@@ -154,12 +165,12 @@ local function line(a, bb, thickness, color, z, transparency)
 		BackgroundTransparency = transparency or 0,
 		BorderSizePixel = 0,
 		ZIndex = z or 1,
-	}, map)
+	}, canvas)
 end
 
-local function label(text, x, z, size, color, zIndex, offsetY, bold)
+local function label(text, x, z, size, color, zIndex, offsetY, bold, priority)
 	local mx, my = toMap(x, z)
-	return make("TextLabel", {
+	local t = make("TextLabel", {
 		Size = UDim2.new(0, 140, 0, size + 4),
 		Position = UDim2.new(mx, 0, my, offsetY or 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -171,7 +182,11 @@ local function label(text, x, z, size, color, zIndex, offsetY, bold)
 		TextStrokeColor3 = C.paper,
 		TextStrokeTransparency = 0.2,
 		ZIndex = zIndex or 5,
-	}, map)
+	}, canvas)
+	if priority then
+		table.insert(declutter, { t, priority, mx, my, offsetY or 0, size })
+	end
+	return t
 end
 
 local function dot(x, z, size, color, zIndex, round)
@@ -183,7 +198,7 @@ local function dot(x, z, size, color, zIndex, round)
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
 		ZIndex = zIndex or 4,
-	}, map)
+	}, canvas)
 	if round ~= false then
 		corner(f, UDim.new(0.5, 0))
 	end
@@ -220,7 +235,7 @@ end
 do
 	local nx, nz = MapRaster.nx, MapRaster.nz
 	local colors = {}
-	local holder = make("Frame", { Name = "Terrain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, map)
+	local holder = make("Frame", { Name = "Terrain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, canvas)
 	local grid = {} -- [j][i] = 칸 종류 (산 그림을 놓을 자리 찾기용)
 	for n, r in ipairs(MapRaster.rects()) do
 		local key = r[5]
@@ -287,16 +302,40 @@ for _, side in ipairs({
 	}, f)
 end
 
--- 길 (낙양에서 각 지역까지): 짙은 흙빛 가는 길
-for _, r in ipairs(WorldMap.regions) do
-	if r.id ~= "luoyang" then
-		local pts = { Vector3.zero }
-		for _, v in ipairs(r.via or {}) do
-			table.insert(pts, v)
-		end
-		table.insert(pts, r.pos)
-		for i = 1, #pts - 1 do
-			line(pts[i], pts[i + 1], 2, Color3.fromRGB(122, 88, 54), 3, 0.35)
+-- 길 (낙양에서 각 지역까지): 옛 지도처럼 끊어진 흙빛 점선. 여러 길이 같이 지나는 구간은 한 번만 그린다
+do
+	local ROAD = Color3.fromRGB(110, 76, 44)
+	local seen = {}
+	local function key(v)
+		return math.floor(v.X / 20 + 0.5) .. "," .. math.floor(v.Z / 20 + 0.5)
+	end
+	local DASH, GAP = 26, 26 -- 스터드
+	for _, r in ipairs(WorldMap.regions) do
+		if r.id ~= "luoyang" then
+			local pts = { Vector3.zero }
+			for _, v in ipairs(r.via or {}) do
+				table.insert(pts, v)
+			end
+			table.insert(pts, r.pos)
+			for i = 1, #pts - 1 do
+				local a, c = pts[i], pts[i + 1]
+				local k1, k2 = key(a), key(c)
+				local sk = k1 < k2 and (k1 .. "|" .. k2) or (k2 .. "|" .. k1)
+				if not seen[sk] then
+					seen[sk] = true
+					local d = Vector3.new(c.X - a.X, 0, c.Z - a.Z)
+					local len = d.Magnitude
+					if len > 1 then
+						local u = d / len
+						local s0 = 0
+						while s0 < len do
+							local s1 = math.min(s0 + DASH, len)
+							line(a + u * s0, a + u * s1, 2.5, ROAD, 3, 0.15)
+							s0 = s1 + GAP
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -308,13 +347,13 @@ for _, rv in ipairs(WorldMap.rivers) do
 		line(rv.points[i], rv.points[i + 1], math.max(3, rv.width * pxPerStud), RIVER, 3)
 	end
 	local mid = rv.points[math.ceil(#rv.points / 2)]
-	label(rv.name, mid.X, mid.Z, 12, Color3.fromRGB(34, 74, 120), 6, -10)
+	label(rv.name, mid.X, mid.Z, 12, Color3.fromRGB(34, 74, 120), 6, -10, nil, 1)
 end
 for _, lk in ipairs(WorldMap.lakes or {}) do
-	label(lk.name, lk.at.X, lk.at.Z, 12, Color3.fromRGB(34, 74, 120), 6)
+	label(lk.name, lk.at.X, lk.at.Z, 12, Color3.fromRGB(34, 74, 120), 6, 0, nil, 1)
 end
 for _, sea in ipairs(WorldMap.seas or {}) do
-	label(sea.name, sea.at.X, sea.at.Z, 14, Color3.fromRGB(34, 74, 120), 6)
+	label(sea.name, sea.at.X, sea.at.Z, 14, Color3.fromRGB(34, 74, 120), 6, 0, nil, 1)
 end
 
 -- 만리장성: 짙은 성벽 + 밝은 윗면, 군데군데 망루
@@ -339,11 +378,11 @@ if gw then
 				BackgroundColor3 = Color3.fromRGB(96, 70, 48),
 				BorderSizePixel = 0,
 				ZIndex = 3,
-			}, map)
+			}, canvas)
 		end
 		prev = p
 	end
-	label(gw.label, -300, gw.z, 12, Color3.fromRGB(96, 64, 40), 6, 12)
+	label(gw.label, -300, gw.z, 12, Color3.fromRGB(96, 64, 40), 6, 12, nil, 1)
 end
 
 -- 도시·관문
@@ -357,16 +396,16 @@ for _, t in ipairs(WorldMap.towns or {}) do
 		BackgroundColor3 = Color3.fromRGB(226, 206, 160),
 		BorderSizePixel = 0,
 		ZIndex = 5,
-	}, map)
+	}, canvas)
 	make("UIStroke", { Color = C.text, Thickness = 1.5 }, f)
-	label(t.name, t.at.X, t.at.Z, 11, C.text, 6, 12)
+	label(t.name, t.at.X, t.at.Z, 11, C.text, 6, 12, nil, 2)
 end
 
 -- 산 이름 (산 모양은 지형 음영으로 보인다)
 for _, r in ipairs(WorldMap.regions) do
 	local m = r.mountain
 	if m and m.label then
-		label(m.label, m.at.X, m.at.Z, 11, Color3.fromRGB(70, 56, 44), 6, 0)
+		label(m.label, m.at.X, m.at.Z, 11, Color3.fromRGB(70, 56, 44), 6, 0, nil, 1)
 	end
 end
 
@@ -414,7 +453,7 @@ for _, r in ipairs(WorldMap.regions) do
 			TextColor3 = C.hunt,
 			TextTransparency = 0.25,
 			ZIndex = 4,
-		}, map)
+		}, canvas)
 	end
 end
 
@@ -427,13 +466,13 @@ for _, r in ipairs(WorldMap.regions) do
 		local f = dot(p.X, p.Z, d, C.gold, 6, false)
 		corner(f, UDim.new(0, 3))
 		label("城", p.X, p.Z, 12, C.btnText, 7, 0, true)
-		label(r.name .. "성", p.X, p.Z, 16, C.gold, 7, -d / 2 - 11, true)
+		label(r.name .. "성", p.X, p.Z, 16, C.gold, 7, -d / 2 - 11, true, 3)
 	else
 		local col = r.color or (r.kind == "mountain" and C.mountain or C.text)
 		dot(p.X, p.Z, r.kind == "clan" and 12 or 11, col, 6, r.kind ~= "clan")
-		label(r.name, p.X, p.Z, 13, C.text, 7, -14, true)
+		label(r.name, p.X, p.Z, 13, C.text, 7, -14, true, 3)
 		if r.level then
-			label(r.level, p.X, p.Z, 10, C.textDim, 7, 13)
+			label(r.level, p.X, p.Z, 10, C.textDim, 7, 13, nil, 3)
 		end
 	end
 end
@@ -508,7 +547,7 @@ local me = make("TextLabel", {
 	TextStrokeTransparency = 0,
 	ZIndex = 10,
 	Visible = false,
-}, map)
+}, canvas)
 
 -- 의뢰 목적지 (QuestUI가 LocalPlayer 속성 QuestTarget으로 알려 준다)
 local questMark = make("TextLabel", {
@@ -523,7 +562,7 @@ local questMark = make("TextLabel", {
 	TextStrokeTransparency = 0,
 	ZIndex = 11,
 	Visible = false,
-}, map)
+}, canvas)
 
 -- 필드 보스 위치 (MonsterSpawner가 ReplicatedStorage 속성 BossPos로 알려 준다)
 local bossMark = make("TextLabel", {
@@ -538,13 +577,216 @@ local bossMark = make("TextLabel", {
 	TextStrokeTransparency = 0,
 	ZIndex = 11,
 	Visible = false,
-}, map)
+}, canvas)
+
+---------------------------------------------------------------------
+-- 확대·이동: 마우스 휠 / 두 손가락 벌리기 / +·- 버튼으로 1~3배, 끌어서 옮긴다. ◎은 내 위치로.
+-- 확대하면 canvas 크기만 커지고 글자·표시 크기는 그대로라, 가까이 볼수록 겹치던 작은 이름들이 하나씩 드러난다.
+---------------------------------------------------------------------
+local mapPos -- 아래 「열기 / 닫기」에서 정한다 (◎ 버튼이 쓴다)
+local ZOOM_MIN, ZOOM_MAX = 1, 3 -- 3배를 넘으면 지형 칸(16스터드)이 너무 각져 보인다
+local panX, panY = 0, 0 -- canvas 왼쪽 위 (map 안, 기준 px)
+local TextService = game:GetService("TextService")
+
+-- 겹침 정리: 배율마다, 중요한 이름(지역 3 > 도시 2 > 산·강 1)부터 놓고 이미 놓인 글자와 겹치면 숨긴다
+local LEVELS = { 1, 1.5, 2, 3, 4 }
+local shownAt = {} -- [label] = { [levelIndex] = true }
+do
+	for _, d in ipairs(declutter) do
+		local tb = TextService:GetTextSize(d[1].Text, d[6], d[1].Font, Vector2.new(400, 100))
+		d.w, d.h = tb.X + 4, tb.Y + 2
+	end
+	table.sort(declutter, function(a, c)
+		return a[2] > c[2]
+	end)
+	for li, z in ipairs(LEVELS) do
+		local placed = {}
+		for _, d in ipairs(declutter) do
+			local cx, cy = d[3] * BASE_W * z, d[4] * BASE_H * z + d[5]
+			local x0, y0, x1, y1 = cx - d.w / 2, cy - d.h / 2, cx + d.w / 2, cy + d.h / 2
+			local hit = false
+			if d[2] < 3 then
+				for _, q in ipairs(placed) do
+					if x0 < q[3] and x1 > q[1] and y0 < q[4] and y1 > q[2] then
+						hit = true
+						break
+					end
+				end
+			end
+			if not hit then
+				table.insert(placed, { x0, y0, x1, y1 })
+				shownAt[d[1]] = shownAt[d[1]] or {}
+				shownAt[d[1]][li] = true
+			end
+		end
+	end
+end
+local function applyDeclutter()
+	local li = 1
+	for i, z in ipairs(LEVELS) do
+		if zoomLevel >= z - 1e-3 then
+			li = i
+		end
+	end
+	for lbl, set in pairs(shownAt) do
+		lbl.Visible = set[li] == true
+	end
+	for _, d in ipairs(declutter) do
+		if not shownAt[d[1]] then
+			d[1].Visible = false
+		end
+	end
+end
+
+local function applyView()
+	local cw, ch = BASE_W * zoomLevel, BASE_H * zoomLevel
+	panX = math.clamp(panX, BASE_W - cw, 0)
+	panY = math.clamp(panY, BASE_H - ch, 0)
+	canvas.Size = UDim2.fromOffset(cw, ch)
+	canvas.Position = UDim2.fromOffset(panX, panY)
+	applyDeclutter()
+end
+
+-- (fx, fy) 지도 안 기준 px 지점을 그대로 둔 채 배율을 바꾼다
+local function zoomAt(newZoom, fx, fy)
+	newZoom = math.clamp(newZoom, ZOOM_MIN, ZOOM_MAX)
+	local u = (fx - panX) / (BASE_W * zoomLevel)
+	local v = (fy - panY) / (BASE_H * zoomLevel)
+	zoomLevel = newZoom
+	panX = fx - u * BASE_W * zoomLevel
+	panY = fy - v * BASE_H * zoomLevel
+	applyView()
+end
+
+local function centerOn(world)
+	local mx, my = toMap(world.X, world.Z)
+	panX = BASE_W / 2 - mx * BASE_W * zoomLevel
+	panY = BASE_H / 2 - my * BASE_H * zoomLevel
+	applyView()
+end
+
+-- 화면 좌표 → 지도 안 기준 px (창 전체에 걸린 UIScale를 되돌린다)
+local function toLocal(screen)
+	local s = scale.Scale
+	return (screen.X - map.AbsolutePosition.X) / s, (screen.Y - map.AbsolutePosition.Y) / s
+end
+
+-- 버튼 (오른쪽 아래)
+local function zoomButton(text, y, onClick)
+	local btn = make("TextButton", {
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(1, -40, 0.5, y), -- 오른쪽 가운데 (바다 쪽이라 지명을 덜 가린다)
+		BackgroundColor3 = Color3.fromRGB(240, 228, 196),
+		BackgroundTransparency = 0.1,
+		Text = text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		TextColor3 = Color3.fromRGB(96, 70, 48),
+		AutoButtonColor = true,
+		ZIndex = 12,
+	}, map)
+	corner(btn, UDim.new(0, 6))
+	make("UIStroke", { Color = Color3.fromRGB(96, 70, 48), Thickness = 1.5 }, btn)
+	btn.Activated:Connect(onClick)
+	return btn
+end
+zoomButton("+", -52, function()
+	zoomAt(zoomLevel * 1.5, BASE_W / 2, BASE_H / 2)
+end)
+zoomButton("-", -18, function()
+	zoomAt(zoomLevel / 1.5, BASE_W / 2, BASE_H / 2)
+end)
+zoomButton("◎", 16, function()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then
+		if zoomLevel < 2 then
+			zoomLevel = 2
+		end
+		centerOn(mapPos(root.Position))
+	end
+end)
+
+-- 끌기 (마우스 왼쪽 / 한 손가락)
+do
+	local dragging, lastPos = nil, nil
+	local touches = {}
+	map.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.Touch then
+				touches[input] = true
+			end
+			dragging, lastPos = input, input.Position
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not panel.Visible or not dragging then
+			return
+		end
+		local moveOk = (dragging.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)
+			or (input == dragging)
+		if moveOk then
+			local n = 0
+			for _ in pairs(touches) do
+				n += 1
+			end
+			if n <= 1 then
+				local d = input.Position - lastPos
+				panX += d.X / scale.Scale
+				panY += d.Y / scale.Scale
+				applyView()
+			end
+			lastPos = input.Position
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		touches[input] = nil
+		if input == dragging or (dragging and dragging.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1) then
+			dragging = nil
+		end
+	end)
+	-- 마우스 휠: 커서 자리를 중심으로
+	map.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			local fx, fy = toLocal(input.Position)
+			zoomAt(zoomLevel * (input.Position.Z > 0 and 1.25 or 0.8), fx, fy)
+		end
+	end)
+	-- 두 손가락 벌리기 (폰)
+	local pinchStart = nil
+	UserInputService.TouchPinch:Connect(function(positions, pinchScale, _, state)
+		if not panel.Visible then
+			return
+		end
+		if state == Enum.UserInputState.Begin then
+			pinchStart = zoomLevel
+		elseif pinchStart and positions[1] and positions[2] then
+			local mid = (positions[1] + positions[2]) / 2
+			local fx, fy = toLocal(mid)
+			if fx >= 0 and fy >= 0 and fx <= BASE_W and fy <= BASE_H then
+				zoomAt(pinchStart * pinchScale, fx, fy)
+			end
+		end
+	end)
+end
+applyView()
+-- 다른 스크립트(시험·튜토리얼)에서 배율을 정할 수 있게: MapZoom:Fire(배율)
+do
+	local ev = Instance.new("BindableEvent")
+	ev.Name = "MapZoom"
+	ev.Parent = script
+	ev.Event:Connect(function(z)
+		if type(z) == "number" then
+			zoomAt(z, BASE_W / 2, BASE_H / 2)
+		end
+	end)
+end
 
 ---------------------------------------------------------------------
 -- 열기 / 닫기
 ---------------------------------------------------------------------
 -- 지도에 쓸 내 위치: 본거지 대전 안이면 바깥 정문 자리 (대전은 맵 밖 먼 곳에 따로 있다)
-local function mapPos(p)
+function mapPos(p)
 	local hq = player:GetAttribute("InHq")
 	local st = hq and ReplicatedStorage:FindFirstChild("HqState")
 	local gate = st and st:GetAttribute(hq .. "_gate")
@@ -623,6 +865,9 @@ local function setOpen(open)
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		here.Text = root and ("현재 위치: " .. nearestRegionName(root.Position)) or ""
+		if root and zoomLevel > 1 then
+			centerOn(mapPos(root.Position)) -- 확대해 둔 채 다시 열면 내 주변부터
+		end
 		update()
 		local acc = 0
 		conn = RunService.Heartbeat:Connect(function(dt)
@@ -688,11 +933,13 @@ do
 	corner(frame, UDim.new(0, 8))
 	make("UIStroke", { Color = C.edge, Thickness = 3 }, frame)
 
-	local inner = map:Clone()
+	local inner = canvas:Clone()
 	inner.Name = "MiniMapContent"
 	inner.ClipsDescendants = false
 	inner.AnchorPoint = Vector2.zero
-	inner.Size = UDim2.fromOffset(BASE_W, BASE_H)
+	inner.BackgroundColor3 = C.paper
+	inner.BackgroundTransparency = 0
+	inner.Size = UDim2.fromOffset(BASE_W * ZOOM, BASE_H * ZOOM) -- 길·강은 canvas 비율로 그려서 크기만 키우면 된다
 	for _, d in ipairs(inner:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
 			d.Visible = false -- 지역 이름 등 글자는 확대하면 너무 커서 숨긴다
@@ -702,7 +949,6 @@ do
 			end
 		end
 	end
-	make("UIScale", { Scale = ZOOM }, inner)
 	inner.Parent = frame
 
 	-- 가운데 내 화살표 (카메라가 보는 쪽)
