@@ -307,6 +307,57 @@ local function setup(model)
 	return s
 end
 
+---------------------------------------------------------------------
+-- 움직임 보간: 몬스터는 서버가 고정(Anchored) 파트를 CFrame으로 옮기는데, 이 값은 초당 20~30번만 넘어와서
+-- 60fps 화면에서는 한두 프레임씩 멈췄다 튀며 움직인다. 내 화면에서만, 마지막으로 받은 위치를
+-- 그 속도로 아주 짧게 이어 그리고(최대 0.08초) 부드럽게 따라가게 해서 매끄럽게 보이게 한다.
+-- (판정·피해는 서버 위치 그대로라서 보이는 것만 50ms 정도 늦다)
+---------------------------------------------------------------------
+local smooth = setmetatable({}, { __mode = "k" }) -- [root] = { srv, srvT, vel, disp, written }
+local SNAP_DIST = 25 -- 이보다 멀리 한 번에 바뀌면 (순간이동·리스폰) 보간 없이 바로
+RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value, function(dt)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local now = os.clock()
+	for _, model in ipairs(folder:GetChildren()) do
+		local root = model.PrimaryPart
+		if root and root.Anchored and not dying[model] and (root.Position - camPos).Magnitude < ANIM_RANGE + 40 then
+			local st = smooth[root]
+			local cf = root.CFrame
+			if not st then
+				st = { srv = cf, srvT = now, vel = Vector3.zero, disp = cf, written = cf }
+				smooth[root] = st
+			elseif cf ~= st.written then
+				-- 서버에서 새 위치가 왔다
+				local gap = now - st.srvT
+				local d = cf.Position - st.srv.Position
+				if d.Magnitude > SNAP_DIST then
+					st.disp, st.vel = cf, Vector3.zero
+				elseif gap > 1e-3 then
+					local v = d / math.max(gap, 1 / 60)
+					st.vel = st.vel:Lerp(v, 0.6) -- 튀는 값을 조금 눌러 둔다
+				end
+				st.srv, st.srvT = cf, now
+			end
+			local ahead = math.min(now - st.srvT, 0.08)
+			if ahead >= 0.08 then
+				st.vel = st.vel * 0.5 -- 한동안 새 값이 없으면 멈춘 것: 더 밀어 그리지 않는다
+			end
+			local target = st.srv.Rotation + (st.srv.Position + st.vel * ahead)
+			-- 이미 따라잡았으면 쓰지 않는다 (서 있는 몬스터까지 매 프레임 옮기지 않게)
+			if (st.disp.Position - target.Position).Magnitude > 0.002 or st.disp.LookVector:Dot(target.LookVector) < 0.99999 then
+				local k = 1 - math.exp(-dt * 22)
+				st.disp = st.disp:Lerp(target, k)
+				st.written = st.disp
+				root.CFrame = st.disp
+			end
+		end
+	end
+end)
+
 RunService.Heartbeat:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	if not cam then
@@ -328,9 +379,11 @@ RunService.Heartbeat:Connect(function(dt)
 				local pos = root.Position
 				local moved = s.last and Vector3.new(pos.X - s.last.X, 0, pos.Z - s.last.Z).Magnitude or 0
 				s.last = pos
-				local speed = moved / math.max(dt, 1 / 240)
+				local raw = moved / math.max(dt, 1 / 240)
+				s.speed = (s.speed or raw) + (raw - (s.speed or raw)) * math.min(1, dt * 6) -- 걸음 박자가 흔들리지 않게
+				local speed = s.speed
 				local target = math.clamp(speed / SPEED_FOR_FULL, 0, 1)
-				s.amount += (target - s.amount) * math.min(1, dt * 8)
+				s.amount += (target - s.amount) * math.min(1, dt * 6)
 				if s.amount > 0.01 then
 					s.phase += dt * (6 + speed * 0.5)
 				end
@@ -341,6 +394,10 @@ RunService.Heartbeat:Connect(function(dt)
 				local wt = (now - s.windupAt) / s.windupDur
 				if not attacking and wt >= 0 and wt <= 1.6 then
 					attacking, at = true, 0.45 * math.min(1, wt)
+				elseif not attacking and wt > 1.6 and wt <= 2.2 then
+					-- 공격이 안 이어지면 치켜든 팔을 천천히 내린다 (예전엔 한 프레임에 툭 떨어졌다)
+					local r = (wt - 1.6) / 0.6
+					attacking, at = true, 0.45 * (1 - r * r * (3 - 2 * r))
 				end
 				-- 포효: 0.5초 동안 몸을 치켜들었다 내린다
 				local rt = (now - s.roarAt) / 0.5
