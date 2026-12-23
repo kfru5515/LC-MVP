@@ -2646,6 +2646,7 @@ local lastBuffText = ""
 vitalsRemote.OnClientEvent:Connect(function(mp, maxMp, buffList)
 	mpFill.Size = UDim2.new(1, 0, math.clamp(mp / math.max(maxMp, 1), 0, 1), 0)
 	mpText.Text = string.format("%d/%d", mp, maxMp)
+	player:SetAttribute("MpPct", mp / math.max(maxMp, 1) * 100) -- 자동 마나 물약이 본다
 
 	buffs = {}
 	local now = os.clock()
@@ -3411,6 +3412,7 @@ end)
 -- 자동 물약 (설정 창에서 켬): 체력이 정한 비율 아래로 떨어지면 체력 물약을 마신다 (2.5초에 한 번)
 task.spawn(function()
 	local lastDrink = 0
+	local lastMana = 0
 	while true do
 		task.wait(0.3)
 		local pct = player:GetAttribute("AutoPotion")
@@ -3431,6 +3433,21 @@ task.spawn(function()
 				if not found and os.clock() - lastDrink >= 30 then
 					lastDrink = os.clock()
 					addLog("생기 물약이 다 떨어졌습니다. 마을 잡화상에서 살 수 있습니다.")
+				end
+			end
+		end
+		-- 자동 마나 물약 (설정 창에서 켬): 내공이 정한 비율 아래면 마나 물약 (3초에 한 번, 없으면 조용히 넘어간다)
+		-- 물약 재사용 대기는 체력·마나 물약이 함께 쓰므로, 체력이 위험할 때는 체력 물약 차례로 남겨 둔다
+		local mpct = player:GetAttribute("AutoMana")
+		local cur = player:GetAttribute("MpPct")
+		if type(mpct) == "number" and mpct > 0 and type(cur) == "number" and cur <= mpct and hum and hum.Health > 0 and lastState
+			and hum.Health / math.max(hum.MaxHealth, 1) * 100 > (type(pct) == "number" and pct or 0) + 10
+			and os.clock() - lastMana >= 3 then
+			for _, it in ipairs(lastState.inventory) do
+				if it.id == "potion_mp" then
+					lastMana = os.clock()
+					useItemRemote:FireServer(it.uid)
+					break
 				end
 			end
 		end
