@@ -66,6 +66,7 @@ syncHidden()
 local W = isMobile and 210 or 260
 
 local panel = make("Frame", {
+	Name = "QuestPanel", -- BossUI가 겹치지 않게 위치를 본다
 	Size = UDim2.new(0, W, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	Position = UDim2.new(1, -W - 10, 0, isMobile and 8 or 12),

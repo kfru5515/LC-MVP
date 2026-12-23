@@ -600,8 +600,13 @@ local function fitPanel(panel, panelHeight)
 				panel.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + top - 2)
 			end
 		else
-			local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12
+			-- PC도 Roblox 상단 바(메뉴·톱니 버튼) 아래부터: 창 제목이 버튼에 가리지 않게
+			local top = math.max(GuiService.TopbarInset.Height - 6, 0)
+			local available = gui.AbsoluteSize.Y - BAR_HEIGHT - 12 - top
 			scale.Scale = math.clamp(available / panelHeight, 0.5, 1)
+			if not panel.Visible then
+				panel.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + top)
+			end
 		end
 	end
 	update()
