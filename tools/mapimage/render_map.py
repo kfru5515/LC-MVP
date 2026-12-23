@@ -25,10 +25,12 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 MIN_X, MAX_X, MIN_Z, MAX_Z = -2500, 1500, -900, 1500
 NX, NZ, CELL = 250, 150, 16
-OUT_W = 1024
-OUT_H = round(OUT_W * (MAX_Z - MIN_Z) / (MAX_X - MIN_X))  # 614
-SX = OUT_W / (MAX_X - MIN_X)
-SZ = OUT_H / (MAX_Z - MIN_Z)
+BASE_W = 1024  # 벡터(cairo) 좌표 기준 폭
+BASE_H = round(BASE_W * (MAX_Z - MIN_Z) / (MAX_X - MIN_X))  # 614
+K = 2  # 실제 그림 = 기준의 K배 (2048 x 1228) → 1024 x 614 조각 4장으로 나눠 올린다 (Roblox 그림 한 장 최대 1024)
+OUT_W, OUT_H = BASE_W * K, BASE_H * K
+SX = BASE_W / (MAX_X - MIN_X)
+SZ = BASE_H / (MAX_Z - MIN_Z)
 
 DATA = {
     "town": (-38, 2),
@@ -126,14 +128,14 @@ def main():
     cls = load_classes()
 
     # 높이: 칸 사이를 부드럽게
-    H = ndimage.gaussian_filter(up(ndimage.gaussian_filter(hgt, 0.6)), 1.0)
+    H = ndimage.gaussian_filter(up(ndimage.gaussian_filter(hgt, 0.6)), 1.0 * K)
 
     # 칸 종류 → 부드러운 섞임 비율
     names = "GDRSCWX"
     w = {}
     for n in names:
         m = ndimage.gaussian_filter((cls == n).astype(np.float32), 0.7)
-        w[n] = ndimage.gaussian_filter(up(m, order=1), 1.6)
+        w[n] = ndimage.gaussian_filter(up(m, order=1), 1.6 * K)
     total = sum(w.values()) + 1e-6
     for n in names:
         w[n] /= total
@@ -182,16 +184,16 @@ def main():
     water_mask = wm > 0.5
     dist_in = ndimage.distance_transform_edt(water_mask)
     dist_out = ndimage.distance_transform_edt(~water_mask)
-    deep = np.clip(dist_in / 14, 0, 1)
+    deep = np.clip(dist_in / (14 * K), 0, 1)
     water = lerp(rgb(124, 176, 196), rgb(64, 112, 150), deep)
-    ripple = 0.5 + 0.5 * np.sin((dist_in * 1.1) + noise2 * 6)
+    ripple = 0.5 + 0.5 * np.sin((dist_in * 1.1 / K) + noise2 * 6)
     water = water * (0.97 + 0.05 * ripple[..., None] * (deep[..., None] < 0.9))
     t = np.clip((wm - 0.35) / 0.3, 0, 1)
     img = land * (1 - t[..., None]) + water * t[..., None]
     # 물가 테두리 (진한 선 + 바깥쪽 옅은 물빛 번짐)
-    shore = np.clip(1 - np.abs(dist_out - 0.6) / 1.2, 0, 1) * (~water_mask)
+    shore = np.clip(1 - np.abs(dist_out - 0.6 * K) / (1.2 * K), 0, 1) * (~water_mask)
     img = img * (1 - shore[..., None] * 0.45) + rgb(60, 96, 120) * shore[..., None] * 0.45
-    halo = np.clip(1 - dist_out / 5, 0, 1) * (~water_mask) * 0.18
+    halo = np.clip(1 - dist_out / (5 * K), 0, 1) * (~water_mask) * 0.18
     img = img * (1 - halo[..., None]) + rgb(150, 190, 200) * halo[..., None]
 
     # 종이 질감·옛 지도 빛바램
@@ -199,8 +201,8 @@ def main():
     img = img * (0.93 + 0.1 * grain[..., None])
     img = img * 0.84 + rgb(236, 220, 180) * 0.16
     yy, xx = np.mgrid[0:OUT_H, 0:OUT_W]
-    vx = np.minimum(xx, OUT_W - 1 - xx) / 60.0
-    vy = np.minimum(yy, OUT_H - 1 - yy) / 60.0
+    vx = np.minimum(xx, OUT_W - 1 - xx) / (60.0 * K)
+    vy = np.minimum(yy, OUT_H - 1 - yy) / (60.0 * K)
     vig = np.clip(np.minimum(vx, vy), 0, 1)
     img = img * (0.78 + 0.22 * vig[..., None])
 
@@ -211,8 +213,8 @@ def main():
     rng = np.random.default_rng(9)
     trees = []
     for _ in range(26000):
-        x, y = rng.random() * OUT_W, rng.random() * OUT_H
-        iy, ix = int(y), int(x)
+        x, y = rng.random() * BASE_W, rng.random() * BASE_H  # 기준 좌표
+        iy, ix = int(y * K), int(x * K)
         if w["G"][iy, ix] > 0.75 and 25 < H[iy, ix] < 230 and forest_mask[iy, ix] > 0.56 and slope[iy, ix] < 0.9:
             trees.append((x, y, 1.1 + rng.random() * 0.9, H[iy, ix]))
     trees.sort(key=lambda t: t[1])
@@ -224,6 +226,7 @@ def main():
     np.frombuffer(buf, np.uint8)[:] = rgba.reshape(-1)
     surf.mark_dirty()
     ctx = cairo.Context(surf)
+    ctx.scale(K, K)  # 아래 벡터는 모두 기준(1024) 좌표로 그린다
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
 
@@ -334,9 +337,14 @@ def main():
     surf.flush()
     arr = np.frombuffer(surf.get_data(), np.uint8).reshape(OUT_H, OUT_W, 4)
     out = np.dstack([arr[..., 2], arr[..., 1], arr[..., 0]])
-    path_out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "worldmap.png")
-    Image.fromarray(out).save(path_out)
-    print("saved", path_out, out.shape)
+    outdir = sys.argv[1] if len(sys.argv) > 1 else HERE
+    im = Image.fromarray(out)
+    im.resize((BASE_W, BASE_H), Image.LANCZOS).save(os.path.join(outdir, "worldmap.png"))  # 미리보기
+    for ty in range(K):
+        for tx in range(K):
+            tile = im.crop((tx * BASE_W, ty * BASE_H, (tx + 1) * BASE_W, (ty + 1) * BASE_H))
+            tile.save(os.path.join(outdir, "worldmap_%d%d.png" % (tx, ty)))
+    print("saved", outdir, out.shape)
 
 
 if __name__ == "__main__":
