@@ -2798,7 +2798,8 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 
 	-- 점령 문파원은 자기 본거지 땅에서 경험치·금전 보너스
 	local bonus = inOwnedLand(data, position) and (1 + (HQ_CFG.huntBonus or 0.1)) or 1
-	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1)))
+	-- 게임패스 「수련 비급」: 처치 경험치 +50% (Monetization이 PassExp 속성을 켠다)
+	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1) * (player:GetAttribute("PassExp") and 1.5 or 1)))
 	if E then
 		notify(player, string.format("정예 %s 처치! 경험치·금전 %d배", def.name, E.exp))
 	end
@@ -2825,7 +2826,8 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	local ownerUntil = os.time() + DROP_OWNER_SECONDS
 
 	-- 금전 드롭
-	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1))
+	-- 게임패스 「만금 전낭」: 금전 +50%
+	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1) * (player:GetAttribute("PassGold") and 1.5 or 1))
 	createGroundDrop(position, "gold", "💰 금전 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,

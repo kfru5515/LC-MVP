@@ -314,10 +314,11 @@ end
 
 local saving = {} -- [player] = true (같은 계정 저장이 겹치지 않게)
 
+-- 저장에 성공하면 true (로벅스 구매 지급 확인에 쓴다)
 local function saveInternal(player, release)
 	local data = accounts[player]
 	if not data or loadFailed[player] then
-		return
+		return false
 	end
 	while saving[player] do
 		task.wait(0.1)
@@ -330,10 +331,11 @@ local function saveInternal(player, release)
 		warn("[PlayerData] 다른 서버가 세션을 가져가 저장 중단:", player.Name)
 		loadFailed[player] = true
 	end
+	return result == "ok"
 end
 
 function PlayerData.Save(player)
-	saveInternal(player, false)
+	return saveInternal(player, false)
 end
 
 function PlayerData.Release(player)
