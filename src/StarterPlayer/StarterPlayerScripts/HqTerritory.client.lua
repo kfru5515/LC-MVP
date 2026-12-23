@@ -1,6 +1,6 @@
 -- 본거지 점령의 클라이언트 쪽 표시
 --   1) 영토 표시: 점령된 본거지 근처(본거지·그 사냥터 260 이내)에 들어가면 미니맵 아래에 띠가 뜬다.
---      내 문파 영토면 "⚑ [문파] 영토 — 경험치·금전 +10%" (서버 GameServer.inOwnedLand와 같은 판정)
+--      내 문파 영토면 "旗 [문파] 영토 — 경험치·금전 +10%" (서버 GameServer.inOwnedLand와 같은 판정)
 --   2) 점령 배너: 누군가 본거지를 점령하면 (HqCaptured) 화면 위쪽에 큰 배너가 4초 뜬다
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -82,7 +82,7 @@ if miniFrame then
 	miniFrame:GetPropertyChangedSignal("Position"):Connect(placePill)
 end
 
-local function nearestHq(pos)
+local function nearestHq(pos, st)
 	local flat = Vector3.new(pos.X, 0, pos.Z)
 	local bestId, bestDist = nil, RANGE
 	for _, r in ipairs(WorldMap.regions) do
@@ -90,6 +90,10 @@ local function nearestHq(pos)
 			local d = (Vector3.new(r.pos.X, 0, r.pos.Z) - flat).Magnitude
 			for _, h in ipairs(r.hunt or {}) do
 				d = math.min(d, (Vector3.new(h.at.X, 0, h.at.Z) - flat).Magnitude)
+			end
+			local gate = st and st:GetAttribute(r.id .. "_gate") -- 본거지 정문
+			if typeof(gate) == "Vector3" then
+				d = math.min(d, (Vector3.new(gate.X, 0, gate.Z) - flat).Magnitude)
 			end
 			if d < bestDist then
 				bestId, bestDist = r.id, d
@@ -115,7 +119,7 @@ task.spawn(function()
 		task.wait(0.5)
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local id = root and nearestHq(root.Position)
+		local id = root and nearestHq(root.Position, st)
 		local owner = id and st and st:GetAttribute(id .. "_owner") or ""
 		local key = nil
 		if owner ~= "" then
@@ -126,10 +130,10 @@ task.spawn(function()
 				pillStroke.Color = typeof(color) == "Color3" and color or GOLD
 				pill.BackgroundColor3 = (typeof(color) == "Color3" and color or Color3.fromRGB(120, 30, 24)):Lerp(Color3.new(0, 0, 0), 0.6)
 				if mine then
-					pillText.Text = english and string.format("⚑ [%s] territory — EXP·Gold +%d%%", owner, BONUS)
-						or string.format("⚑ [%s] 영토 — 경험치·금전 +%d%%", owner, BONUS)
+					pillText.Text = english and string.format("旗 [%s] territory — EXP·Gold +%d%%", owner, BONUS)
+						or string.format("旗 [%s] 영토 — 경험치·금전 +%d%%", owner, BONUS)
 				else
-					pillText.Text = english and string.format("⚑ [%s] territory", owner) or string.format("⚑ [%s] 영토", owner)
+					pillText.Text = english and string.format("旗 [%s] territory", owner) or string.format("旗 [%s] 영토", owner)
 				end
 			end
 		end
@@ -217,11 +221,11 @@ local function showCapture(info)
 	bStroke.Color = color:Lerp(GOLD, 0.4)
 	local mine = info.clan == player:GetAttribute("Clan")
 	if english then
-		title.Text = string.format("⚑ [%s] captured %s!", info.clan, tostring(info.region))
+		title.Text = string.format("旗 [%s] captured %s!", info.clan, tostring(info.region))
 		sub.Text = mine and "Our sect's land — EXP·Gold bonus, free teleport, stipend"
 			or ("Seal broken by " .. tostring(info.by))
 	else
-		title.Text = string.format("⚑ [%s] %s 점령!", info.clan, tostring(info.region))
+		title.Text = string.format("旗 [%s] %s 점령!", info.clan, tostring(info.region))
 		sub.Text = mine and "우리 문파 영토 — 경험치·금전 보너스 · 무료 순간이동 · 녹봉"
 			or (tostring(info.by) .. " 님이 인장을 차지했습니다")
 	end

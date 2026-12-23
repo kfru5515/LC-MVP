@@ -113,10 +113,10 @@ local hqGoBtn = make("TextButton", {
 	Size = UDim2.new(0, 132, 0, 30),
 	Position = UDim2.new(0, 150, 0, 11),
 	BackgroundColor3 = Color3.fromRGB(120, 34, 28),
-	Text = "⚑ 본거지로 이동",
+	Text = "旗 본거지로 이동",
 	Font = Enum.Font.GothamBold,
 	TextSize = 14,
-	TextColor3 = C.btnText,
+	TextColor3 = Color3.fromRGB(255, 236, 190),
 	AutoButtonColor = true,
 	Visible = false,
 }, panel)
@@ -438,7 +438,7 @@ for _, r in ipairs(WorldMap.regions) do
 	end
 end
 
--- 본거지 주인 표시: 문파 이름 아래 "⚑ [문파]" (문파 색). 주인이 바뀌면 바로 고친다
+-- 본거지 주인 표시: 문파 이름 아래 "旗 [문파]" (문파 색). 주인이 바뀌면 바로 고친다
 local ownerTags = {}
 local function refreshOwners()
 	local st = ReplicatedStorage:FindFirstChild("HqState")
@@ -447,7 +447,7 @@ local function refreshOwners()
 	for id, t in pairs(ownerTags) do
 		local owner = st and st:GetAttribute(id .. "_owner") or ""
 		local color = st and st:GetAttribute(id .. "_color")
-		t.Text = owner ~= "" and ("⚑ [" .. owner .. "]") or ""
+		t.Text = owner ~= "" and ("旗 [" .. owner .. "]") or ""
 		t.TextColor3 = typeof(color) == "Color3" and color or C.text
 		if owner ~= "" and owner == myClan then
 			mine = true

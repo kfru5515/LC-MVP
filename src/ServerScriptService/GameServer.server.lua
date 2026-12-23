@@ -505,7 +505,7 @@ local function refreshNameTag(player)
 	local label = tag:FindFirstChild("Label")
 	local text = player.DisplayName
 	if data.clan then
-		-- 본거지를 가진 문파는 이름 앞에 ⚑ (점령한 곳이 여럿이면 ⚑2 처럼 수)
+		-- 본거지를 가진 문파는 이름 앞에 旗 (점령한 곳이 여럿이면 旗2 처럼 수)
 		local owned = 0
 		local hqState = ReplicatedStorage:FindFirstChild("HqState")
 		if hqState then
@@ -515,7 +515,7 @@ local function refreshNameTag(player)
 				end
 			end
 		end
-		local flag = owned > 1 and ("⚑" .. owned .. " ") or (owned == 1 and "⚑ " or "")
+		local flag = owned > 1 and ("旗" .. owned .. " ") or (owned == 1 and "旗 " or "")
 		text = flag .. "[" .. data.clan .. "] " .. text
 	end
 	label.Text = text
@@ -2749,6 +2749,10 @@ local function inOwnedLand(data, position)
 			local d = (Vector3.new(r.pos.X, 0, r.pos.Z) - flat).Magnitude
 			for _, h in ipairs(r.hunt or {}) do
 				d = math.min(d, (Vector3.new(h.at.X, 0, h.at.Z) - flat).Magnitude)
+			end
+			local gate = hqState:GetAttribute(r.id .. "_gate") -- 본거지 정문 (산 중턱에 있어 마을과 멀다)
+			if typeof(gate) == "Vector3" then
+				d = math.min(d, (Vector3.new(gate.X, 0, gate.Z) - flat).Magnitude)
 			end
 			if d < bestDist then
 				bestId, bestDist = r.id, d

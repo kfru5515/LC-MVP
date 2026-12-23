@@ -225,8 +225,7 @@ end
 -- 정문 양옆 깃발 (점령 문파 색 + 문파 이름). 주인이 없으면 없앤다
 local entrances = {} -- [id] = 바깥 정문 파트 (setup에서 채운다)
 local groundParams = RaycastParams.new()
-groundParams.FilterType = Enum.RaycastFilterType.Include
-groundParams.FilterDescendantsInstances = { workspace.Terrain }
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local function buildFlags(id, o)
 	local entrance = entrances[id]
 	if not entrance then
@@ -242,65 +241,69 @@ local function buildFlags(id, o)
 	local color = clanColor(o.clan)
 	local m = Instance.new("Model")
 	m.Name = "ClanFlags"
+	-- 바닥(돌 기단·땅)을 찾을 때 사람·몬스터·깃발 자신은 뺀다
+	local ignore = { m }
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	local monsters = workspace:FindFirstChild("Monsters")
+	if monsters then
+		table.insert(ignore, monsters)
+	end
+	groundParams.FilterDescendantsInstances = ignore
+	local chars = {}
+	for _, c in utf8.codes(o.clan) do
+		table.insert(chars, utf8.char(c))
+	end
+	local vertical = table.concat(chars, "\n", 1, math.min(#chars, 6))
 	for _, side in ipairs({ -1, 1 }) do
-		local foot = entrance.CFrame * CFrame.new(side * (entrance.Size.X / 2 + 6), -entrance.Size.Y / 2, -7)
-		local hit = workspace:Raycast(foot.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), groundParams)
+		-- 정문 앞 기단 양쪽 (처마 밖으로 나와야 멀리서도 보인다)
+		local foot = entrance.CFrame * CFrame.new(side * (entrance.Size.X / 2 + 18), -entrance.Size.Y / 2, -22)
+		local hit = workspace:Raycast(foot.Position + Vector3.new(0, 8, 0), Vector3.new(0, -40, 0), groundParams) -- 처마에 맞지 않게 낮게
 		local y = hit and hit.Position.Y or foot.Position.Y
 		local base = CFrame.new(foot.Position.X, y, foot.Position.Z) * foot.Rotation
-		local pole = Instance.new("Part")
-		pole.Name = "Pole"
-		pole.Shape = Enum.PartType.Cylinder
-		pole.Size = Vector3.new(22, 0.7, 0.7)
-		pole.CFrame = base * CFrame.new(0, 11, 0) * CFrame.Angles(0, 0, math.rad(90))
-		pole.Material = Enum.Material.Wood
-		pole.Color = Color3.fromRGB(70, 42, 26)
-		local tip = Instance.new("Part")
-		tip.Name = "Tip"
-		tip.Shape = Enum.PartType.Ball
-		tip.Size = Vector3.new(1.3, 1.3, 1.3)
-		tip.CFrame = base * CFrame.new(0, 22.4, 0)
-		tip.Material = Enum.Material.Metal
-		tip.Color = Color3.fromRGB(232, 190, 92)
-		-- 깃발: 기둥 옆으로 늘어진 천 (바람에 살짝 기운 듯)
-		local cloth = Instance.new("Part")
-		cloth.Name = "Banner"
-		cloth.Size = Vector3.new(0.25, 10, 5.5)
-		cloth.CFrame = base * CFrame.new(0, 16.4, side * 3.2) * CFrame.Angles(0, 0, math.rad(side * 3))
-		cloth.Material = Enum.Material.Fabric
-		cloth.Color = color
-		local trim = Instance.new("Part")
-		trim.Name = "Trim"
-		trim.Size = Vector3.new(0.3, 0.6, 5.7)
-		trim.CFrame = cloth.CFrame * CFrame.new(0, -5.1, 0)
-		trim.Material = Enum.Material.Metal
-		trim.Color = Color3.fromRGB(232, 190, 92)
-		for _, part in ipairs({ pole, tip, cloth, trim }) do
-			part.Anchored = true
-			part.CanCollide = part == pole
-			part.CanTouch = false
-			part.CanQuery = false
-			part.Parent = m
+		local function part(name, size, cf, mat, col, shape)
+			local q = Instance.new("Part")
+			q.Name = name
+			if shape then
+				q.Shape = shape
+			end
+			q.Size = size
+			q.CFrame = cf
+			q.Material = mat
+			q.Color = col
+			q.Anchored = true
+			q.CanCollide = name == "Pole" or name == "Base"
+			q.CanTouch = false
+			q.CanQuery = false
+			q.Parent = m
+			return q
 		end
-		for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
+		part("Base", Vector3.new(2.6, 1.2, 2.6), base * CFrame.new(0, 0.6, 0), Enum.Material.Slate, Color3.fromRGB(120, 116, 108))
+		part("Pole", Vector3.new(26, 0.8, 0.8), base * CFrame.new(0, 13, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood, Color3.fromRGB(70, 42, 26), Enum.PartType.Cylinder)
+		part("Tip", Vector3.new(1.5, 1.5, 1.5), base * CFrame.new(0, 26.6, 0), Enum.Material.Metal, Color3.fromRGB(232, 190, 92), Enum.PartType.Ball)
+		part("Arm", Vector3.new(7.6, 0.4, 0.4), base * CFrame.new(-side * 3.6, 25, 0), Enum.Material.Wood, Color3.fromRGB(70, 42, 26))
+		-- 깃발 천: 정문 쪽(안쪽)으로 늘어지고 앞을 본다 (바람에 살짝 흔들린 듯 기울임)
+		local cloth = part("Banner", Vector3.new(6.6, 13, 0.25), base * CFrame.new(-side * 3.7, 18.2, 0) * CFrame.Angles(0, math.rad(side * 6), 0), Enum.Material.Fabric, color)
+		part("Trim", Vector3.new(6.8, 0.7, 0.3), cloth.CFrame * CFrame.new(0, -6.6, 0), Enum.Material.Metal, Color3.fromRGB(232, 190, 92))
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
 			local g = Instance.new("SurfaceGui")
 			g.Face = face
-			g.CanvasSize = Vector2.new(110, 200)
-			g.LightInfluence = 0.4
+			g.CanvasSize = Vector2.new(120, 236)
+			g.LightInfluence = 0.5
 			g.Parent = cloth
 			local t = Instance.new("TextLabel")
-			t.Size = UDim2.fromScale(1, 1)
+			t.Size = UDim2.new(1, -16, 1, -24)
+			t.Position = UDim2.fromOffset(8, 12)
 			t.BackgroundTransparency = 1
 			t.Font = Enum.Font.GothamBlack
 			t.TextScaled = true
 			t.TextColor3 = Color3.fromRGB(255, 232, 170)
 			t.TextStrokeTransparency = 0.3
 			t.AutoLocalize = false -- 플레이어가 지은 문파 이름
-			-- 세로쓰기 (한 글자씩 줄바꿈)
-			local chars = {}
-			for _, c in utf8.codes(o.clan) do
-				table.insert(chars, utf8.char(c))
-			end
-			t.Text = "⚑\n" .. table.concat(chars, "\n", 1, math.min(#chars, 6))
+			t.Text = vertical -- 세로쓰기 (한 글자씩 줄바꿈)
 			t.Parent = g
 		end
 	end
@@ -313,7 +316,7 @@ local function refreshOwnerVisuals(id)
 	local color = o and clanColor(o.clan)
 	local l = ownerLabel(id)
 	if l then
-		l.Text = o and ("⚑ 점령: [" .. o.clan .. "]") or ""
+		l.Text = o and ("旗 점령: [" .. o.clan .. "]") or ""
 		if color then
 			l.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
 		end
@@ -332,7 +335,7 @@ local function refreshOwnerVisuals(id)
 	end
 	buildFlags(id, o)
 	if Api.refreshNameTags then
-		Api.refreshNameTags() -- 이름표의 ⚑ 표시 (다른 서버에서 바뀐 것도 여기로 온다)
+		Api.refreshNameTags() -- 이름표의 旗 표시 (다른 서버에서 바뀐 것도 여기로 온다)
 	end
 end
 
@@ -444,6 +447,7 @@ local function setup(v)
 		return
 	end
 	entrances[id] = entrance
+	state:SetAttribute(id .. "_gate", entrance.Position) -- 영토 판정(본거지 정문 주변)용
 	local spawn = inside:FindFirstChild("HqSpawn")
 	local exitDoor = inside:FindFirstChild("HqExit")
 	local seal = inside:FindFirstChild("HqSeal")
@@ -637,13 +641,13 @@ task.spawn(function()
 			if n and n > 0 then
 				local gold = n * (CFG.incomeGold or 100)
 				data.gold += gold
-				Api.notify(player, string.format("⚑ [%s] 본거지 %d곳의 녹봉 %d 금전을 받았습니다.", data.clan, n, gold))
+				Api.notify(player, string.format("旗 [%s] 본거지 %d곳의 녹봉 %d 금전을 받았습니다.", data.clan, n, gold))
 				-- 본거지 창고: 본거지 하나당 15% 확률로 강화 주문서
 				local SCROLLS = { "scroll_enhance", "scroll_armor", "scroll_accessory" }
 				for _ = 1, n do
 					if math.random() < 0.15 then
 						Api.addItem(data, SCROLLS[math.random(#SCROLLS)], 1)
-						Api.notify(player, "⚑ 본거지 창고에서 주문서를 받았습니다.")
+						Api.notify(player, "旗 본거지 창고에서 주문서를 받았습니다.")
 					end
 				end
 				Api.pushState(player)
