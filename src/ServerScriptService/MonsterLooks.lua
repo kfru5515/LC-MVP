@@ -726,6 +726,9 @@ local LOOKS = {
 	demon_cultist = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "band", hatColor = Color3.fromRGB(170, 24, 30), mask = Color3.fromRGB(20, 16, 20), weapon = "dao", cape = Color3.fromRGB(110, 14, 20), eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
 	end,
+	demon_blade = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(196, 166, 146), cloth = d.color, trim = Color3.fromRGB(20, 14, 16), pants = Color3.fromRGB(20, 14, 16), belt = Color3.fromRGB(220, 40, 40), hat = "band", hatColor = Color3.fromRGB(20, 14, 16), mask = Color3.fromRGB(150, 16, 22), weapon = "dao", shoulder = Color3.fromRGB(40, 20, 22), armor = Color3.fromRGB(60, 16, 20), cape = Color3.fromRGB(150, 16, 22), brow = true, eye = Color3.fromRGB(255, 40, 30), glow = true, boot = Color3.fromRGB(14, 10, 12) })
+	end,
 	demon_elder = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(214, 196, 180), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(30, 16, 28), belt = Color3.fromRGB(220, 170, 60), hat = "qing", hatColor = Color3.fromRGB(20, 14, 20), beard = Color3.fromRGB(236, 236, 240), weapon = "dao", shoulder = Color3.fromRGB(60, 20, 50), armor = Color3.fromRGB(40, 16, 36), cape = Color3.fromRGB(20, 10, 18), brow = true, eye = Color3.fromRGB(200, 80, 255), glow = true, boot = Color3.fromRGB(16, 12, 16) })
 	end,
@@ -838,6 +841,10 @@ local FX = {
 			l.Shadows = false
 			l.Parent = torso
 		end
+	end,
+	-- 혈마검수: 몸을 두른 핏빛 살기
+	demon_blade = function(model, s)
+		emitter(model:FindFirstChild("Torso"), { offset = Vector3.new(0, -s * 0.2, 0), color = Color3.fromRGB(190, 20, 24), alpha = 0.74, size0 = s * 0.25, size1 = s * 0.6, rate = 6, light = 0.35, speed = NumberRange.new(0.4, 1), spread = Vector2.new(180, 20), accel = Vector3.new(0, 1, 0) })
 	end,
 	-- 마교 교도: 발밑의 검붉은 살기
 	demon_cultist = function(model, s)
