@@ -2655,6 +2655,39 @@ end)
 ---------------------------------------------------------------------
 -- 경험치 지급 + 레벨업 (몬스터 처치, 의뢰 보상에서 공용)
 ---------------------------------------------------------------------
+-- 새로 배운 스킬을 단축창 빈칸에 넣고 알려 준다 (레벨업, 개발용 /레벨 명령에서 공용)
+local function learnSkills(player, data, oldLevel)
+	local job = jobOf(data)
+	if job then
+		for _, skill in ipairs(job.skills) do
+			if skill.level > oldLevel and skill.level <= data.level then
+				-- 새 스킬은 단축창 빈칸(1~6)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
+				local placed = nil
+				local onBar = false
+				for i = 1, 8 do
+					if data.hotbar[tostring(i)] == skill.id then
+						onBar = true
+					end
+				end
+				if not onBar then
+					for i = 1, 6 do
+						if not data.hotbar[tostring(i)] then
+							data.hotbar[tostring(i)] = skill.id
+							placed = i
+							break
+						end
+					end
+				end
+				if placed then
+					notify(player, "새 스킬 습득: " .. skill.name .. " (단축창 " .. placed .. "번 칸에 넣었습니다)")
+				else
+					notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
+				end
+			end
+		end
+	end
+end
+
 local function grantExp(player, data, amount)
 	local oldLevel = data.level
 	data.exp += amount
@@ -2671,35 +2704,7 @@ local function grantExp(player, data, amount)
 		refreshMaxHealth(player, data, true)
 		addRecord(player, data, nil, 0) -- 레벨 조건 칭호
 
-		local job = jobOf(data)
-		if job then
-			for _, skill in ipairs(job.skills) do
-				if skill.level > oldLevel and skill.level <= data.level then
-					-- 새 스킬은 단축창 빈칸(1~6)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
-					local placed = nil
-					local onBar = false
-					for i = 1, 8 do
-						if data.hotbar[tostring(i)] == skill.id then
-							onBar = true
-						end
-					end
-					if not onBar then
-						for i = 1, 6 do
-							if not data.hotbar[tostring(i)] then
-								data.hotbar[tostring(i)] = skill.id
-								placed = i
-								break
-							end
-						end
-					end
-					if placed then
-						notify(player, "새 스킬 습득: " .. skill.name .. " (단축창 " .. placed .. "번 칸에 넣었습니다)")
-					else
-						notify(player, "새 스킬 습득: " .. skill.name .. " (스킬창에서 단축창에 등록하세요)")
-					end
-				end
-			end
-		end
+		learnSkills(player, data, oldLevel)
 	end
 	return gained
 end
@@ -3008,6 +3013,10 @@ local function devCommand(player, text)
 		end
 		refreshMaxHealth(player, data, true)
 		notify(player, "[개발] 레벨 " .. oldLevel .. " → " .. newLevel)
+		if newLevel > oldLevel then
+			learnSkills(player, data, oldLevel)
+			pushState(player)
+		end
 	elseif cmd == "금전" or cmd == "골드" or cmd == "gold" or cmd == "money" then
 		data.gold = n
 		notify(player, "[개발] 금전 " .. n)
