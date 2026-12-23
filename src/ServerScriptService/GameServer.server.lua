@@ -2012,6 +2012,7 @@ local SETTING_VALUES = {
 	bgm = { [true] = true, [false] = true }, -- 배경 음악
 	damageNumbers = { [true] = true, [false] = true }, -- 피해 숫자
 	autoPotion = { [0] = true, [30] = true, [50] = true }, -- 자동 물약 (체력 %)
+	autoMana = { [0] = true, [20] = true, [40] = true }, -- 자동 마나 물약 (MP %)
 }
 settingsRemote.OnServerEvent:Connect(function(player, t)
 	if typeof(t) ~= "table" or throttled(player, "settings", 0.3) then
