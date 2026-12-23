@@ -59,6 +59,22 @@ local function spawnNpc(def, base, style)
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = def.sect and 13 or 15
 	label.Parent = gui
+	-- 별호·맡은 일 (작은 글씨로 이름 위에): 문파 제자들이 저마다 누구인지 보이게
+	if def.title then
+		gui.Size = UDim2.new(0, 220, 0, 54)
+		gui.StudsOffset = Vector3.new(0, 2.3, 0)
+		label.Size = UDim2.new(1, 0, 0, 30)
+		label.Position = UDim2.new(0, 0, 1, -30)
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(1, 0, 0, 20)
+		t.BackgroundTransparency = 1
+		t.Text = "〈" .. def.title .. "〉"
+		t.TextColor3 = def.titleColor or Color3.fromRGB(240, 200, 140)
+		t.TextStrokeTransparency = 0.4
+		t.Font = Enum.Font.GothamMedium
+		t.TextSize = 11
+		t.Parent = gui
+	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "대화"
@@ -103,6 +119,10 @@ end
 -- 장문인 차림새를 바탕으로 젊은 제자 차림을 만든다 (수염·노인 표시를 빼고 소품을 바꾼다)
 local BLACK = Color3.fromRGB(26, 22, 20)
 local function discipleStyle(def)
+	-- 제자마다 따로 정한 차림이 있으면 그것을 쓴다 (NpcLooks: disciple_<문파>_<1|2>)
+	if NpcLooks.STYLES[def.id] then
+		return NpcLooks.STYLES[def.id]
+	end
 	local base = NpcLooks.STYLES["master_" .. def.sect] or {}
 	local st = table.clone(base)
 	st.old = nil

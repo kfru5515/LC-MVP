@@ -2032,15 +2032,19 @@ local function rebuildNpc()
 	end
 
 	npcTitle.Text = (npc.icon or "") .. " " .. npc.name
-	npcGreeting.Text = npc.greeting or ""
+	npcGreeting.Text = (npc.title and ("〈" .. npc.title .. "〉 ") or "") .. (npc.greeting or "")
 	npcGold.Text = "금전: " .. lastState.gold
 
 	local isShop = npc.kind == "shop"
 	tabBuy.Visible, tabSell.Visible = isShop, isShop
 	tabBuy.BackgroundColor3 = npcTab == "buy" and C.btnOn or C.btn
 	tabSell.BackgroundColor3 = npcTab == "sell" and C.btnOn or C.btn
-	npcList.Position = UDim2.new(0, 8, 0, isShop and 104 or 74)
-	npcList.Size = UDim2.new(1, -16, 1, isShop and -138 or -108)
+	-- 인사말이 길면(별호 + 인사) 두세 줄이 된다: 높이를 재서 목록을 그만큼 아래로
+	local greetH = game:GetService("TextService"):GetTextSize(npcGreeting.Text, 13, Enum.Font.Gotham, Vector2.new(NPC_W - 22, 1000)).Y + 2
+	npcGreeting.Size = UDim2.new(1, -20, 0, math.max(36, greetH))
+	local listTop = isShop and 104 or math.max(74, 36 + greetH + 6)
+	npcList.Position = UDim2.new(0, 8, 0, listTop)
+	npcList.Size = UDim2.new(1, -16, 1, -(listTop + 34))
 
 	if isShop and npcTab == "buy" then
 		local shop = ItemData.shops[npc.shop]
