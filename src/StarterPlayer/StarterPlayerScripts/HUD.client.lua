@@ -1084,9 +1084,16 @@ end
 local logLines = {}
 
 local function pushLog(richLine)
-	table.insert(logLines, richLine)
-	if #logLines > MAX_LOG_LINES then
-		table.remove(logLines, 1)
+	-- 같은 알림이 연달아 오면 줄을 늘리지 않고 "×2, ×3"으로 센다 (안전지대·MP 부족 같은 알림이 채팅창을 덮지 않게)
+	if #logLines > 0 and logLines.last == richLine then
+		logLines.rep = (logLines.rep or 1) + 1
+		logLines[#logLines] = richLine .. ' <font color="#a89880">×' .. logLines.rep .. "</font>"
+	else
+		logLines.last, logLines.rep = richLine, 1
+		table.insert(logLines, richLine)
+		if #logLines > MAX_LOG_LINES then
+			table.remove(logLines, 1)
+		end
 	end
 	logLabel.Text = table.concat(logLines, "\n")
 end
