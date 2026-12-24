@@ -56,20 +56,23 @@ WorldMap.regions = {
 		id = "zhongnan", name = "종남파", kind = "sect", pos = Vector3.new(-760, 0, 230), color = Color3.fromRGB(60, 110, 70),
 		mountain = { at = Vector3.new(-1116, 0, 104), height = 172, radius = 209 },
 		hq = true, terrace = 34, level = "Lv.8~13",
-		hunt = { { at = Vector3.new(-620, 0, 330), monsters = { "wolf", "wolf", "wolf", "bandit_chief" } } },
+		hunt = { { at = Vector3.new(-620, 0, 330), monsters = { "wolf", "bandit_chief", "wolf", "bandit_chief" } } },
 	},
 	{
 		id = "taishan", name = "태산 (동악)", kind = "mountain", pos = Vector3.new(1020, 0, -60), via = { Vector3.new(640, 0, -230) },
 		mountain = { at = Vector3.new(1240, 0, -80), height = 220, radius = 200 },
 		level = "Lv.14~20",
-		hunt = { { at = Vector3.new(1060, 0, -230), monsters = { "bear", "bear", "tiger", "bear" } } },
+		hunt = {
+			{ at = Vector3.new(1060, 0, -230), monsters = { "bear", "tiger", "bear", "tiger" } },
+			{ at = Vector3.new(1150, 0, -360), monsters = { "tiger", "bear", "tiger", "tiger" } }, -- 범 굴 (의뢰 "산군" 6마리)
+		},
 	},
 	-- 북쪽
 	{
 		id = "hengshan_n", name = "항산 (북악)", kind = "mountain", pos = Vector3.new(0, 0, -470),
 		mountain = { at = Vector3.new(0, 0, -700), height = 200, radius = 190, snow = true },
 		level = "Lv.10~16",
-		hunt = { { at = Vector3.new(-170, 0, -480), monsters = { "wolf", "wolf", "snow_wolf", "snow_wolf" } } },
+		hunt = { { at = Vector3.new(-170, 0, -480), monsters = { "snow_wolf", "wolf", "snow_wolf", "snow_wolf" } } },
 	},
 	{
 		id = "peng", name = "하북팽가", kind = "clan", pos = Vector3.new(620, 0, -560), color = Color3.fromRGB(150, 40, 40),
@@ -109,7 +112,7 @@ WorldMap.regions = {
 		id = "emei", name = "아미파", kind = "sect", pos = Vector3.new(-560, 0, 640), color = Color3.fromRGB(200, 90, 130),
 		mountain = { at = Vector3.new(-837, 0, 917), height = 253, radius = 175 },
 		hq = true, terrace = 48, level = "Lv.10~16",
-		hunt = { { at = Vector3.new(-420, 0, 760), monsters = { "monkey", "monkey", "snake", "snake" } } },
+		hunt = { { at = Vector3.new(-420, 0, 760), monsters = { "snake", "monkey", "snake", "snake" } } },
 	},
 	{
 		id = "qingcheng", name = "청성파", kind = "sect", pos = Vector3.new(-930, 0, 460), color = Color3.fromRGB(70, 150, 100),
@@ -120,7 +123,10 @@ WorldMap.regions = {
 	{
 		id = "tang", name = "사천당가", kind = "clan", pos = Vector3.new(-1180, 0, 780), color = Color3.fromRGB(60, 100, 60),
 		hq = true, level = "Lv.16~22",
-		hunt = { { at = Vector3.new(-1050, 0, 940), monsters = { "snake", "snake", "scorpion", "scorpion" } } },
+		hunt = {
+			{ at = Vector3.new(-1050, 0, 940), monsters = { "scorpion", "snake", "scorpion", "scorpion" } },
+			{ at = Vector3.new(-980, 0, 1060), monsters = { "scorpion", "scorpion", "snake", "scorpion" } }, -- 독전갈 바위밭 (의뢰 "독 재료" 12마리)
+		},
 	},
 	{
 		id = "diancang", name = "점창파", kind = "sect", pos = Vector3.new(-1060, 0, 1180), color = Color3.fromRGB(110, 160, 200), via = { Vector3.new(-300, 0, 860) },
