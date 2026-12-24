@@ -3045,6 +3045,7 @@ end)
 --   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
 --   /날씨 10   (또는 /rain 10)   : 비 세기를 10/10으로 고정 (0이면 맑음). /날씨 99 면 원래대로
 --   /보스 0    (또는 /boss 0)    : 필드 보스를 지금 부른다 (0: 평소처럼 사냥터에, 1: 내 앞 30스터드에)
+--   /의뢰 12   (또는 /quest 12)  : 12번째 의뢰로 건너뛴다 (주 의뢰 뒤는 반복 강호 의뢰)
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -3087,6 +3088,9 @@ local function devCommand(player, text)
 		weapon.enhance = math.clamp(n, 0, ItemData.enhance.maxLevel)
 		notify(player, "[개발] 무기 강화 +" .. weapon.enhance)
 		refreshVisuals(player)
+	elseif cmd == "의뢰" or cmd == "quest" then
+		data.quest = { i = math.max(1, n), n = 0 }
+		notify(player, "[개발] " .. n .. "번째 의뢰로")
 	elseif cmd == "장비" or cmd == "gear" then
 		-- 직업 N단계 무기(+5)와 상점 최고 방어구 한 벌(+3)을 받아 바로 착용한다 (고레벨 사냥터 시험용)
 		local tier = math.clamp(n, 1, 4)

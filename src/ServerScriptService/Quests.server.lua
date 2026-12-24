@@ -44,12 +44,17 @@ local function stateOf(data)
 		st.i = indexOf[st.id]
 	end
 	st.id = list[st.i] and list[st.i].id or nil
+	-- 반복 의뢰 구간은 번호가 계속 늘어나기만 한다: 너무 커지지 않게 한 바퀴 안으로 접는다
+	local reps = #QuestData.repeatables
+	if st.i > #list + reps then
+		st.i = #list + (st.i - #list - 1) % reps + 1
+	end
 	return st
 end
 
 local function current(data)
 	local st = stateOf(data)
-	return list[st.i], st
+	return QuestData.get(st.i), st
 end
 
 local function isComplete(q, st, data)

@@ -197,7 +197,7 @@ local function targetOf(q, from, qi)
 		local monster = g.monster
 		if g.kind == "level" then
 			for i = (qi or 1) - 1, 1, -1 do
-				local prev = QuestData.main[i]
+				local prev = QuestData.get(i)
 				if prev and prev.goal.kind == "kill" then
 					monster = prev.goal.monster
 					break
@@ -238,7 +238,7 @@ end
 local cur = { i = 0, n = 0, done = false }
 
 local function refresh()
-	local q = QuestData.main[cur.i]
+	local q = QuestData.get(cur.i)
 	if not q then
 		if cur.i == 0 and panel.Visible then
 			titleLabel.Text = "모든 의뢰를 마쳤다"
@@ -318,7 +318,7 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(0.5)
-		local q = QuestData.main[cur.i]
+		local q = QuestData.get(cur.i)
 		updateMarker(q)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		-- 본거지 대전 안은 맵 밖 먼 곳에 있다: 거리·방향은 바깥 정문 기준으로 (안 그러면 "2018보" 같은 엉뚱한 값)
