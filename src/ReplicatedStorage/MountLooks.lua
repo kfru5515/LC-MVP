@@ -69,15 +69,16 @@ function MountLooks.build(skinId)
 	local r = math.rad
 
 	-- 몸통 (안장 아래)
-	local body = part(model, "Body", Vector3.new(2.4, 2.2, 5.4), CF(0, -1.25, 0.3), S.coat)
+	-- 안장 둘레는 조금 좁게 (탄 사람 무릎이 말 옆구리 밖으로 나오게)
+	local body = part(model, "Body", Vector3.new(1.9, 2.2, 5.4), CF(0, -1.25, 0.3), S.coat)
 	model.PrimaryPart = body
-	local chest = part(model, "Chest", Vector3.new(2.2, 2.0, 1.0), CF(0, -1.2, -2.65), S.coat)
+	local chest = part(model, "Chest", Vector3.new(2.1, 2.0, 1.0), CF(0, -1.2, -2.65), S.coat)
 	weld(body, chest)
 	local rump = part(model, "Rump", Vector3.new(2.3, 2.1, 1.0), CF(0, -1.1, 3.05), S.coat)
 	weld(body, rump)
 
 	-- 안장·안장깔개·등자
-	local blanket = part(model, "Blanket", Vector3.new(2.6, 0.14, 2.6), CF(0, -0.1, 0.35), S.blanket, Enum.Material.Fabric)
+	local blanket = part(model, "Blanket", Vector3.new(2.1, 0.14, 2.6), CF(0, -0.1, 0.35), S.blanket, Enum.Material.Fabric)
 	weld(body, blanket)
 	local seat = part(model, "Saddle", Vector3.new(1.8, 0.4, 1.9), CF(0, 0.08, 0.35), S.saddle, Enum.Material.Fabric)
 	weld(body, seat)
@@ -86,11 +87,14 @@ function MountLooks.build(skinId)
 	local pommel = part(model, "Pommel", Vector3.new(0.6, 0.5, 0.3), CF(0, 0.35, -0.55), S.trim, Enum.Material.Metal)
 	weld(body, pommel)
 	for _, x in ipairs({ -1, 1 }) do
-		local strap = part(model, "Strap", Vector3.new(0.1, 1.5, 0.2), CF(x * 1.32, -0.85, 0.35), S.dark)
+		-- 등자: 탄 사람 발이 닿는 자리 (MountClient R15_POSE로 계산한 발 위치)
+		local top = Vector3.new(x * 1.0, -0.2, 0.3)
+		local foot = Vector3.new(x * 1.24, -1.25, -0.67)
+		local strap = part(model, "Strap", Vector3.new(0.1, 0.1, (foot - top).Magnitude), CFrame.lookAt((top + foot) / 2, foot), S.dark)
 		weld(body, strap)
-		local stirrup = part(model, "Stirrup", Vector3.new(0.3, 0.2, 0.55), CF(x * 1.36, -1.65, 0.35), S.trim, Enum.Material.Metal)
+		local stirrup = part(model, "Stirrup", Vector3.new(0.5, 0.14, 0.7), CF(foot.X, foot.Y - 0.05, foot.Z), S.trim, Enum.Material.Metal)
 		weld(body, stirrup)
-		local trim = part(model, "BlanketTrim", Vector3.new(0.1, 0.9, 2.6), CF(x * 1.25, -0.55, 0.35), S.trim, Enum.Material.Fabric)
+		local trim = part(model, "BlanketTrim", Vector3.new(0.1, 0.9, 2.6), CF(x * 1.0, -0.55, 0.35), S.trim, Enum.Material.Fabric)
 		weld(body, trim)
 	end
 
@@ -132,10 +136,10 @@ function MountLooks.build(skinId)
 
 	-- 다리: 넓적다리 →(무릎 관절)→ 정강이 → 발목(밝은 털) → 발굽
 	local legs = {
-		{ "LegFL", -0.75, -2.35 },
-		{ "LegFR", 0.75, -2.35 },
-		{ "LegBL", -0.75, 2.6 },
-		{ "LegBR", 0.75, 2.6 },
+		{ "LegFL", -0.65, -2.35 },
+		{ "LegFR", 0.65, -2.35 },
+		{ "LegBL", -0.68, 2.6 },
+		{ "LegBR", 0.68, 2.6 },
 	}
 	local ground = -MountLooks.SADDLE
 	for _, L in ipairs(legs) do
