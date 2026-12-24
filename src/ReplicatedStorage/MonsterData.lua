@@ -125,6 +125,18 @@ local MonsterData = {
 		slamRadius = 16,
 	}),
 
+	-- 천마(天魔): 천마신교 총단 안마당에 머무는 토벌 보스. 필드 보스 순번에는 끼지 않는다 (raid).
+	-- 쓰러지면 respawn초 뒤 다시 나온다. 패턴은 ServerScriptService.BossPatterns (체력 60%·25%에서 국면이 바뀐다).
+	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
+		boss = true,
+		raid = true,
+		lair = Vector3.new(-2195, 0, -257),
+		patterns = true,
+		aggroRange = 40,
+		attackCooldown = 1.5,
+		respawn = 20 * 60,
+	}),
+
 	-- 예전 테스트용 몬스터 (필드에는 배치하지 않음)
 	slime = {
 		name = "슬라임",

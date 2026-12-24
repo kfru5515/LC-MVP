@@ -24,6 +24,7 @@ local killedEvent = ServerStorage:WaitForChild("MonsterKilled")
 local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
 local Api = require(script.Parent:WaitForChild("ServerApi")) -- 문파 확인용 (Api.ready 뒤에만 쓴다)
+local BossPatterns = require(script.Parent:WaitForChild("BossPatterns")) -- 토벌 보스(천마) 패턴
 
 local LEASH_RANGE = 70 -- 스폰 위치에서 이만큼 벗어나면 싸움을 접고 돌아간다 (돌아가는 동안은 반응하지 않고, 돌아가면 체력이 다 찬다)
 local CHASE_KEEP = 1.6 -- 한번 노린 대상은 인식 범위의 이 배수까지 계속 쫓는다 (경계에서 멈칫거리지 않게)
@@ -420,7 +421,7 @@ local function spawnMonster(spawnPoint)
 	end
 	-- 필드 몬스터는 가끔 정예로 나온다 (보스·밤 몬스터·호법 무사 제외)
 	if not def.boss and not def.night and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
-		and math.random() < CombatRules.ELITE.chance then
+		and not spawnPoint:GetAttribute("Summoned") and math.random() < CombatRules.ELITE.chance then
 		def = eliteDef(id)
 	end
 
@@ -468,6 +469,15 @@ local function spawnMonster(spawnPoint)
 			spawnPoint:Destroy()
 			return
 		end
+		if spawnPoint:GetAttribute("Summoned") then
+			-- 보스가 불러낸 부하: 다시 나오지 않는다
+			spawnPoint:Destroy()
+			return
+		end
+		if spawnPoint:GetAttribute("Raid") then
+			-- 토벌 보스: 기여도 보상, 그리고 아래에서 평소처럼 respawn초 뒤 다시 나온다
+			task.spawn(BossPatterns.rewards, def, contrib or {}, model:GetAttribute("LastHitBy"))
+		end
 		if spawnPoint:GetAttribute("Night") then
 			-- 밤 몬스터는 아래 밤 루프가 다시 불러낸다 (밤일 때만)
 			spawnPoint:SetAttribute("ReadyAt", os.clock() + NIGHT_RESPAWN)
@@ -476,6 +486,9 @@ local function spawnMonster(spawnPoint)
 		task.delay(def.respawn, function()
 			if spawnPoint.Parent then
 				spawnMonster(spawnPoint)
+				if spawnPoint:GetAttribute("Raid") then
+					BossPatterns.announceSpawn()
+				end
 			end
 		end)
 	end)
@@ -689,6 +702,9 @@ task.spawn(function()
 					m.burstUntil = now + 1.2
 					model:SetAttribute("Roar", (model:GetAttribute("Roar") or 0) + 1)
 				end
+				if def.patterns then
+					BossPatterns.tick(model, m, root, def, target, now)
+				end
 				if def.slamRadius and not m.windupUntil and flatDist <= def.slamRadius and now >= (m.nextSlam or now + 4) then
 					-- 보스 광역기: 발밑에 붉은 원 → SLAM_WARN초 뒤 원 안 전원에게 큰 피해 (보법으로 빠져나가면 피한다)
 					m.nextSlam = now + 7 + math.random() * 2
@@ -741,6 +757,9 @@ task.spawn(function()
 					m.goal, m.speed, m.stopDist = target.pos, speed * burst, def.attackRange * 0.8
 				end
 			elseif m.aggro then -- 놓쳤다: 경계를 풀고 돌아간다
+				if def.patterns then
+					BossPatterns.tick(model, m, root, def, nil, now)
+				end
 				m.aggro, m.provoker = nil, nil
 				m.goal, m.speed, m.stopDist = home, speed, 0
 			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
@@ -773,6 +792,47 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
+-- 토벌 보스 (MonsterData raid = true): 정해진 자리(lair)에 늘 있고, 쓰러지면 respawn초 뒤 다시 나온다
+---------------------------------------------------------------------
+do
+	local raidFolder = Instance.new("Folder")
+	raidFolder.Name = "RaidPoints"
+	raidFolder.Parent = workspace
+	BossPatterns.init({
+		-- 보스가 부르는 부하 (다시 나오지 않는다)
+		spawnAdd = function(id, pos)
+			local p = Instance.new("Part")
+			p.Name = "SummonPoint"
+			p.Size = Vector3.new(2, 1, 2)
+			p.Position = Vector3.new(pos.X, groundHeightAt(pos) + 1, pos.Z)
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			p.Transparency = 1
+			p:SetAttribute("Monster", id)
+			p:SetAttribute("Summoned", true)
+			p.Parent = raidFolder
+			return spawnMonster(p)
+		end,
+		groundY = function(pos)
+			return groundHeightAt(pos)
+		end,
+	})
+	for id, d in pairs(MonsterData) do
+		if d.raid and d.lair then
+			local p = Instance.new("Part")
+			p.Name = "RaidPoint"
+			p.Size = Vector3.new(2, 1, 2)
+			p.Position = Vector3.new(d.lair.X, groundHeightAt(Vector3.new(d.lair.X, 40, d.lair.Z)) + 1, d.lair.Z)
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			p.Transparency = 1
+			p:SetAttribute("Monster", id)
+			p:SetAttribute("Raid", true)
+			p.Parent = raidFolder
+			spawnMonster(p)
+		end
+	end
+end
+
+---------------------------------------------------------------------
 -- 필드 보스
 ---------------------------------------------------------------------
 task.spawn(function()
@@ -794,7 +854,7 @@ task.spawn(function()
 
 	local bosses = {}
 	for id, d in pairs(MonsterData) do
-		if d.boss then
+		if d.boss and not d.raid then -- 토벌 보스(천마)는 순번에 끼지 않는다
 			table.insert(bosses, id)
 		end
 	end
