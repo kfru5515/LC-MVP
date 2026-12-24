@@ -2154,6 +2154,11 @@ local function dealDamage(player, victim, damage, color, canCrit)
 			return
 		end
 		victim.model:SetAttribute("LastHitBy", player.UserId)
+		-- 보스 호신강기 등: 받는 피해 배율 (BossPatterns가 건다)
+		local taken = victim.model:GetAttribute("DamageTakenMult")
+		if taken then
+			damage = math.max(1, math.floor(damage * taken))
+		end
 	else
 		victim.model:SetAttribute("LastHitByPlayer", player.UserId)
 		victim.model:SetAttribute("LastHitTime", os.time())

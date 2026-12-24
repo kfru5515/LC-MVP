@@ -144,6 +144,12 @@ QuestData.main = {
 		goal = { kind = "level", level = 30 },
 		reward = { gold = 6000, items = { { "scroll_enhance", 8 } } },
 	},
+	{
+		id = "q_heavenly_demon", title = "천마 토벌",
+		desc = "총단 안마당의 천마를 쓰러뜨리자. 붉은 원은 피하고, 검은 원 안으로 들어가고, 금빛 원에 숨어야 산다. 동료와 함께 가자.",
+		goal = { kind = "kill", monster = "heavenly_demon", count = 1 },
+		reward = { exp = 30000, gold = 15000, items = { { "scroll_enhance", 10 }, { "scroll_armor", 5 }, { "scroll_accessory", 5 } } },
+	},
 }
 
 function QuestData.goalCount(q)

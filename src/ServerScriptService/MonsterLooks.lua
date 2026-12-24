@@ -726,6 +726,9 @@ local LOOKS = {
 	demon_cultist = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "band", hatColor = Color3.fromRGB(170, 24, 30), mask = Color3.fromRGB(20, 16, 20), weapon = "dao", cape = Color3.fromRGB(110, 14, 20), eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
 	end,
+	heavenly_demon = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(226, 206, 196), cloth = d.color, trim = Color3.fromRGB(230, 180, 70), pants = Color3.fromRGB(18, 12, 16), belt = Color3.fromRGB(230, 180, 70), hat = "band", hatColor = Color3.fromRGB(170, 20, 28), hair = Color3.fromRGB(12, 8, 10), weapon = "dao", shoulder = Color3.fromRGB(120, 16, 24), armor = Color3.fromRGB(40, 14, 20), cape = Color3.fromRGB(150, 12, 22), brow = true, eye = Color3.fromRGB(255, 30, 20), glow = true, boot = Color3.fromRGB(12, 8, 10) })
+	end,
 	demon_blade = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(196, 166, 146), cloth = d.color, trim = Color3.fromRGB(20, 14, 16), pants = Color3.fromRGB(20, 14, 16), belt = Color3.fromRGB(220, 40, 40), hat = "band", hatColor = Color3.fromRGB(20, 14, 16), mask = Color3.fromRGB(150, 16, 22), weapon = "dao", shoulder = Color3.fromRGB(40, 20, 22), armor = Color3.fromRGB(60, 16, 20), cape = Color3.fromRGB(150, 16, 22), brow = true, eye = Color3.fromRGB(255, 40, 30), glow = true, boot = Color3.fromRGB(14, 10, 12) })
 	end,
@@ -838,6 +841,20 @@ local FX = {
 			l.Color = Color3.fromRGB(200, 60, 255)
 			l.Range = s * 2.4
 			l.Brightness = 0.9
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
+	-- 천마: 핏빛 마기가 소용돌이치며 피어오르고, 몸에서 붉은 빛이 번진다
+	heavenly_demon = function(model, s)
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(200, 16, 24), alpha = 0.66, size0 = s * 0.3, size1 = s * 0.8, rate = 12, light = 0.5, speed = NumberRange.new(0.6, 1.6), spread = Vector2.new(180, 40), accel = Vector3.new(0, 2, 0) })
+		emitter(torso, { offset = Vector3.new(0, -s * 0.4, 0), color = Color3.fromRGB(30, 6, 10), alpha = 0.6, size0 = s * 0.4, size1 = s * 0.9, rate = 6, light = 0, speed = NumberRange.new(0.3, 0.8), spread = Vector2.new(180, 8), accel = Vector3.new(0, 0.6, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 40, 30)
+			l.Range = s * 2.2
+			l.Brightness = 1.1
 			l.Shadows = false
 			l.Parent = torso
 		end
