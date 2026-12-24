@@ -203,7 +203,7 @@ end
 -- 인벤토리 / 장비 유틸
 ---------------------------------------------------------------------
 local function expToNext(level)
-	return 50 * level * level
+	return CombatRules.expToNext(level) -- 50 × 레벨² × 배율 (Lv11부터 늘어난다)
 end
 
 local function findItem(data, uid)
