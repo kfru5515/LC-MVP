@@ -208,6 +208,9 @@ local MonsterData = {
 	},
 }
 
+-- 천마 전용 드롭: 천마 혈옥패 (35%)
+table.insert(MonsterData.heavenly_demon.drops, { id = "demon_pendant", chance = 0.35 })
+
 -- 보스는 주문서가 잘 떨어진다
 for _, d in pairs(MonsterData) do
 	if d.boss then

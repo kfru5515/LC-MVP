@@ -283,6 +283,60 @@ local ItemData = {
 			price = 1000, name = "옥 팔찌", type = "equip", slot = "bracelet", bonus = { hp = 18, dmg = 1 }, level = 18,
 			icon = "🔗", color = Color3.fromRGB(100, 190, 140),
 		},
+		-- 4단계 방어구 (Lv26): 현철(玄鐵)과 천잠사(天蠶絲), 혈옥. 새외(서역·천마신교) 사냥에 맞춘다
+		xuan_helm = {
+			price = 4200, name = "현철 투구", type = "equip", slot = "helmet", bonus = { hp = 62 }, look = "crest", def = 8, level = 26,
+			icon = "⛑", color = Color3.fromRGB(70, 74, 92),
+		},
+		bloodjade_necklace = {
+			price = 6000, name = "혈옥 목걸이", type = "equip", slot = "necklace", bonus = { hp = 84 }, look = "bi", level = 26,
+			icon = "📿", color = Color3.fromRGB(190, 40, 50),
+		},
+		xuan_armor = {
+			price = 8800, name = "현철 명광개", type = "equip", slot = "armor", bonus = { hp = 135 }, look = "mingguang", def = 16, level = 26,
+			icon = "👕", color = Color3.fromRGB(96, 104, 128),
+		},
+		silkworm_cloak = {
+			price = 3000, name = "천잠사 피풍의", type = "equip", slot = "cloak", bonus = { hp = 40 }, look = "long", def = 5, level = 26,
+			icon = "🧥", color = Color3.fromRGB(236, 228, 206),
+		},
+		xuan_shield = {
+			price = 4200, name = "현철 귀갑순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 62 }, look = "turtle", def = 12, level = 26,
+			icon = "🛡", color = Color3.fromRGB(70, 78, 96),
+		},
+		dragon_quiver = {
+			price = 4200, name = "흑룡 화살통", type = "equip", slot = "shield", jobs = { archer = true }, bonus = { hp = 40, dmg = 4 }, look = "quiver", def = 6, level = 26,
+			icon = "🏹", color = Color3.fromRGB(40, 44, 60),
+		},
+		heaven_seal = {
+			price = 4200, name = "천강 법인", type = "equip", slot = "shield", jobs = { taoist = true }, bonus = { hp = 40, dmg = 4 }, look = "seal", def = 6, level = 26,
+			icon = "☯", color = Color3.fromRGB(230, 200, 110),
+		},
+		jade_bells = {
+			price = 4200, name = "천음 옥령", type = "equip", slot = "shield", jobs = { musician = true }, bonus = { hp = 40, dmg = 4 }, look = "bells", def = 6, level = 26,
+			icon = "🔔", color = Color3.fromRGB(130, 220, 200),
+		},
+		silkworm_belt = {
+			price = 3400, name = "천잠 요대", type = "equip", slot = "belt", bonus = { hp = 66 }, look = "silk", def = 4, level = 26,
+			icon = "🥋", color = Color3.fromRGB(60, 40, 90),
+		},
+		feiyun_boots = {
+			price = 3200, name = "비운화", type = "equip", slot = "boots", bonus = { hp = 46 }, look = "cloud", def = 4, level = 26,
+			icon = "👢", color = Color3.fromRGB(60, 70, 120),
+		},
+		dragon_ring = {
+			price = 8000, name = "흑룡 반지", type = "equip", slot = "ring", bonus = { dmg = 4 }, level = 26,
+			icon = "💍", color = Color3.fromRGB(50, 50, 70),
+		},
+		-- 천마만 떨어뜨리는 장신구
+		demon_pendant = {
+			price = 9000, name = "천마 혈옥패", type = "equip", slot = "necklace", bonus = { hp = 110, dmg = 3 }, look = "bi", level = 28,
+			icon = "📿", color = Color3.fromRGB(150, 10, 24), desc = "천마의 마기가 서린 혈옥 패. 천마를 쓰러뜨리면 얻을 수 있다.",
+		},
+		bloodjade_bracelet = {
+			price = 2800, name = "혈옥 팔찌", type = "equip", slot = "bracelet", bonus = { hp = 28, dmg = 2 }, level = 26,
+			icon = "🔗", color = Color3.fromRGB(180, 40, 50),
+		},
 
 		-- 소비 아이템
 		potion_hp = {
@@ -430,6 +484,9 @@ local ItemData = {
 				"leather_quiver", "gourd", "bamboo_flute",
 				"iron_quiver", "bagua_mirror", "jade_xiao",
 				"phoenix_quiver", "taiji_seal", "gold_bells",
+				"xuan_helm", "xuan_armor", "silkworm_cloak", "xuan_shield", "silkworm_belt",
+				"feiyun_boots", "bloodjade_necklace", "dragon_ring", "bloodjade_bracelet",
+				"dragon_quiver", "heaven_seal", "jade_bells",
 			},
 		},
 		-- 떠돌이 약장수 (마교 가는 길의 버려진 대상 행렬): 총단 앞에서 물약이 떨어졌을 때
