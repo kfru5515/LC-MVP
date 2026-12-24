@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
+local LOW_FX = require(ReplicatedStorage:WaitForChild("Device")).lowFx
 
 local DESERT_X = WorldMap.centralMinX or -1500
 local SNOW_Y = 150
@@ -87,7 +88,8 @@ RunService.RenderStepped:Connect(function()
 	local high = pos.Y > SNOW_Y and not indoor
 	-- 비는 카메라 위 32스터드에서, 모래바람은 땅 가까이에서
 	sky.CFrame = CFrame.new(pos + Vector3.new(0, desert and 6 or (high and 24 or 32), 0))
-	rain.Rate = (not desert and not high and not indoor) and 1600 * r or 0
-	snow.Rate = (high and not desert) and 260 * math.max(r, 0.25) or 0 -- 높은 산은 맑아도 조금씩 눈
-	sand.Rate = (desert and not indoor) and 26 * r or 0
+	local q = LOW_FX and 0.4 or 1 -- 가벼운 그래픽이면 입자를 40%만 (비 1600개/초는 폰에 무겁다)
+	rain.Rate = (not desert and not high and not indoor) and 1600 * r * q or 0
+	snow.Rate = (high and not desert) and 260 * math.max(r, 0.25) * q or 0 -- 높은 산은 맑아도 조금씩 눈
+	sand.Rate = (desert and not indoor) and 26 * r * q or 0
 end)

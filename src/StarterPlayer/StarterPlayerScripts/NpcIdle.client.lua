@@ -15,7 +15,7 @@ if not folder then
 	return
 end
 
-local ANIM_RANGE = 70 -- 카메라에서 이 거리 안의 NPC만 움직인다
+local ANIM_RANGE = require(game:GetService("ReplicatedStorage"):WaitForChild("Device")).lowFx and 50 or 70 -- 카메라에서 이 거리 안의 NPC만 움직인다 (가벼운 그래픽이면 50)
 local LOOK_RANGE = 16 -- 플레이어가 이 안에 오면 고개를 돌린다
 local FAR_RANGE = 35 -- 이보다 멀면 덜 자주 갱신
 local FAR_INTERVAL = 1 / 15

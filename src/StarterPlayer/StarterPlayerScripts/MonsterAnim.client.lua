@@ -20,7 +20,7 @@ local CameraFx = require(ReplicatedStorage:WaitForChild("CameraFx"))
 local localPlayer = Players.LocalPlayer
 
 local folder = workspace:WaitForChild("Monsters")
-local ANIM_RANGE = 120
+local ANIM_RANGE = require(game:GetService("ReplicatedStorage"):WaitForChild("Device")).lowFx and 85 or 120 -- 가벼운 그래픽이면 85
 local SPEED_FOR_FULL = 10 -- 이 속도(스터드/초) 이상이면 최대로 흔든다
 local IDLE_PARTS = { Tail = true, TailCurl = true } -- 멈춰 있어도 살랑이는 부위
 local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
