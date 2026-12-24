@@ -912,6 +912,28 @@ local function applyVisuals(player)
 				target = rHand.CFrame * CFrame.new(0, handY, 0) * holdRot
 			end
 			model:PivotTo(target * root.Grip.CFrame:Inverse())
+			if mounted then
+				-- 긴 무기(창·언월도)는 손잡이 아래 자루가 말 몸통 속으로 들어간다: 가장 낮은 점이 안장 위에 오도록
+				-- 날 쪽(메는 방향)으로 밀어 올린다
+				local low = math.huge
+				for _, p in ipairs(model:GetDescendants()) do
+					if p:IsA("BasePart") then
+						for _, sx in ipairs({ -0.5, 0.5 }) do
+							for _, sy in ipairs({ -0.5, 0.5 }) do
+								for _, sz in ipairs({ -0.5, 0.5 }) do
+									local y = torso.CFrame:PointToObjectSpace(p.CFrame * (p.Size * Vector3.new(sx, sy, sz))).Y
+									low = math.min(low, y)
+								end
+							end
+						end
+					end
+				end
+				local floor = -ts.Y / 2 - 0.3 -- 몸통 아래 끝보다 조금 아래 (안장 위)
+				local up = torso.CFrame:VectorToObjectSpace(target.LookVector).Y
+				if low < floor and up > 0.2 then
+					model:PivotTo(model:GetPivot() + target.LookVector * ((floor - low) / up))
+				end
+			end
 			if model:GetAttribute("Bow") then
 				-- 월드에서는 늘어나는 Beam 시위를 쓰고, 미리보기용 고정 시위는 숨긴다
 				for _, d in ipairs(model:GetDescendants()) do
