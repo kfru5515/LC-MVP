@@ -243,6 +243,47 @@ QuestData.main = {
 	},
 }
 
+-- 반복 강호 의뢰: 주 의뢰를 다 마치면 이 목록을 차례로 끝없이 돈다 (Lv30 이후 할 일: 강화 주문서 벌이)
+QuestData.repeatables = {
+	{
+		id = "r_cultist", title = "[강호 의뢰] 마교 소탕",
+		desc = "천마가 쓰러져도 마교는 끝나지 않는다. 총단 앞의 마교 교도 20명을 쓰러뜨리자. (반복 의뢰)",
+		goal = { kind = "kill", monster = "demon_cultist", count = 20 },
+		reward = { exp = 30000, gold = 6000, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "r_blade", title = "[강호 의뢰] 혈마검수 사냥",
+		desc = "혈마검수 12명을 쓰러뜨려 마교의 칼날을 꺾자. (반복 의뢰)",
+		goal = { kind = "kill", monster = "demon_blade", count = 12 },
+		reward = { exp = 30000, gold = 6000, items = { { "scroll_armor", 2 } } },
+	},
+	{
+		id = "r_elder", title = "[강호 의뢰] 장로 토벌",
+		desc = "다시 일어선 마교 장로 3명을 쓰러뜨리자. 동료와 함께 가면 수월하다. (반복 의뢰)",
+		goal = { kind = "kill", monster = "demon_elder", count = 3 },
+		reward = { exp = 40000, gold = 8000, items = { { "scroll_accessory", 2 } } },
+	},
+	{
+		id = "r_demon", title = "[강호 의뢰] 천마 재토벌",
+		desc = "천마가 다시 깨어났다. 동료를 모아 다시 쓰러뜨리자. 지도에 天魔 표시로 남은 시간이 보인다. (반복 의뢰)",
+		goal = { kind = "kill", monster = "heavenly_demon", count = 1 },
+		reward = { exp = 60000, gold = 12000, items = { { "scroll_enhance", 5 }, { "scroll_armor", 2 }, { "scroll_accessory", 2 } } },
+	},
+}
+
+-- i번째 의뢰 (주 의뢰 다음부터는 반복 의뢰를 차례로 돈다)
+function QuestData.get(i)
+	if type(i) ~= "number" or i < 1 then
+		return nil
+	end
+	local main = QuestData.main
+	if i <= #main then
+		return main[i]
+	end
+	local reps = QuestData.repeatables
+	return reps[(i - #main - 1) % #reps + 1]
+end
+
 function QuestData.goalCount(q)
 	return q.goal.kind == "kill" and q.goal.count or 1
 end
