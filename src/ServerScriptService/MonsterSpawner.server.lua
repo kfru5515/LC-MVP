@@ -443,6 +443,7 @@ local function spawnMonster(spawnPoint)
 	hum.HealthChanged:Connect(function(h)
 		local m = active[model]
 		if m and h < lastHealth and not m.evading then
+			m.hurtAt = os.clock()
 			local uid = model:GetAttribute("LastHitBy") or 0
 			local attacker = Players:GetPlayerByUserId(uid)
 			if attacker then
@@ -644,6 +645,20 @@ task.spawn(function()
 			local atHome = (pos - home).Magnitude < 0.5
 			local nearDist = nearestAny(pos)
 
+			-- 싸움이 끝났다 (아무도 노리지 않고, 집 근처이고, 6초 넘게 맞지 않았다): 체력을 다 채운다
+			--   예전에는 멀리 끌려갔다 돌아올 때만 찼다. 그래서 플레이어가 떠나거나 죽으면 보스가 반피로 계속 남아
+			--   다음 사람이 쉽게 잡았고, 토벌 보스는 처음 국면으로 돌아가지도 않았다
+			if not m.aggro and not m.chase and not m.evading and now - (m.hurtAt or 0) > 6
+				and Vector3.new(pos.X - home.X, 0, pos.Z - home.Z).Magnitude <= WANDER_RADIUS + 4 then
+				local h = model:FindFirstChildOfClass("Humanoid")
+				if h and h.Health > 0 and h.Health < h.MaxHealth then
+					h.Health = h.MaxHealth
+					if def.patterns then
+						BossPatterns.tick(model, m, root, def, nil, now) -- 토벌 보스: 처음 국면으로 (남은 부하도 치운다)
+					end
+				end
+			end
+
 			-- 근처에 플레이어가 없고 제자리에 있으면 계산을 건너뛴다
 			if atHome and nearDist > ACTIVE_RANGE then
 				m.wander = nil
@@ -814,7 +829,19 @@ do
 			p:SetAttribute("Monster", id)
 			p:SetAttribute("Summoned", true)
 			p.Parent = raidFolder
-			return spawnMonster(p)
+			local model = spawnMonster(p)
+			if not model then
+				p:Destroy()
+			end
+			return model, p
+		end,
+		-- 부하를 보상 없이 치운다 (토벌 실패로 보스가 처음 상태로 돌아갈 때)
+		despawnAdd = function(model, point)
+			active[model] = nil
+			model:Destroy()
+			if point then
+				point:Destroy()
+			end
 		end,
 		groundY = function(pos)
 			return groundHeightAt(pos)
