@@ -146,8 +146,19 @@ local function lockHeldByOther(rec, now)
 end
 
 -- 불러오면서 잠금을 잡는다. 성공하면 (true, 기록), 실패하면 (false, 오류)
+-- DataStore가 잠깐 실패해도(요청 한도·일시 오류) 바로 포기하지 않고 1·2·4초 쉬고 다시 해 본다
+--   (예전에는 한 번 실패하면 접속하자마자 내보내졌다)
+local ERROR_RETRIES = 3
+-- 권한 오류(403: Studio API 꺼짐 등)는 다시 해도 같으므로 바로 포기한다
+local function retryable(err)
+	local e = tostring(err)
+	return not (e:find("403") or e:find("NotAllowed") or e:find("not allowed"))
+end
+
 local function acquire(key)
-	for try = 1, LOCK_WAIT_TRIES + 1 do
+	local errors = 0
+	local try = 1
+	while try <= LOCK_WAIT_TRIES + 1 do
 		local busy = false
 		local ok, rec = pcall(function()
 			return store:UpdateAsync(key, function(old)
@@ -162,11 +173,18 @@ local function acquire(key)
 			end)
 		end)
 		if not ok then
-			return false, rec
+			errors += 1
+			if errors > ERROR_RETRIES or not retryable(rec) then
+				return false, rec
+			end
+			warn("[PlayerData] 불러오기 재시도", errors, key, rec)
+			task.wait(2 ^ (errors - 1))
+			continue -- 오류는 잠금 대기 횟수에 세지 않는다
 		end
 		if not busy then
 			return true, rec
 		end
+		try += 1
 		task.wait(LOCK_WAIT_SECONDS)
 	end
 	return false, "잠금을 얻지 못함"
@@ -175,21 +193,28 @@ end
 -- 잠금이 이 서버의 것일 때만 쓴다. release면 잠금을 푼다. 반환: "ok" | "stolen" | "error"
 local function writeRecord(key, data, release)
 	local stolen = false
-	local ok, err = pcall(function()
-		store:UpdateAsync(key, function(old)
-			local lock = type(old) == "table" and old._lock
-			if type(lock) == "table" and lock.job ~= SERVER_ID then
-				stolen = true
-				return nil
-			end
-			local rec = {}
-			for k, v in pairs(data) do
-				rec[k] = v
-			end
-			rec._lock = (not release) and { job = SERVER_ID, t = os.time() } or nil
-			return rec
+	local ok, err
+	for attempt = 1, ERROR_RETRIES + 1 do
+		ok, err = pcall(function()
+			store:UpdateAsync(key, function(old)
+				local lock = type(old) == "table" and old._lock
+				if type(lock) == "table" and lock.job ~= SERVER_ID then
+					stolen = true
+					return nil
+				end
+				local rec = {}
+				for k, v in pairs(data) do
+					rec[k] = v
+				end
+				rec._lock = (not release) and { job = SERVER_ID, t = os.time() } or nil
+				return rec
+			end)
 		end)
-	end)
+		if ok or attempt > ERROR_RETRIES or not retryable(err) then
+			break
+		end
+		task.wait(2 ^ (attempt - 1)) -- 잠깐 실패: 1·2·4초 쉬고 다시 (나갈 때 마지막 저장을 놓치지 않게)
+	end
 	if not ok then
 		warn("[PlayerData] 저장 실패:", key, err)
 		return "error"
