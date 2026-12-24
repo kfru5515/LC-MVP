@@ -110,6 +110,8 @@ local R6_POSE = {
 
 local riders = {} -- [character] = { joints, horse = { name = Motor6D }, phase, dust }
 local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+-- 다리에 입는 장비는 숨기지 않는다 (허벅지가 말 옆구리에 걸쳐 있어 숨기면 다리 모양이 이상해진다)
+local LEG_GEAR = { Pants = true, Legging = true, Boot = true, UpToe = true }
 local SUMMON_TIME = 0.9 -- 탈것을 부르면 이만큼 앞발을 들고 일어섰다가 내려선다
 
 local function collectJoints(char)
@@ -156,6 +158,27 @@ local function refresh(char, initial)
 				step = 0,
 			}
 			riders[char] = info
+			-- 옷자락·망토처럼 말 몸통 속으로 들어간 장비 파트는 타는 동안 숨긴다 (탄 자세가 잡힌 뒤에 잰다)
+			info.hidden = {}
+			for _, delay in ipairs({ 1, 3 }) do
+				task.delay(delay, function()
+					local body = mount:FindFirstChild("Body")
+					if riders[char] ~= info or not body then
+						return
+					end
+					local half = body.Size / 2
+					local worn = char:FindFirstChild("EquipVisuals")
+					for _, d in ipairs(worn and worn:GetDescendants() or {}) do
+						if d:IsA("BasePart") and not info.hidden[d] and not LEG_GEAR[d.Name] then
+							local v = body.CFrame:PointToObjectSpace(d.Position)
+							if math.abs(v.X) < half.X - 0.05 and v.Y < half.Y and math.abs(v.Z) < half.Z then
+								info.hidden[d] = true
+								d.LocalTransparencyModifier = 1
+							end
+						end
+					end
+				end)
+			end
 			if not initial then
 				-- 부르기: 말이 흐릿하게 나타나며 앞발을 들고 울음
 				info.summon = os.clock()
@@ -172,6 +195,9 @@ local function refresh(char, initial)
 	else
 		local info = riders[char]
 		if info then
+			for d in pairs(info.hidden or {}) do
+				d.LocalTransparencyModifier = 0
+			end
 			-- 내리기: 말발굽 한 번
 			local root = char:FindFirstChild("HumanoidRootPart")
 			if root then
