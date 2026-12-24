@@ -115,6 +115,12 @@ QuestData.main = {
 		reward = { exp = 4500, gold = 2200, items = { { "liquor", 3 } } },
 	},
 	{
+		id = "q_wanderer", title = "털린 대상 행렬",
+		desc = "천마신교 가는 길에 마교에게 털린 대상 행렬이 있다고 한다. 살아남은 약장수를 찾아 사정을 들어 보자.",
+		goal = { kind = "talk", npc = "wanderer" },
+		reward = { exp = 2500, gold = 1200, items = { { "potion_hp2", 10 } } },
+	},
+	{
 		id = "q_mogyo", title = "천산의 그림자",
 		desc = "천산 기슭 천마신교 총단의 동태를 살피자.",
 		goal = { kind = "visit", region = "mogyo" },
