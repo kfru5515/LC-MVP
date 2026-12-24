@@ -599,9 +599,18 @@ task.spawn(function()
 	end
 end)
 
--- 이동만 매 프레임 처리 (판단은 아래 AI 루프가 TICK마다)
-game:GetService("RunService").Heartbeat:Connect(function(dt)
-	dt = math.min(dt, 0.1)
+-- 이동은 1초에 20번 (판단은 아래 AI 루프가 TICK마다)
+--   위치는 어차피 1초에 20~30번만 클라이언트에 넘어가고, 클라이언트(MonsterAnim)가 그 사이를 부드럽게 이어 그린다.
+--   예전에는 매 프레임(60번) 몬스터 몸통(붙은 파트 수십 개)을 옮겨 서버 시간의 대부분을 썼다
+local MOVE_INTERVAL = 1 / 20
+local moveAcc = 0
+game:GetService("RunService").Heartbeat:Connect(function(frameDt)
+	moveAcc += frameDt
+	if moveAcc < MOVE_INTERVAL then
+		return
+	end
+	local dt = math.min(moveAcc, 0.1)
+	moveAcc = 0
 	local parts, cframes = {}, {}
 	local t = os.clock()
 	for model, m in pairs(active) do

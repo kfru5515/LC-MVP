@@ -1,5 +1,5 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > MonsterAnim
--- 몬스터가 움직일 때 다리·팔·꼬리(Weld 이름 "Swing")를 흔든다. (내 화면에서만, 서버 부담 없음)
+-- 몬스터가 움직일 때 다리·팔·꼬리(Motor6D 이름 "Swing")를 흔든다. (내 화면에서만, 서버 부담 없음)
 -- Mode "bend" 관절(무릎·팔꿈치)은 한쪽으로만 굽는다: 다리가 앞으로 나갈 때 무릎을 접어 발을 든다.
 -- 가까이(ANIM_RANGE) 있는 몬스터만 계산하고, 멈추면 천천히 제자리로 돌아온다.
 -- 공격: 서버가 모델 속성 "Attack"을 1씩 올리면 공격 동작을 한 번 한다.
@@ -235,13 +235,14 @@ end
 local function setup(model)
 	local joints = {}
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Weld") and d.Name == "Swing" then
+		if (d:IsA("Motor6D") or d:IsA("Weld")) and d.Name == "Swing" then
 			local partName = d.Parent and d.Parent.Name or ""
 			table.insert(joints, {
 				part = partName,
 				parentName = d.Part0 and d.Part0.Name or "",
 				quad = model:FindFirstChild("Paw", true) ~= nil, -- 네발 짐승
 				weld = d,
+				motor = d:IsA("Motor6D"), -- Motor6D는 Transform만 바꾼다 (예전 Weld는 C0를 바꿨다: 훨씬 비싸다)
 				base = d.C0,
 				amp = math.rad(d:GetAttribute("Amp") or 20),
 				phase = (d:GetAttribute("Phase") or 0) * math.pi * 2,
@@ -310,10 +311,25 @@ end
 ---------------------------------------------------------------------
 -- 움직임 보간: 몬스터는 서버가 고정(Anchored) 파트를 CFrame으로 옮기는데, 이 값은 초당 20~30번만 넘어와서
 -- 60fps 화면에서는 한두 프레임씩 멈췄다 튀며 움직인다. 내 화면에서만, 마지막으로 받은 위치를
--- 그 속도로 아주 짧게 이어 그리고(최대 0.08초) 부드럽게 따라가게 해서 매끄럽게 보이게 한다.
+-- 그 속도로 아주 짧게 이어 그리고(최대 0.12초: 서버가 1초에 20번 옮기고 값이 조금 늦게 오기도 한다) 부드럽게 따라가게 해서 매끄럽게 보이게 한다.
 -- (판정·피해는 서버 위치 그대로라서 보이는 것만 50ms 정도 늦다)
 ---------------------------------------------------------------------
 local smooth = setmetatable({}, { __mode = "k" }) -- [root] = { srv, srvT, vel, disp, written }
+-- 카메라 근처 몬스터 목록: 0.5초마다 다시 만든다 (예전에는 두 루프가 매 프레임 몬스터 200여 마리를 다 훑었다)
+local nearList, nearAt = {}, -1
+local function nearMonsters(camPos, now)
+	if now - nearAt > 0.5 then
+		nearAt = now
+		nearList = {}
+		for _, model in ipairs(folder:GetChildren()) do
+			local root = model.PrimaryPart
+			if root and (root.Position - camPos).Magnitude < ANIM_RANGE + 70 then
+				table.insert(nearList, model)
+			end
+		end
+	end
+	return nearList
+end
 local SNAP_DIST = 25 -- 이보다 멀리 한 번에 바뀌면 (순간이동·리스폰) 보간 없이 바로
 RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value, function(dt)
 	local cam = workspace.CurrentCamera
@@ -321,9 +337,10 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 		return
 	end
 	local camPos = cam.CFrame.Position
+	local camLook = cam.CFrame.LookVector
 	local now = os.clock()
-	for _, model in ipairs(folder:GetChildren()) do
-		local root = model.PrimaryPart
+	for _, model in ipairs(nearMonsters(camPos, now)) do
+		local root = model.Parent and model.PrimaryPart
 		if root and root.Anchored and not dying[model] and (root.Position - camPos).Magnitude < ANIM_RANGE + 40 then
 			local st = smooth[root]
 			local cf = root.CFrame
@@ -342,8 +359,15 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 				end
 				st.srv, st.srvT = cf, now
 			end
-			local ahead = math.min(now - st.srvT, 0.08)
-			if ahead >= 0.08 then
+			-- 화면 밖(카메라 뒤)이거나 70보다 멀면 보간해 옮기지 않고 서버 위치 그대로 둔다
+			--   (몸통을 옮기면 붙은 파트가 다 같이 움직여 비싸다. 멀리서는 끊겨 움직이는 게 티가 나지 않는다)
+			local toRoot = cf.Position - camPos
+			if toRoot.Magnitude > 70 or (toRoot:Dot(camLook) < -root.Size.Magnitude and toRoot.Magnitude > 12) then
+				st.disp, st.written = cf, cf
+				continue
+			end
+			local ahead = math.min(now - st.srvT, 0.12)
+			if ahead >= 0.12 then
 				st.vel = st.vel * 0.5 -- 한동안 새 값이 없으면 멈춘 것: 더 밀어 그리지 않는다
 			end
 			local target = st.srv.Rotation + (st.srv.Position + st.vel * ahead)
@@ -358,15 +382,16 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 	end
 end)
 
-RunService.Heartbeat:Connect(function(dt)
+RunService.Heartbeat:Connect(function(frameDt)
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
 	end
 	local camPos = cam.CFrame.Position
+	local camLook = cam.CFrame.LookVector
 	local now = os.clock()
-	for _, model in ipairs(folder:GetChildren()) do
-		local root = model.PrimaryPart
+	for _, model in ipairs(nearMonsters(camPos, now)) do
+		local root = model.Parent and model.PrimaryPart
 		if root and not dying[model] and (root.Position - camPos).Magnitude < ANIM_RANGE then
 			local s = states[model]
 			if not s or (#s.joints == 0 and now - (s.checkedAt or 0) > 1 and #model:GetDescendants() ~= s.count) then
@@ -375,6 +400,16 @@ RunService.Heartbeat:Connect(function(dt)
 			elseif #s.joints == 0 and now - (s.checkedAt or 0) > 1 then
 				s.checkedAt = now
 			end
+			-- 갱신 간격: 가까우면 매 프레임, 40 넘으면 1초에 30번, 80 넘으면 15번, 화면 밖이면 4번
+			--   (관절 C0를 매 프레임 바꾸는 게 가장 비싸다. 건너뛴 시간은 아래에서 한 번에 따라간다)
+			if now < (s.drawAt or 0) then
+				continue
+			end
+			local camDist = (root.Position - camPos).Magnitude
+			local onScreen = camDist < 12 or (root.Position - camPos):Dot(camLook) > -root.Size.Magnitude
+			s.drawAt = now + (not onScreen and 0.25 or camDist > 80 and 1 / 15 or camDist > 40 and 1 / 30 or 0)
+			local dt = math.min(now - (s.drawnAt or now - frameDt), 0.5)
+			s.drawnAt = now
 			if #s.joints > 0 then
 				local pos = root.Position
 				local moved = s.last and Vector3.new(pos.X - s.last.X, 0, pos.Z - s.last.Z).Magnitude or 0
@@ -418,10 +453,11 @@ RunService.Heartbeat:Connect(function(dt)
 						if attacking then
 							a += attackPose(j, at)
 						end
-						if j.axis == "Y" then
-							j.weld.C0 = j.base * CFrame.Angles(0, a, 0)
+						local rot = j.axis == "Y" and CFrame.Angles(0, a, 0) or CFrame.Angles(a, 0, 0)
+						if j.motor then
+							j.weld.Transform = rot
 						else
-							j.weld.C0 = j.base * CFrame.Angles(a, 0, 0)
+							j.weld.C0 = j.base * rot
 						end
 					end
 				end

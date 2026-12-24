@@ -3,7 +3,7 @@
 -- 로블록스 캐릭터처럼 각진 블록으로 만든다 (BLOCKY): 타원체·원기둥·공으로 주문한 파트도 상자로 만들고
 -- 조금 줄여 부피를 맞춘다. 사람형 몬스터의 머리는 로블록스 머리(SpecialMesh Head)를 쓴다.
 -- 모든 파트는 히트박스에 용접되어 같이 움직인다. (물리 계산 없음: Massless, CanCollide=false)
--- 다리·꼬리처럼 흔들리는 부분은 Weld(이름 "Swing")로 붙이고 속성을 달아 둔다:
+-- 다리·꼬리처럼 흔들리는 부분은 Motor6D(이름 "Swing")로 붙이고 속성을 달아 둔다:
 --   Amp(흔들 각도, 도) / Phase(박자 0~1) / Axis("X" 앞뒤, "Y" 좌우)
 -- 흔들리는 파트에 붙은 부속(발·소매 등)은 그 파트에 용접되어 같이 흔들린다.
 -- 관절: K.swingOn 으로 흔들리는 파트에 또 흔들리는 파트(정강이·아래팔)를 단다. Mode "bend" 면
@@ -122,7 +122,7 @@ local function kit(model, root)
 	function K.swing(name, size, pivot, offset, color, amp, phase, axis, mat, shape)
 		local p = base(name, size, color, mat, shape)
 		offset = offset * (cyl[p] and CYLROT or NOROT)
-		local w = Instance.new("Weld")
+		local w = Instance.new("Motor6D") -- 클라이언트가 Transform으로 흔든다 (Weld C0를 바꾸는 것보다 10배 넘게 싸다)
 		w.Name = "Swing"
 		w.Part0 = root
 		w.Part1 = p
@@ -142,7 +142,7 @@ local function kit(model, root)
 		local p = base(name, size, color, mat, shape)
 		offset = offset * (cyl[p] and CYLROT or NOROT)
 		local rel = cyl[parent] and CYLROT:Inverse() or NOROT -- parent의 실제 CFrame 기준으로 바꾼다
-		local w = Instance.new("Weld")
+		local w = Instance.new("Motor6D") -- 클라이언트가 Transform으로 흔든다 (Weld C0를 바꾸는 것보다 10배 넘게 싸다)
 		w.Name = "Swing"
 		w.Part0 = parent
 		w.Part1 = p
