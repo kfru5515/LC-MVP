@@ -477,6 +477,9 @@ local function spawnMonster(spawnPoint)
 		if spawnPoint:GetAttribute("Raid") then
 			-- 토벌 보스: 기여도 보상, 그리고 아래에서 평소처럼 respawn초 뒤 다시 나온다
 			task.spawn(BossPatterns.rewards, def, contrib or {}, model:GetAttribute("LastHitBy"))
+			-- 지도 표시: 쓰러졌다, 다시 나오는 서버 시각
+			ReplicatedStorage:SetAttribute("RaidAlive", false)
+			ReplicatedStorage:SetAttribute("RaidNextAt", workspace:GetServerTimeNow() + def.respawn)
 		end
 		if spawnPoint:GetAttribute("Night") then
 			-- 밤 몬스터는 아래 밤 루프가 다시 불러낸다 (밤일 때만)
@@ -488,6 +491,7 @@ local function spawnMonster(spawnPoint)
 				spawnMonster(spawnPoint)
 				if spawnPoint:GetAttribute("Raid") then
 					BossPatterns.announceSpawn()
+					ReplicatedStorage:SetAttribute("RaidAlive", true)
 				end
 			end
 		end)
@@ -828,6 +832,9 @@ do
 			p:SetAttribute("Raid", true)
 			p.Parent = raidFolder
 			spawnMonster(p)
+			-- 지도 표시 (WorldMapUI): 천마 자리와 살아 있는지
+			ReplicatedStorage:SetAttribute("RaidPos", p.Position)
+			ReplicatedStorage:SetAttribute("RaidAlive", true)
 		end
 	end
 end

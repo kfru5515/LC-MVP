@@ -605,6 +605,21 @@ local bossMark = make("TextLabel", {
 	Visible = false,
 }, canvas)
 
+-- 토벌 보스 천마 (MonsterSpawner: RaidPos / RaidAlive / RaidNextAt). 살아 있으면 붉게, 쓰러졌으면 회색과 남은 시간
+local raidMark = make("TextLabel", {
+	Size = UDim2.new(0, 60, 0, 34),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 1,
+	Text = "天魔",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 18,
+	TextColor3 = Color3.fromRGB(255, 50, 50),
+	TextStrokeColor3 = Color3.fromRGB(30, 0, 0),
+	TextStrokeTransparency = 0,
+	ZIndex = 11,
+	Visible = false,
+}, canvas)
+
 ---------------------------------------------------------------------
 -- 확대·이동: 마우스 휠 / 두 손가락 벌리기 / +·- 버튼으로 1~3배, 끌어서 옮긴다. ◎은 내 위치로.
 -- 확대하면 canvas 크기만 커지고 글자·표시 크기는 그대로라, 가까이 볼수록 겹치던 작은 이름들이 하나씩 드러난다.
@@ -873,6 +888,24 @@ local function update()
 		bossMark.Visible = true
 	else
 		bossMark.Visible = false
+	end
+
+	local RS = game:GetService("ReplicatedStorage")
+	local rp = RS:GetAttribute("RaidPos")
+	if typeof(rp) == "Vector3" then
+		local rx, ry = toMap(math.clamp(rp.X, b.minX, b.maxX), math.clamp(rp.Z, b.minZ, b.maxZ))
+		raidMark.Position = UDim2.new(rx, 0, ry, -6)
+		raidMark.Visible = true
+		if RS:GetAttribute("RaidAlive") then
+			raidMark.Text = "天魔"
+			raidMark.TextColor3 = Color3.fromRGB(255, 50, 50)
+		else
+			local left = math.max(0, (RS:GetAttribute("RaidNextAt") or 0) - workspace:GetServerTimeNow())
+			raidMark.Text = string.format("天魔\n%d분 뒤", math.ceil(left / 60))
+			raidMark.TextColor3 = Color3.fromRGB(160, 150, 150)
+		end
+	else
+		raidMark.Visible = false
 	end
 end
 
