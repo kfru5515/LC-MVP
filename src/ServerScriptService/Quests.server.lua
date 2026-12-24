@@ -29,11 +29,22 @@ local claimRemote = remote("QuestClaim") -- C -> S
 
 local list = QuestData.main
 
+local indexOf = {} -- [의뢰 id] = 번호
+for i, q in ipairs(list) do
+	indexOf[q.id] = i
+end
+
 local function stateOf(data)
 	if type(data.quest) ~= "table" then
 		data.quest = { i = 1, n = 0 }
 	end
-	return data.quest
+	local st = data.quest
+	-- 의뢰 id도 같이 저장한다: 중간에 의뢰를 끼워 넣어 번호가 밀려도 하던 의뢰를 그대로 잇는다
+	if st.id and indexOf[st.id] and indexOf[st.id] ~= st.i then
+		st.i = indexOf[st.id]
+	end
+	st.id = list[st.i] and list[st.i].id or nil
+	return st
 end
 
 local function current(data)
@@ -148,6 +159,7 @@ claimRemote.OnServerEvent:Connect(function(player)
 	-- 다음 의뢰로 먼저 넘긴다 (보상 지급 중 오류가 나도 중복 수령 방지)
 	st.i += 1
 	st.n = 0
+	st.id = list[st.i] and list[st.i].id or nil
 
 	local r = q.reward or {}
 	local names = {}

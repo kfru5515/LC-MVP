@@ -6,7 +6,8 @@
 --   { kind = "visit", region = "지역id" }      (WorldMap.regions의 id, 마을 근처 70스터드 안으로 가면 완료)
 --   { kind = "level", level = 레벨 }
 -- 보상(reward): exp, gold, items = { {"아이템id", 개수}, ... }
--- 새 의뢰는 목록 끝에 추가하면 된다. (중간에 끼워 넣으면 진행 중인 캐릭터의 번호가 밀린다)
+-- 진행은 번호와 id를 함께 저장하므로 중간에 끼워 넣어도 하던 의뢰가 이어진다 (Quests.server).
+-- 지역 추천 레벨(WorldMap level)에 맞게 차례를 잡는다.
 
 local QuestData = {}
 
@@ -66,16 +67,22 @@ QuestData.main = {
 		reward = { exp = 650, gold = 450, items = { { "scroll_enhance", 2 } } },
 	},
 	{
-		id = "q_lv10", title = "이류 무인",
-		desc = "레벨 10에 도달해 강호에 이름을 알리자.",
-		goal = { kind = "level", level = 10 },
-		reward = { gold = 500, items = { { "scroll_enhance", 3 }, { "potion_mp", 5 } } },
+		id = "q_zhongnan", title = "종남산 늑대굴",
+		desc = "종남산 기슭 늑대굴의 늑대가 늘었다. 늑대 12마리를 더 잡자.",
+		goal = { kind = "kill", monster = "wolf", count = 12 },
+		reward = { exp = 1100, gold = 600, items = { { "potion_hp", 8 } } },
 	},
 	{
 		id = "q_chief", title = "산적 두목 토벌",
 		desc = "종남산 아래에 산적 두목들이 진을 쳤다. 두목 3명을 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "bandit_chief", count = 3 },
 		reward = { exp = 1100, gold = 800, items = { { "scroll_enhance", 2 } } },
+	},
+	{
+		id = "q_lv10", title = "이류 무인",
+		desc = "레벨 10에 도달해 강호에 이름을 알리자.",
+		goal = { kind = "level", level = 10 },
+		reward = { gold = 500, items = { { "scroll_enhance", 3 }, { "potion_mp", 5 } } },
 	},
 	{
 		id = "q_hengshan", title = "북악의 눈보라",
@@ -87,32 +94,110 @@ QuestData.main = {
 		id = "q_snowwolf", title = "설랑 사냥",
 		desc = "항산의 설랑 6마리를 잡아 눈길을 열자.",
 		goal = { kind = "kill", monster = "snow_wolf", count = 6 },
-		reward = { exp = 1800, gold = 1000, items = { { "scroll_enhance", 3 } } },
+		reward = { exp = 2500, gold = 1000, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "q_emei", title = "아미산의 독사",
+		desc = "아미산 계곡에 독사가 들끓는다. 독사 8마리를 퇴치하자.",
+		goal = { kind = "kill", monster = "snake", count = 8 },
+		reward = { exp = 2500, gold = 900, items = { { "potion_hp", 8 } } },
+	},
+	{
+		id = "q_peng", title = "하북의 마적",
+		desc = "하북팽가 땅을 휩쓰는 말 탄 마적 5명을 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "mounted_bandit", count = 5 },
+		reward = { exp = 4000, gold = 1400, items = { { "scroll_armor", 1 } } },
 	},
 	{
 		id = "q_lv15", title = "일류 고수의 길",
-		desc = "레벨 15에 도달하자. 이제 강호 어디든 갈 수 있다.",
+		desc = "레벨 15에 도달하자. 이제 오악과 세가의 땅으로 나설 수 있다.",
 		goal = { kind = "level", level = 15 },
 		reward = { gold = 1500, items = { { "scroll_enhance", 5 } } },
+	},
+	{
+		id = "q_taishan", title = "동악 태산",
+		desc = "오악의 으뜸 태산으로 가자. 산짐승이 사나우니 조심하자.",
+		goal = { kind = "visit", region = "taishan" },
+		reward = { exp = 1500, gold = 800 },
+	},
+	{
+		id = "q_bear", title = "태산의 곰",
+		desc = "태산 사냥터의 곰 8마리를 잡자.",
+		goal = { kind = "kill", monster = "bear", count = 8 },
+		reward = { exp = 6000, gold = 1800, items = { { "potion_hp2", 5 } } },
+	},
+	{
+		id = "q_tiger", title = "산군(山君)",
+		desc = "길손을 해치는 범 6마리를 잡자. 덤벼들기 전에 크게 울부짖는다.",
+		goal = { kind = "kill", monster = "tiger", count = 6 },
+		reward = { exp = 7500, gold = 2200, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "q_scorpion", title = "공동산 전갈",
+		desc = "공동파 아래 바위 틈의 독전갈 8마리를 퇴치하자.",
+		goal = { kind = "kill", monster = "scorpion", count = 8 },
+		reward = { exp = 7000, gold = 2000, items = { { "potion_hp2", 5 } } },
+	},
+	{
+		id = "q_namgung", title = "남궁세가의 사냥 부탁",
+		desc = "남궁세가 땅의 곰이 마을까지 내려온다. 곰 10마리를 잡아 달라는 부탁이다.",
+		goal = { kind = "kill", monster = "bear", count = 10 },
+		reward = { exp = 10000, gold = 2600, items = { { "potion_hp2", 6 } } },
+	},
+	{
+		id = "q_tang", title = "사천당가의 독 재료",
+		desc = "사천당가가 독 재료로 쓸 전갈을 구한다. 전갈 12마리를 잡자.",
+		goal = { kind = "kill", monster = "scorpion", count = 12 },
+		reward = { exp = 12000, gold = 3000, items = { { "scroll_enhance", 3 } } },
+	},
+	{
+		id = "q_lv20", title = "새외로 나설 때",
+		desc = "레벨 20에 도달하자. 그래야 옥문관 너머 새외에서 버틸 수 있다.",
+		goal = { kind = "level", level = 20 },
+		reward = { gold = 3000, items = { { "scroll_enhance", 4 }, { "scroll_accessory", 1 } } },
+	},
+	{
+		id = "q_jiangshi", title = "남악의 강시",
+		desc = "새외로 떠나기 전, 형산(남악)에 밤낮없이 돌아다니는 강시 8마리를 잠재우자.",
+		goal = { kind = "kill", monster = "jiangshi", count = 8 },
+		reward = { exp = 10000, gold = 3000, items = { { "scroll_armor", 2 } } },
 	},
 	-- 새외
 	{
 		id = "q_xiyu", title = "옥문관 너머",
 		desc = "서쪽 옥문관을 지나 새외의 서역 사막으로 가자. 중원의 법이 닿지 않는 땅이다.",
 		goal = { kind = "visit", region = "xiyu" },
-		reward = { exp = 2000, gold = 1200 },
+		reward = { exp = 4000, gold = 1200 },
 	},
 	{
 		id = "q_sandbandit", title = "비단길의 마적",
 		desc = "대상(隊商)을 터는 서역 마적 6명을 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "sand_bandit", count = 6 },
-		reward = { exp = 4000, gold = 2000, items = { { "scroll_enhance", 3 } } },
+		reward = { exp = 9000, gold = 2000, items = { { "scroll_enhance", 3 } } },
 	},
 	{
 		id = "q_bloodwolf", title = "피에 굶주린 늑대",
 		desc = "마교가 기른다는 혈랑 6마리를 잡자.",
 		goal = { kind = "kill", monster = "blood_wolf", count = 6 },
-		reward = { exp = 4500, gold = 2200, items = { { "liquor", 3 } } },
+		reward = { exp = 10000, gold = 2200, items = { { "liquor", 3 } } },
+	},
+	{
+		id = "q_sandstorm", title = "모래바람 속 마적단",
+		desc = "옥문관 밖 대상로를 노리는 마적단이 다시 모였다. 서역 마적 12명을 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "sand_bandit", count = 12 },
+		reward = { exp = 14000, gold = 4000, items = { { "potion_hp2", 8 }, { "scroll_armor", 1 } } },
+	},
+	{
+		id = "q_bloodpack", title = "혈랑 무리의 우두머리",
+		desc = "혈랑 무리가 사막 오아시스를 차지했다. 혈랑 10마리를 잡아 길을 되찾자.",
+		goal = { kind = "kill", monster = "blood_wolf", count = 10 },
+		reward = { exp = 16000, gold = 4500, items = { { "scroll_enhance", 4 } } },
+	},
+	{
+		id = "q_lv24", title = "마교에 맞설 힘",
+		desc = "레벨 24에 도달하자. 천마신교 총단은 그보다 약하면 살아 돌아오기 어렵다.",
+		goal = { kind = "level", level = 24 },
+		reward = { gold = 5000, items = { { "scroll_enhance", 5 }, { "potion_hp2", 10 } } },
 	},
 	{
 		id = "q_wanderer", title = "털린 대상 행렬",
