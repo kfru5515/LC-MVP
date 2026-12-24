@@ -857,10 +857,8 @@ function Motions.start()
 	started = true
 	-- 1) 애니메이터가 돌기 전: 지난 프레임에 더한 모션을 지운다
 	RunService.PreAnimation:Connect(function()
-		for joint in pairs(touched) do
-			if joint.Parent then
-				joint.Transform = touched[joint]
-			end
+		for joint, base in pairs(touched) do
+			joint.Transform = base -- 지워진 관절에 써도 오류가 나지 않는다 (예전 Parent 확인이 이 단계 시간의 1/3이었다)
 		end
 		table.clear(touched)
 	end)

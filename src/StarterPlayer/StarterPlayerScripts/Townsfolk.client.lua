@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 
 local CENTER = Vector3.new(-38, 0, 2) -- 낙양성 광장 가운데
 local AREA = { x0 = -94, x1 = 18, z0 = -38, z1 = 42 } -- 걸어 다니는 범위 (광장 안쪽)
-local COUNT = 9
+local COUNT = require(game:GetService("ReplicatedStorage"):WaitForChild("Device")).lowFx and 5 or 9 -- 가벼운 그래픽이면 5명
 local SPAWN_RANGE = 260 -- 이 안에 오면 만든다
 local WALK_SPEED = 4.2
 local folder -- 만들어 둔 마을 사람들 (내 화면에만 있다)

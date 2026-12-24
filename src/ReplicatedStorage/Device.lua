@@ -8,5 +8,14 @@ local UserInputService = game:GetService("UserInputService")
 local Device = {}
 Device.isTouch = UserInputService.TouchEnabled
 Device.isMobile = UserInputService.TouchEnabled and (not UserInputService.KeyboardEnabled or RunService:IsStudio())
+-- lowFx: 가벼운 그래픽 모드 (모바일이거나 Roblox 그래픽 품질을 3 이하로 낮춘 기기).
+--   스킬 효과·비·마을 사람 수·NPC/몬스터 움직임 거리를 줄인다
+Device.lowFx = Device.isMobile
+pcall(function()
+	local q = UserSettings().GameSettings.SavedQualityLevel.Value
+	if q > 0 and q <= 3 then
+		Device.lowFx = true
+	end
+end)
 
 return Device
