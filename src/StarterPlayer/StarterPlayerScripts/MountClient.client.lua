@@ -81,18 +81,22 @@ local A = CFrame.Angles
 local function ZX(z, x) -- 먼저 옆으로 벌리고(Z) 그다음 앞뒤로(X)
 	return A(0, 0, r(z)) * A(r(x), 0, 0)
 end
--- R15: 넓적다리는 말 옆구리를 감싸게 벌리고, 무릎을 굽혀 정강이는 아래로 늘어뜨린다 (등자 자리)
+-- R15 탄 자세: 관절 각도를 순운동학으로 찾아 맞춘 값 (말 몸통 기준 위치)
+--   넓적다리는 앞으로 내밀며 옆구리를 감싸고, 무릎은 말 옆구리 밖(|x| 1.17), 정강이는 거의 수직으로 늘어져
+--   발이 등자(±1.24, 말 몸통 중심 높이) 위에 놓인다. 발끝은 조금 바깥.
+--   팔은 팔꿈치를 조금 벌리고 아래팔을 안으로 모아, 두 손이 안장 앞 고삐 자리(±0.45, 가슴 아래, 몸 앞 1)에 온다.
+--   예전 자세는 두 손이 양옆 위로 1.5씩 벌어져 날개처럼 보이고, 정강이가 말 몸통 속에 묻혔다.
 local R15_POSE = {
-	LeftHip = ZX(-50, 32),
-	RightHip = ZX(50, 32),
-	LeftKnee = ZX(42, -58),
-	RightKnee = ZX(-42, -58),
-	LeftAnkle = A(r(18), 0, 0),
-	RightAnkle = A(r(18), 0, 0),
-	LeftShoulder = ZX(-8, 40),
-	RightShoulder = ZX(8, 40),
-	LeftElbow = A(r(52), 0, 0),
-	RightElbow = A(r(52), 0, 0),
+	LeftHip = ZX(-58, 34),
+	RightHip = ZX(58, 34),
+	LeftKnee = ZX(65, -30),
+	RightKnee = ZX(-65, -30),
+	LeftAnkle = A(0, 0, r(-4)) * A(r(12), 0, 0) * A(0, r(60), 0),
+	RightAnkle = A(0, 0, r(4)) * A(r(12), 0, 0) * A(0, r(-60), 0),
+	LeftShoulder = A(0, 0, r(-30)) * A(r(15), 0, 0) * A(0, r(-80), 0),
+	RightShoulder = A(0, 0, r(30)) * A(r(15), 0, 0) * A(0, r(80), 0),
+	LeftElbow = A(r(55), 0, 0),
+	RightElbow = A(r(55), 0, 0),
 	LeftWrist = CFrame.new(),
 	RightWrist = CFrame.new(),
 }
@@ -105,6 +109,8 @@ local R6_POSE = {
 }
 
 local riders = {} -- [character] = { joints, horse = { name = Motor6D }, phase, dust }
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+local SUMMON_TIME = 0.9 -- 탈것을 부르면 이만큼 앞발을 들고 일어섰다가 내려선다
 
 local function collectJoints(char)
 	local j = {}
@@ -131,14 +137,15 @@ local function horseJoints(mount)
 	return h, at and at:FindFirstChildOfClass("ParticleEmitter")
 end
 
-local function refresh(char)
+-- initial: 처음 보는 캐릭터(들어오기 전부터 타고 있던 사람)는 부르는 연출을 하지 않는다
+local function refresh(char, initial)
 	local mount = char:FindFirstChild("Mount")
 	if char:GetAttribute("Mounted") and mount then
 		local info = riders[char]
 		if not info or info.mount ~= mount then
 			local h, dust = horseJoints(mount)
 			local root = char:FindFirstChild("HumanoidRootPart")
-			riders[char] = {
+			info = {
 				mount = mount,
 				joints = collectJoints(char),
 				horse = h,
@@ -146,15 +153,37 @@ local function refresh(char)
 				rootJoint = root and root:FindFirstChild("MountRoot"),
 				phase = 0,
 				amp = 0,
+				step = 0,
 			}
+			riders[char] = info
+			if not initial then
+				-- 부르기: 말이 흐릿하게 나타나며 앞발을 들고 울음
+				info.summon = os.clock()
+				for _, d in ipairs(mount:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = 1
+					end
+				end
+				if root then
+					Sfx.play3D("neigh", root.Position)
+				end
+			end
 		end
 	else
+		local info = riders[char]
+		if info then
+			-- 내리기: 말발굽 한 번
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if root then
+				Sfx.play3D("hoof_b", root.Position, 0.9)
+			end
+		end
 		riders[char] = nil
 	end
 end
 
 local function watchCharacter(char)
-	refresh(char)
+	refresh(char, true)
 	char:GetAttributeChangedSignal("Mounted"):Connect(function()
 		task.wait() -- 말 모델이 복제될 때까지 한 프레임
 		refresh(char)
@@ -208,7 +237,9 @@ end
 ---------------------------------------------------------------------
 -- 매 프레임: 탄 자세 + 말 달리기
 ---------------------------------------------------------------------
-local LEG_PHASE = { LegFL = 0, LegFR = 0.55, LegBL = math.pi, LegBR = math.pi + 0.55 }
+-- 다리 위상: 질주(갤럽)는 뒷다리 둘이 차례로 → 앞다리 둘이 차례로 땅을 딛는다 (왼뒤 → 오른뒤 → 왼앞 → 오른앞)
+--   예전에는 앞다리 둘·뒷다리 둘이 거의 함께 움직여 토끼처럼 깡충거렸다
+local LEG_PHASE = { LegBL = 0, LegBR = 0.7, LegFL = 2.1, LegFR = 2.8 }
 
 RunService.PreSimulation:Connect(function(dt)
 	local now = os.clock()
@@ -222,6 +253,11 @@ RunService.PreSimulation:Connect(function(dt)
 		if not root or not hum then
 			continue
 		end
+		-- 말 관절은 말 모델보다 늦게 복제될 수 있다: 아직 못 찾았으면 다시 찾는다
+		--   (예전에는 탈 때 한 번만 찾아서, 늦게 오면 다리가 굳은 채 미끄러졌다)
+		if not info.horse.LegFL then
+			info.horse, info.dust = horseJoints(info.mount)
+		end
 		-- 말: 빠르기에 따라 걸음 → 질주
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
@@ -234,6 +270,28 @@ RunService.PreSimulation:Connect(function(dt)
 		local horseBob = math.abs(math.sin(ph)) * 0.22 * amp + math.sin(now * 1.6) * 0.03
 		if airborne then
 			horseBob = 0.1
+		end
+
+		-- 부르기 연출: 나타나며(투명 → 보임) 앞발을 들고 일어섰다가 내려선다
+		local rear = 0
+		if info.summon then
+			local s = (now - info.summon) / SUMMON_TIME
+			if s >= 1 then
+				info.summon = nil
+				for _, d in ipairs(info.mount:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = 0
+					end
+				end
+			else
+				rear = math.sin(math.pi * s)
+				local fade = math.clamp(1 - s * 3, 0, 1)
+				for _, d in ipairs(info.mount:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = fade
+					end
+				end
+			end
 		end
 
 		-- 탄 사람: 다리·팔은 고정 자세, 몸통은 말 등을 따라 오르내리고 달릴수록 앞으로 숙인다
@@ -250,7 +308,7 @@ RunService.PreSimulation:Connect(function(dt)
 			if rootJ and rootJ.Parent then
 				-- 말 등이 올라올 때 엉덩이도 따라 올라가고, 조금 늦게 상체가 흔들린다
 				local lean = -(4 + 10 * amp) - (airborne and 10 or 0)
-				rootJ.Transform = CFrame.new(0, horseBob * 0.9, 0) * A(r(lean) + math.sin(ph + 0.6) * r(3) * amp, 0, 0)
+				rootJ.Transform = CFrame.new(0, horseBob * 0.9 + 1.0 * rear, 0.3 * rear) * A(r(lean) + math.sin(ph + 0.6) * r(3) * amp + r(16) * rear, 0, 0)
 			end
 			local waist = info.joints.Waist
 			if waist and waist.Parent then
@@ -267,6 +325,7 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 
 		-- 말 다리: 어깨·엉덩이는 앞뒤로, 무릎은 다리를 앞으로 가져올 때 접힌다
+		--   앞무릎은 발굽이 뒤로 접히고, 뒷다리 비절(무릎 자리)은 발굽이 앞으로 당겨지며 접힌다
 		for name, off in pairs(LEG_PHASE) do
 			local jt = info.horse[name]
 			local knee = info.horse["Knee" .. name:sub(4)]
@@ -277,31 +336,48 @@ RunService.PreSimulation:Connect(function(dt)
 					jt.Transform = A(front and r(50) or r(-35), 0, 0)
 				end
 				if knee then
-					knee.Transform = A(front and r(-95) or r(-20), 0, 0)
+					knee.Transform = A(front and r(-95) or r(20), 0, 0)
+				end
+			elseif rear > 0 then
+				-- 일어서기: 앞다리는 접어 들고 휘젓고, 뒷다리는 몸을 받친다
+				if jt then
+					jt.Transform = A(front and r(65 + math.sin(now * 14 + off) * 12) * rear or -r(12) * rear, 0, 0)
+				end
+				if knee then
+					knee.Transform = A(front and -r(100) * rear or r(15) * rear, 0, 0)
 				end
 			else
 				local a = ph + off
 				if jt then
-					jt.Transform = A(math.sin(a) * r(42) * amp + (front and r(4) or 0), 0, 0)
+					jt.Transform = A(math.sin(a) * r(front and 40 or 34) * amp + (front and r(4) or 0), 0, 0)
 				end
 				if knee then
 					-- 다리가 앞으로 나아가는 동안(cos > 0) 굽힌다. 서 있을 때는 곧게
-					local bend = math.max(0, math.cos(a)) * (front and 75 or 45) * amp
-					knee.Transform = A(-r(bend), 0, 0)
+					local bend = math.max(0, math.cos(a)) * (front and 80 or 40) * amp
+					knee.Transform = A(front and -r(bend) or r(bend), 0, 0)
 				end
+			end
+		end
+		-- 말발굽 소리: 한 걸음(위상 한 바퀴)에 두 번, 뒷다리·앞다리가 땅을 디딜 때
+		if not airborne and amp > 0.35 and speed > 10 then
+			local step = math.floor((ph + 1.2) / math.pi)
+			if step ~= info.step then
+				info.step = step
+				Sfx.play3D(step % 2 == 0 and "hoof_a" or "hoof_b", root.Position - Vector3.new(0, 4, 0), 0.9 + amp * 0.2, 0.5 + amp * 0.5)
 			end
 		end
 		local neck = info.horse.Neck
 		if neck then
 			local idle = math.sin(now * 1.3) * r(3)
-			neck.Transform = A(math.sin(ph * 2) * r(7) * amp + idle - r(8) * amp, 0, 0)
+			neck.Transform = A(math.sin(ph * 2) * r(7) * amp + idle - r(8) * amp + r(28) * rear, 0, 0)
 		end
 		local tail = info.horse.Tail
 		if tail then
 			tail.Transform = A(-r(40) * amp, math.sin(now * 2.2 + ph) * r(12), 0)
 		end
 		if info.rootJoint and info.rootJoint.Parent then
-			info.rootJoint.Transform = CFrame.new(0, horseBob - 0.1 * amp, 0) * A(math.sin(ph) * r(4) * amp + (airborne and r(-8) or 0), 0, 0)
+			-- 일어설 때는 몸을 들어 올리며 앞을 든다 (뒷발이 땅에 박히지 않게 그만큼 올린다)
+			info.rootJoint.Transform = CFrame.new(0, horseBob - 0.1 * amp + 0.9 * rear, 0.4 * rear) * A(math.sin(ph) * r(4) * amp + (airborne and r(-8) or 0) + r(20) * rear, 0, 0)
 		end
 		if info.dust then
 			info.dust.Rate = (not airborne and speed > 12) and 26 * amp or 0
