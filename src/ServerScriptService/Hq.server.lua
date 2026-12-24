@@ -589,6 +589,7 @@ hqServiceRemote.OnServerEvent:Connect(function(player, id, action)
 	local b = CFG.blessBuff
 	Api.addBuff(player, "hq_bless", {
 		name = regionName(id) .. " 가호",
+		icon = "護",
 		duration = CFG.blessDuration,
 		dmg = b.dmg,
 		hit = b.hit,

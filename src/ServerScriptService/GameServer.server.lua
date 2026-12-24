@@ -426,7 +426,7 @@ local function pushVitals(player)
 	local buffs = {}
 	for _, b in pairs(r.buffs) do
 		if b.expires > now then
-			table.insert(buffs, { name = b.name, left = math.ceil(b.expires - now) })
+			table.insert(buffs, { name = b.name, left = math.ceil(b.expires - now), icon = b.icon, dur = b.dur })
 		end
 	end
 	table.sort(buffs, function(a, b)
@@ -1407,6 +1407,8 @@ function useConsumable(player, data, itemId)
 		local b = def.use.buff
 		r.buffs["food_" .. itemId] = {
 			name = b.name,
+			icon = def.icon,
+			dur = b.duration or 60,
 			expires = os.clock() + (b.duration or 60),
 			dmg = b.dmg,
 			hit = b.hit,
@@ -2525,6 +2527,8 @@ local function castBuff(player, data, root, skill)
 		local r = rt(other)
 		r.buffs[skill.id] = {
 			name = skill.name,
+			icon = skill.icon,
+			dur = b.duration,
 			expires = os.clock() + b.duration,
 			dmg = b.dmg,
 			hit = b.hit,
@@ -2758,6 +2762,8 @@ do
 		local r = rt(player)
 		r.buffs[id] = {
 			name = buff.name,
+			icon = buff.icon,
+			dur = buff.duration or 60,
 			expires = os.clock() + (buff.duration or 60),
 			dmg = buff.dmg,
 			hit = buff.hit,
