@@ -38,6 +38,7 @@ M.STYLES = {
 	armorer = { robe = rgb(120, 90, 60), trim = rgb(70, 50, 34), sash = rgb(60, 44, 30), hair = rgb(50, 40, 34), hairStyle = "topknot", hat = "band", hatColor = rgb(60, 60, 70), beard = "goatee", beardColor = rgb(50, 40, 34), vest = rgb(84, 70, 60), prop = "shield", burly = true },
 	innkeeper = { robe = rgb(196, 70, 60), trim = rgb(240, 200, 120), sash = rgb(240, 200, 120), inner = rgb(250, 230, 220), hair = BLACK, hairStyle = "bun", female = true, apron = rgb(244, 238, 226), prop = "jug" },
 	trainer = { robe = rgb(40, 40, 48), trim = rgb(200, 60, 50), sash = rgb(200, 60, 50), pants = rgb(30, 30, 36), hair = BLACK, hairStyle = "topknot", beard = "full", beardColor = BLACK, burly = true, prop = "staff" },
+	wanderer = { robe = rgb(150, 124, 92), trim = rgb(110, 80, 50), sash = rgb(120, 50, 40), hair = rgb(60, 50, 40), hairStyle = "topknot", hat = "straw", beard = "goatee", beardColor = rgb(80, 66, 50), prop = "herbs", back = "bundle", skin = rgb(196, 150, 110) },
 	guide = { robe = rgb(70, 130, 190), trim = rgb(230, 220, 190), sash = rgb(40, 70, 110), hair = BLACK, hairStyle = "topknot", hat = "straw", prop = "scroll", back = "bundle" },
 
 	master_shaolin = { robe = rgb(226, 150, 50), trim = rgb(150, 40, 30), sash = rgb(150, 40, 30), hairStyle = "bald", beard = "long", beardColor = WHITE, old = true, kasaya = rgb(170, 40, 30), prop = "beads" },

@@ -189,7 +189,7 @@ local function targetOf(q, from, qi)
 	elseif g.kind == "talk" then
 		for _, n in ipairs(WorldConfig.npcs) do
 			if n.id == g.npc then
-				return WorldConfig.townCenter + n.offset
+				return n.pos or (WorldConfig.townCenter + (n.offset or Vector3.zero))
 			end
 		end
 	elseif g.kind == "kill" or g.kind == "level" then

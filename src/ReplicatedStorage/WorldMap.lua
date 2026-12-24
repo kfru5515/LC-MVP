@@ -157,6 +157,8 @@ WorldMap.regions = {
 		hunt = {
 			{ at = Vector3.new(-2020, 0, -430), monsters = { "demon_cultist", "demon_cultist", "demon_blade", "demon_elder" } },
 			{ at = Vector3.new(-2260, 0, -60), monsters = { "demon_cultist", "demon_blade", "demon_cultist", "blood_wolf" } },
+			-- 천마관 검문소 (마교 가는 길 한가운데, tools/_Saewoe S.road)
+			{ at = Vector3.new(-2026, 0, -103), monsters = { "demon_cultist", "demon_cultist", "demon_blade", "demon_cultist" } },
 		},
 	},
 }
