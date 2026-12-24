@@ -74,7 +74,7 @@ function MountLooks.build(skinId)
 	model.PrimaryPart = body
 	local chest = part(model, "Chest", Vector3.new(2.1, 2.0, 1.0), CF(0, -1.2, -2.65), S.coat)
 	weld(body, chest)
-	local rump = part(model, "Rump", Vector3.new(2.3, 2.1, 1.0), CF(0, -1.1, 3.05), S.coat)
+	local rump = part(model, "Rump", Vector3.new(2.1, 2.1, 1.0), CF(0, -1.1, 3.05), S.coat)
 	weld(body, rump)
 
 	-- 안장·안장깔개·등자
@@ -120,10 +120,10 @@ function MountLooks.build(skinId)
 	end
 	local bridle = part(model, "Bridle", Vector3.new(1.16, 0.12, 0.12), head.CFrame * CF(0, -0.1, -0.6), S.dark)
 	weld(neck, bridle)
-	-- 고삐: 재갈에서 안장 앞까지
+	-- 고삐: 재갈에서 탄 사람 손까지 (MountClient R15_POSE의 손 자리)
 	for _, x in ipairs({ -1, 1 }) do
 		local a = (head.CFrame * CF(x * 0.5, -0.2, -0.85)).Position
-		local b = Vector3.new(x * 0.35, 0.45, -0.75)
+		local b = Vector3.new(x * 0.46, 0.55, -1.1)
 		local rein = part(model, "Rein", Vector3.new(0.07, 0.07, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), S.dark)
 		weld(neck, rein)
 	end
