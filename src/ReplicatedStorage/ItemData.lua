@@ -285,7 +285,7 @@ local ItemData = {
 		},
 		-- 4단계 방어구 (Lv26): 현철(玄鐵)과 천잠사(天蠶絲), 혈옥. 새외(서역·천마신교) 사냥에 맞춘다
 		xuan_helm = {
-			price = 4200, name = "현철 투구", type = "equip", slot = "helmet", bonus = { hp = 62 }, look = "crest", def = 8, level = 26,
+			price = 4200, name = "현철 투구", type = "equip", slot = "helmet", bonus = { hp = 62 }, look = "xuan", def = 8, level = 26,
 			icon = "⛑", color = Color3.fromRGB(70, 74, 92),
 		},
 		bloodjade_necklace = {
@@ -293,15 +293,15 @@ local ItemData = {
 			icon = "📿", color = Color3.fromRGB(190, 40, 50),
 		},
 		xuan_armor = {
-			price = 8800, name = "현철 명광개", type = "equip", slot = "armor", bonus = { hp = 135 }, look = "mingguang", def = 16, level = 26,
+			price = 8800, name = "현철 명광개", type = "equip", slot = "armor", bonus = { hp = 135 }, look = "xuan", def = 16, level = 26,
 			icon = "👕", color = Color3.fromRGB(96, 104, 128),
 		},
 		silkworm_cloak = {
-			price = 3000, name = "천잠사 피풍의", type = "equip", slot = "cloak", bonus = { hp = 40 }, look = "long", def = 5, level = 26,
+			price = 3000, name = "천잠사 피풍의", type = "equip", slot = "cloak", bonus = { hp = 40 }, look = "silkworm", def = 5, level = 26,
 			icon = "🧥", color = Color3.fromRGB(236, 228, 206),
 		},
 		xuan_shield = {
-			price = 4200, name = "현철 귀갑순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 62 }, look = "turtle", def = 12, level = 26,
+			price = 4200, name = "현철 귀갑순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 62 }, look = "xuan", def = 12, level = 26,
 			icon = "🛡", color = Color3.fromRGB(70, 78, 96),
 		},
 		dragon_quiver = {
