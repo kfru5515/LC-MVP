@@ -3,8 +3,8 @@
 -- 플레이어가 성 근처에 오면 만들고, 멀어지면 지운다. 걷다가 멈춰 쉬고, 다시 다른 곳으로 걸어간다.
 -- 걸을 때는 도포 아래 신발이 번갈아 앞뒤로 나가며 발을 든다. 밤(DayNight의 workspace 속성 "Night")에는
 -- 절반쯤 집으로 들어가 광장이 한산해진다.
--- 최적화: 모든 마을 사람의 파트를 한 프레임에 workspace:BulkMoveTo 한 번으로 옮기고(모델 PivotTo 대신),
--- 레이캐스트 제외 목록은 0.5초마다 한 번만 새로 만든다. 카메라에서 먼 사람은 걷기만 계산하고 1초에 10번만 그린다.
+-- 최적화: 몸 파트는 몸통에 용접해 몸통·발만 workspace:BulkMoveTo 한 번으로 옮기고(모델 PivotTo 대신),
+-- 땅 높이는 1스터드마다, 레이캐스트 제외 목록은 0.5초마다 한 번만 잰다. 멀거나 화면 밖의 사람은 덜 자주 그린다.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -109,12 +109,21 @@ local function spawnAll()
 			model.WorldPivot = base
 			model.Parent = folder
 			-- 신발·발목: 걸을 때 번갈아 움직인다 (몸 기준 위치를 기억)
+			-- 몸 파트는 몸통 하나에 용접해 몸통만 옮긴다 (예전에는 한 사람 30여 개 파트를 매 프레임 하나하나 옮겼다)
 			local feet, body = {}, {}
+			local torso = model:FindFirstChild("Torso")
 			for _, p in ipairs(model:GetChildren()) do
 				if p:IsA("BasePart") then
 					local off = base:ToObjectSpace(p.CFrame)
 					if p.Name == "Shoe" or p.Name == "Ankle" then
 						table.insert(feet, { part = p, off = off, side = off.X < 0 and -1 or 1 })
+					elseif torso and p ~= torso then
+						local w = Instance.new("WeldConstraint")
+						w.Part0 = torso
+						w.Part1 = p
+						w.Parent = p
+						p.Anchored = false
+						p.Massless = true
 					else
 						table.insert(body, { part = p, off = off }) -- 몸 기준 위치 (BulkMoveTo용)
 					end
@@ -165,6 +174,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local night = (workspace:GetAttribute("Night") or 0) > 0.6
 	local cam = workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	local camLook = cam and cam.CFrame.LookVector or Vector3.zAxis
 	local moveParts, moveCFrames = {}, {}
 	for _, v in ipairs(people) do
 		-- 밤에는 절반이 집에 들어간다 (보이지 않게 치웠다가 아침에 다시)
@@ -191,12 +201,18 @@ RunService.Heartbeat:Connect(function(dt)
 				local pace = (0.35 + 0.65 * (v.amt or 0)) * math.clamp(dist / 1.5, 0.4, 1)
 				local step = math.min(dist, WALK_SPEED * pace * dt)
 				local nextPos = v.pos + to.Unit * step
-				local y = groundAt(nextPos.X, nextPos.Z)
+				-- 땅 높이는 1스터드 걸을 때마다 한 번만 잰다 (광장 바닥은 평평하다)
+				local y = v.gy
+				if not v.gyAt or (nextPos - v.gyAt).Magnitude > 1 then
+					y = groundAt(nextPos.X, nextPos.Z)
+					v.gy, v.gyAt = y, nextPos
+				end
 				if y then
 					v.pos = Vector3.new(nextPos.X, y, nextPos.Z)
 					walking = true
 				else
 					v.target = nil -- 바닥이 끊기면 다른 곳으로
+					v.gyAt = nil
 				end
 			end
 		elseif now >= v.waitUntil then
@@ -210,12 +226,13 @@ RunService.Heartbeat:Connect(function(dt)
 		local t = now * 7 + v.phase
 		local bob = math.abs(math.sin(t)) * 0.12 * amt + math.sin(now * 1.6 + v.phase) * 0.025 * (1 - amt)
 		local sway = math.sin(t) * math.rad(3) * amt
-		-- 멀리 있는 사람은 1초에 10번만 그린다 (걷기 위치 계산은 매 프레임)
-		local far = (v.pos - camPos).Magnitude > 90
-		if far and now < (v.drawAt or 0) then
+		-- 그리는 횟수: 가까우면 매 프레임, 40 넘으면 1초에 30번, 90 넘으면 10번, 화면 밖이면 5번 (걷기 위치 계산은 매 프레임)
+		if now < (v.drawAt or 0) then
 			continue
 		end
-		v.drawAt = now + 0.1
+		local camDist = (v.pos - camPos).Magnitude
+		local onScreen = camDist < 10 or (v.pos - camPos):Dot(camLook) > 0
+		v.drawAt = now + (not onScreen and 0.2 or camDist > 90 and 0.1 or camDist > 40 and 1 / 30 or 0)
 		local body = CFrame.new(v.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, v.yaw, 0) * CFrame.Angles(0, 0, sway)
 		for _, b in ipairs(v.body) do
 			table.insert(moveParts, b.part)

@@ -3,7 +3,8 @@
 -- 가까이 온 플레이어 쪽으로 고개를 돌린다.
 -- NPC 파트는 서버에서 고정(Anchored)되어 있으므로 내 화면에서만 CFrame을 바꾼다 (서버·다른 플레이어에 영향 없음).
 -- 최적화: 한 프레임에 움직일 파트를 모아 workspace:BulkMoveTo로 한 번에 옮긴다 (파트마다 CFrame을 넣는 것보다 훨씬 싸다).
--- 카메라에서 FAR_RANGE보다 먼 NPC는 1초에 15번만 갱신한다 (숨쉬기·고개 돌리기는 느린 동작이라 티가 나지 않는다).
+-- 카메라에서 20 안은 매 프레임, FAR_RANGE 안은 1초에 30번, 그보다 멀면 15번, 화면 밖이면 4번만 갱신한다
+-- (숨쉬기·고개 돌리기는 느린 동작이라 티가 나지 않는다).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -69,40 +70,64 @@ local function setup(model)
 	return s
 end
 
-RunService.RenderStepped:Connect(function(dt)
+-- NPC 목록·파트 수 확인은 1초에 한 번 (예전에는 매 프레임 workspace와 모든 NPC의 자식을 훑었다)
+local models, listAt = {}, -1
+local tried = setmetatable({}, { __mode = "k" })
+local function refreshModels(now)
+	listAt = now
+	models = {}
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f.Name == "NPCs" and f:IsA("Folder") then
+			for _, m in ipairs(f:GetChildren()) do
+				table.insert(models, m)
+				local s = states[m]
+				if s and s.count ~= #m:GetChildren() then
+					states[m] = nil -- 스트리밍으로 파트가 들어오고 나갔으면 다시 찾는다
+				end
+			end
+		end
+	end
+end
+
+-- 거리·화면 밖에 따라 갱신 간격 (숨쉬기·고개 돌리기는 느린 동작이라 멀면 덜 자주 그려도 티가 나지 않는다)
+local NEAR_RANGE = 20
+local function intervalFor(camDist, onScreen)
+	if not onScreen then
+		return 0.25
+	elseif camDist < NEAR_RANGE then
+		return 0
+	elseif camDist < FAR_RANGE then
+		return 1 / 30
+	end
+	return FAR_INTERVAL
+end
+
+RunService.RenderStepped:Connect(function()
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
 	end
 	local camPos = cam.CFrame.Position
+	local camLook = cam.CFrame.LookVector
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local now = os.clock()
-	local moveParts, moveCFrames = {}, {}
-	-- NPCs 폴더가 여럿이어도 모두 (예전 서버는 마을 NPC·장문인 폴더를 따로 만들었다)
-	local models = {}
-	for _, f in ipairs(workspace:GetChildren()) do
-		if f.Name == "NPCs" and f:IsA("Folder") then
-			for _, m in ipairs(f:GetChildren()) do
-				table.insert(models, m)
-			end
-		end
+	if now - listAt > 1 then
+		refreshModels(now)
 	end
+	local moveParts, moveCFrames = {}, {}
 	for _, model in ipairs(models) do
 		local s = states[model]
-		if s and s.count ~= #model:GetChildren() then
-			s = nil -- 스트리밍으로 파트가 들어오고 나갔으면 다시 찾는다
-		end
-		if not s then
+		if not s and model.Parent and now - (tried[model] or -9) > 1 then
+			tried[model] = now -- 머리·몸통이 아직 안 온 NPC는 1초에 한 번만 다시 찾는다
 			s = setup(model)
 		end
 		local camDist = s and (s.neck - camPos).Magnitude or math.huge
-		if s and s.head.Parent and camDist < ANIM_RANGE and (camDist < FAR_RANGE or now >= (s.nextAt or 0)) then
-			if camDist >= FAR_RANGE then
-				dt = now - (s.lastAt or now - FAR_INTERVAL) -- 건너뛴 시간만큼 한 번에 따라간다
-			end
+		if s and s.head.Parent and camDist < ANIM_RANGE and now >= (s.nextAt or 0) then
+			local onScreen = camDist < 8 or (s.neck - camPos):Dot(camLook) > 0
+			local dt = math.min(now - (s.lastAt or now - 1 / 60), 0.5) -- 건너뛴 시간만큼 한 번에 따라간다
 			s.lastAt = now
-			s.nextAt = now + FAR_INTERVAL
+			s.nextAt = now + intervalFor(camDist, onScreen)
 			-- 숨쉬기: 상체가 아주 조금 오르내린다
 			local breath = math.sin(now * 1.5 + s.seed) * 0.045
 			-- 고개 돌리기: 플레이어가 가까우면 그쪽을, 아니면 가끔 두리번거린다
