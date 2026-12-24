@@ -1193,18 +1193,23 @@ if isMobile then
 	safeLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 28)
 end
 
--- 버프 표시
-local buffLabel = makeText(gui, "", UDim2.new(0, 300, 0, 44), UDim2.new(1, -310, 1, -BAR_HEIGHT - 52), {
-	TextXAlignment = Enum.TextXAlignment.Right,
-	TextYAlignment = Enum.TextYAlignment.Bottom,
-	TextColor3 = Color3.fromRGB(140, 230, 160),
-	TextSize = 12,
-	TextStrokeTransparency = 0.5,
-	TextWrapped = true,
-})
+-- 버프 표시: 아이콘 칸 (스킬 글자 + 남은 초 + 남은 시간 게이지). 예전에는 작은 초록 글씨 한 줄이라 잘 안 보였다
+local buffLabel = make("Frame", {
+	Name = "Buffs",
+	Size = UDim2.new(0, 330, 0, 46),
+	Position = UDim2.new(1, -340, 1, -BAR_HEIGHT - 84), -- 안전지대 표시(오른쪽 아래) 위
+	BackgroundTransparency = 1,
+}, gui)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Right,
+	VerticalAlignment = Enum.VerticalAlignment.Bottom,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 5),
+}, buffLabel)
 if isMobile then
-	buffLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 74)
-	buffLabel.TextXAlignment = Enum.TextXAlignment.Left
+	buffLabel.Position = UDim2.new(0, 8, 1, -BAR_HEIGHT - 76)
+	buffLabel:FindFirstChildOfClass("UIListLayout").HorizontalAlignment = Enum.HorizontalAlignment.Left
 end
 
 ---------------------------------------------------------------------
@@ -1323,7 +1328,7 @@ for i = 1, 8 do
 		BackgroundTransparency = 0.4,
 		BorderSizePixel = 0,
 		Visible = false,
-		ZIndex = 4,
+		ZIndex = 5, -- 재사용 막(sweep, 4)보다 위: 예전에는 같은 층이라 나중에 만든 막이 숫자를 덮어 잘 안 보였다
 	}, b)
 	corner(cover, UDim.new(0, 4))
 	cover.BackgroundTransparency = 0.65
@@ -1350,8 +1355,11 @@ for i = 1, 8 do
 	corner(ready, UDim.new(0, 4))
 	local coverText = makeText(cover, "", UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), {
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
+		Font = Enum.Font.GothamBlack,
+		TextSize = 20,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = C.outline,
+		TextStrokeTransparency = 0,
 		ZIndex = 5,
 	})
 
@@ -2647,7 +2655,7 @@ stateRemote.OnClientEvent:Connect(function(state)
 end)
 
 -- MP / 버프 (서버가 값이 바뀔 때만 보낸다. 버프 남은 시간은 여기서 직접 센다)
-local buffs = {} -- { name, endAt }
+local buffs = {} -- { name, endAt, icon, dur }
 local lastBuffText = ""
 
 vitalsRemote.OnClientEvent:Connect(function(mp, maxMp, buffList)
@@ -2658,7 +2666,7 @@ vitalsRemote.OnClientEvent:Connect(function(mp, maxMp, buffList)
 	buffs = {}
 	local now = os.clock()
 	for _, b in ipairs(buffList) do
-		table.insert(buffs, { name = b.name, endAt = now + b.left })
+		table.insert(buffs, { name = b.name, endAt = now + b.left, icon = b.icon, dur = b.dur })
 	end
 end)
 
@@ -3637,19 +3645,105 @@ task.spawn(function()
 
 		updateHotbarCooldowns()
 
-		-- 버프 남은 시간 (표시 문자열이 바뀔 때만 갱신)
+		-- 버프 아이콘: 버프 목록이 바뀌면 칸을 다시 만들고, 남은 초·게이지는 매번 갱신
 		local now = os.clock()
-		local lines = {}
+		local names = {}
 		for _, b in ipairs(buffs) do
-			local left = math.ceil(b.endAt - now)
-			if left > 0 then
-				table.insert(lines, string.format("%s %d초", b.name, left))
+			if b.endAt - now > 0 then
+				table.insert(names, b.name)
 			end
 		end
-		local text = table.concat(lines, "  ·  ")
-		if text ~= lastBuffText then
-			lastBuffText = text
-			buffLabel.Text = text
+		local key = table.concat(names, "|")
+		if key ~= lastBuffText then
+			lastBuffText = key
+			for _, ch in ipairs(buffLabel:GetChildren()) do
+				if ch:IsA("Frame") then
+					ch:Destroy()
+				end
+			end
+			for i, b in ipairs(buffs) do
+				if b.endAt - now > 0 then
+					local chip = make("Frame", {
+						Name = "Buff" .. i,
+						LayoutOrder = i,
+						Size = UDim2.new(0, 38, 0, 46),
+						BackgroundColor3 = C.inner,
+						BackgroundTransparency = 0.15,
+					}, buffLabel)
+					make("UICorner", { CornerRadius = UDim.new(0, 6) }, chip)
+					make("UIStroke", { Color = C.edge, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, chip)
+					-- 남은 시간 게이지 (아래에서 위로 줄어든다)
+					make("Frame", {
+						Name = "Fill",
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.new(0, 0, 1, 0),
+						Size = UDim2.new(1, 0, 1, 0),
+						BackgroundColor3 = C.jade,
+						BackgroundTransparency = 0.35,
+						BorderSizePixel = 0,
+					}, chip)
+					make("TextLabel", {
+						Name = "Icon",
+						Size = UDim2.new(1, 0, 0, 28),
+						Position = UDim2.new(0, 0, 0, 2),
+						BackgroundTransparency = 1,
+						Font = Enum.Font.GothamBold,
+						TextSize = 20,
+						TextColor3 = C.gold,
+						TextStrokeColor3 = C.outline,
+						TextStrokeTransparency = 0.2,
+						Text = b.icon or utf8.char(utf8.codepoint(b.name, 1)),
+						ZIndex = 2,
+					}, chip)
+					make("TextLabel", {
+						Name = "Left",
+						Size = UDim2.new(1, 0, 0, 14),
+						Position = UDim2.new(0, 0, 1, -16),
+						BackgroundTransparency = 1,
+						Font = Enum.Font.GothamBold,
+						TextSize = 11,
+						TextColor3 = C.text,
+						TextStrokeColor3 = C.outline,
+						TextStrokeTransparency = 0,
+						Text = "",
+						ZIndex = 2,
+					}, chip)
+					-- 마우스를 올리면 위에 버프 이름
+					local tip = make("TextLabel", {
+						Name = "Tip",
+						AnchorPoint = Vector2.new(0.5, 1),
+						Position = UDim2.new(0.5, 0, 0, -4),
+						Size = UDim2.new(0, 0, 0, 22),
+						AutomaticSize = Enum.AutomaticSize.X,
+						BackgroundColor3 = C.panel,
+						BackgroundTransparency = 0.1,
+						Font = Enum.Font.GothamBold,
+						TextSize = 13,
+						TextColor3 = C.text,
+						Text = "  " .. b.name .. "  ",
+						Visible = false,
+						ZIndex = 5,
+					}, chip)
+					make("UICorner", { CornerRadius = UDim.new(0, 4) }, tip)
+					chip.MouseEnter:Connect(function()
+						tip.Visible = true
+					end)
+					chip.MouseLeave:Connect(function()
+						tip.Visible = false
+					end)
+				end
+			end
+		end
+		for i, b in ipairs(buffs) do
+			local chip = buffLabel:FindFirstChild("Buff" .. i)
+			if chip then
+				local left = math.max(0, b.endAt - now)
+				local secs = math.ceil(left)
+				chip.Left.Text = secs >= 60 and string.format("%d분", math.ceil(secs / 60)) or (secs .. "초")
+				chip.Fill.Size = UDim2.new(1, 0, b.dur and math.clamp(left / b.dur, 0, 1) or 1, 0)
+				-- 5초 남으면 깜빡여 곧 끝남을 알린다
+				chip.Icon.TextTransparency = (left < 5 and math.floor(now * 4) % 2 == 0) and 0.6 or 0
+			end
 		end
 	end
 end)
