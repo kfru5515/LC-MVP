@@ -61,6 +61,17 @@ end
 -- 정예 몬스터 (필드 몬스터가 ELITE.chance 확률로 정예로 나온다): 체력·공격·크기가 늘고 경험치·금전·드롭이 많다
 CombatRules.ELITE = { chance = 0.06, hp = 2.5, dmg = 1.35, size = 1.2, exp = 3, gold = 3, drop = 2.5 }
 
+-- 다음 레벨까지 필요한 경험치: 50 × 레벨² × 배율
+--   Lv10까지는 배율 1 (처음 20분은 빠르게 오른다), 그 뒤로 레벨마다 9%씩 늘어난다 (Lv29: 2.71배).
+--   천마 토벌까지 보통 플레이어 약 6~7시간 (Lv1~10 약 25분)
+function CombatRules.expMult(level)
+	return level <= 10 and 1 or 1 + (level - 10) * 0.09
+end
+
+function CombatRules.expToNext(level)
+	return math.floor(50 * level * level * CombatRules.expMult(level))
+end
+
 -- 체력(CON): 최대 HP
 function CombatRules.maxHp(level, con)
 	return 50 + con * 5 + (level - 1) * 8
