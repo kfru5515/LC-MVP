@@ -2261,7 +2261,7 @@ local function rootsOfPlayers(list)
 end
 
 -- 몬스터 상태이상 (속성 + 토큰으로 만료 처리)
-local bossStunImmune = {} -- [model] = 이 시각까지 기절 면역
+local bossStunImmune = setmetatable({}, { __mode = "k" }) -- [model] = 이 시각까지 기절 면역 (죽은 보스 모델은 저절로 빠진다)
 local function setMonsterStatus(model, attr, value, duration)
 	-- 필드 보스: 기절은 짧게(40%) 걸리고 그 뒤 6초 동안 면역, 감속·약화는 절반만
 	if model:GetAttribute("Boss") then
