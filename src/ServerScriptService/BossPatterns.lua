@@ -27,7 +27,7 @@ local DARK = Color3.fromRGB(40, 0, 30)
 local GOLD = Color3.fromRGB(255, 210, 90)
 local RANGE = 90 -- 이 거리 안의 플레이어만 패턴에 맞는다
 
-local ctx -- MonsterSpawner가 넘겨 준다: { spawnAdd = function(id, pos) -> model, groundY = function(pos) -> y }
+local ctx -- MonsterSpawner가 넘겨 준다: { spawnAdd = function(id, pos) -> model, point, despawnAdd = function(model, point), groundY = function(pos) -> y }
 
 function P.init(c)
 	ctx = c
@@ -292,13 +292,18 @@ function patterns.sohwan(model, root, def, st)
 	shout(root, "혈영소환(血影召喚)! 호신강기!", Color3.fromRGB(255, 200, 120))
 	signal(model, 1)
 	local adds = {}
+	st.adds = {}
 	local ids = { "demon_blade", "demon_blade", "demon_cultist", "demon_cultist" }
 	for i, id in ipairs(ids) do
 		local a = (i / #ids) * math.pi * 2
 		local p = root.Position + Vector3.new(math.cos(a) * 14, 0, math.sin(a) * 14)
-		local add = ctx and ctx.spawnAdd(id, p)
+		local add, point
+		if ctx then
+			add, point = ctx.spawnAdd(id, p)
+		end
 		if add then
 			table.insert(adds, add)
+			table.insert(st.adds, { add, point })
 		end
 	end
 	-- 호신강기: 받는 피해 25%, 금빛 막
@@ -397,7 +402,13 @@ function P.tick(model, m, root, def, target, now)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	local st = states[model]
 	-- 전멸·도망으로 제자리에 돌아가 체력이 다 찼다: 처음 국면부터 다시
+	--   남아 있던 부하도 치운다 (예전에는 남아서, 다시 도전할 때마다 부하가 4마리씩 쌓였다)
 	if st and st.summoned and hum and hum.Health >= hum.MaxHealth then
+		for _, e in ipairs(st.adds or {}) do
+			if alive(e[1]) and ctx and ctx.despawnAdd then
+				ctx.despawnAdd(e[1], e[2])
+			end
+		end
 		st = nil
 	end
 	if not st then
