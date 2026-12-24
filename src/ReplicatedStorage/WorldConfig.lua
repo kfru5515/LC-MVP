@@ -66,6 +66,13 @@ WorldConfig.npcs = {
 	},
 }
 
+-- 낙양 밖 NPC: pos(절대 좌표)에 세운다 (offset 대신). face = 바라볼 절대 좌표
+table.insert(WorldConfig.npcs, {
+	id = "wanderer", name = "떠돌이 약장수 호노삼", kind = "shop", shop = "wanderer",
+	pos = Vector3.new(-1929, 0, -85), face = Vector3.new(-1931, 0, -89), color = Color3.fromRGB(160, 130, 90), icon = "🧪",
+	greeting = "쉿, 목소리 낮추시오. 대상 행렬이 마교 놈들한테 털렸는데 약 보따리는 무사하더군. 천마관 너머로 가려거든 넉넉히 사 가시오.",
+})
+
 -- 문파·세가 본거지 대전의 장문인(가주). Npcs 스크립트가 아니라 Hq 스크립트가 각 본거지 안에 세운다.
 -- kind = "master": 대화창에 문파 소개 + 점령 현황 + 가호(버프) 받기
 local MASTERS = {

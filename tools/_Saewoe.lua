@@ -3,6 +3,7 @@
 --   local S = require(game.ServerStorage._Saewoe)
 --   S.terrain(1, 4) ... S.terrain(4, 4)  -- 지형 (오래 걸려서 4번에 나눠 실행)
 --   S.oasis()  S.outpost()  S.mogyo()      -- 오아시스, 서역 야영지, 마교 총단
+--   S.road()                                -- 마교 가는 길 (표석·혈등·버려진 대상·천마관 검문소·혈제단)
 --   S.finish()                              -- 역참·스폰 지점·경계 벽
 local S = {}
 local T = workspace.Terrain
@@ -621,6 +622,249 @@ function S.mogyo()
 		end
 	end
 	return "mogyo ok: " .. #m:GetDescendants()
+end
+
+---------------------------------------------------------------- 마교 가는 길
+-- 서역 야영지(xiyu.pos)에서 총단 정문(mogyo.pos)까지 곧게 뻗은 길을 따라 세운다.
+--   t = 길 위 비율(0 야영지 → 1 총단), o = 길에서 옆으로 떨어진 거리(+ 북쪽)
+--   0.15 경계 표석   0.25~0.95 혈등(붉은 등) 행렬   0.45 버려진 대상 행렬(떠돌이 약장수)
+--   0.62 천마관(天魔關) 검문소: 망루 둘 + 문루 + 목책   0.8 혈제단(血祭壇)
+S.ROAD = { checkpoint = 0.62, caravan = 0.45, caravanSide = -20 }
+function S.roadFrame()
+	local W = wm()
+	local A, B
+	for _, r in ipairs(W.regions) do
+		if r.id == "xiyu" then
+			A = r.pos
+		elseif r.id == "mogyo" then
+			B = r.pos
+		end
+	end
+	local d = Vector3.new(B.X - A.X, 0, B.Z - A.Z)
+	local u = d.Unit
+	local side = Vector3.new(-u.Z, 0, u.X)
+	return function(t, o)
+		local p = A + d * t + side * (o or 0)
+		return Vector3.new(p.X, 0, p.Z)
+	end, u, side
+end
+
+function S.road()
+	local at, u, side = S.roadFrame()
+	local f = folder()
+	local old = f:FindFirstChild("마교 가는 길")
+	if old then
+		old:Destroy()
+	end
+	local m = Instance.new("Model")
+	m.Name = "마교 가는 길"
+	m.Parent = f
+	local STONE = Color3.fromRGB(70, 62, 60)
+	local DARK = Color3.fromRGB(34, 28, 30)
+	local RED = Color3.fromRGB(150, 22, 28)
+	local WOOD = Color3.fromRGB(78, 54, 38)
+	local BONE = Color3.fromRGB(226, 214, 190)
+	local yaw = math.atan2(-u.X, -u.Z) -- 길 방향(총단 쪽)을 앞으로
+	local function frameAt(t, o, extraYaw)
+		local p = at(t, o)
+		return CFrame.new(p.X, groundY(p.X, p.Z), p.Z) * CFrame.Angles(0, yaw + (extraYaw or 0), 0)
+	end
+	local rnd = Random.new(77)
+	local function bones(cf, n)
+		for i = 1, n do
+			local c = cf * CFrame.new(rnd:NextNumber(-3, 3), 0.25, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(90))
+			P(m, Vector3.new(rnd:NextNumber(1.6, 3), 0.35, 0.35), c, BONE, Mat.SmoothPlastic, "Bone", "cyl")
+		end
+		P(m, Vector3.new(1.1, 1, 1.2), cf * CFrame.new(rnd:NextNumber(-2, 2), 0.5, rnd:NextNumber(-2, 2)), BONE, Mat.SmoothPlastic, "Skull", "ball")
+	end
+
+	-- 1) 경계 표석: "此去天魔神敎 生死自負" (여기부터 천마신교, 목숨은 스스로 책임진다)
+	do
+		local cf = frameAt(0.15, -11, math.pi / 2) -- 남쪽 (북쪽은 모래 언덕)
+		P(m, Vector3.new(6, 1.4, 3), cf * CFrame.new(0, 0.7, 0), STONE, Mat.Slate, "SteleBase")
+		local st = sign(m, cf * CFrame.new(0, 5.6, 0) * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(4, 8.6, 1.6), "此去天魔神敎\n生死自負", DARK, Color3.fromRGB(220, 50, 40))
+		st.Material = Mat.Slate
+		st.Name = "Stele"
+		P(m, Vector3.new(5, 0.8, 2.2), cf * CFrame.new(0, 10.3, 0), RED, Mat.Slate, "SteleCap")
+		bones(cf * CFrame.new(0, 0, 4), 5)
+		flag(m, cf * CFrame.new(3.6, 0, -2), RED, 11)
+	end
+
+	-- 2) 혈등 행렬: 길 양쪽에 번갈아 선 돌기둥 붉은 등
+	local k = 0
+	for t = 0.25, 0.96, 0.075 do
+		k += 1
+		local o = (k % 2 == 0) and 8.5 or -8.5
+		local cf = frameAt(t, o)
+		P(m, Vector3.new(1.4, 8, 1.4), cf * CFrame.new(0, 4, 0), DARK, Mat.Basalt, "LanternPost")
+		P(m, Vector3.new(3, 0.6, 0.6), cf * CFrame.new(0, 8, 0), DARK, Mat.Wood, "LanternArm")
+		local l = lantern(m, cf * CFrame.new(o > 0 and -1.2 or 1.2, 6.2, 0), RED)
+		l.Name = "BloodLantern"
+		if k % 3 == 0 then
+			bones(cf * CFrame.new(0, 0, 2.5), 2)
+		end
+	end
+
+	-- 3) 버려진 대상 행렬: 뒤집힌 수레, 흩어진 짐짝, 찢긴 천막, 낙타 뼈 (떠돌이 약장수가 짐을 뒤지고 있다)
+	do
+		local cf = frameAt(S.ROAD.caravan, S.ROAD.caravanSide)
+		local function cart(c, tilt)
+			c = c * CFrame.Angles(0, 0, math.rad(tilt))
+			P(m, Vector3.new(6, 0.6, 9), c * CFrame.new(0, 1.8, 0), WOOD, Mat.WoodPlanks, "CartBed")
+			for _, sx in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(0.5, 3, 9), c * CFrame.new(sx * 3, 2.9, 0), WOOD, Mat.WoodPlanks, "CartSide")
+				local w = P(m, Vector3.new(0.6, 3.6, 3.6), c * CFrame.new(sx * 3.4, 1.8, 2.6), DARK, Mat.Wood, "Wheel", "cyl")
+				w.CFrame = c * CFrame.new(sx * 3.4, 1.8, 2.6)
+			end
+			P(m, Vector3.new(0.5, 0.5, 6), c * CFrame.new(0, 1.6, -7), WOOD, Mat.Wood, "CartShaft")
+		end
+		cart(cf * CFrame.new(-4, 0, 0) * CFrame.Angles(0, 0.4, 0), 24)
+		cart(cf * CFrame.new(9, -0.6, 6) * CFrame.Angles(0, -0.9, 0), -70)
+		for i = 1, 9 do
+			local c = cf * CFrame.new(rnd:NextNumber(-10, 14), 0, rnd:NextNumber(-8, 10)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(rnd:NextNumber(-20, 20)))
+			local sz = rnd:NextNumber(1.6, 2.8)
+			P(m, Vector3.new(sz, sz * 0.8, sz), c * CFrame.new(0, sz * 0.4, 0), i % 3 == 0 and Color3.fromRGB(150, 110, 70) or WOOD, Mat.WoodPlanks, "Crate")
+		end
+		-- 찢긴 천막
+		P(m, Vector3.new(0.4, 7, 0.4), cf * CFrame.new(-12, 3.5, -6), WOOD, Mat.Wood, "TentPole")
+		P(m, Vector3.new(0.4, 5, 0.4), cf * CFrame.new(-4, 2.5, -10), WOOD, Mat.Wood, "TentPole")
+		P(m, Vector3.new(9, 0.2, 7), cf * CFrame.new(-8, 4.6, -8) * CFrame.Angles(math.rad(18), 0.5, math.rad(12)), Color3.fromRGB(196, 170, 130), Mat.Fabric, "TornCloth")
+		P(m, Vector3.new(6, 0.2, 4), cf * CFrame.new(5, 0.2, -6) * CFrame.Angles(0, 0.8, 0), Color3.fromRGB(150, 60, 50), Mat.Fabric, "Rug")
+		bones(cf * CFrame.new(14, 0, -4), 7) -- 낙타
+		bones(cf * CFrame.new(-6, 0, 9), 4)
+		-- 꺼져 가는 모닥불 (약장수 옆)
+		local fireCf = cf * CFrame.new(2, 0, -2)
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			P(m, Vector3.new(0.9, 0.6, 0.9), fireCf * CFrame.new(math.cos(a) * 1.4, 0.3, math.sin(a) * 1.4), STONE, Mat.Rock, "FireStone")
+		end
+		local logs = P(m, Vector3.new(0.6, 0.6, 2.4), fireCf * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, 0.6, 0), DARK, Mat.Wood, "Log")
+		local fire = Instance.new("Fire")
+		fire.Size = 3
+		fire.Heat = 5
+		fire.Color = Color3.fromRGB(255, 130, 60)
+		fire.Parent = logs
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 140, 70)
+		light.Range = 16
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = logs
+	end
+
+	-- 4) 천마관 검문소: 길 양옆 망루 + 길을 가로지른 문루 + 옆으로 뻗은 목책
+	do
+		local cf = frameAt(S.ROAD.checkpoint, 0)
+		local gy = cf.Y
+		local function tower(o)
+			local p = at(S.ROAD.checkpoint, o)
+			local c = CFrame.new(p.X, groundY(p.X, p.Z), p.Z) * CFrame.Angles(0, yaw, 0)
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					P(m, Vector3.new(1.2, 16, 1.2), c * CFrame.new(sx * 3, 8, sz * 3), WOOD, Mat.Wood, "TowerLeg")
+				end
+			end
+			P(m, Vector3.new(8.4, 0.8, 8.4), c * CFrame.new(0, 14, 0), WOOD, Mat.WoodPlanks, "TowerFloor")
+			for _, sx in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(0.5, 2.6, 8.4), c * CFrame.new(sx * 4, 15.6, 0), WOOD, Mat.WoodPlanks, "TowerRail")
+				P(m, Vector3.new(8.4, 2.6, 0.5), c * CFrame.new(0, 15.6, sx * 4), WOOD, Mat.WoodPlanks, "TowerRail")
+				P(m, Vector3.new(0.4, 2.4, 0.4), c * CFrame.new(sx * 3, 6, 3) * CFrame.Angles(0, 0, math.rad(sx * 30)), WOOD, Mat.Wood, "TowerBrace")
+			end
+			roof(m, c * CFrame.new(0, 19.4, 0), 9.6, 9.6, 3, DARK)
+			for _, sx in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(0.3, 6, 0.3), c * CFrame.new(sx * 3, 17, 0), WOOD, Mat.Wood, "TowerPost")
+			end
+			flag(m, c * CFrame.new(0, 19.4, 0), RED, 9)
+			torch(m, c * CFrame.new(-o / math.abs(o) * 5.5, 0, -5))
+		end
+		tower(13)
+		tower(-13)
+		-- 문루: 두 기둥 위 가로보 + 현판 "天魔關"
+		for _, o in ipairs({ -8, 8 }) do
+			P(m, Vector3.new(1.8, 16, 1.8), cf * CFrame.new(o, 8, 0), RED, Mat.Wood, "GatePillar")
+			P(m, Vector3.new(3, 1.4, 3), cf * CFrame.new(o, 0.7, 0), STONE, Mat.Slate, "GateBase")
+		end
+		P(m, Vector3.new(21, 1.6, 2.2), cf * CFrame.new(0, 15.2, 0), DARK, Mat.Wood, "GateBeam")
+		P(m, Vector3.new(19, 1, 1.6), cf * CFrame.new(0, 12.6, 0), RED, Mat.Wood, "GateBeam2")
+		roof(m, cf * CFrame.new(0, 16, 0), 24, 5, 2.4, DARK)
+		local tablet = sign(m, cf * CFrame.new(0, 13.9, -1.3) * CFrame.Angles(0, math.pi, 0), Vector3.new(7, 2.2, 0.3), "天魔關", Color3.fromRGB(30, 20, 22), Color3.fromRGB(230, 180, 70))
+		tablet.Name = "GateTablet"
+		local back = sign(m, cf * CFrame.new(0, 13.9, 1.3), Vector3.new(7, 2.2, 0.3), "天魔關", Color3.fromRGB(30, 20, 22), Color3.fromRGB(230, 180, 70))
+		back.Name = "GateTablet"
+		for _, o in ipairs({ -8, 8 }) do
+			local l = lantern(m, cf * CFrame.new(o * 0.6, 10.4, -1.4), RED)
+			l.Name = "GateLantern"
+		end
+		-- 목책: 망루 바깥으로 양쪽 28스터드씩 (땅을 따라)
+		for _, dir in ipairs({ -1, 1 }) do
+			for o = 18, 46, 2.2 do
+				local p = at(S.ROAD.checkpoint, dir * o)
+				local y = groundY(p.X, p.Z)
+				local h = 6 + (math.floor(o) % 3) * 0.6
+				P(m, Vector3.new(1, h, 1), CFrame.new(p.X, y + h / 2 - 0.6, p.Z) * CFrame.Angles(0, yaw, math.rad(rnd:NextNumber(-4, 4))), WOOD, Mat.Wood, "Palisade")
+				P(m, Vector3.new(0.8, 0.8, 0.8), CFrame.new(p.X, y + h - 0.4, p.Z) * CFrame.Angles(math.rad(45), yaw, math.rad(45)), WOOD, Mat.Wood, "PalisadeTip")
+			end
+			local a, b = at(S.ROAD.checkpoint, dir * 18), at(S.ROAD.checkpoint, dir * 46)
+			local mid = (a + b) / 2
+			P(m, Vector3.new(0.5, 0.6, (b - a).Magnitude), CFrame.lookAt(Vector3.new(mid.X, groundY(mid.X, mid.Z) + 3.4, mid.Z), Vector3.new(b.X, groundY(mid.X, mid.Z) + 3.4, b.Z)), WOOD, Mat.Wood, "PalisadeRail")
+		end
+		-- 길 위에 놓인 바리케이드(거마창)와 짐 검사대
+		for _, o in ipairs({ -4.5, 4.5 }) do
+			local c = cf * CFrame.new(o, 0, -9)
+			for _, r in ipairs({ 40, -40 }) do
+				P(m, Vector3.new(0.5, 0.5, 6), c * CFrame.new(0, 1.6, 0) * CFrame.Angles(math.rad(r), 0, 0), WOOD, Mat.Wood, "Chevaux")
+			end
+			P(m, Vector3.new(4, 0.5, 0.5), c * CFrame.new(0, 1.6, 0), WOOD, Mat.Wood, "ChevauxBar")
+		end
+		P(m, Vector3.new(4, 2.6, 2), cf * CFrame.new(-6, 1.3, 7), WOOD, Mat.WoodPlanks, "InspectTable")
+		local tag = P(m, Vector3.new(1, 1, 1), cf * CFrame.new(0, 24, 0), RED, Mat.SmoothPlastic, "RegionTag")
+		tag.Transparency = 1
+		tag.CanCollide = false
+		nameTag(tag, "천마관 (天魔關)", "마교 검문소 · Lv.24~30", 0)
+	end
+
+	-- 5) 혈제단: 길 옆 둔덕의 붉은 불기둥과 뼈 더미, 둘레의 쇠사슬 기둥
+	do
+		local cf = frameAt(0.8, 24)
+		P(m, Vector3.new(14, 1.4, 14), cf * CFrame.new(0, 0.7, 0), STONE, Mat.Slate, "AltarStep")
+		P(m, Vector3.new(9, 1.4, 9), cf * CFrame.new(0, 2.1, 0), DARK, Mat.Basalt, "AltarTop")
+		local bowl = P(m, Vector3.new(2, 5, 5), cf * CFrame.new(0, 3.8, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(40, 20, 20), Mat.Metal, "BloodBowl", "cyl")
+		local fire = Instance.new("Fire")
+		fire.Size = 9
+		fire.Heat = 14
+		fire.Color = Color3.fromRGB(210, 20, 30)
+		fire.SecondaryColor = Color3.fromRGB(40, 0, 10)
+		fire.Parent = bowl
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 40, 40)
+		light.Range = 26
+		light.Brightness = 1.6
+		light.Shadows = false
+		light.Parent = bowl
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			local c = cf * CFrame.new(math.cos(a) * 9, 0, math.sin(a) * 9)
+			P(m, Vector3.new(1.2, 6, 1.2), c * CFrame.new(0, 3, 0), DARK, Mat.Basalt, "ChainPost")
+			P(m, Vector3.new(1.8, 0.6, 1.8), c * CFrame.new(0, 6.2, 0), RED, Mat.Slate, "ChainCap")
+			local n = cf * CFrame.new(math.cos(a + math.pi / 6) * 8.6, 4.4, math.sin(a + math.pi / 6) * 8.6)
+			P(m, Vector3.new(0.3, 0.3, 4.6), n * CFrame.Angles(0, -(a + math.pi / 6), 0), Color3.fromRGB(60, 56, 56), Mat.Metal, "Chain")
+		end
+		bones(cf * CFrame.new(4, 2.8, 3), 4)
+		bones(cf * CFrame.new(-8, 0, -6), 5)
+		flag(m, cf * CFrame.new(-5, 2.8, -5), RED, 10)
+		flag(m, cf * CFrame.new(5, 2.8, -5), RED, 10)
+	end
+
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanQuery = d.Name ~= "Bone" and d.Name ~= "Skull" and d.Name ~= "Chain"
+			if d.Size.Magnitude < 2.5 then
+				d.CastShadow = false
+				d.CanCollide = false
+			end
+		end
+	end
+	return "road ok: " .. #m:GetDescendants()
 end
 
 ---------------------------------------------------------------- 마무리

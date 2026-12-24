@@ -432,6 +432,11 @@ local ItemData = {
 				"phoenix_quiver", "taiji_seal", "gold_bells",
 			},
 		},
+		-- 떠돌이 약장수 (마교 가는 길의 버려진 대상 행렬): 총단 앞에서 물약이 떨어졌을 때
+		wanderer = {
+			title = "떠돌이 약장수",
+			items = { "potion_hp2", "potion_mp2", "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "liquor" },
+		},
 		inn = {
 			title = "객잔",
 			items = { "meat_bun", "noodles", "liquor", "longjing_tea", "qinggong_pill", "potion_hp", "potion_mp", "potion_hp2", "potion_mp2" },

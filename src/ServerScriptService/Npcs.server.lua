@@ -106,6 +106,19 @@ for _, def in ipairs(WorldConfig.npcs) do
 	if def.hq or def.sect then
 		continue -- 본거지 장문인은 Hq 스크립트가 대전 안에, 문파 제자는 아래에서 본거지 마당에 세운다
 	end
+	if def.pos then
+		-- 낙양 밖 NPC (절대 좌표): 높은 곳에서 땅을 찾는다
+		local hit = workspace:Raycast(def.pos + Vector3.new(0, 200, 0), Vector3.new(0, -400, 0), (function()
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { folder }
+			return rp
+		end)())
+		local py = hit and hit.Position.Y or def.pos.Y
+		local fp = def.face or (def.pos + Vector3.new(0, 0, -1))
+		spawnNpc(def, CFrame.lookAt(Vector3.new(def.pos.X, py, def.pos.Z), Vector3.new(fp.X, py, fp.Z)))
+		continue
+	end
 	local x, z = center.X + def.offset.X, center.Z + def.offset.Z
 	local y = groundHeight(x, z)
 	-- face 지점(가게 앞이면 거리 쪽)을, 없으면 마을 중앙을 바라보게 세운다
