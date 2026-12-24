@@ -3428,12 +3428,14 @@ task.spawn(function()
 		if type(pct) == "number" and pct > 0 and hum and hum.Health > 0 and hum.MaxHealth > 0 and lastState then
 			if hum.Health / hum.MaxHealth * 100 <= pct and os.clock() - lastDrink >= 2.5 then
 				local found = false
-				for _, it in ipairs(lastState.inventory) do
-					if it.id == "potion_hp" then
-						lastDrink = os.clock()
-						useItemRemote:FireServer(it.uid)
-						found = true
-						break
+				-- 상급 생기 물약이 있으면 그것부터 (없으면 생기 물약)
+				for _, want in ipairs({ "potion_hp2", "potion_hp" }) do
+					for _, it in ipairs(lastState.inventory) do
+						if not found and it.id == want then
+							lastDrink = os.clock()
+							useItemRemote:FireServer(it.uid)
+							found = true
+						end
 					end
 				end
 				-- 물약이 다 떨어졌으면 알려 준다 (30초에 한 번까지)
@@ -3450,11 +3452,12 @@ task.spawn(function()
 		if type(mpct) == "number" and mpct > 0 and type(cur) == "number" and cur <= mpct and hum and hum.Health > 0 and lastState
 			and hum.Health / math.max(hum.MaxHealth, 1) * 100 > (type(pct) == "number" and pct or 0) + 10
 			and os.clock() - lastMana >= 3 then
-			for _, it in ipairs(lastState.inventory) do
-				if it.id == "potion_mp" then
-					lastMana = os.clock()
-					useItemRemote:FireServer(it.uid)
-					break
+			for _, want in ipairs({ "potion_mp2", "potion_mp" }) do
+				for _, it in ipairs(lastState.inventory) do
+					if os.clock() - lastMana >= 3 and it.id == want then
+						lastMana = os.clock()
+						useItemRemote:FireServer(it.uid)
+					end
 				end
 			end
 		end

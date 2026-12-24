@@ -1084,6 +1084,36 @@ local function throw(info, text, color, onHit, size)
 end
 
 local P = {}
+
+-- 고레벨(Lv.6~8) 스킬 공통 연출 ------------------------------------------
+-- 가장자리를 따라 차례로 솟는 빛기둥 고리
+local function pillarRing(center, r, color, n, h)
+	n = LOW and math.ceil(n / 2) or n
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		task.delay(i * 0.035, function()
+			pillar(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), color, h or 7, 0.6, 0.75)
+		end)
+	end
+end
+-- 바닥에서 피어올라 흩날리는 불티
+local function embers(center, color, n, up)
+	emit(center + Vector3.new(0, 0.6, 0), color, n or 26, {
+		tex = "glow", size = 0.42, speed = 9, life = 1.1, accel = Vector3.new(0, up or 10, 0), drag = 1.6,
+		spread = Vector2.new(70, 70), dir = Enum.NormalId.Top,
+	})
+end
+-- 중심에서 바깥으로 뻗어 나가는 빛살 (n갈래)
+local function rays(center, r, color, n, width, y)
+	n = LOW and math.ceil(n / 2) or n
+	local off = math.random() * math.pi
+	for i = 1, n do
+		local a = off + (i / n) * math.pi * 2
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		local base = center + Vector3.new(0, y or 1, 0)
+		streak(base + d * 1.2, base + d * r, color, width or 0.6, 0.3)
+	end
+end
 local RELEASE = 0.36 -- 활 모션에서 시위를 놓는 시점 (화살이 이때 날아간다)
 
 -- 검객 ------------------------------------------------------------
@@ -1125,28 +1155,52 @@ end
 P.sw_charge = function(info)
 	local s = info.start or info.from
 	streak(s + Vector3.new(0, 1, 0), info.from + Vector3.new(0, 1, 0), C.sword, 1.6, 0.4)
+	-- 잔상: 돌진 길 양옆으로 엷은 검광 두 줄
+	local dir = flat(info.from - s, 0)
+	if dir.Magnitude > 0.5 then
+		local side = Vector3.new(-dir.Unit.Z, 0, dir.Unit.X) * 1.1
+		streak(s + side + Vector3.new(0, 1.6, 0), info.from + side + Vector3.new(0, 1.6, 0), C.gold, 0.6, 0.35)
+		streak(s - side + Vector3.new(0, 0.5, 0), info.from - side + Vector3.new(0, 0.5, 0), C.gold, 0.6, 0.35)
+	end
 	emit(s + Vector3.new(0, 0.5, 0), Color3.fromRGB(200, 190, 170), 8, { tex = "smoke", light = 0, lightInfluence = 1, size = 2.5, grow = true, speed = 3, life = 0.6, alpha = 0.5, drag = 2 })
 	task.delay(0.05, function()
 		slash(strikeCF(info, -50), C.gold, 5.4, 160, 0.32)
 		hitAll(info, C.gold, 1.3)
 		ring(groundAt(info.to), 4.5, C.gold, 0.4, 0.4)
+		rays(groundAt(info.to), 6, C.gold, 6, 0.4, 0.8)
+		sparks(info.to + Vector3.new(0, 1, 0), C.white, 18, 46)
 		shake(info.to, 1.6, 0.22)
 	end)
 end
 P.sw_burst = function(info)
+	-- 검기 폭발: 몸 둘레로 검기가 모여 → 공중에 X자 검광 → 사방으로 뻗는 검기와 이중 충격파
 	local r = info.radius or 12
 	local g = groundAt(info.from)
-	seal(g, r, C.gold, "氣", 1.3)
-	pillar(g, C.gold, 16, 2.6, 0.8)
-	screenFlash(info.from, C.gold, 0.22)
+	seal(g, r, C.gold, "氣", 1.5)
+	seal(g, r * 0.55, C.sword, nil, 1.2)
+	pillar(g, C.gold, 18, 2.8, 0.9)
+	swirl(g + Vector3.new(0, 0.3, 0), r * 0.5, C.sword, 0.45, -540)
+	emit(info.from + Vector3.new(0, 1, 0), C.sword, 20, { tex = "glow", size = 0.5, speed = 16, life = 0.3, drag = 6 })
+	screenFlash(info.from, C.gold, 0.2)
+	task.delay(0.12, function()
+		local cf = CFrame.new(info.from + Vector3.new(0, 2.2, 0))
+		slash(cf * CFrame.Angles(0, 0, math.rad(45)), C.white, r * 0.6, 200, 0.3)
+		slash(cf * CFrame.Angles(0, 0, math.rad(-45)), C.gold, r * 0.6, 200, 0.3, nil, true)
+	end)
 	task.delay(0.2, function()
 		ring(g, r, C.gold, 0.5, 0.8)
+		rays(g, r * 1.05, C.sword, 10, 0.7, 1.1)
 		task.delay(0.08, function()
 			ring(g, r * 0.7, C.white, 0.4, 0.5)
 		end)
+		task.delay(0.22, function()
+			ring(g, r * 1.25, C.gold, 0.6, 0.35)
+		end)
+		pillarRing(g, r * 0.85, C.gold, 8, 6)
+		embers(g, C.gold, 28)
 		hitAll(info, C.gold, 1.2)
-		crack(g, r * 0.35, 1.4)
-		shake(info.from, 2.4, 0.35)
+		crack(g, r * 0.4, 1.5)
+		shake(info.from, 2.6, 0.38)
 	end)
 end
 P.sw_guard = function(info)
@@ -1158,9 +1212,15 @@ P.sw_spirit = function(info)
 	flames(groundAt(info.from) + Vector3.new(0, 0.5, 0), 10, 0.6)
 end
 P.sw_wall = function(info)
+	-- 철벽: 금빛 방패 막 + 둘레에 솟는 쇠기둥 + 몸을 두른 금강 법진
+	local g = groundAt(info.from)
 	buff(info, C.gold, "鐵")
-	pillar(groundAt(info.from), C.gold, 8, 2.2, 0.6)
-	dome(info.from, 4.5, C.gold, 1)
+	pillar(g, C.gold, 9, 2.4, 0.7)
+	pillarRing(g, 4.2, C.earth, 6, 5)
+	seal(g, 5, C.gold, "金", 1.4)
+	dome(info.from, 5, C.gold, 1.2)
+	sparks(info.from + Vector3.new(0, 1.5, 0), C.gold, 16, 30)
+	shake(info.from, 0.8, 0.15)
 end
 
 -- 궁수 ------------------------------------------------------------
@@ -1186,8 +1246,16 @@ P.ar_poison = function(info)
 end
 P.ar_trap = function(info)
 	shoot(info, C.cyan, function(p)
-		seal(groundAt(p), 3.8, C.cyan, "縛", 1.6)
+		local g = groundAt(p)
+		seal(g, 3.8, C.cyan, "縛", 1.6)
 		burst(p, C.cyan, 0.8)
+		-- 땅에서 솟은 빛사슬 네 줄이 대상을 휘감는다
+		for i = 1, 4 do
+			local a = i * math.pi / 2 + math.pi / 4
+			local from = g + Vector3.new(math.cos(a) * 4.5, 0.2, math.sin(a) * 4.5)
+			streak(from, p + Vector3.new(0, 0.6, 0), C.cyan, 0.35, 0.6)
+		end
+		emit(p, C.cyan, 10, { tex = "glow", size = 0.4, speed = 3, life = 0.9, drag = 1 })
 	end, RELEASE)
 end
 P.ar_multi = function(info)
@@ -1205,19 +1273,42 @@ P.ar_multi = function(info)
 	end
 end
 P.ar_storm = function(info)
+	-- 폭풍 화살: 하늘에 법진 → 화살비 두 차례 → 땅 곳곳에서 금빛 섬광
 	local r = info.radius or 12
-	seal(groundAt(info.to), r, C.gold, "雨", 1.6)
+	local g = groundAt(info.to)
+	seal(g, r, C.gold, "雨", 1.9)
+	seal(g + Vector3.new(0, 22, 0), r * 0.8, C.gold, nil, 1.4)
+	-- 시위를 떠난 신호탄 한 발이 하늘로
+	streak(info.from + Vector3.new(0, 1.5, 0), g + Vector3.new(0, 22, 0), C.white, 0.5, 0.3)
 	task.delay(RELEASE, arrowRain, info.to, r, C.gold)
+	task.delay(RELEASE + 0.35, arrowRain, info.to, r * 0.8, C.white)
+	for i = 1, (LOW and 3 or 6) do
+		task.delay(RELEASE + 0.25 + i * 0.07, function()
+			local a, d = math.random() * math.pi * 2, math.random() * r * 0.85
+			local q = g + Vector3.new(math.cos(a) * d, 0.5, math.sin(a) * d)
+			burst(q, C.gold, 0.6)
+		end)
+	end
 	task.delay(RELEASE + 0.5, function()
-		ring(groundAt(info.to), r, C.gold, 0.5, 0.6)
-		shake(info.to, 1.2, 0.3)
+		ring(g, r, C.gold, 0.5, 0.6)
+		pillarRing(g, r * 0.9, C.gold, 6, 5)
+		embers(g, C.gold, 18)
+		shake(info.to, 1.4, 0.3)
 	end)
 end
 P.ar_wind = function(info)
 	buff(info, C.wind, "風")
 	swirl(groundAt(info.from) + Vector3.new(0, 0.3, 0), 3.5, C.wind, 0.8, 360)
 end
-P.ar_focus = function(info) buff(info, C.gold, "集") end
+P.ar_focus = function(info)
+	-- 집중: 사방의 기운이 눈으로 빨려 들어온다
+	buff(info, C.gold, "集")
+	local g = groundAt(info.from)
+	emit(info.from + Vector3.new(0, 1.6, 0), C.gold, 22, { tex = "glow", size = 0.4, speed = 8, life = 0.6, accel = Vector3.new(0, 5, 0), drag = 3 })
+	seal(g, 4.5, C.gold, nil, 1.2)
+	ring(g, 6, C.white, 0.5, 0.3)
+	glyph(info.from + Vector3.new(0, 7, 0), "眼", C.gold, 2.4)
+end
 
 -- 도사 ------------------------------------------------------------
 P.ta_fire = function(info)
@@ -1250,8 +1341,19 @@ P.ta_weak = function(info)
 	smoke(info.to, Color3.fromRGB(90, 40, 120), 8)
 end
 P.ta_bind = function(info)
-	seal(groundAt(info.to), 3.8, C.cyan, "鎖", 2)
+	local g = groundAt(info.to)
+	seal(g, 3.8, C.cyan, "鎖", 2)
 	burst(info.to, C.cyan, 0.9)
+	-- 부적 사슬: 다섯 방향에서 뻗어 와 대상을 묶는다
+	for i = 1, 5 do
+		local a = i * math.pi * 2 / 5
+		local from = g + Vector3.new(math.cos(a) * 6, 2.5, math.sin(a) * 6)
+		task.delay(i * 0.04, function()
+			streak(from, info.to + Vector3.new(0, 0.8, 0), C.cyan, 0.3, 0.8)
+			glyph(from, "符", C.paper, 1.4)
+		end)
+	end
+	pillar(g, C.cyan, 6, 1.2, 0.6)
 end
 P.ta_storm = function(info)
 	local r = info.radius or 14
@@ -1266,13 +1368,27 @@ P.ta_storm = function(info)
 		local a = math.random() * math.pi * 2
 		table.insert(spots, info.from + Vector3.new(math.cos(a), 0, math.sin(a)) * (math.random() * r))
 	end
+	-- 머리 위로 먹구름이 몰려든다
+	smoke(g + Vector3.new(0, 24, 0), Color3.fromRGB(60, 62, 80), LOW and 8 or 16, 9)
 	for i, p in ipairs(spots) do
 		task.delay(0.15 + i * 0.12, function()
 			local gp = groundAt(p)
 			bolt(gp + Vector3.new(0, 28, 0), gp, C.thunder)
+			ring(gp, 3, C.thunder, 0.3, 0.4)
+			sparks(gp + Vector3.new(0, 0.5, 0), C.white, 10, 34)
 			shake(gp, 1.2, 0.15)
 		end)
 	end
+	-- 마지막에 한가운데로 굵은 벼락 (두 줄이 겹친다)
+	task.delay(0.3 + #spots * 0.12, function()
+		bolt(g + Vector3.new(0, 34, 0), g, C.white)
+		bolt(g + Vector3.new(1.5, 34, -1), g, C.thunder)
+		ring(g, r, C.thunder, 0.5, 0.7)
+		rays(g, r * 0.9, C.thunder, 8, 0.5, 0.6)
+		embers(g, C.thunder, 20)
+		screenFlash(info.from, C.thunder, 0.2)
+		shake(g, 2.2, 0.3)
+	end)
 end
 P.ta_heal = function(info)
 	local g = groundAt(info.from)
@@ -1282,9 +1398,19 @@ P.ta_heal = function(info)
 end
 P.ta_ward = function(info)
 	local r = info.radius or 14
-	seal(groundAt(info.from), r, C.gold, "界", 1.8)
+	local g = groundAt(info.from)
+	seal(g, r, C.gold, "界", 1.8)
 	dome(info.from, r * 0.6, C.gold, 1.4)
 	buff(info, C.gold, "界")
+	-- 결계 둘레에 팔괘 부적 여덟 장이 떠오른다
+	local marks = { "乾", "坤", "震", "巽", "坎", "離", "艮", "兌" }
+	for i = 1, (LOW and 4 or 8) do
+		local a = i * math.pi * 2 / (LOW and 4 or 8)
+		task.delay(i * 0.05, function()
+			glyph(g + Vector3.new(math.cos(a) * r * 0.6, 3, math.sin(a) * r * 0.6), marks[i], C.gold, 1.8)
+		end)
+	end
+	pillarRing(g, r * 0.6, C.gold, 8, 5)
 end
 
 -- 문주 (창) ------------------------------------------------------------
@@ -1371,16 +1497,36 @@ end
 P.ma_command = function(info) buff(info, C.gold, "令") end
 P.ma_banner = function(info)
 	buff(info, C.red, "旗")
-	pillar(groundAt(info.from), C.red, 9, 1.4, 0.7)
+	local g = groundAt(info.from)
+	pillar(g, C.red, 9, 1.4, 0.7)
+	ring(g, info.radius or 16, C.red, 0.6, 0.4)
+	embers(g, C.red, 16, 6)
 end
 P.ma_charge = function(info)
+	-- 총공격 명령: 창을 땅에 꽂으며 큰 "戰" 자 → 붉은 기둥 고리 → 전군을 휩쓰는 함성의 파동
+	local r = info.radius or 16
+	local g = groundAt(info.from)
 	buff(info, C.red, "戰")
-	ring(groundAt(info.from), info.radius or 16, C.gold, 0.7, 0.6)
-	shake(info.from, 1, 0.2)
+	glyph(info.from + Vector3.new(0, 9, 0), "戰", C.red, 7)
+	seal(g, r, C.red, "軍", 1.6)
+	crack(g, 4, 1.4)
+	pillar(g, C.red, 14, 2.2, 0.8)
+	screenFlash(info.from, C.red, 0.16)
+	for i = 0, 2 do
+		task.delay(i * 0.14, function()
+			ring(g, r * (0.6 + i * 0.25), i == 1 and C.gold or C.red, 0.55, 0.5)
+		end)
+	end
+	pillarRing(g, r * 0.8, C.red, 8, 7)
+	flames(g + Vector3.new(0, 0.5, 0), 14, 0.8)
+	embers(g, C.gold, 22)
+	shake(info.from, 1.8, 0.3)
 end
 P.ma_resolve = function(info)
 	buff(info, C.gold, "堅")
-	dome(info.from, 4, C.gold, 0.9)
+	dome(info.from, 4.5, C.gold, 1.1)
+	pillarRing(groundAt(info.from), 3.8, C.gold, 5, 5)
+	sparks(info.from + Vector3.new(0, 1.5, 0), C.gold, 12, 26)
 end
 
 -- 악사 ------------------------------------------------------------
@@ -1429,7 +1575,10 @@ P.mu_swift = function(info)
 end
 P.mu_guard = function(info)
 	buffSong(info, C.sky, "護")
-	dome(info.from, 4, C.sky, 0.9)
+	local g = groundAt(info.from)
+	dome(info.from, 4.5, C.sky, 1.1)
+	seal(g, info.radius or 14, C.sky, nil, 1.4)
+	pillarRing(g, 4, C.sky, 6, 4)
 end
 P.mu_grand = function(info)
 	local r = info.radius or 16
@@ -1442,8 +1591,20 @@ P.mu_grand = function(info)
 		end)
 	end
 	notes(info.from + Vector3.new(0, 1.5, 0), C.pink, 10)
+	-- 가장자리를 따라 세 빛깔 기둥이 차례로 솟고, 음표가 하늘로 쏟아진다
+	pillarRing(g, r * 0.85, C.pink, 6, 6)
+	task.delay(0.18, function()
+		pillarRing(g, r * 0.55, C.cyan, 5, 5)
+	end)
+	task.delay(0.36, function()
+		pillar(g, C.gold, 16, 2.2, 0.8)
+		rays(g, r, C.gold, 8, 0.45, 0.8)
+		ring(g, r * 1.2, C.white, 0.6, 0.3)
+	end)
+	emit(info.from + Vector3.new(0, 2, 0), C.pink, 18, { tex = "glow", size = 0.5, speed = 12, life = 1, accel = Vector3.new(0, 6, 0), drag = 1.5 })
+	notes(info.from + Vector3.new(0, 3, 0), C.gold, 8)
 	hitAll(info, C.pink, 0.9)
-	shake(info.from, 1.2, 0.3)
+	shake(info.from, 1.4, 0.3)
 end
 
 -- 원거리 기본 공격 ----------------------------------------------------

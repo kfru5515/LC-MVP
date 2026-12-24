@@ -27,8 +27,8 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 			{ id = "scroll_enhance", chance = 0.03 + tier * 0.015 },
 			{ id = "scroll_armor", chance = 0.02 + tier * 0.01 },
 			{ id = "scroll_accessory", chance = 0.01 + tier * 0.01 },
-			{ id = "potion_hp", chance = 0.12 },
-			{ id = "potion_mp", chance = 0.06 },
+			{ id = tier >= 3 and "potion_hp2" or "potion_hp", chance = 0.12 }, -- 3단계 사냥터부터 상급 물약
+			{ id = tier >= 3 and "potion_mp2" or "potion_mp", chance = 0.06 },
 		},
 	}
 	for k, v in pairs(extra or {}) do
@@ -218,7 +218,7 @@ for _, d in pairs(MonsterData) do
 				drop.chance = 0.6
 			elseif drop.id == "scroll_accessory" then
 				drop.chance = 0.45
-			elseif drop.id == "potion_hp" then
+			elseif drop.id == "potion_hp" or drop.id == "potion_hp2" then
 				drop.chance = 1
 			end
 		end
