@@ -293,6 +293,15 @@ local ItemData = {
 			name = "마나 물약", type = "consumable", stackable = true, use = { mp = 40 }, price = 40,
 			icon = "💧", color = Color3.fromRGB(50, 90, 200),
 		},
+		-- 상급 물약: 고레벨(체력 600~900)에는 생기 물약 60으로는 모자라다. 자동 물약은 상급부터 마신다
+		potion_hp2 = {
+			name = "상급 생기 물약", type = "consumable", stackable = true, use = { hp = 260 }, price = 140,
+			icon = "🧪", color = Color3.fromRGB(230, 40, 70), desc = "HP 260 회복",
+		},
+		potion_mp2 = {
+			name = "상급 마나 물약", type = "consumable", stackable = true, use = { mp = 140 }, price = 150,
+			icon = "💧", color = Color3.fromRGB(70, 60, 230), desc = "MP 140 회복",
+		},
 		-- 약초 (필드의 약초 무더기에서 E를 눌러 캔다. 먹거나 상점에 판다. 상점에서는 팔지 않는다 → 판매가는 price의 40%)
 		herb_ginseng = {
 			name = "산삼", type = "consumable", stackable = true, use = { hp = 80, mp = 20 }, price = 60,
@@ -397,7 +406,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor", "scroll_accessory" },
+			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor", "scroll_accessory" },
 		},
 		smith = {
 			title = "대장간",
@@ -425,7 +434,7 @@ local ItemData = {
 		},
 		inn = {
 			title = "객잔",
-			items = { "meat_bun", "noodles", "liquor", "longjing_tea", "qinggong_pill", "potion_hp", "potion_mp" },
+			items = { "meat_bun", "noodles", "liquor", "longjing_tea", "qinggong_pill", "potion_hp", "potion_mp", "potion_hp2", "potion_mp2" },
 		},
 
 	},
