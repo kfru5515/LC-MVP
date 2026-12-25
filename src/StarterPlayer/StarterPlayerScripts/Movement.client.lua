@@ -170,6 +170,7 @@ local dashReadyAt = 0
 local MAX_RISE = 4 -- 보법 중·직후 위로 솟는 속도 상한 (비탈에 부딪혀 하늘로 튀지 않게)
 local STEEP = 0.6 -- 이보다 가파른 면(법선 Y)이 앞에 있으면 거기서 멈춘다
 local MAX_CLIMB = 30 -- 보법으로 비탈을 오르는 최대 상승 속도 (스터드/초)
+local STEP_UP = 2.6 -- 보법 중 발목에 걸린 턱이 이보다 낮으면 몸을 들어 넘는다
 local dashRay = RaycastParams.new()
 dashRay.FilterType = Enum.RaycastFilterType.Exclude
 dashRay.IgnoreWater = true
@@ -211,6 +212,14 @@ local function dash()
 	lv.PlaneVelocity = Vector2.new(dir.X * DASH_SPEED, dir.Z * DASH_SPEED)
 	lv.MaxForce = 1e6
 	lv.Parent = root
+	-- 보법 동안 몸을 곧게 세운다 (빠른 속도로 모서리에 부딪혀 기울어지지 않게)
+	local upright = Instance.new("AlignOrientation")
+	upright.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	upright.Attachment0 = att
+	upright.CFrame = CFrame.lookAt(Vector3.zero, dir)
+	upright.MaxTorque = 1e6
+	upright.Responsiveness = 60
+	upright.Parent = root
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
 
 	-- 비탈 보정 (물리 계산 직전마다): 오르막에서는 지면을 따라 오를 만큼만 위로 움직이고(최대 MAX_CLIMB),
@@ -239,6 +248,19 @@ local function dash()
 		local ahead = workspace:Raycast(root.Position - Vector3.new(0, hum.HipHeight * 0.6, 0), dir * 3.5, dashRay)
 		if ahead and ahead.Normal.Y < STEEP then
 			speed = 0
+		else
+			-- 발목 높이에만 걸리는 낮은 턱(계단 한 칸·돌부리): 멈추지 않고 그 높이만큼 몸을 들어 넘어간다
+			local footY = root.Position.Y - (hum.HipHeight + root.Size.Y / 2) + 0.35
+			local low = workspace:Raycast(Vector3.new(root.Position.X, footY, root.Position.Z), dir * 4, dashRay)
+			if low and low.Normal.Y < STEEP then
+				local top = workspace:Raycast(low.Position + dir * 0.6 + Vector3.new(0, STEP_UP + 0.5, 0), Vector3.new(0, -(STEP_UP + 1), 0), dashRay)
+				local rise = top and (top.Position.Y - (footY - 0.35)) or nil
+				if rise and rise > 0 and rise <= STEP_UP then
+					root.CFrame = root.CFrame + Vector3.new(0, rise + 0.1, 0)
+				else
+					speed = 0
+				end
+			end
 		end
 		lv.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
 		if v.Y > cap then
@@ -273,6 +295,7 @@ local function dash()
 		ended = true
 		pre:Disconnect()
 		post:Disconnect()
+		upright:Destroy()
 		lv:Destroy()
 		att:Destroy()
 		if char.Parent then
@@ -307,6 +330,10 @@ local doubleUsed = false
 local hurtFlash -- 아래 UI에서 만든다 (맞으면 붉은 테두리)
 local function hookCharacter(char)
 	local hum = char:WaitForChild("Humanoid")
+	-- 걸려 넘어지기·래그돌 상태를 끈다: 보법·질주로 계단 모서리나 낮은 장식에 발이 걸리면
+	-- 캐릭터가 옆으로 쓰러져 한참 못 일어나던 문제 (천마신교 총단 계단·마교 가는 길 소품)
+	hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+	hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
 	doubleUsed = false
 	airborneSince = nil
 	-- 맞으면: 잃은 체력 비율만큼 흔들리고 화면 가장자리가 붉게 번쩍인다

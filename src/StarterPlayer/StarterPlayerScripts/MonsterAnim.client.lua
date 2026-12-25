@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local CameraFx = require(ReplicatedStorage:WaitForChild("CameraFx"))
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
 local localPlayer = Players.LocalPlayer
 
 local folder = workspace:WaitForChild("Monsters")
@@ -57,6 +58,50 @@ local function attackPose(j, t)
 		return (name == "Claw1" and -1 or 1) * 0.7 * math.sin(math.pi * t)
 	end
 	return 0
+end
+
+---------------------------------------------------------------------
+-- 몬스터 스킬 효과음: start = 기를 모을 때(스킬 시작), hit = 때리는 순간("Attack" 신호)
+--   { 소리, 높낮이, [소리, 높낮이, 늦게(초)] ... } — 큰 술법은 두 소리를 겹친다
+--   "slam_<몬스터>"(지역 보스·장로 내려찍기)는 표에 없으면 SLAM 기본값. 몸집이 작을수록 높게 낸다
+---------------------------------------------------------------------
+local SKILL_SFX = {
+	gunrim = { start = { "cast", 0.6, "roar", 0.75, 0.2 }, hit = { "boom", 0.95 } }, -- 천마군림: 부양 → 내려찍기
+	pacheon = { start = { "cast", 0.7 }, hit = { "whoosh", 0.8, "boom", 1.15, 0.12 } }, -- 천마파천: 회전베기
+	geomgang = { start = { "cast", 0.85 }, hit = { "whoosh", 1.15, "boom", 1.3, 0.08 } }, -- 천마검강: 부채꼴 검기
+	hyeolu = { start = { "cast", 0.55, "rumble", 1.15, 0.3 } }, -- 혈우: 하늘에서 핏방울
+	sohwan = { start = { "roar", 0.8, "cast", 0.5, 0.25 } }, -- 혈영소환
+	haeche = { start = { "rumble", 0.85, "cast", 0.45, 0.4 }, hit = { "boom", 0.75, "rumble", 1.0, 0.15 } }, -- 천마해체대법
+	slam_boss_tiger = { start = { "roar", 1.15 }, hit = { "boom", 1.05 } }, -- 백호왕: 포효 → 덮치기
+	slam_boss_jiangshi = { start = { "cast", 0.5 }, hit = { "boom", 0.9 } }, -- 천년 강시: 기괴한 부양
+}
+local SLAM = { start = { "roar", 1.0 }, hit = { "boom", 1.1 } }
+local function playSet(set, model)
+	local r = model.PrimaryPart
+	if not (set and r) then
+		return
+	end
+	-- 몸집에 따라 높낮이 (큰 보스 = 낮고 묵직하게)
+	local size = r.Size.Y
+	local pitchMul = math.clamp(6 / math.max(size, 3), 0.8, 1.35)
+	local i = 1
+	while set[i] do
+		local name, pitch = set[i], set[i + 1]
+		local delay = (i > 1) and set[i + 2] or 0
+		local step = (i > 1) and 3 or 2
+		task.delay(delay, function()
+			if r.Parent then
+				Sfx.play3D(name, r.Position, pitch * pitchMul * (0.96 + math.random() * 0.08), 1.15)
+			end
+		end)
+		i += step
+	end
+end
+local function skillSfx(model, name, phase)
+	local def = SKILL_SFX[name] or (name and name:sub(1, 5) == "slam_" and SLAM)
+	if def then
+		playSet(def[phase], model)
+	end
 end
 
 local states = setmetatable({}, { __mode = "k" }) -- [model] = { joints, last, phase, amount }
@@ -696,6 +741,7 @@ local function setup(model)
 			if st and st.skill and not st.skill.hitAt and not (SKILLS[st.skill.name] or {}).cast then
 				-- 보스 스킬의 때리는 순간: 스킬 동작의 hit 단계로 넘어간다
 				st.skill.hitAt = os.clock()
+				skillSfx(model, st.skill.name, "hit")
 				local r = model.PrimaryPart
 				if r and myDistance(r.Position) < 45 then
 					CameraFx.shake(0.32)
@@ -727,6 +773,13 @@ local function setup(model)
 		model:GetAttributeChangedSignal("Skill"):Connect(function()
 			local st = states[model]
 			local name = model:GetAttribute("SkillName")
+			if model.PrimaryPart and myDistance(model.PrimaryPart.Position) < 160 then
+				skillSfx(model, name, "start")
+				if name and not SKILLS[name] then
+					-- 전용 동작이 없는 스킬(마교 장로 내려찍기 등): 기를 다 모은 때 충격음
+					task.delay(math.max(0.2, model:GetAttribute("SkillTime") or 1), skillSfx, model, name, "hit")
+				end
+			end
 			if st and name and SKILLS[name] then
 				local now = os.clock()
 				if st.skill and skillPhase(st.skill, now) then
@@ -743,6 +796,10 @@ local function setup(model)
 			local r = model.PrimaryPart
 			if r and myDistance(r.Position) < ANIM_RANGE then
 				roarFx(model, r)
+				-- 보스·큰 몬스터는 처음 노릴 때 포효 소리 (작은 몬스터까지 울면 사냥터가 시끄럽다)
+				if r.Size.Y >= 4.5 then
+					Sfx.play3D("roar", r.Position, math.clamp(6 / r.Size.Y, 0.8, 1.3) * (0.95 + math.random() * 0.1), 0.7)
+				end
 			end
 		end)
 	end
