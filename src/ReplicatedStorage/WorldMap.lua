@@ -89,7 +89,7 @@ WorldMap.regions = {
 		id = "kunlun", name = "곤륜파", kind = "sect", pos = Vector3.new(-1130, 0, -420), color = Color3.fromRGB(70, 120, 190),
 		mountain = { at = Vector3.new(-1346, 0, -784), height = 322, radius = 336, snow = true },
 		hq = true, terrace = 60, level = "Lv.22~30",
-		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "snow_wolf", "snow_wolf", "snow_wolf", "tiger" } } },
+		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "snow_wolf", "yeti", "snow_wolf", "yeti" } } },
 	},
 	-- 남쪽
 	{
@@ -118,21 +118,21 @@ WorldMap.regions = {
 		id = "qingcheng", name = "청성파", kind = "sect", pos = Vector3.new(-930, 0, 460), color = Color3.fromRGB(70, 150, 100),
 		mountain = { at = Vector3.new(-1293, 0, 363), height = 161, radius = 196 },
 		hq = true, terrace = 34, level = "Lv.12~18",
-		hunt = { { at = Vector3.new(-912, 0, 570), monsters = { "snake", "snake", "monkey", "bandit_chief" } } },
+		hunt = { { at = Vector3.new(-912, 0, 570), monsters = { "snake", "poison_toad", "monkey", "poison_toad" } } },
 	},
 	{
 		id = "tang", name = "사천당가", kind = "clan", pos = Vector3.new(-1180, 0, 780), color = Color3.fromRGB(60, 100, 60),
 		hq = true, level = "Lv.16~22",
 		hunt = {
-			{ at = Vector3.new(-1050, 0, 940), monsters = { "scorpion", "snake", "scorpion", "scorpion" } },
-			{ at = Vector3.new(-980, 0, 1060), monsters = { "scorpion", "scorpion", "snake", "scorpion" } }, -- 독전갈 바위밭 (의뢰 "독 재료" 12마리)
+			{ at = Vector3.new(-1050, 0, 940), monsters = { "poison_spider", "poison_toad", "centipede", "poison_spider" } },
+			{ at = Vector3.new(-980, 0, 1060), monsters = { "poison_spider", "centipede", "poison_spider", "centipede" } }, -- 독충 바위밭 (의뢰 "독 재료" 독거미 12마리)
 		},
 	},
 	{
 		id = "diancang", name = "점창파", kind = "sect", pos = Vector3.new(-1060, 0, 1180), color = Color3.fromRGB(110, 160, 200), via = { Vector3.new(-300, 0, 860) },
 		mountain = { at = Vector3.new(-1372, 0, 1410), height = 207, radius = 237 },
 		hq = true, terrace = 40, level = "Lv.20~28",
-		hunt = { { at = Vector3.new(-860, 0, 1260), monsters = { "jiangshi", "jiangshi", "snake", "tiger" } } },
+		hunt = { { at = Vector3.new(-860, 0, 1260), monsters = { "tiger", "centipede", "tiger", "centipede" } } },
 	},
 	{
 		id = "hengshan_s", name = "형산 (남악)", kind = "mountain", pos = Vector3.new(0, 0, 1100), via = { Vector3.new(240, 0, 640) },
@@ -143,7 +143,7 @@ WorldMap.regions = {
 	{
 		id = "murong", name = "모용세가", kind = "clan", pos = Vector3.new(1080, 0, 1150), color = Color3.fromRGB(170, 60, 160),
 		hq = true, level = "Lv.20~28",
-		hunt = { { at = Vector3.new(815, 0, 1272), monsters = { "mounted_bandit", "tiger", "mounted_bandit", "tiger" } } },
+		hunt = { { at = Vector3.new(815, 0, 1272), monsters = { "river_pirate", "river_pirate", "river_pirate", "river_pirate" } } },
 	},
 
 	-- 새외 (옥문관 서쪽)

@@ -38,7 +38,7 @@ local function spawnNpc(def, base, style)
 	local model = Instance.new("Model")
 	model.Name = def.id
 
-	style = style or NpcLooks.STYLES[def.id] or { robe = def.color }
+	style = style or NpcLooks.STYLES[def.id] or (def.style and NpcLooks.STYLES[def.style]) or { robe = def.color }
 	local torso = NpcLooks.build(model, base, style, "stand")
 	model.PrimaryPart = torso
 

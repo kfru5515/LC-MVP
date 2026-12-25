@@ -37,6 +37,10 @@ M.STYLES = {
 	healer = { robe = rgb(238, 238, 244), trim = rgb(120, 190, 150), sash = rgb(120, 190, 150), inner = rgb(200, 230, 210), hair = BLACK, hairStyle = "twinbun", female = true, prop = "herbs" },
 	armorer = { robe = rgb(120, 90, 60), trim = rgb(70, 50, 34), sash = rgb(60, 44, 30), hair = rgb(50, 40, 34), hairStyle = "topknot", hat = "band", hatColor = rgb(60, 60, 70), beard = "goatee", beardColor = rgb(50, 40, 34), vest = rgb(84, 70, 60), prop = "shield", burly = true },
 	innkeeper = { robe = rgb(196, 70, 60), trim = rgb(240, 200, 120), sash = rgb(240, 200, 120), inner = rgb(250, 230, 220), hair = BLACK, hairStyle = "bun", female = true, apron = rgb(244, 238, 226), prop = "jug" },
+	-- 길가 객잔: 주인(남·여)과 잡화 상인 (WorldConfig 길가 객잔 NPC의 style)
+	inn_host = { robe = rgb(150, 90, 56), trim = rgb(230, 200, 140), sash = rgb(90, 50, 30), inner = rgb(240, 230, 210), hair = BLACK, hairStyle = "topknot", hat = "band", hatColor = rgb(60, 40, 30), beard = "goatee", beardColor = BLACK, apron = rgb(240, 234, 220), prop = "jug" },
+	inn_hostess = { robe = rgb(180, 110, 140), trim = rgb(240, 210, 150), sash = rgb(240, 210, 150), inner = rgb(250, 236, 228), hair = BLACK, hairStyle = "bun", female = true, apron = rgb(244, 238, 226), prop = "jug" },
+	peddler = { robe = rgb(96, 110, 130), trim = rgb(200, 180, 130), sash = rgb(140, 70, 40), hair = rgb(50, 40, 34), hairStyle = "topknot", hat = "straw", prop = "abacus", back = "bundle", skin = rgb(204, 160, 120) },
 	trainer = { robe = rgb(40, 40, 48), trim = rgb(200, 60, 50), sash = rgb(200, 60, 50), pants = rgb(30, 30, 36), hair = BLACK, hairStyle = "topknot", beard = "full", beardColor = BLACK, burly = true, prop = "staff" },
 	wanderer = { robe = rgb(150, 124, 92), trim = rgb(110, 80, 50), sash = rgb(120, 50, 40), hair = rgb(60, 50, 40), hairStyle = "topknot", hat = "straw", beard = "goatee", beardColor = rgb(80, 66, 50), prop = "herbs", back = "bundle", skin = rgb(196, 150, 110) },
 	guide = { robe = rgb(70, 130, 190), trim = rgb(230, 220, 190), sash = rgb(40, 70, 110), hair = BLACK, hairStyle = "topknot", hat = "straw", prop = "scroll", back = "bundle" },

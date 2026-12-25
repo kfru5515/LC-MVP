@@ -822,6 +822,111 @@ end
 ---------------------------------------------------------------------
 -- 몬스터별 설정
 ---------------------------------------------------------------------
+-- 독거미 (사천당가): 앞몸통 + 큰 배(붉은 모래시계 무늬) + 긴 다리 8개 + 붉은 눈 무리 + 독니
+local function spider(K, s, o)
+	local bottom = -s / 2
+	local bodyY = bottom + s * 0.34
+	local col, col2 = o.color, o.color2 or shade(o.color, 0.6)
+	local thorax = CFrame.new(0, bodyY, -s * 0.12)
+	K.ell("Body", Vector3.new(s * 0.42, s * 0.26, s * 0.4), thorax, col)
+	local abd = CFrame.new(0, bodyY + s * 0.08, s * 0.32) * CFrame.Angles(math.rad(-12), 0, 0)
+	K.ell("Abdomen", Vector3.new(s * 0.62, s * 0.5, s * 0.7), abd, col)
+	K.ell("AbdomenFur", Vector3.new(s * 0.5, s * 0.1, s * 0.56), abd * CFrame.new(0, s * 0.21, 0), col2)
+	-- 모래시계 무늬: 꼭짓점이 맞닿은 마름모 둘
+	for _, dz in ipairs({ -0.08, 0.08 }) do
+		K.part("Hourglass", Vector3.new(s * 0.12, s * 0.03, s * 0.12), abd * CFrame.new(0, s * 0.25, dz * s) * CFrame.Angles(0, math.rad(45), 0), o.mark or RED, Enum.Material.Neon)
+	end
+	local headCF = thorax * CFrame.new(0, s * 0.02, -s * 0.24)
+	K.ell("Head", Vector3.new(s * 0.26, s * 0.18, s * 0.18), headCF, col)
+	for i, e in ipairs({ { -0.06, 0.06 }, { 0.06, 0.06 }, { -0.1, 0.03 }, { 0.1, 0.03 }, { -0.03, 0.09 }, { 0.03, 0.09 } }) do
+		K.ell("Eye", Vector3.new(s * (i <= 2 and 0.06 or 0.035), s * (i <= 2 and 0.06 or 0.035), s * 0.04), headCF * CFrame.new(e[1] * s, e[2] * s, -s * 0.08), o.eye or RED, Enum.Material.Neon)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		local fangCF = headCF * CFrame.new(sx * s * 0.05, -s * 0.1, -s * 0.08) * CFrame.Angles(math.rad(-15), 0, math.rad(sx * 10))
+		K.part("Fang", Vector3.new(s * 0.05, s * 0.14, s * 0.05), fangCF, BLACK, SM, Enum.PartType.Wedge)
+		K.ell("VenomGlow", Vector3.new(s * 0.03, s * 0.03, s * 0.03), fangCF * CFrame.new(0, -s * 0.07, 0), Color3.fromRGB(120, 255, 90), Enum.Material.Neon)
+		K.ell("Palp", Vector3.new(s * 0.05, s * 0.05, s * 0.16), headCF * CFrame.new(sx * s * 0.1, -s * 0.04, -s * 0.12) * CFrame.Angles(math.rad(20), 0, 0), col2)
+	end
+	-- 다리 8개: 높이 솟은 무릎에서 꺾여 땅을 짚는다
+	for i = 1, 4 do
+		for j, sx in ipairs({ -1, 1 }) do
+			local hip = thorax * CFrame.new(sx * s * 0.18, 0, -s * 0.12 + (i - 1) * s * 0.08)
+			local yaw = sx * math.rad((i - 2.5) * -28)
+			local upper = K.swing("Leg" .. i .. j, Vector3.new(s * 0.42, s * 0.05, s * 0.05), hip, CFrame.Angles(0, yaw, sx * math.rad(-38)) * CFrame.new(sx * s * 0.2, 0, 0), col2, 16, ((i + j) % 2) * 0.5, "Y", SM, "ell")
+			local knee = CFrame.new(sx * s * 0.2, 0, 0)
+			K.on(upper, "KneeJoint", Vector3.new(s * 0.07, s * 0.07, s * 0.07), knee, col, SM, "ell")
+			K.on(upper, "LegLow", Vector3.new(s * 0.04, s * 0.48, s * 0.04), knee * CFrame.Angles(0, 0, sx * math.rad(-14)) * CFrame.new(0, -s * 0.22, 0), col2, SM, "cyl")
+		end
+	end
+end
+
+-- 왕지네 (사천당가·점창): 납작한 마디 열두 개, 마디마다 다리 한 쌍, 큰 독턱과 더듬이
+local function centipede(K, s, o)
+	local bottom = -s / 2
+	local n = 12
+	local len = s * 1.9
+	local col, col2 = o.color, o.color2 or shade(o.color, 0.55)
+	for i = 1, n do
+		local t = (i - 1) / (n - 1)
+		local d = s * (0.36 - t * 0.12)
+		local z = -s * 0.5 + t * len
+		local wave = math.sin(t * math.pi * 2.5) * s * 0.1
+		local seg = K.swing("Seg" .. i, Vector3.new(d * 1.3, d * 0.5, d * 0.9), CFrame.new(0, bottom + d * 0.42, -s * 0.5), CFrame.new(wave, 0, z + s * 0.5), i % 2 == 0 and col or shade(col, 0.85), 6 + t * 10, t * 2, "Y", SM, "ell")
+		K.on(seg, "Plate", Vector3.new(d * 1.2, d * 0.12, d * 0.3), CFrame.new(0, d * 0.22, d * 0.3), col2, SM)
+		for _, sx in ipairs({ -1, 1 }) do
+			local leg = K.on(seg, "SegLeg", Vector3.new(d * 0.9, d * 0.1, d * 0.1), CFrame.new(sx * d * 0.95, -d * 0.05, 0) * CFrame.Angles(0, 0, sx * math.rad(-30)), o.legColor or Color3.fromRGB(230, 170, 60), SM, "ell")
+			K.on(leg, "SegFoot", Vector3.new(d * 0.08, d * 0.4, d * 0.08), CFrame.new(sx * d * 0.42, -d * 0.16, 0), o.legColor or Color3.fromRGB(230, 170, 60), SM, "cyl")
+		end
+	end
+	-- 머리 (조금 들어 올린 채) + 독턱 + 더듬이
+	local headCF = CFrame.new(0, bottom + s * 0.24, -s * 0.66) * CFrame.Angles(math.rad(-15), 0, 0)
+	K.ell("Head", Vector3.new(s * 0.36, s * 0.16, s * 0.3), headCF, o.headColor or Color3.fromRGB(170, 40, 30))
+	for _, sx in ipairs({ -1, 1 }) do
+		K.ell("Eye", Vector3.new(s * 0.05, s * 0.05, s * 0.05), headCF * CFrame.new(sx * s * 0.11, s * 0.05, -s * 0.1), BLACK)
+		local jawCF = headCF * CFrame.new(sx * s * 0.09, -s * 0.04, -s * 0.2) * CFrame.Angles(0, sx * math.rad(30), 0)
+		K.part("Forcipule", Vector3.new(s * 0.05, s * 0.05, s * 0.22), jawCF, BLACK, SM)
+		K.ell("VenomGlow", Vector3.new(s * 0.03, s * 0.03, s * 0.03), jawCF * CFrame.new(0, 0, -s * 0.11), Color3.fromRGB(120, 255, 90), Enum.Material.Neon)
+		local antCF = headCF * CFrame.new(sx * s * 0.08, s * 0.05, -s * 0.32) * CFrame.Angles(math.rad(25), sx * math.rad(-25), 0)
+		K.part("Antenna", Vector3.new(s * 0.025, s * 0.025, s * 0.42), antCF, o.legColor or Color3.fromRGB(230, 170, 60), SM)
+		K.part("AntennaTip", Vector3.new(s * 0.04, s * 0.04, s * 0.04), antCF * CFrame.new(0, 0, -s * 0.21), BLACK, SM, Enum.PartType.Ball)
+	end
+	-- 꼬리 끝 두 갈래 집게발
+	local tailZ = -s * 0.5 + len + s * 0.05
+	for _, sx in ipairs({ -1, 1 }) do
+		K.part("TailHook", Vector3.new(s * 0.04, s * 0.04, s * 0.26), CFrame.new(sx * s * 0.06, bottom + s * 0.1, tailZ) * CFrame.Angles(0, sx * math.rad(20), 0), BLACK, SM)
+	end
+end
+
+-- 독두꺼비 (사천당가·청성): 납작한 몸, 툭 튀어나온 노란 눈, 오돌토돌한 독혹, 부푼 목주머니
+local function toad(K, s, o)
+	local bottom = -s / 2
+	local col, belly = o.color, o.belly or Color3.fromRGB(210, 200, 140)
+	local body = CFrame.new(0, bottom + s * 0.36, 0.05 * s)
+	K.ell("Body", Vector3.new(s * 0.9, s * 0.5, s * 0.92), body, col)
+	K.ell("Belly", Vector3.new(s * 0.78, s * 0.3, s * 0.8), body * CFrame.new(0, -s * 0.12, -s * 0.02), belly)
+	local headCF = body * CFrame.new(0, s * 0.08, -s * 0.42)
+	K.ell("Head", Vector3.new(s * 0.78, s * 0.34, s * 0.46), headCF, col)
+	K.ell("Mouth", Vector3.new(s * 0.7, s * 0.05, s * 0.3), headCF * CFrame.new(0, -s * 0.08, -s * 0.06), shade(col, 0.5))
+	K.ell("ThroatSac", Vector3.new(s * 0.4, s * 0.22, s * 0.3), headCF * CFrame.new(0, -s * 0.18, -s * 0.02), Color3.fromRGB(230, 200, 120))
+	for _, sx in ipairs({ -1, 1 }) do
+		local eye = headCF * CFrame.new(sx * s * 0.22, s * 0.16, -s * 0.06)
+		K.ell("EyeBump", Vector3.new(s * 0.2, s * 0.16, s * 0.2), eye, col)
+		K.ell("Eye", Vector3.new(s * 0.15, s * 0.13, s * 0.12), eye * CFrame.new(0, s * 0.02, -s * 0.05), o.eye or Color3.fromRGB(240, 210, 40), Enum.Material.Neon)
+		K.part("Pupil", Vector3.new(s * 0.1, s * 0.025, s * 0.02), eye * CFrame.new(0, s * 0.02, -s * 0.115), BLACK)
+		-- 앞다리·뒷다리 (뒷다리는 접혀 옆으로 크게 튀어나온다)
+		local front = K.swing("Leg" .. (sx < 0 and 1 or 2), Vector3.new(s * 0.12, s * 0.3, s * 0.12), body * CFrame.new(sx * s * 0.34, -s * 0.06, -s * 0.28), CFrame.new(0, -s * 0.13, -s * 0.02), col, 20, sx < 0 and 0 or 0.5, "X", SM, "ell")
+		K.on(front, "Paw", Vector3.new(s * 0.2, s * 0.05, s * 0.18), CFrame.new(0, -s * 0.15, -s * 0.06), belly, SM, "ell")
+		local hind = K.swing("Leg" .. (sx < 0 and 3 or 4), Vector3.new(s * 0.22, s * 0.2, s * 0.42), body * CFrame.new(sx * s * 0.42, -s * 0.08, s * 0.24), CFrame.new(sx * s * 0.04, 0, s * 0.02), col, 22, sx < 0 and 0.5 or 0, "X", SM, "ell")
+		K.on(hind, "Paw", Vector3.new(s * 0.26, s * 0.05, s * 0.22), CFrame.new(sx * s * 0.04, -s * 0.12, -s * 0.12), belly, SM, "ell")
+	end
+	-- 등의 독혹 (밝은 주황·연두)
+	for i = 0, 8 do
+		local a = i * 2.39
+		local r = s * (0.1 + (i % 3) * 0.08)
+		K.ell("Wart", Vector3.new(s * 0.08, s * 0.06, s * 0.08), body * CFrame.new(math.cos(a) * r, s * 0.23, math.sin(a) * r), i % 2 == 0 and Color3.fromRGB(240, 140, 40) or Color3.fromRGB(150, 220, 80), i % 3 == 0 and Enum.Material.Neon or SM)
+	end
+end
+
 local LOOKS = {
 	wild_dog = function(K, s, d)
 		quadruped(K, s, { L = 0.9, H = 0.34, W = 0.34, leg = 0.36, head = 0.36, snout = 0.2, ears = "point", tail = "up", color = d.color, belly = Color3.fromRGB(196, 168, 128), muzzle = Color3.fromRGB(196, 168, 128), fangs = true, brow = true, eye = Color3.fromRGB(150, 96, 40), tailTip = Color3.fromRGB(196, 168, 128) })
@@ -958,6 +1063,24 @@ local LOOKS = {
 	scorpion = function(K, s, d)
 		scorpion(K, s, { color = d.color, color2 = Color3.fromRGB(110, 70, 36) })
 	end,
+	-- 사천당가의 독충들
+	poison_spider = function(K, s, d)
+		spider(K, s, { color = d.color, color2 = Color3.fromRGB(30, 22, 36), mark = Color3.fromRGB(230, 30, 40) })
+	end,
+	centipede = function(K, s, d)
+		centipede(K, s, { color = d.color, color2 = Color3.fromRGB(40, 20, 16), headColor = Color3.fromRGB(190, 50, 30), legColor = Color3.fromRGB(240, 180, 60) })
+	end,
+	poison_toad = function(K, s, d)
+		toad(K, s, { color = d.color, belly = Color3.fromRGB(216, 206, 150) })
+	end,
+	-- 곤륜 설산의 설인: 하얀 털, 우람한 체격, 얼음빛 눈
+	yeti = function(K, s, d)
+		humanoid(K, s, { bulk = 1.3, skin = Color3.fromRGB(150, 170, 190), cloth = d.color, fur = Color3.fromRGB(244, 248, 252), ape = true, brow = true, eye = Color3.fromRGB(120, 210, 255), glow = true })
+	end,
+	-- 강남 물길의 수적: 삿갓 + 남빛 짧은 옷 + 손도끼, 맨발에 가까운 짚신
+	river_pirate = function(K, s, d)
+		humanoid(K, s, { skin = Color3.fromRGB(196, 150, 110), cloth = d.color, trim = Color3.fromRGB(220, 210, 180), pants = Color3.fromRGB(60, 70, 80), belt = Color3.fromRGB(170, 130, 80), hat = "straw", hatColor = Color3.fromRGB(200, 176, 120), mask = Color3.fromRGB(40, 60, 80), weapon = "axe", eye = Color3.fromRGB(60, 40, 30), boot = Color3.fromRGB(150, 120, 80) })
+	end,
 }
 
 ---------------------------------------------------------------------
@@ -1015,6 +1138,23 @@ local FX = {
 	-- 독전갈: 독침 끝에서 떨어지는 독 방울
 	scorpion = function(model, s)
 		emitter(model:FindFirstChild("VenomGlow"), { texture = SPARKLE, color = Color3.fromRGB(140, 255, 90), alpha = 0.1, size0 = s * 0.05, size1 = s * 0.02, rate = 2, life = NumberRange.new(0.5, 0.8), speed = NumberRange.new(0, 0.2), accel = Vector3.new(0, -24, 0), light = 1 })
+	end,
+	-- 독충: 독니·독턱에서 떨어지는 독 방울
+	poison_spider = function(model, s)
+		for _, g in ipairs(model:GetChildren()) do
+			if g.Name == "VenomGlow" then
+				emitter(g, { texture = SPARKLE, color = Color3.fromRGB(140, 255, 90), alpha = 0.15, size0 = s * 0.04, size1 = s * 0.02, rate = 1.5, life = NumberRange.new(0.4, 0.7), speed = NumberRange.new(0, 0.2), accel = Vector3.new(0, -20, 0), light = 1 })
+			end
+		end
+	end,
+	centipede = function(model, s)
+		emitter(model:FindFirstChild("Head"), { color = Color3.fromRGB(120, 200, 80), alpha = 0.7, size0 = s * 0.08, size1 = s * 0.3, rate = 2, life = NumberRange.new(0.8, 1.2), speed = NumberRange.new(0.3, 0.8), drag = 2, light = 0.3 })
+	end,
+	poison_toad = function(model, s)
+		emitter(model:FindFirstChild("Body"), { color = Color3.fromRGB(150, 220, 80), alpha = 0.75, size0 = s * 0.06, size1 = s * 0.22, rate = 1.5, life = NumberRange.new(0.8, 1.4), speed = NumberRange.new(0.5, 1), spread = Vector2.new(40, 40), dir = Enum.NormalId.Top, light = 0.3 })
+	end,
+	yeti = function(model, s)
+		emitter(model:FindFirstChild("Head"), { color = Color3.fromRGB(235, 245, 255), alpha = 0.6, size0 = s * 0.04, size1 = s * 0.2, rate = 2, life = NumberRange.new(0.6, 1), speed = NumberRange.new(1, 2), dir = Enum.NormalId.Front, drag = 2, light = 0.2 })
 	end,
 	-- 흑풍랑: 발밑에 감도는 검푸른 안개
 	night_wolf = function(model, s)

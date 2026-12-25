@@ -146,8 +146,8 @@ QuestData.main = {
 	},
 	{
 		id = "q_tang", title = "사천당가의 독 재료",
-		desc = "사천당가가 독 재료로 쓸 전갈을 구한다. 전갈 12마리를 잡자.",
-		goal = { kind = "kill", monster = "scorpion", count = 12 },
+		desc = "사천당가가 독 재료로 쓸 독거미를 구한다. 당가 뒤 독충 바위밭의 독거미 12마리를 잡자.",
+		goal = { kind = "kill", monster = "poison_spider", count = 12 },
 		reward = { exp = 19600, gold = 3000, items = { { "scroll_enhance", 3 } } },
 	},
 	{
@@ -161,6 +161,18 @@ QuestData.main = {
 		desc = "새외로 떠나기 전, 형산(남악)에 밤낮없이 돌아다니는 강시 8마리를 잠재우자.",
 		goal = { kind = "kill", monster = "jiangshi", count = 8 },
 		reward = { exp = 19000, gold = 3000, items = { { "scroll_armor", 2 } } },
+	},
+	{
+		id = "q_pirate", title = "강남 물길의 수적",
+		desc = "모용세가가 다스리는 강남 물길에 수적이 들끓는다. 수적 8명을 물리쳐 뱃길을 지키자.",
+		goal = { kind = "kill", monster = "river_pirate", count = 8 },
+		reward = { exp = 20500, gold = 3200, items = { { "scroll_accessory", 1 }, { "potion_hp2", 5 } } },
+	},
+	{
+		id = "q_yeti", title = "곤륜 설산의 설인",
+		desc = "곤륜파 제자들이 눈보라 속 거대한 설인을 보았다고 한다. 설인 6마리를 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "yeti", count = 6 },
+		reward = { exp = 22000, gold = 3400, items = { { "scroll_enhance", 2 } } },
 	},
 	-- 새외
 	{

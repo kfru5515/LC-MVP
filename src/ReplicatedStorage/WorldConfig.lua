@@ -74,6 +74,43 @@ table.insert(WorldConfig.npcs, {
 	greeting = "쉿, 목소리 낮추시오. 대상 행렬이 마교 놈들한테 털렸는데 약 보따리는 무사하더군. 천마관 너머로 가려거든 넉넉히 사 가시오.",
 })
 
+-- 길가 객잔 (tools/_Landscape L.roads가 지은 다섯 곳): 문 앞 주인(객잔 음식·물약)과 수레 옆 잡화 상인.
+-- style = NpcLooks.STYLES 이름 (Npcs 스크립트가 id에 맞는 차림이 없으면 이것을 쓴다)
+for _, npc in ipairs({
+	{ id = "roadinn1_host", name = "사해객잔 주인 마대수", kind = "shop", shop = "inn", style = "inn_host", icon = "🍶",
+		pos = Vector3.new(348.0, 0, -343.3), face = Vector3.new(349.8, 0, -313.3), color = Color3.fromRGB(170, 110, 70),
+		greeting = "어서 오시오! 사해객잔이오. 북쪽 길 떠나는 손님들은 다 여기서 만두 한 접시씩 하고 가지." },
+	{ id = "roadinn1_peddler", name = "봇짐장수 주이랑", kind = "shop", shop = "general", style = "peddler", icon = "🎒",
+		pos = Vector3.new(355.8, 0, -339.6), face = Vector3.new(357.6, 0, -309.6), color = Color3.fromRGB(170, 110, 70),
+		greeting = "봇짐 하나에 강호가 다 들었지요. 물약, 주문서, 말까지! 없는 것 빼고 다 있소." },
+	{ id = "roadinn2_host", name = "운래객잔 안주인 하씨", kind = "shop", shop = "inn", style = "inn_hostess", icon = "🍶",
+		pos = Vector3.new(-337.0, 0, 852.1), face = Vector3.new(-345.1, 0, 880.9), color = Color3.fromRGB(170, 110, 70),
+		greeting = "운래객잔에 잘 오셨어요. 촉 땅 가는 길이 험하니 뜨끈한 국수부터 드시고 가세요." },
+	{ id = "roadinn2_peddler", name = "방물장수 소칠", kind = "shop", shop = "general", style = "peddler", icon = "🎒",
+		pos = Vector3.new(-330.9, 0, 858.2), face = Vector3.new(-339.0, 0, 887.0), color = Color3.fromRGB(170, 110, 70),
+		greeting = "사천 길 독충 조심하시오! 해독엔 물약이 최고지. 귀환 주문서도 넉넉히 챙기시고." },
+	{ id = "roadinn3_host", name = "장안대로 객잔 주인 곽노인", kind = "shop", shop = "inn", style = "inn_host", icon = "🍶",
+		pos = Vector3.new(-487.1, 0, 268.6), face = Vector3.new(-514.4, 0, 256.0), color = Color3.fromRGB(170, 110, 70),
+		greeting = "장안 가는 큰길이라 손님이 끊이질 않소. 술 한 잔 하겠소? 기운이 펄펄 날 거요." },
+	{ id = "roadinn3_peddler", name = "떠돌이 상인 엽진", kind = "shop", shop = "general", style = "peddler", icon = "🎒",
+		pos = Vector3.new(-494.0, 0, 273.6), face = Vector3.new(-521.3, 0, 261.0), color = Color3.fromRGB(170, 110, 70),
+		greeting = "장안 저잣거리보다 싸게 드리리다. 말이 필요하면 말도 있소이다." },
+	{ id = "roadinn4_host", name = "청풍객잔 주인 유씨", kind = "shop", shop = "inn", style = "inn_host", icon = "🍶",
+		pos = Vector3.new(641.5, 0, 325.1), face = Vector3.new(634.3, 0, 296.0), color = Color3.fromRGB(170, 110, 70),
+		greeting = "청풍객잔이오. 제갈세가 사람들도 가끔 들러 차 한 잔 하고 가지요." },
+	{ id = "roadinn4_peddler", name = "잡화상 단오", kind = "shop", shop = "general", style = "peddler", icon = "🎒",
+		pos = Vector3.new(633.2, 0, 322.8), face = Vector3.new(626.0, 0, 293.7), color = Color3.fromRGB(170, 110, 70),
+		greeting = "강화 주문서 찾으시오? 귀한 물건이라 비싸긴 해도 진짜배기만 들여놨소." },
+	{ id = "roadinn5_host", name = "귀래객잔 주인 장노삼", kind = "shop", shop = "inn", style = "inn_host", icon = "🍶",
+		pos = Vector3.new(-305.0, 0, 381.8), face = Vector3.new(-310.4, 0, 352.4), color = Color3.fromRGB(170, 110, 70),
+		greeting = "돌아올 귀(歸)에 올 래(來), 한 번 온 손님은 꼭 다시 온다는 귀래객잔이오!" },
+	{ id = "roadinn5_peddler", name = "약초꾼 겸 잡상인 백선", kind = "shop", shop = "general", style = "peddler", icon = "🎒",
+		pos = Vector3.new(-313.1, 0, 379.1), face = Vector3.new(-318.5, 0, 349.7), color = Color3.fromRGB(170, 110, 70),
+		greeting = "산에서 캔 약초로 달인 물약이오. 길 잃으면 이동 주문서 한 장이면 되지요." },
+}) do
+	table.insert(WorldConfig.npcs, npc)
+end
+
 -- 문파·세가 본거지 대전의 장문인(가주). Npcs 스크립트가 아니라 Hq 스크립트가 각 본거지 안에 세운다.
 -- kind = "master": 대화창에 문파 소개 + 점령 현황 + 가호(버프) 받기
 local MASTERS = {
