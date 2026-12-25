@@ -1,5 +1,5 @@
 -- Script | 위치: ServerScriptService > GameServer
--- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F8), MP/버프, 전투, 성향(라우풀), 풀카오틱 사망 패널티,
+-- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F8), MP/버프, 전투, 협의(俠義, 예전 라우풀), 마두(풀카오틱) 사망 패널티,
 -- 장비 12칸, 바닥 드롭 줍기, 강화 주문서, 문파 창설, 채팅
 -- 모든 중요 판정은 서버에서만 처리한다 (클라이언트는 요청만 보냄)
 
@@ -62,7 +62,7 @@ local DASH_COST = 22
 local DASH_COOLDOWN = 0.85
 local DJUMP_COST = 16
 
--- 성향(라우풀) 규칙: -100(풀카오틱) ~ 100(풀라우풀). 아래 수치는 임시 값이다.
+-- 협의(俠義) 규칙: -100(마두) ~ 100(대협). 0보다 낮으면 사도(邪道). 저장 이름은 예전 그대로 data.lawful. 아래 수치는 임시 값이다.
 local LAWFUL_MIN, LAWFUL_MAX = -100, 100
 local LAWFUL_PER_KILL = 1 -- 몬스터 처치 시 성향 상승
 local LAWFUL_PK_PENALTY = 30 -- 카오틱이 아닌 플레이어를 죽였을 때 성향 하락
@@ -1212,9 +1212,9 @@ local function addLawful(player, delta, noPush)
 	end
 
 	if data.lawful <= LAWFUL_MIN and old > LAWFUL_MIN then
-		notify(player, "풀카오틱 상태가 되었습니다! 사망하면 아이템을 잃을 수 있습니다.")
+		notify(player, "협의가 바닥나 마두(魔頭)로 낙인찍혔습니다! 사망하면 아이템을 잃을 수 있습니다.")
 	elseif old <= LAWFUL_MIN and data.lawful > LAWFUL_MIN then
-		notify(player, "풀카오틱 상태에서 벗어났습니다.")
+		notify(player, "마두(魔頭)의 낙인에서 벗어났습니다.")
 	end
 	refreshNameTag(player)
 	if not noPush then
@@ -1294,7 +1294,7 @@ local function chaoticDeathLoss(player, position)
 	end
 
 	if #results > 0 then
-		notify(player, "풀카오틱 사망 패널티: " .. table.concat(results, ", "))
+		notify(player, "마두 사망 패널티: " .. table.concat(results, ", "))
 	end
 end
 
@@ -1320,7 +1320,7 @@ local function creditPk(victim)
 
 	if victimData.lawful >= 0 then
 		addLawful(attacker, -LAWFUL_PK_PENALTY)
-		notify(attacker, "플레이어를 처치했습니다. 성향이 하락합니다.")
+		notify(attacker, "무고한 무인을 해쳤습니다. 협의가 떨어집니다.")
 	end
 end
 
@@ -1879,13 +1879,13 @@ npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
 		end
 	elseif service == "purify" then
 		if data.lawful >= 0 then
-			notify(player, "정화는 카오틱 상태일 때만 받을 수 있습니다.")
+			notify(player, "정화는 협의가 0보다 낮은 사도(邪道)일 때만 받을 수 있습니다.")
 		elseif data.gold < PURIFY_COST then
 			notify(player, "금전이 부족합니다. (" .. PURIFY_COST .. " 금전)")
 		else
 			data.gold -= PURIFY_COST
 			addLawful(player, PURIFY_GAIN, true)
-			notify(player, "정화를 받았습니다. 성향 +" .. PURIFY_GAIN)
+			notify(player, "정화를 받았습니다. 협의 +" .. PURIFY_GAIN)
 			pushState(player)
 		end
 	end
@@ -2655,7 +2655,11 @@ skillRemote.OnServerEvent:Connect(function(player, slotIndex, target)
 
 	-- 스킬 모션: 범위 공격은 회전, 회복·강화는 두 손 들기, 나머지는 직업 기본 공격
 	if skill.kind == "attack" then
-		if skill.selfAoe then
+		if skill.motion and Motions.list[skill.motion] then
+			-- 스킬이 정한 동작 (고레벨 광역 무공: 뛰어올라 내려찍기 · 낮게 앉아 쏘기 등)
+			CombatFx.play(player.Character, skill.motion, 1.1)
+			lockMovement(player, skill.motion, 1.1)
+		elseif skill.selfAoe then
 			CombatFx.play(player.Character, "spin", 1.2)
 			lockMovement(player, "spin", 1.2)
 		else

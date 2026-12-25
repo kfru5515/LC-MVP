@@ -2163,7 +2163,7 @@ local function rebuildNpc()
 		end)
 
 		local row2 = npcRow(52)
-		makeText(row2, "정화 (300 금전) - 성향 +20\n카오틱일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+		makeText(row2, "정화 (300 금전) - 협의 +20\n협의가 0보다 낮은 사도일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
 			TextSize = 12, TextWrapped = true,
 		})
 		rowButton(row2, "받기", 60, 6).MouseButton1Click:Connect(function()
@@ -2320,7 +2320,7 @@ local function rebuildNpc()
 				end)
 			end
 			local r3 = npcRow(40)
-			makeText(r3, "「길을 비켜라. 거슬리는군.」\n<font color=\"#A6927A\">시비를 건다 · 화를 내며 덤빈다 (이기면 성향 -10)</font>", UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
+			makeText(r3, "「길을 비켜라. 거슬리는군.」\n<font color=\"#A6927A\">시비를 건다 · 화를 내며 덤빈다 (이기면 협의 -10)</font>", UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
 			rowButton(r3, "시비", 64, 8).MouseButton1Click:Connect(function()
 				send("provoke")
 			end)
@@ -2454,17 +2454,18 @@ local function refreshCharPanel()
 	pointsLabel.Text = "남은 능력치 포인트: " .. state.statPoints
 
 	local lw = state.lawful or 0
+	-- 협의(俠義): 대협 / 협객 / 의인 / 범인 / 사도 / 마두
 	if lw <= -100 then
-		lawfulLabel.Text = "풀카오틱 -100"
+		lawfulLabel.Text = "협의 -100 · 마두"
 		lawfulLabel.TextColor3 = Color3.fromRGB(230, 60, 60)
 	elseif lw < 0 then
-		lawfulLabel.Text = "카오틱 " .. lw
+		lawfulLabel.Text = "협의 " .. lw .. " · 사도"
 		lawfulLabel.TextColor3 = Color3.fromRGB(196, 80, 70)
 	elseif lw > 0 then
-		lawfulLabel.Text = "라우풀 +" .. lw
+		lawfulLabel.Text = "협의 +" .. lw .. (lw >= 80 and " · 대협" or (lw >= 30 and " · 협객" or " · 의인"))
 		lawfulLabel.TextColor3 = Color3.fromRGB(44, 98, 186)
 	else
-		lawfulLabel.Text = "중립 0"
+		lawfulLabel.Text = "협의 0 · 범인"
 		lawfulLabel.TextColor3 = C.text
 	end
 
