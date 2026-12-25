@@ -2,6 +2,7 @@
 -- 필드 보스 알림: 나타나면 화면 가운데 위에 큰 띠(징 소리)를 띄우고, 살아 있는 동안 위쪽 가운데에
 -- 보스 이름·지역·방향·거리와 (가까우면) 체력 바를 보여 준다. 쓰러지면 기여도 순위를 잠깐 보여 준다.
 -- 서버(MonsterSpawner): Remotes.BossEvent, ReplicatedStorage 속성 BossName/BossRegion/BossPos (늦게 들어온 사람용)
+-- 지역 보스·천마: 가까이(NEAR_SHOW) 가면 같은 자리에 이름과 체력 바를 보여 준다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+local NEAR_SHOW = 140 -- 이 거리 안에 보스가 있으면 이름·체력 바
 
 local player = Players.LocalPlayer
 local bossRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BossEvent")
@@ -151,15 +154,40 @@ local function dirName(v)
 	return DIRS[math.floor((ang + 22.5) / 45) % 8 + 1]
 end
 
-local function findBossModel()
+-- 가장 가까운 (살아 있는) 보스 모델. from이 없으면 처음 찾은 것
+local function findBossModel(from, maxDist)
 	local folder = workspace:FindFirstChild("Monsters")
 	if not folder then
 		return nil
 	end
+	local best, bestD = nil, maxDist or math.huge
 	for _, m in ipairs(folder:GetChildren()) do
-		if m:GetAttribute("Boss") then
-			return m
+		if m:GetAttribute("Boss") and m.PrimaryPart then
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				if not from then
+					return m
+				end
+				local d = (m.PrimaryPart.Position - from).Magnitude
+				if d < bestD then
+					best, bestD = m, d
+				end
+			end
 		end
+	end
+	return best
+end
+
+-- 체력 바 채우기 (보스 모델이 있으면)
+local function showHp(model)
+	local hum = model and model:FindFirstChildOfClass("Humanoid")
+	if hum and hum.MaxHealth > 0 then
+		hpFill.Size = UDim2.fromScale(math.clamp(hum.Health / hum.MaxHealth, 0, 1), 1)
+		hpBack.Visible = true
+		tracker.Size = UDim2.new(0, trackW(), 0, 46)
+	else
+		hpBack.Visible = false
+		tracker.Size = UDim2.new(0, trackW(), 0, 30)
 	end
 end
 
@@ -176,7 +204,18 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local name = ReplicatedStorage:GetAttribute("BossName")
 	local pos = ReplicatedStorage:GetAttribute("BossPos")
+	local myRoot = player.Character.HumanoidRootPart
 	if not name or typeof(pos) ~= "Vector3" then
+		-- 가까이 있는 지역 보스·천마: 이름과 체력 바
+		local near = findBossModel(myRoot.Position, NEAR_SHOW)
+		if near then
+			local def = MonsterData[near:GetAttribute("MonsterId") or ""]
+			local kind = def and def.raid and "토벌 보스" or "지역 보스"
+			trackText.Text = string.format("<font color=\"#FF6A4A\">凶</font> %s <b>%s</b>%s", kind, def and def.name or near.Name, (def and def.lairName) and (" <font color=\"#D8C8A8\">· " .. def.lairName .. "</font>") or "")
+			showHp(near)
+			tracker.Visible = true
+			return
+		end
 		-- 보스가 없을 때: 다음 보스가 3분 안에 나오면 미리 알려 준다
 		local nextAt = ReplicatedStorage:GetAttribute("BossNextAt")
 		local left = typeof(nextAt) == "number" and nextAt - workspace:GetServerTimeNow() or nil
@@ -190,7 +229,7 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		return
 	end
-	local model = findBossModel()
+	local model = findBossModel(pos, 80)
 	local bossPos = (model and model.PrimaryPart and model.PrimaryPart.Position) or pos
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local info = ""
@@ -200,16 +239,7 @@ RunService.Heartbeat:Connect(function(dt)
 		info = d < 30 and " · 가까이 있다!" or string.format(" · %s %dm", dirName(off), math.floor(d))
 	end
 	trackText.Text = string.format("<font color=\"#FF6A4A\">凶</font> 필드 보스 <b>%s</b> <font color=\"#D8C8A8\">· %s%s</font>", name, ReplicatedStorage:GetAttribute("BossRegion") or "", info)
-	local hum = model and model:FindFirstChildOfClass("Humanoid")
-	if hum and hum.MaxHealth > 0 then
-		local r = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
-		hpFill.Size = UDim2.fromScale(r, 1)
-		hpBack.Visible = true
-		tracker.Size = UDim2.new(0, trackW(), 0, 46)
-	else
-		hpBack.Visible = false
-		tracker.Size = UDim2.new(0, trackW(), 0, 30)
-	end
+	showHp(model)
 	tracker.Visible = true
 end)
 
