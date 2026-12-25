@@ -484,6 +484,8 @@ end
 
 ---------------------------------------------------------------- 천마신교 총단
 function S.mogyo()
+	-- 천마신교 총단 (최종 보스 거처): 담장 안 240×232, 정문 누각 높이 약 80, 천마전 높이 약 86
+	--   앞(-Z) 정문(천마문) → 수호 석상이 늘어선 앞마당 → 원형 결전장(천마 자리, 반지름 42) → 대계단 + 거대 석상 → 천마전
 	local C = context()
 	local r = C.mogyo
 	local f = folder()
@@ -502,126 +504,282 @@ function S.mogyo()
 	end
 	local BLACK = Color3.fromRGB(28, 24, 28)
 	local STONE = Color3.fromRGB(52, 46, 50)
+	local DARK = Color3.fromRGB(38, 34, 38)
 	local RED = Color3.fromRGB(150, 22, 28)
+	local DRED = Color3.fromRGB(96, 16, 22)
 	local GOLD = Color3.fromRGB(200, 160, 60)
-	local W, D = 140, 116 -- 담장 안 너비·깊이
-	local cz = 60 -- 마당 중심
-	-- 마당 바닥 (검은 돌)
-	P(m, Vector3.new(W, 1, D), at(0, 0.4, cz), Color3.fromRGB(46, 42, 46), Mat.Slate, "Courtyard")
-	-- 담장 (정문 자리는 비운다)
-	local wallH = 14
+	local PURPLE = Color3.fromRGB(190, 70, 255)
+	local W, Z1 = 240, 232 -- 담장 안 너비, 정문(z=0)에서 뒷담까지
+	local ARENA_Z, ARENA_R = 115, 42
+
+	-- 0. 땅 고르기: 담장 둘레까지 평평한 현무암 바닥
+	T:FillBlock(at(0, -8, Z1 / 2), Vector3.new(W + 24, 16, Z1 + 28), Mat.Basalt)
+	T:FillBlock(at(0, 70, Z1 / 2), Vector3.new(W + 24, 140, Z1 + 28), Mat.Air)
+
+	-- 1. 바닥: 검은 판석 + 정문에서 결전장, 계단까지 붉은 길
+	P(m, Vector3.new(W, 1, Z1), at(0, 0.5, Z1 / 2), Color3.fromRGB(44, 40, 44), Mat.Slate, "Courtyard")
+	P(m, Vector3.new(14, 0.2, ARENA_Z - ARENA_R), at(0, 1.05, (ARENA_Z - ARENA_R) / 2), DRED, Mat.Slate, "RedPath")
+	for _, sx in ipairs({ -1, 1 }) do
+		P(m, Vector3.new(1, 0.25, ARENA_Z - ARENA_R), at(sx * 7.5, 1.1, (ARENA_Z - ARENA_R) / 2), GOLD, Mat.Metal, "PathTrim")
+	end
+
+	-- 2. 담장 (높이 28, 성가퀴·붉은 갓돌) + 망루 8개
+	local wallH = 28
 	local function wall(len, cf)
-		P(m, Vector3.new(len, wallH, 3), cf * CFrame.new(0, wallH / 2, 0), STONE, Mat.Basalt, "Wall")
-		P(m, Vector3.new(len + 1, 1, 4.6), cf * CFrame.new(0, wallH + 0.5, 0), RED, Mat.Slate, "WallCap")
-		-- 성가퀴
-		for i = -len / 2 + 2, len / 2 - 2, 5 do
-			P(m, Vector3.new(2.4, 2, 3), cf * CFrame.new(i, wallH + 2, 0), STONE, Mat.Basalt, "Merlon")
+		P(m, Vector3.new(len, wallH + 6, 6), cf * CFrame.new(0, wallH / 2 - 3, 0), STONE, Mat.Basalt, "Wall")
+		P(m, Vector3.new(len, 2, 6.4), cf * CFrame.new(0, wallH * 0.55, 0), DARK, Mat.Basalt, "WallBand")
+		P(m, Vector3.new(len + 1, 1.2, 8), cf * CFrame.new(0, wallH + 0.6, 0), RED, Mat.Slate, "WallCap")
+		for i = -len / 2 + 3, len / 2 - 3, 6 do
+			for _, sz in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(3, 3, 1.6), cf * CFrame.new(i, wallH + 2.7, sz * 3.2), STONE, Mat.Basalt, "Merlon")
+			end
 		end
 	end
-	local gateW = 18
+	local gateW = 30
 	local side = (W - gateW) / 2
-	wall(side, at(-(gateW / 2 + side / 2), 0, cz - D / 2))
-	wall(side, at(gateW / 2 + side / 2, 0, cz - D / 2))
-	wall(W, at(0, 0, cz + D / 2))
-	wall(D, at(-W / 2, 0, cz) * CFrame.Angles(0, math.rad(90), 0))
-	wall(D, at(W / 2, 0, cz) * CFrame.Angles(0, math.rad(90), 0))
-	-- 모서리 망루
-	for _, sx in ipairs({ -1, 1 }) do
-		for _, sz in ipairs({ -1, 1 }) do
-			local c = at(sx * W / 2, 0, cz + sz * D / 2)
-			P(m, Vector3.new(9, 22, 9), c * CFrame.new(0, 11, 0), STONE, Mat.Basalt, "Tower")
-			roof(m, c * CFrame.new(0, 22, 0), 12, 12, 4, BLACK)
-			lantern(m, c * CFrame.new(sx * -5, 18, sz * -5))
+	wall(side, at(-(gateW / 2 + side / 2), 0, 0))
+	wall(side, at(gateW / 2 + side / 2, 0, 0))
+	wall(W, at(0, 0, Z1))
+	wall(Z1, at(-W / 2, 0, Z1 / 2) * CFrame.Angles(0, math.rad(90), 0))
+	wall(Z1, at(W / 2, 0, Z1 / 2) * CFrame.Angles(0, math.rad(90), 0))
+	local function tower(c, h)
+		P(m, Vector3.new(18, h + 6, 18), c * CFrame.new(0, h / 2 - 3, 0), STONE, Mat.Basalt, "Tower")
+		P(m, Vector3.new(18.6, 2, 18.6), c * CFrame.new(0, h * 0.62, 0), RED, Mat.Slate, "TowerBand")
+		P(m, Vector3.new(20, 1.2, 20), c * CFrame.new(0, h + 0.6, 0), DARK, Mat.Basalt, "TowerTop")
+		for _, p in ipairs({ { -7, -7 }, { 7, -7 }, { -7, 7 }, { 7, 7 } }) do
+			P(m, Vector3.new(1.6, 9, 1.6), c * CFrame.new(p[1], h + 5.7, p[2]), BLACK, Mat.Wood, "TowerPost")
+		end
+		roof(m, c * CFrame.new(0, h + 10, 0), 24, 24, 8, BLACK)
+		for _, sx in ipairs({ -1, 1 }) do
+			lantern(m, c * CFrame.new(sx * 10.6, h + 7, -10.6))
 		end
 	end
-	-- 정문 누각
-	local g = at(0, 0, cz - D / 2)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(m, Vector3.new(4, 20, 5), g * CFrame.new(sx * (gateW / 2 + 1), 10, 0), BLACK, Mat.Basalt, "GatePillar")
-		P(m, Vector3.new(5, 3, 6), g * CFrame.new(sx * (gateW / 2 + 1), 1.5, 0), STONE, Mat.Basalt, "GateBase")
-		lantern(m, g * CFrame.new(sx * (gateW / 2 + 1), 15, -3.6))
-		torch(m, g * CFrame.new(sx * (gateW / 2 + 7), 0, -10), Color3.fromRGB(200, 60, 255))
+		for _, z in ipairs({ 0, Z1 / 2, Z1 }) do
+			tower(at(sx * W / 2, 0, z), 40)
+		end
 	end
-	P(m, Vector3.new(gateW + 8, 3, 6), g * CFrame.new(0, 21.5, 0), RED, Mat.Wood, "GateBeam")
-	P(m, Vector3.new(gateW + 6, 6, 8), g * CFrame.new(0, 26, 0), BLACK, Mat.Wood, "GateHouse")
-	roof(m, g * CFrame.new(0, 29, 0), gateW + 14, 12, 5, BLACK)
-	sign(m, g * CFrame.new(0, 21.5, -3.2), Vector3.new(14, 3.4, 0.3), "天魔神敎", BLACK, Color3.fromRGB(220, 40, 40))
-	nameTag(P(m, Vector3.new(1, 1, 1), g * CFrame.new(0, 34, 0), BLACK, Mat.Basalt, "LabelAnchor"), "천마신교 총단", "새외 · Lv.24~30", 4)
-	m.LabelAnchor.Transparency = 1
-	m.LabelAnchor.CanCollide = false
-	-- 길 양옆 붉은 깃발
+	tower(at(0, 0, Z1 + 2), 46)
+
+	-- 3. 천마문 (정문 누각): 쌍탑 + 문루 3층
+	local g = at(0, 0, 0)
+	for _, sx in ipairs({ -1, 1 }) do
+		local tc = g * CFrame.new(sx * (gateW / 2 + 9), 0, 0)
+		P(m, Vector3.new(18, 50, 22), tc * CFrame.new(0, 22, 0), STONE, Mat.Basalt, "GateTower")
+		P(m, Vector3.new(18.6, 3, 22.6), tc * CFrame.new(0, 30, 0), RED, Mat.Slate, "GateTowerBand")
+		P(m, Vector3.new(19, 4, 23), tc * CFrame.new(0, 2, 0), DARK, Mat.Basalt, "GateTowerBase")
+		lantern(m, tc * CFrame.new(-sx * 9.6, 24, -11.6))
+		lantern(m, tc * CFrame.new(-sx * 9.6, 34, -11.6))
+		torch(m, g * CFrame.new(sx * (gateW / 2 + 22), 0.9, -18), PURPLE)
+		-- 활짝 열린 거대한 문짝 (안쪽으로 젖혀짐) + 금 징
+		local hinge = g * CFrame.new(sx * gateW / 2, 0, 4) * CFrame.Angles(0, math.rad(sx * 70), 0)
+		local door = P(m, Vector3.new(15, 34, 1.6), hinge * CFrame.new(-sx * 7.5, 17, 0), Color3.fromRGB(40, 16, 20), Mat.Wood, "GateDoor")
+		for gx = -1, 1 do
+			for gy2 = -2, 2 do
+				P(m, Vector3.new(1, 1, 1), door.CFrame * CFrame.new(gx * 4.5, gy2 * 6, -0.9), GOLD, Mat.Metal, "DoorStud", "ball")
+			end
+		end
+	end
+	P(m, Vector3.new(gateW + 36, 10, 22), g * CFrame.new(0, 42, 0), STONE, Mat.Basalt, "GateArch")
+	P(m, Vector3.new(gateW + 37, 1.6, 22.6), g * CFrame.new(0, 37.4, 0), RED, Mat.Slate, "GateArchTrim")
+	sign(m, g * CFrame.new(0, 42, -11.3), Vector3.new(28, 7, 0.4), "天魔神敎", BLACK, Color3.fromRGB(230, 40, 40))
+	-- 문루 1층
+	local gh = g * CFrame.new(0, 47, 0)
+	P(m, Vector3.new(60, 14, 18), gh * CFrame.new(0, 7, 0), RED, Mat.Wood, "GateHall")
+	for i = -3, 3 do
+		P(m, Vector3.new(1.8, 14, 1.8), gh * CFrame.new(i * 9.5, 7, -9.6), BLACK, Mat.Wood, "GateHallPillar")
+	end
+	P(m, Vector3.new(64, 1.4, 24), gh * CFrame.new(0, 0.7, 0), DARK, Mat.Basalt, "GateHallFloor")
+	roof(m, gh * CFrame.new(0, 14, 0), 74, 30, 9, BLACK)
+	-- 2층
+	P(m, Vector3.new(40, 10, 14), gh * CFrame.new(0, 19, 0), RED, Mat.Wood, "GateHall2")
+	roof(m, gh * CFrame.new(0, 24, 0), 52, 24, 8, BLACK)
+	P(m, Vector3.new(1.4, 6, 1.4), gh * CFrame.new(0, 35, 0), GOLD, Mat.Metal, "GateSpire")
+	local orb = P(m, Vector3.new(2.6, 2.6, 2.6), gh * CFrame.new(0, 38.6, 0), Color3.fromRGB(255, 40, 40), Mat.Neon, "GateOrb", "ball")
+	local ol = Instance.new("PointLight")
+	ol.Color, ol.Range, ol.Brightness, ol.Shadows = Color3.fromRGB(255, 60, 60), 30, 2, false
+	ol.Parent = orb
+	for i = -2, 2 do
+		lantern(m, gh * CFrame.new(i * 12, 12.5, -10.6))
+	end
+	local anchor = P(m, Vector3.new(1, 1, 1), g * CFrame.new(0, 92, 0), BLACK, Mat.Basalt, "LabelAnchor")
+	anchor.Transparency = 1
+	anchor.CanCollide = false
+	nameTag(anchor, "천마신교 총단", "새외 · Lv.24~30", 0)
+	-- 정문 밖 길: 붉은 깃발 행렬
 	for i = 1, 4 do
 		for _, sx in ipairs({ -1, 1 }) do
-			flag(m, g * CFrame.new(sx * 14, 0, -14 - i * 10), i % 2 == 0 and RED or BLACK, 18)
+			flag(m, g * CFrame.new(sx * 20, 0, -18 - i * 12), i % 2 == 0 and RED or BLACK, 22)
 		end
 	end
-	-- 대전 (천마전): 3단 기단 + 검은 기둥 + 붉은 벽 + 겹지붕
-	local hall = at(0, 0, cz + 22)
-	for k = 0, 2 do
-		P(m, Vector3.new(62 - k * 6, 2, 40 - k * 4), hall * CFrame.new(0, 1 + k * 2, 0), STONE, Mat.Basalt, "Platform")
+
+	-- 4. 수호 석상: 앞마당 길 양옆 (높이 약 20, 장도를 짚고 선 마교 장수)
+	local function guardian(c, scale)
+		local k = scale or 1
+		P(m, Vector3.new(9 * k, 3 * k, 9 * k), c * CFrame.new(0, 1.5 * k, 0), DARK, Mat.Basalt, "StatuePedestal")
+		P(m, Vector3.new(9.6 * k, 0.8 * k, 9.6 * k), c * CFrame.new(0, 3.2 * k, 0), RED, Mat.Slate, "StatuePedestalTrim")
+		local s = c * CFrame.new(0, 3.6 * k, 0)
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(2.2 * k, 7 * k, 2.6 * k), s * CFrame.new(sx * 1.5 * k, 3.5 * k, 0), BLACK, Mat.Basalt, "StatueLeg")
+		end
+		P(m, Vector3.new(6 * k, 4 * k, 3.6 * k), s * CFrame.new(0, 6.5 * k, 0.2 * k), BLACK, Mat.Basalt, "StatueSkirt")
+		P(m, Vector3.new(6.4 * k, 6.5 * k, 3.8 * k), s * CFrame.new(0, 10.8 * k, 0), BLACK, Mat.Basalt, "StatueTorso")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(3.4 * k, 2 * k, 4.2 * k), s * CFrame.new(sx * 3.8 * k, 13.6 * k, 0), DARK, Mat.Basalt, "StatuePauldron")
+			P(m, Vector3.new(2 * k, 6 * k, 2 * k), s * CFrame.new(sx * 3.9 * k, 10.4 * k, -1.2 * k) * CFrame.Angles(math.rad(-25), 0, 0), BLACK, Mat.Basalt, "StatueArm")
+		end
+		P(m, Vector3.new(3.2 * k, 3.4 * k, 3.2 * k), s * CFrame.new(0, 15.8 * k, 0), BLACK, Mat.Basalt, "StatueHead")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(0.6 * k, 0.4 * k, 0.3 * k), s * CFrame.new(sx * 0.7 * k, 16 * k, -1.65 * k), Color3.fromRGB(255, 40, 40), Mat.Neon, "StatueEye")
+			P(m, Vector3.new(0.8 * k, 3 * k, 0.8 * k), s * CFrame.new(sx * 1.4 * k, 18.4 * k, 0) * CFrame.Angles(0, 0, math.rad(sx * -22)), DARK, Mat.Basalt, "StatueHorn")
+		end
+		-- 두 손으로 짚은 장도 (칼끝이 받침에 닿는다)
+		P(m, Vector3.new(0.6 * k, 11 * k, 2.2 * k), s * CFrame.new(0, 3.5 * k, -3.6 * k), Color3.fromRGB(90, 90, 100), Mat.Metal, "StatueBlade")
+		P(m, Vector3.new(4.4 * k, 0.8 * k, 1.4 * k), s * CFrame.new(0, 9.3 * k, -3.6 * k), GOLD, Mat.Metal, "StatueGuard")
+		P(m, Vector3.new(0.9 * k, 3 * k, 0.9 * k), s * CFrame.new(0, 11 * k, -3.6 * k), Color3.fromRGB(40, 20, 20), Mat.Wood, "StatueHilt")
 	end
-	for k = 0, 4 do
-		P(m, Vector3.new(14, 1, 2.4), hall * CFrame.new(0, 0.5 + k * 1.2, -22 - k * 0 + k * 1.6 - 6), STONE, Mat.Slate, "Stair")
+	for _, z in ipairs({ 22, 46 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			guardian(at(sx * 18, 1, z) * CFrame.Angles(0, math.rad(sx * -90), 0), 1)
+		end
 	end
-	local base = hall * CFrame.new(0, 6, 0)
-	P(m, Vector3.new(44, 16, 26), base * CFrame.new(0, 8, 2), Color3.fromRGB(110, 20, 24), Mat.Wood, "HallBody")
+	-- 담장 안쪽을 따라 세운 긴 깃발
+	for z = 24, 184, 32 do
+		for _, sx in ipairs({ -1, 1 }) do
+			local c = at(sx * (W / 2 - 8), 1, z)
+			P(m, Vector3.new(0.8, 32, 0.8), c * CFrame.new(0, 16, 0), Color3.fromRGB(40, 30, 26), Mat.Wood, "BannerPole")
+			P(m, Vector3.new(7, 0.6, 0.6), c * CFrame.new(-sx * 3, 31, 0), Color3.fromRGB(40, 30, 26), Mat.Wood, "BannerBar")
+			P(m, Vector3.new(6, 18, 0.2), c * CFrame.new(-sx * 3, 21.6, 0), (z / 32) % 2 < 1 and RED or BLACK, Mat.Fabric, "Banner")
+		end
+	end
+
+	-- 5. 결전장: 천마가 기다리는 원형 단 (반지름 42) + 둘레 기둥 8개 (꼭대기 보랏빛 마염)
+	local ac = at(0, 0, ARENA_Z)
+	local function disc(rad, h, color, mat, name)
+		local p = P(m, Vector3.new(h, rad * 2, rad * 2), ac * CFrame.new(0, 1 + h / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), color, mat, name, "cyl")
+		return p
+	end
+	disc(ARENA_R, 0.6, DRED, Mat.Slate, "ArenaRim")
+	disc(ARENA_R - 2, 0.7, Color3.fromRGB(34, 30, 34), Mat.Slate, "ArenaFloor")
+	disc(ARENA_R * 0.62, 0.74, DRED, Mat.Slate, "ArenaRing")
+	disc(ARENA_R * 0.62 - 1.2, 0.78, Color3.fromRGB(30, 26, 30), Mat.Slate, "ArenaInner")
+	disc(7, 0.82, Color3.fromRGB(120, 20, 30), Mat.Neon, "ArenaSeal").Transparency = 0.35
+	-- 바닥에 새긴 붉은 방사선 8줄
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		P(m, Vector3.new(0.8, 0.1, ARENA_R * 0.62 - 9), ac * CFrame.Angles(0, a, 0) * CFrame.new(0, 1.8, -(ARENA_R * 0.62 + 7) / 2 + 1), Color3.fromRGB(170, 24, 34), Mat.Neon, "ArenaLine").Transparency = 0.45
+	end
+	for i = 0, 7 do
+		local a = (i + 0.5) / 8 * math.pi * 2
+		local c = ac * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(ARENA_R + 9))
+		P(m, Vector3.new(7, 3, 7), c * CFrame.new(0, 2.5, 0), DARK, Mat.Basalt, "PillarBase")
+		P(m, Vector3.new(4.4, 30, 4.4), c * CFrame.new(0, 19, 0), BLACK, Mat.Basalt, "ArenaPillar")
+		for _, hy in ipairs({ 10, 22, 32 }) do
+			P(m, Vector3.new(5, 1, 5), c * CFrame.new(0, hy, 0), RED, Mat.Slate, "PillarRing")
+		end
+		P(m, Vector3.new(7, 1.6, 7), c * CFrame.new(0, 34.8, 0), GOLD, Mat.Metal, "PillarCap")
+		local bowl = P(m, Vector3.new(1.6, 5, 5), c * CFrame.new(0, 36.4, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(50, 40, 40), Mat.Metal, "PillarBowl", "cyl")
+		local fire = Instance.new("Fire")
+		fire.Color, fire.SecondaryColor, fire.Size, fire.Heat = PURPLE, Color3.fromRGB(60, 0, 80), 9, 14
+		fire.Parent = bowl
+		local pl = Instance.new("PointLight")
+		pl.Color, pl.Range, pl.Brightness, pl.Shadows = PURPLE, 34, 1.6, false
+		pl.Parent = bowl
+	end
+
+	-- 6. 양옆 전각 (마교도 숙소·무기고) 4채
+	local function hall(c, w, d, h, title)
+		P(m, Vector3.new(w + 4, 2, d + 4), c * CFrame.new(0, 1, 0), DARK, Mat.Basalt, "HallBase")
+		P(m, Vector3.new(w, h, d), c * CFrame.new(0, 2 + h / 2, 0), DRED, Mat.Wood, "SideHall")
+		for i = -2, 2 do
+			P(m, Vector3.new(1.4, h, 1.4), c * CFrame.new(i * (w / 4 - 0.5), 2 + h / 2, -d / 2 - 0.4), BLACK, Mat.Wood, "SidePillar")
+		end
+		P(m, Vector3.new(6, h * 0.7, 0.4), c * CFrame.new(0, 2 + h * 0.35, -d / 2 - 0.1), Color3.fromRGB(30, 12, 14), Mat.Wood, "SideDoor")
+		roof(m, c * CFrame.new(0, 2 + h, 0), w + 8, d + 8, 7, BLACK)
+		if title then
+			sign(m, c * CFrame.new(0, 2 + h - 2.5, -d / 2 - 0.5), Vector3.new(8, 2.4, 0.3), title, BLACK, GOLD)
+		end
+		lantern(m, c * CFrame.new(-w / 2 + 2, 2 + h - 1.5, -d / 2 - 1.6))
+		lantern(m, c * CFrame.new(w / 2 - 2, 2 + h - 1.5, -d / 2 - 1.6))
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		hall(at(sx * 88, 1, 52) * CFrame.Angles(0, math.rad(sx * -90), 0), 34, 18, 14, sx < 0 and "血魔堂" or "暗影堂")
+		hall(at(sx * 88, 1, 160) * CFrame.Angles(0, math.rad(sx * -90), 0), 34, 18, 14, sx < 0 and "武器庫" or "刑堂")
+	end
+
+	-- 7. 대계단 (z 172~190, 높이 14) + 거대 석상 둘
+	local B = 14.8 -- 기단 윗면
+	local stairs = 18
+	for k = 1, stairs do
+		local h = B * k / stairs
+		P(m, Vector3.new(44, h, 1.05), at(0, 1 + h / 2, 171 + k), STONE, Mat.Basalt, "Stair")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		P(m, Vector3.new(3, 4, 20), at(sx * 23.5, 1 + B * 0.5, 181) * CFrame.Angles(math.atan2(B, 18), 0, 0), RED, Mat.Slate, "StairRail")
+		guardian(at(sx * 36, 1, 178), 1.6)
+	end
+
+	-- 8. 천마전 기단 (3단) + 본전 + 3층 지붕
+	P(m, Vector3.new(116, B, 44), at(0, 1 + B / 2 - 0.5, 210), STONE, Mat.Basalt, "HallPlatform")
+	P(m, Vector3.new(117, 1, 45), at(0, B + 0.6, 210), RED, Mat.Slate, "HallPlatformTrim")
+	for i = -5, 5 do
+		P(m, Vector3.new(2, 2.4, 2), at(i * 10.5, B + 2.2, 188.6), DARK, Mat.Basalt, "Balustrade")
+	end
+	local base = at(0, B + 1, 214)
+	P(m, Vector3.new(84, 26, 28), base * CFrame.new(0, 13, 2), DRED, Mat.Wood, "HallBody")
+	P(m, Vector3.new(86, 2, 30), base * CFrame.new(0, 1, 2), DARK, Mat.Basalt, "HallSill")
+	for i = -4, 4 do
+		local pc = base * CFrame.new(i * 10, 13, -14.5)
+		P(m, Vector3.new(26, 2.6, 2.6), pc * CFrame.Angles(0, 0, math.rad(90)), BLACK, Mat.Wood, "HallPillar", "cyl")
+		P(m, Vector3.new(3.4, 1.2, 3.4), base * CFrame.new(i * 10, 26.4, -14.5), GOLD, Mat.Metal, "PillarCap")
+		P(m, Vector3.new(3.4, 1.2, 3.4), base * CFrame.new(i * 10, 0.6, -14.5), GOLD, Mat.Metal, "PillarFoot")
+	end
+	-- 붉게 빛나는 정문 (안이 마기로 가득한 듯)
+	local door = P(m, Vector3.new(18, 20, 0.6), base * CFrame.new(0, 10, -12.3), Color3.fromRGB(150, 20, 30), Mat.Neon, "HallDoor")
+	door.Transparency = 0.25
+	for _, sx in ipairs({ -1, 1 }) do
+		P(m, Vector3.new(1.6, 21, 1.4), base * CFrame.new(sx * 9.8, 10.5, -12.6), GOLD, Mat.Metal, "DoorFrame")
+	end
+	P(m, Vector3.new(21, 1.6, 1.4), base * CFrame.new(0, 20.6, -12.6), GOLD, Mat.Metal, "DoorFrame")
+	sign(m, base * CFrame.new(0, 23.4, -12.6), Vector3.new(22, 4.4, 0.4), "天魔殿", BLACK, GOLD)
+	roof(m, base * CFrame.new(0, 26, 2), 100, 44, 11, BLACK)
+	P(m, Vector3.new(62, 14, 22), base * CFrame.new(0, 37, 2), DRED, Mat.Wood, "UpperBody")
+	for i = -3, 3 do
+		P(m, Vector3.new(1.6, 14, 1.6), base * CFrame.new(i * 9.5, 37, -9.4), BLACK, Mat.Wood, "UpperPillar")
+	end
+	roof(m, base * CFrame.new(0, 44, 2), 76, 34, 9, BLACK)
+	P(m, Vector3.new(34, 9, 14), base * CFrame.new(0, 55, 2), DRED, Mat.Wood, "TopBody")
+	roof(m, base * CFrame.new(0, 59, 2), 46, 22, 8, BLACK)
+	P(m, Vector3.new(1.6, 8, 1.6), base * CFrame.new(0, 71, 2), GOLD, Mat.Metal, "HallSpire")
+	local hOrb = P(m, Vector3.new(3.4, 3.4, 3.4), base * CFrame.new(0, 76, 2), Color3.fromRGB(255, 30, 40), Mat.Neon, "HallOrb", "ball")
+	local hl = Instance.new("PointLight")
+	hl.Color, hl.Range, hl.Brightness, hl.Shadows = Color3.fromRGB(255, 40, 40), 50, 2.2, false
+	hl.Parent = hOrb
+	for i = -3, 3 do
+		lantern(m, base * CFrame.new(i * 13, 24, -17))
+	end
 	for i = -2, 2 do
-		P(m, Vector3.new(2.2, 17, 2.2), base * CFrame.new(i * 10, 8.5, -12), BLACK, Mat.Wood, "HallPillar", "cyl").CFrame = base * CFrame.new(i * 10, 8.5, -12) * CFrame.Angles(0, 0, math.rad(90))
-		P(m, Vector3.new(2.8, 1, 2.8), base * CFrame.new(i * 10, 17.2, -12), GOLD, Mat.Metal, "PillarCap")
+		lantern(m, base * CFrame.new(i * 12, 42, -11))
 	end
-	P(m, Vector3.new(10, 12, 0.6), base * CFrame.new(0, 6, -11), Color3.fromRGB(50, 14, 18), Mat.Wood, "HallDoor")
-	roof(m, base * CFrame.new(0, 17, 2), 52, 34, 7, BLACK)
-	P(m, Vector3.new(34, 4, 22), base * CFrame.new(0, 26, 2), Color3.fromRGB(110, 20, 24), Mat.Wood, "UpperBody")
-	roof(m, base * CFrame.new(0, 28, 2), 40, 26, 6, BLACK)
-	sign(m, base * CFrame.new(0, 19.5, -12.4), Vector3.new(12, 3, 0.3), "天魔殿", BLACK, GOLD)
+
+	-- 9. 화로: 앞마당·결전장 둘레·계단 앞
 	for _, sx in ipairs({ -1, 1 }) do
-		lantern(m, base * CFrame.new(sx * 16, 14, -13.5))
-		lantern(m, base * CFrame.new(sx * 6, 14, -13.5))
-	end
-	-- 천마상: 마당 가운데 제단 + 거대한 검은 석상 + 보랏빛 마염
-	local altar = at(0, 0, cz - 14)
-	P(m, Vector3.new(16, 2, 16), altar * CFrame.new(0, 1, 0), STONE, Mat.Basalt, "AltarBase")
-	P(m, Vector3.new(11, 3, 11), altar * CFrame.new(0, 3.5, 0), BLACK, Mat.Basalt, "AltarTop")
-	local statue = altar * CFrame.new(0, 5, 0)
-	P(m, Vector3.new(5, 7, 3.4), statue * CFrame.new(0, 7, 0), BLACK, Mat.Basalt, "StatueTorso")
-	P(m, Vector3.new(6, 6, 4), statue * CFrame.new(0, 2.4, 0), BLACK, Mat.Basalt, "StatueLegs")
-	P(m, Vector3.new(3, 3.2, 3), statue * CFrame.new(0, 12.4, 0), BLACK, Mat.Basalt, "StatueHead")
-	for _, sx in ipairs({ -1, 1 }) do
-		P(m, Vector3.new(1.6, 6.4, 1.6), statue * CFrame.new(sx * 3.4, 8, -0.6) * CFrame.Angles(math.rad(-20), 0, math.rad(sx * 10)), BLACK, Mat.Basalt, "StatueArm")
-		P(m, Vector3.new(0.4, 0.4, 0.4), statue * CFrame.new(sx * 0.7, 12.8, -1.5), Color3.fromRGB(220, 40, 255), Mat.Neon, "StatueEye")
-	end
-	P(m, Vector3.new(2, 2.6, 1.2), statue * CFrame.new(0, 14.2, 0), BLACK, Mat.Basalt, "StatueCrown")
-	local flame = P(m, Vector3.new(2, 2, 2), statue * CFrame.new(0, 16.4, 0), Color3.fromRGB(180, 60, 255), Mat.Neon, "DemonFlame", "ball")
-	flame.Transparency = 0.3
-	local fire = Instance.new("Fire")
-	fire.Color = Color3.fromRGB(170, 60, 255)
-	fire.SecondaryColor = Color3.fromRGB(60, 0, 80)
-	fire.Size = 7
-	fire.Heat = 12
-	fire.Parent = flame
-	local pl = Instance.new("PointLight")
-	pl.Color = Color3.fromRGB(190, 70, 255)
-	pl.Range = 40
-	pl.Brightness = 2
-	pl.Parent = flame
-	-- 마당 둘레 화로
-	for _, sx in ipairs({ -1, 1 }) do
-		for k = 0, 2 do
-			torch(m, at(sx * 40, 0.9, cz - 40 + k * 26), k == 1 and Color3.fromRGB(190, 70, 255) or nil)
+		for _, z in ipairs({ 12, 60, 170 }) do
+			torch(m, at(sx * 28, 1, z), z == 60 and PURPLE or nil)
 		end
+		torch(m, at(sx * 62, 1, ARENA_Z), PURPLE)
 	end
-	-- 무기대·수련 말뚝
-	for i = 0, 4 do
-		local c = at(-58 + i * 4, 0.9, cz + 40)
-		P(m, Vector3.new(0.8, 5, 0.8), c * CFrame.new(0, 2.5, 0), Color3.fromRGB(60, 40, 30), Mat.Wood, "Dummy")
-		P(m, Vector3.new(3, 0.8, 0.8), c * CFrame.new(0, 3.6, 0), Color3.fromRGB(60, 40, 30), Mat.Wood, "DummyArm")
-	end
+
 	for _, p in ipairs(m:GetDescendants()) do
-		if p:IsA("BasePart") and p.Size.Magnitude > 12 then
-			p.CastShadow = true
+		if p:IsA("BasePart") then
+			p.CastShadow = p.Size.Magnitude > 12
+			if p.Size.Magnitude < 3 then
+				p.CanCollide = false
+			end
 		end
 	end
-	return "mogyo ok: " .. #m:GetDescendants()
+	local lair = at(0, 0, ARENA_Z).Position
+	return string.format("mogyo ok: %d, lair = Vector3.new(%.0f, 0, %.0f)", #m:GetDescendants(), lair.X, lair.Z)
 end
 
 ---------------------------------------------------------------- 마교 가는 길

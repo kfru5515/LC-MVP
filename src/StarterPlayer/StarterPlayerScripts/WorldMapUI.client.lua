@@ -620,6 +620,32 @@ local raidMark = make("TextLabel", {
 	Visible = false,
 }, canvas)
 
+-- 지역 보스 (MonsterSpawner: RB_<id>_Pos / _Alive / _Next). 살아 있으면 주황 "凶 이름", 쓰러졌으면 회색과 남은 시간
+local regionBossMarks = {}
+do
+	local MonsterData = require(game:GetService("ReplicatedStorage"):WaitForChild("MonsterData"))
+	for id, d in pairs(MonsterData) do
+		if type(d) == "table" and d.regionBoss then
+			regionBossMarks[id] = {
+				name = d.name,
+				label = make("TextLabel", {
+					Size = UDim2.new(0, 110, 0, 34),
+					AnchorPoint = Vector2.new(0.5, 1),
+					BackgroundTransparency = 1,
+					Text = "凶 " .. d.name,
+					Font = Enum.Font.GothamBlack,
+					TextSize = 13,
+					TextColor3 = Color3.fromRGB(255, 140, 60),
+					TextStrokeColor3 = Color3.fromRGB(40, 10, 0),
+					TextStrokeTransparency = 0,
+					ZIndex = 11,
+					Visible = false,
+				}, canvas),
+			}
+		end
+	end
+end
+
 ---------------------------------------------------------------------
 -- 확대·이동: 마우스 휠 / 두 손가락 벌리기 / +·- 버튼으로 1~3배, 끌어서 옮긴다. ◎은 내 위치로.
 -- 확대하면 canvas 크기만 커지고 글자·표시 크기는 그대로라, 가까이 볼수록 겹치던 작은 이름들이 하나씩 드러난다.
@@ -906,6 +932,25 @@ local function update()
 		end
 	else
 		raidMark.Visible = false
+	end
+
+	for id, mk in pairs(regionBossMarks) do
+		local p = RS:GetAttribute("RB_" .. id .. "_Pos")
+		if typeof(p) == "Vector3" then
+			local x, y = toMap(math.clamp(p.X, b.minX, b.maxX), math.clamp(p.Z, b.minZ, b.maxZ))
+			mk.label.Position = UDim2.new(x, 0, y, -4)
+			mk.label.Visible = true
+			if RS:GetAttribute("RB_" .. id .. "_Alive") then
+				mk.label.Text = "凶 " .. mk.name
+				mk.label.TextColor3 = Color3.fromRGB(255, 140, 60)
+			else
+				local left = math.max(0, (RS:GetAttribute("RB_" .. id .. "_Next") or 0) - workspace:GetServerTimeNow())
+				mk.label.Text = string.format("凶 %s\n%d분 뒤", mk.name, math.ceil(left / 60))
+				mk.label.TextColor3 = Color3.fromRGB(160, 150, 150)
+			end
+		else
+			mk.label.Visible = false
+		end
 	end
 end
 

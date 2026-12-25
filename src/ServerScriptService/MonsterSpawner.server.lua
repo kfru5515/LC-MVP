@@ -396,6 +396,7 @@ end
 ---------------------------------------------------------------------
 local active = {} -- [model] = { def, root, home, lastAttack }
 local onBossDied -- 필드 보스가 쓰러졌을 때 (아래 보스 루프에서 정의)
+local bossRewards -- 기여도 보상 (필드·지역 보스 함께 씀, 아래 보스 루프에서 정의)
 
 -- 정예 몬스터 데이터 (몬스터마다 한 번 만들어 둔다)
 local eliteDefs = {}
@@ -479,6 +480,14 @@ local function spawnMonster(spawnPoint)
 			spawnPoint:Destroy()
 			return
 		end
+		if spawnPoint:GetAttribute("RegionBoss") then
+			-- 지역 보스: 기여도 보상, 지도 표시는 "n분 뒤", 아래에서 평소처럼 respawn초 뒤 다시 나온다
+			if bossRewards then
+				task.spawn(bossRewards, def, contrib or {}, model:GetAttribute("LastHitBy"), "지역 보스", spawnPoint.Position)
+			end
+			ReplicatedStorage:SetAttribute("RB_" .. id .. "_Alive", false)
+			ReplicatedStorage:SetAttribute("RB_" .. id .. "_Next", workspace:GetServerTimeNow() + def.respawn)
+		end
 		if spawnPoint:GetAttribute("Raid") then
 			-- 토벌 보스: 기여도 보상, 그리고 아래에서 평소처럼 respawn초 뒤 다시 나온다
 			task.spawn(BossPatterns.rewards, def, contrib or {}, model:GetAttribute("LastHitBy"))
@@ -497,6 +506,8 @@ local function spawnMonster(spawnPoint)
 				if spawnPoint:GetAttribute("Raid") then
 					BossPatterns.announceSpawn()
 					ReplicatedStorage:SetAttribute("RaidAlive", true)
+				elseif spawnPoint:GetAttribute("RegionBoss") then
+					ReplicatedStorage:SetAttribute("RB_" .. id .. "_Alive", true)
 				end
 			end
 		end)
@@ -861,20 +872,26 @@ do
 		end,
 	})
 	for id, d in pairs(MonsterData) do
-		if d.raid and d.lair then
+		if (d.raid or d.regionBoss) and d.lair then
 			local p = Instance.new("Part")
-			p.Name = "RaidPoint"
+			p.Name = d.raid and "RaidPoint" or "RegionBossPoint"
 			p.Size = Vector3.new(2, 1, 2)
 			p.Position = Vector3.new(d.lair.X, groundHeightAt(Vector3.new(d.lair.X, 40, d.lair.Z)) + 1, d.lair.Z)
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 			p.Transparency = 1
 			p:SetAttribute("Monster", id)
-			p:SetAttribute("Raid", true)
+			p:SetAttribute(d.raid and "Raid" or "RegionBoss", true)
 			p.Parent = raidFolder
 			spawnMonster(p)
-			-- 지도 표시 (WorldMapUI): 천마 자리와 살아 있는지
-			ReplicatedStorage:SetAttribute("RaidPos", p.Position)
-			ReplicatedStorage:SetAttribute("RaidAlive", true)
+			if d.raid then
+				-- 지도 표시 (WorldMapUI): 천마 자리와 살아 있는지
+				ReplicatedStorage:SetAttribute("RaidPos", p.Position)
+				ReplicatedStorage:SetAttribute("RaidAlive", true)
+			else
+				-- 지역 보스 지도 표시 (WorldMapUI): RB_<id>_Pos / _Alive / _Next
+				ReplicatedStorage:SetAttribute("RB_" .. id .. "_Pos", p.Position)
+				ReplicatedStorage:SetAttribute("RB_" .. id .. "_Alive", true)
+			end
 		end
 	end
 end
@@ -899,15 +916,23 @@ task.spawn(function()
 	rp.FilterType = Enum.RaycastFilterType.Include
 	rp.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
 
-	local bosses = {}
+	-- 순번에 따라 불러내는 필드 보스 (토벌 보스 천마·지역 보스는 늘 제자리에 있어서 끼지 않는다).
+	-- 지금은 모두 지역 보스라 순번이 비어 있다: 아래 루프는 아무것도 부르지 않는다.
+	-- devBosses: 개발 명령 "/보스 1"(내 앞에 불러내기)이 고르는 목록 — 지역 보스도 시험용으로 불러낼 수 있다
+	local bosses, devBosses = {}, {}
 	for id, d in pairs(MonsterData) do
-		if d.boss and not d.raid then -- 토벌 보스(천마)는 순번에 끼지 않는다
-			table.insert(bosses, id)
+		if d.boss and not d.raid then
+			table.insert(devBosses, id)
+			if not d.regionBoss then
+				table.insert(bosses, id)
+			end
 		end
 	end
-	table.sort(bosses, function(a, b)
+	local function byBand(a, b)
 		return MonsterData[a].band[1] < MonsterData[b].band[1]
-	end)
+	end
+	table.sort(bosses, byBand)
+	table.sort(devBosses, byBand)
 
 	local current = nil -- { model, id, region, point, untilAt }
 	local nextAt = os.clock() + BOSS_FIRST
@@ -955,8 +980,12 @@ task.spawn(function()
 			return false
 		end
 		local lv = averageLevel() or 1
-		local id = bosses[1]
-		for _, b in ipairs(bosses) do
+		local list = near and devBosses or bosses
+		local id = list[1]
+		if not id then
+			return false
+		end
+		for _, b in ipairs(list) do
 			local band = MonsterData[b].band
 			if lv >= band[1] and lv <= band[2] then
 				id = b
@@ -1016,13 +1045,9 @@ task.spawn(function()
 		return true
 	end
 
-	onBossDied = function(model, id, def, contrib, killerId)
-		if current and current.model == model then
-			current = nil
-		end
-		nextAt = os.clock() + BOSS_INTERVAL
-		setInfo(nil, nil, nil)
-		-- 기여도: 준 피해 / 최대 체력
+	-- 기여도 보상: 피해를 BOSS_SHARE_MIN 이상 준 모두에게 경험치·금전, 1위에게 주문서 세 장.
+	-- label: 알림 머리말 ("필드 보스"/"지역 보스"). near: 있으면 그 근처(400) 사람에게만 토벌 소식을 띄운다
+	bossRewards = function(def, contrib, killerId, label, near)
 		local ranking = {}
 		for uid, dmg in pairs(contrib) do
 			table.insert(ranking, { uid = uid, dmg = dmg })
@@ -1050,7 +1075,7 @@ task.spawn(function()
 					Api.addItem(data, "scroll_accessory", 1)
 					extra = " + 강화 주문서 3장 (기여 1위)"
 				end
-				Api.notify(player, string.format("【필드 보스】 기여도 %d%% — 경험치 %d · 금전 %d%s", math.floor(share * 100 + 0.5), exp, gold, extra))
+				Api.notify(player, string.format("【%s】 기여도 %d%% — 경험치 %d · 금전 %d%s", label, math.floor(share * 100 + 0.5), exp, gold, extra))
 				if Api.addRecord then
 					Api.addRecord(player, data, "bosses", 1) -- 칭호: 보스 토벌
 				end
@@ -1059,8 +1084,25 @@ task.spawn(function()
 			end
 		end
 		local killer = killerId and Players:GetPlayerByUserId(killerId)
-		bossRemote:FireAllClients({ state = "dead", name = def.name, killer = killer and killer.DisplayName or nil, ranking = lines })
-		notifyAll(string.format("【필드 보스】 %s 토벌! 마지막 일격: %s", def.name, killer and killer.DisplayName or "누군가"))
+		local ev = { state = "dead", name = def.name, killer = killer and killer.DisplayName or nil, ranking = lines }
+		for _, p in ipairs(Players:GetPlayers()) do
+			local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			if not near or contrib[p.UserId] or (r and (r.Position - near).Magnitude < 400) then
+				bossRemote:FireClient(p, ev)
+				if Api.ready then
+					Api.notify(p, string.format("【%s】 %s 토벌! 마지막 일격: %s", label, def.name, killer and killer.DisplayName or "누군가"))
+				end
+			end
+		end
+	end
+
+	onBossDied = function(model, id, def, contrib, killerId)
+		if current and current.model == model then
+			current = nil
+		end
+		nextAt = os.clock() + BOSS_INTERVAL
+		setInfo(nil, nil, nil)
+		bossRewards(def, contrib, killerId, "필드 보스")
 	end
 
 	summon.Event:Connect(function(player, mode)
@@ -1072,7 +1114,7 @@ task.spawn(function()
 		task.wait(5)
 		local now = os.clock()
 		-- 다음 보스가 나올 서버 시각 (BossUI가 3분 전부터 알려 준다). 보스가 있으면 지운다
-		ReplicatedStorage:SetAttribute("BossNextAt", (not current) and (workspace:GetServerTimeNow() + math.max(0, nextAt - now)) or nil)
+		ReplicatedStorage:SetAttribute("BossNextAt", (not current and #bosses > 0) and (workspace:GetServerTimeNow() + math.max(0, nextAt - now)) or nil)
 		if current then
 			if not current.model.Parent then
 				current = nil
@@ -1089,7 +1131,7 @@ task.spawn(function()
 				notifyAll(string.format("【필드 보스】 %s이(가) 모습을 감췄습니다.", def.name))
 				nextAt = now + BOSS_INTERVAL
 			end
-		elseif now >= nextAt and averageLevel() then -- 캐릭터를 고른 사람이 있을 때만
+		elseif #bosses > 0 and now >= nextAt and averageLevel() then -- 캐릭터를 고른 사람이 있을 때만
 			if not spawnBoss() then
 				nextAt = now + 30 -- 자리를 못 찾았으면 잠시 뒤 다시
 			end

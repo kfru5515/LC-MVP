@@ -96,13 +96,17 @@ local MonsterData = {
 		respawn = 300,
 	}),
 
-	-- 필드 보스 (MonsterSpawner가 15분마다 접속자 평균 레벨에 맞는 사냥터 하나에 불러낸다. 다시 나오지 않는다).
-	-- look = 외형을 빌려 올 몬스터 id. band = 이 보스를 고르는 평균 레벨 범위.
+	-- 지역 보스 (regionBoss): 정해진 거처(lair)에 늘 있고, 쓰러지면 respawn초 뒤 다시 나온다. 거처 꾸밈은 tools/_BossLairs.
+	-- lairName = 지도·알림에 쓰는 거처 이름. band = 권장 레벨 (개발 명령 /보스 1이 고를 때도 쓴다).
 	-- 7~9초마다 땅을 내려찍는 광역 공격(붉은 원 경고 뒤 slamRadius 안 전원)을 쓴다.
-	-- 쓰러뜨리면 막타 보상과 별도로, 피해를 2% 이상 준 모두에게 기여도만큼 경험치·금전, 1위에게 강화 주문서 두 장.
+	-- 쓰러뜨리면 막타 보상과 별도로, 피해를 2% 이상 준 모두에게 기여도만큼 경험치·금전, 1위에게 강화 주문서 세 장.
 	boss_bandit = m("산적왕 흑호", 2600, { 2, 8, 6 }, 900, { 300, 500 }, 7.5, Color3.fromRGB(60, 30, 28), 11, 2, 0.5, {
 		look = "bandit_chief",
 		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(720, 0, 540), -- 제갈세가 동쪽 흑호채
+		lairName = "흑호채",
+		respawn = 10 * 60,
 		band = { 1, 11 },
 		aggroRange = 36,
 		attackCooldown = 1.7,
@@ -111,6 +115,10 @@ local MonsterData = {
 	boss_tiger = m("백호왕", 6500, { 3, 8, 8 }, 2200, { 600, 1000 }, 9, Color3.fromRGB(236, 236, 230), 13, 3, 0.4, {
 		look = "tiger",
 		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(1110, 0, -420), -- 태산 범굴 아래 백호굴
+		lairName = "백호굴",
+		respawn = 10 * 60,
 		band = { 12, 19 },
 		aggroRange = 38,
 		attackCooldown = 1.6,
@@ -119,6 +127,10 @@ local MonsterData = {
 	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
 		look = "jiangshi",
 		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(260, 0, 1220), -- 형산 기슭 천년고분
+		lairName = "천년고분",
+		respawn = 10 * 60,
 		band = { 20, 99 },
 		aggroRange = 38,
 		attackCooldown = 1.8,
@@ -130,7 +142,7 @@ local MonsterData = {
 	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
 		boss = true,
 		raid = true,
-		lair = Vector3.new(-2195, 0, -257),
+		lair = Vector3.new(-2284, 0, -263), -- 총단 안 결전장 가운데 (tools/_Saewoe S.mogyo)
 		patterns = true,
 		aggroRange = 40,
 		attackCooldown = 1.5,
