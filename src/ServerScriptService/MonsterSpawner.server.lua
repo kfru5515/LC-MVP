@@ -297,6 +297,9 @@ local function createMonster(id, position, defOverride)
 	root.Parent = model
 	model.PrimaryPart = root
 	model:SetAttribute("MonsterId", id)
+	if def.atkStyles then
+		model:SetAttribute("AtkStyles", def.atkStyles) -- 평타 동작 조합 (MonsterAnim)
+	end
 	-- 짐승·사람 모양 외형 (히트박스는 투명해진다). 실패하면 예전처럼 색 상자로 남는다
 	MonsterLooks.build(model, root, id, def)
 
@@ -329,7 +332,8 @@ local function createMonster(id, position, defOverride)
 	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
-	label.Text = monsterLevel[id] and string.format("Lv.%d %s", math.max(1, monsterLevel[id] + (def.lvOff or 0)), def.name) or def.name
+	local lvBase = monsterLevel[id] or def.showLevel -- 대전 호법 무사는 정해 둔 레벨
+	label.Text = lvBase and string.format("Lv.%d %s", math.max(1, lvBase + (def.lvOff or 0)), def.name) or def.name
 	if def.elite then
 		model:SetAttribute("Elite", true)
 		label.Text = "【정예】 " .. label.Text
@@ -550,7 +554,7 @@ task.spawn(function()
 		local seal = inside:FindFirstChild("HqSeal")
 		local hqSpawn = inside:FindFirstChild("HqSpawn")
 		if seal and hqSpawn then
-			for _, off in ipairs(spots) do
+			for gi, off in ipairs(spots) do
 				local p = Instance.new("Part")
 				p.Name = "HqGuardPoint"
 				p.Size = Vector3.new(2, 1, 2)
@@ -559,7 +563,9 @@ task.spawn(function()
 				p.CanCollide = false
 				p.CanQuery = false
 				p.Transparency = 1
-				p:SetAttribute("Monster", "hq_guard")
+				-- 문파마다 다른 호법 무사 셋 (MonsterData hq_<문파>_<1~3>), 없으면 옛 호법 무사
+				local gid = "hq_" .. inside.Name .. "_" .. gi
+				p:SetAttribute("Monster", MonsterData[gid] and gid or "hq_guard")
 				p:SetAttribute("HqId", inside.Name)
 				p.Parent = guardFolder
 				spawnMonster(p)
@@ -765,7 +771,7 @@ task.spawn(function()
 				-- 문파 무공(비무 상대) · 지역 보스 고유 초식 (DuelArts). 초식이 있는 보스는 예전 내려찍기를 쓰지 않는다
 				local mid = model:GetAttribute("MonsterId")
 				local hasArts = DuelArts.has(mid)
-				if def.duel or hasArts then
+				if def.duel or def.hqGuard or hasArts then
 					if hasArts then
 						local h = model:FindFirstChildOfClass("Humanoid")
 						model:SetAttribute("ArtHaste", (h and h.Health < h.MaxHealth * 0.4) and 0.82 or nil) -- 몰리면 초식이 빨라진다

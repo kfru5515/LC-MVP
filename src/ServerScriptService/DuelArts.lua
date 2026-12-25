@@ -400,6 +400,17 @@ function D.tick(model, m, root, def, target, now)
 	if not arts then
 		return
 	end
+	-- 대전 호법 무사: 역할마다 문파 초식 가운데 정해진 것만 (artPick)
+	if def.artPick then
+		def._arts = def._arts or (function()
+			local t = {}
+			for _, i in ipairs(def.artPick) do
+				table.insert(t, arts[i])
+			end
+			return t
+		end)()
+		arts = def._arts
+	end
 	if not m.nextArt then
 		m.nextArt = now + (def.boss and 3.5 or 2.5) + math.random() * 1.5
 		return

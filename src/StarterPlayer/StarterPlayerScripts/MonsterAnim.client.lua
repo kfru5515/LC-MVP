@@ -29,7 +29,91 @@ local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
 -- X축 + 회전 = 팔·다리 끝이 앞(-Z)으로 나간다.
 -- 치켜들기는 천천히 들어 올렸다가 꼭대기에서 잠깐 버티고(smoothstep), 내리치기는 앞 30% 동안 가속하며 단숨에 내려온 뒤
 -- 반대쪽으로 조금 지나쳤다가(따라 휘두르기) 천천히 제자리로 돌아온다.
-local function attackPose(j, t)
+-- 공격 동작 종류 (서버가 모델 속성 "AtkStyles" = "thrust,sweep,chop" 처럼 주면 칠 때마다 다음 것으로)
+--   chop 내리치기(기본) · thrust 찌르기 · sweep 옆으로 휩쓸기 · double 두 팔 내리치기 · palm 두 손 장풍
+--   kick 발차기 · uppercut 올려베기.  돌려주는 값: x(앞뒤 각도), z(옆 각도 — 팔 바깥쪽이 +)
+local function smooth(x)
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+local function attackStyled(j, t, style)
+	local up = smooth(t / 0.45) -- 예비(들어 올리기)
+	local d = t > 0.45 and (t - 0.45) / 0.55 or 0 -- 치기 진행
+	local hs = d < 0.3 and smooth(d / 0.3) or 1 -- 한 번에 뻗기
+	local env = d < 0.3 and 1 or 1 - smooth((d - 0.3) / 0.7) -- 뻗은 뒤 제자리로
+	local hit = d > 0
+	local name = j.part
+	local side = (name == "Arm1") and -1 or 1
+	local onArm2 = name == "Arm2"
+	local foreOf2 = name == "Forearm" and j.parentName == "Arm2"
+	local foreOf1 = name == "Forearm" and j.parentName == "Arm1"
+	if j.quad then
+		return 0, 0
+	end
+	if style == "thrust" then
+		-- 뒤로 당겼다가 곧게 찌른다
+		if onArm2 then
+			return hit and (-0.5 + 2.1 * hs) * env or -0.5 * up, 0
+		elseif foreOf2 then
+			return hit and 0.8 * (1 - hs) * env or 0.8 * up, 0
+		elseif name == "Arm1" then
+			return 0.5 * up * env, 0
+		end
+	elseif style == "sweep" then
+		-- 팔을 바깥으로 벌렸다가 몸 앞을 가로질러 휩쓴다
+		if onArm2 then
+			local x = 1.3 * (hit and env or up)
+			local z = hit and (1.1 - 2.0 * hs) * env or 1.1 * up
+			return x, z * side
+		elseif foreOf2 then
+			return 0.3 * (hit and env or up), 0
+		elseif name == "Arm1" then
+			return 0.3 * up * env, -0.3 * up * env
+		end
+	elseif style == "double" then
+		-- 두 팔(쌍검)을 함께 치켜들었다 내리친다
+		if onArm2 or name == "Arm1" then
+			return hit and 2.1 * (1 - hs) * env + (hit and -0.3 * (1 - env) or 0) or 2.1 * up, 0.2 * up * side
+		elseif foreOf2 or foreOf1 then
+			return 0.7 * up * (hit and (1 - hs) or 1), 0
+		end
+	elseif style == "palm" then
+		-- 두 손을 가슴으로 모았다가 앞으로 밀어 낸다 (장풍)
+		if onArm2 or name == "Arm1" then
+			return hit and (0.6 + 0.9 * hs) * env or 0.6 * up, hit and 0 or -0.25 * up * side
+		elseif foreOf2 or foreOf1 then
+			return hit and 1.2 * (1 - hs) * env or 1.2 * up, 0
+		end
+	elseif style == "kick" then
+		-- 무릎을 들었다가 앞으로 걷어찬다 (팔은 가드)
+		if name == "Leg2" then
+			return hit and (0.6 + 1.0 * hs) * env or 0.6 * up, 0
+		elseif name == "Shin" and j.parentName == "Leg2" then
+			return hit and 0 or 0.9 * up, 0
+		elseif name == "Arm1" or onArm2 then
+			return 0.6 * up * env, 0
+		end
+	elseif style == "uppercut" then
+		-- 낮게 끌어내렸다가 아래에서 위로 올려 벤다
+		if onArm2 then
+			return hit and (-0.6 + 3.1 * hs) * env or -0.6 * up, 0
+		elseif foreOf2 then
+			return 0.4 * (hit and hs * env or up), 0
+		end
+	end
+	return nil
+end
+
+local function attackPose(j, t, style)
+	if style and style ~= "chop" then
+		local x, z = attackStyled(j, t, style)
+		if x then
+			return x, z
+		end
+		if not j.quad and (j.part == "Arm1" or j.part == "Arm2" or j.part == "Forearm" or j.part == "Leg2" or j.part == "Shin") then
+			return 0, 0
+		end
+	end
 	local u = math.min(t / 0.45, 1)
 	local up = u * u * (3 - 2 * u)
 	local d = t > 0.45 and (t - 0.45) / 0.55 or 0 -- 내리치기 진행
@@ -813,6 +897,13 @@ local function setup(model)
 			if st then
 				st.windupAt = os.clock()
 				st.windupDur = dur
+				-- 평타 동작 조합: 예비 동작을 시작할 때 다음 동작으로 (예비 자세부터 그 동작에 맞게)
+				local styles = model:GetAttribute("AtkStyles")
+				if styles then
+					st.styleList = st.styleList or string.split(styles, ",")
+					st.styleIdx = (st.styleIdx or 0) % #st.styleList + 1
+					st.atkStyle = st.styleList[st.styleIdx]
+				end
 			end
 			if model.PrimaryPart and myDistance(model.PrimaryPart.Position) < ANIM_RANGE then
 				telegraph(model, dur)
@@ -1038,10 +1129,12 @@ RunService.Heartbeat:Connect(function(frameDt)
 							-- 서 있을 때 팔이 숨쉬듯 아주 조금 흔들린다 (완전히 멈춘 팔은 인형처럼 보인다)
 							a += math.sin(now * 1.5 + j.phase + s.seed) * 0.05 * idleK
 						end
-						if attacking then
-							a += attackPose(j, at)
-						end
 						local zr = 0
+						if attacking then
+							local ax, az = attackPose(j, at, s.atkStyle)
+							a += ax
+							zr += az or 0
+						end
 						if skDef and j.axis ~= "Y" then
 							local x, z = skDef.joint(j, skPh, skU, now, skEl)
 							x, z = (x or 0) * skFade, (z or 0) * skFade

@@ -408,7 +408,70 @@ local function weapon(K, hand, k, kind)
 	end
 end
 
-local function humanoid(K, s, o)
+local humanoid -- 아래에서 정의 (문파 차림 sectLook이 먼저 나온다)
+-- 문파마다 다른 차림: 비무 상대(duelist)·대전 호법 무사(hq_sect)가 함께 쓴다.
+-- 기본은 강호인 look(옷 색·관·무기: ReplicatedStorage.Wanderers) 위에 문파 특색을 얹는다. weapon = false 는 맨손(권법)
+local SECT_LOOK = {
+	shaolin = { bald = true, beads = true, cape = Color3.fromRGB(170, 40, 30), weapon = "staff", bulk = 1.15, belt = Color3.fromRGB(150, 40, 30), hat = false },
+	wudang = { beard = Color3.fromRGB(30, 24, 20), cape = Color3.fromRGB(64, 84, 120), weapon = "longsword", belt = Color3.fromRGB(240, 240, 240) },
+	huashan = { cape = Color3.fromRGB(236, 190, 214), belt = Color3.fromRGB(170, 60, 110), facepaint = Color3.fromRGB(240, 120, 170), weapon = "longsword" },
+	zhongnan = { beard = Color3.fromRGB(90, 90, 90), cape = Color3.fromRGB(30, 36, 60), weapon = "longsword", shoulder = Color3.fromRGB(60, 70, 96) },
+	zhuge = { beard = Color3.fromRGB(20, 20, 24), cape = Color3.fromRGB(236, 236, 230), weapon = "staff" },
+	emei = { longHair = Color3.fromRGB(20, 16, 16), beads = true, weapon = "longsword", cape = Color3.fromRGB(170, 170, 184), hat = false },
+	peng = { bulk = 1.28, beard = Color3.fromRGB(20, 16, 14), armor = Color3.fromRGB(110, 40, 30), shoulder = Color3.fromRGB(70, 40, 30), weapon = "dao" },
+	qingcheng = { cape = Color3.fromRGB(60, 110, 70), weapon = "longsword", belt = Color3.fromRGB(220, 230, 200) },
+	kongtong = { bulk = 1.22, weapon = false, shoulder = Color3.fromRGB(110, 80, 50), facepaint = Color3.fromRGB(200, 60, 40), belt = Color3.fromRGB(200, 60, 40) },
+	namgung = { hat = "crown", cape = Color3.fromRGB(40, 80, 150), shoulder = Color3.fromRGB(214, 170, 70), weapon = "longsword" },
+	tang = { mask = Color3.fromRGB(20, 40, 30), cape = Color3.fromRGB(24, 40, 32), weapon = "scimitar", backswords = true },
+	diancang = { weapon = "longsword", weapon2 = "longsword", cape = Color3.fromRGB(150, 196, 226) },
+	murong = { longHair = Color3.fromRGB(20, 16, 16), cape = Color3.fromRGB(150, 120, 190), weapon = "longsword", hat = "elder" },
+	kunlun = { fur = Color3.fromRGB(240, 244, 250), weapon = "longsword", beard = Color3.fromRGB(40, 40, 44) },
+	beggars = { gourd = true, beard = Color3.fromRGB(70, 56, 44), weapon = "club", belt = Color3.fromRGB(70, 110, 60) },
+}
+-- 호법 무사 2(중갑)의 무거운 병기
+local HEAVY = { shaolin = "staff", beggars = "club", kongtong = false, peng = "greataxe", tang = "scimitar", zhuge = "spear", emei = "spear" }
+local function sectLook(d, role)
+	local o = { bulk = d.bulk, skin = Color3.fromRGB(222, 182, 146), cloth = d.robe, trim = d.trim, pants = shade(d.robe or Color3.new(0.5, 0.5, 0.5), 0.6), belt = d.trim, hat = d.hat, hatColor = d.hatColor, weapon = d.weapon, weapon2 = d.weapon2, longHair = d.longHair, brow = true, boot = Color3.fromRGB(40, 32, 28) }
+	for k, v in pairs(SECT_LOOK[d.sect] or {}) do
+		o[k] = v
+	end
+	if role == 2 then
+		-- 중갑 호법: 문파 색 갑옷·쇠 어깨받이·투구, 무거운 병기
+		o.bulk = (o.bulk or 1) + 0.15
+		o.armor = shade(d.robe or o.cloth, 0.55)
+		o.shoulder = Color3.fromRGB(150, 150, 160)
+		if not o.bald then
+			o.hat = "helmet"
+		end
+		local hv = HEAVY[d.sect]
+		if hv == nil then
+			hv = "spear"
+		end
+		o.weapon, o.weapon2, o.backswords = hv, nil, nil
+		o.cape = shade(d.trim or o.cloth, 0.7)
+	elseif role == 3 then
+		-- 수좌·당주: 흰 수염의 노고수, 문파 장로관(또는 두건), 빛나는 눈, 바닥까지 끌리는 피풍
+		o.beard = Color3.fromRGB(230, 230, 232)
+		o.hair = Color3.fromRGB(220, 220, 224)
+		if not o.bald then
+			o.hat = (d.sect == "beggars" or d.sect == "kongtong") and "hood" or "elder"
+			o.hatColor = shade(d.robe or o.cloth, 0.6)
+		end
+		o.cape = d.trim
+		o.eye = Color3.fromRGB(255, 220, 120)
+		o.glow = true
+	elseif role == 1 then
+		o.armor = o.armor or shade(d.robe or o.cloth, 0.75) -- 수문 검수: 가벼운 경갑
+	end
+	for k, v in pairs(o) do
+		if v == false then
+			o[k] = nil
+		end
+	end
+	return o
+end
+
+humanoid = function(K, s, o)
 	local k = s / 5 -- 기준 크기 5에 맞춘 비율
 	local bottom = -s / 2
 	local legLen = 1.9 * k
@@ -504,8 +567,14 @@ local function humanoid(K, s, o)
 		end
 		K.part("MouthLine", Vector3.new(0.3 * k, 0.05 * k, 0.05 * k), headCF * CFrame.new(0, -0.3 * k, -HZ * 0.93), shade(o.skin, 0.45))
 		-- 머리카락: 정수리를 덮는 판 + 뒷머리
-		K.part("Hair", Vector3.new(1.26 * k, 0.42 * k, 1.26 * k), headCF * CFrame.new(0, 0.46 * k, 0.03 * k), o.hair or BLACK)
-		K.part("HairBack", Vector3.new(1.24 * k, 0.9 * k, 0.4 * k), headCF * CFrame.new(0, 0.08 * k, 0.45 * k), o.hair or BLACK)
+		if not o.bald then -- 소림 무승은 민머리
+			K.part("Hair", Vector3.new(1.26 * k, 0.42 * k, 1.26 * k), headCF * CFrame.new(0, 0.46 * k, 0.03 * k), o.hair or BLACK)
+			K.part("HairBack", Vector3.new(1.24 * k, 0.9 * k, 0.4 * k), headCF * CFrame.new(0, 0.08 * k, 0.45 * k), o.hair or BLACK)
+		else
+			for _, sx in ipairs({ -1, 0, 1 }) do
+				K.ell("Ordination", Vector3.new(0.09 * k, 0.09 * k, 0.09 * k), headCF * CFrame.new(sx * 0.18 * k, 0.6 * k, -0.2 * k), shade(o.skin, 0.7))
+			end
+		end
 		if o.mask then
 			K.part("Mask", Vector3.new(1.26 * k, 0.5 * k, 1.26 * k), headCF * CFrame.new(0, -0.3 * k, -0.01 * k), o.mask, FAB)
 			K.part("MaskTail", Vector3.new(0.18 * k, 0.7 * k, 0.06 * k), headCF * CFrame.new(0.2 * k, -0.4 * k, 0.56 * k) * CFrame.Angles(math.rad(15), 0, math.rad(-10)), o.mask, FAB)
@@ -619,6 +688,19 @@ local function humanoid(K, s, o)
 		-- 어깨를 덮은 털 망토
 		K.ell("FurMantle", Vector3.new(2.7 * k * bw, 0.9 * k, TD * 1.5), torso * CFrame.new(0, torsoH * 0.42, 0.08 * k), o.fur, FAB)
 		K.part("FurCape", Vector3.new(2.2 * k * bw, 2.4 * k, 0.12 * k), torso * CFrame.new(0, -0.3 * k, TD * 0.58) * CFrame.Angles(math.rad(6), 0, 0), shade(o.fur, 0.85), FAB)
+	end
+	if o.beads then
+		-- 염주: 가슴 앞으로 늘어진 V자 구슬 + 가운데 큰 구슬
+		for j = -4, 4 do
+			K.ell("Bead", Vector3.new(0.2 * k, 0.2 * k, 0.2 * k), torso * CFrame.new(j * 0.14 * k * bw, torsoH * 0.44 - (4 - math.abs(j)) * 0.09 * k, -TD * 0.54), Color3.fromRGB(110, 60, 30), WOOD)
+		end
+		K.ell("BigBead", Vector3.new(0.32 * k, 0.32 * k, 0.32 * k), torso * CFrame.new(0, torsoH * 0.44 - 0.46 * k, -TD * 0.56), Color3.fromRGB(150, 40, 30), WOOD)
+	end
+	if o.gourd then
+		-- 개방: 허리춤의 술 호리병
+		K.ell("Gourd", Vector3.new(0.6 * k, 0.65 * k, 0.6 * k), torso * CFrame.new(0.95 * k * bw, -torsoH * 0.46, 0.1 * k), Color3.fromRGB(196, 150, 70), WOOD)
+		K.ell("GourdTop", Vector3.new(0.42 * k, 0.45 * k, 0.42 * k), torso * CFrame.new(0.95 * k * bw, -torsoH * 0.12, 0.1 * k), Color3.fromRGB(196, 150, 70), WOOD)
+		K.part("GourdCord", Vector3.new(0.06 * k, 0.4 * k, 0.06 * k), torso * CFrame.new(0.95 * k * bw, torsoH * 0.04, 0.1 * k), Color3.fromRGB(170, 40, 30))
 	end
 	if o.backswords then
 		-- 등에 X자로 멘 두 자루 검
@@ -1102,7 +1184,11 @@ local LOOKS = {
 	end,
 	-- 강호인 비무 상대: 문파 옷차림을 그대로 (ReplicatedStorage.Wanderers 의 look → MonsterData duel_<문파>)
 	duelist = function(K, s, d)
-		humanoid(K, s, { bulk = d.bulk, skin = Color3.fromRGB(222, 182, 146), cloth = d.robe, trim = d.trim, pants = shade(d.robe, 0.6), belt = d.trim, hat = d.hat, hatColor = d.hatColor, weapon = d.weapon, weapon2 = d.weapon2, longHair = d.longHair, brow = true, boot = Color3.fromRGB(40, 32, 28) })
+		humanoid(K, s, sectLook(d, 0))
+	end,
+	-- 본거지 대전 호법 무사 (문파마다 셋: role 1 수문 검수 · 2 중갑 호법 · 3 수좌). MonsterData hq_<문파>_<role>
+	hq_sect = function(K, s, d)
+		humanoid(K, s, sectLook(d, d.role or 1))
 	end,
 	-- 장강수로채주 철갑룡: 우람한 거구, 붉은 머리띠, 쇠비늘 갑옷과 남빛 망토, 애꾸, 거대한 작살창
 	boss_pirate = function(K, s, d)

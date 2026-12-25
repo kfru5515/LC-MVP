@@ -278,6 +278,26 @@ end
 -- 천마 전용 드롭: 천마 혈옥패 (35%)
 table.insert(MonsterData.heavenly_demon.drops, { id = "demon_pendant", chance = 0.35 })
 
+-- 문파별 평타 동작 조합 (MonsterAnim이 칠 때마다 다음 동작으로): chop 내리치기 · thrust 찌르기 · sweep 휩쓸기
+-- · double 쌍수 · palm 장풍(두 손 밀기) · kick 발차기 · uppercut 올려베기
+local SECT_ATK = {
+	beggars = "chop,sweep,kick",
+	shaolin = "palm,kick,chop",
+	wudang = "sweep,thrust,palm",
+	huashan = "thrust,sweep,thrust",
+	zhongnan = "chop,thrust,sweep",
+	zhuge = "thrust,palm,thrust",
+	emei = "sweep,thrust,palm",
+	peng = "chop,uppercut,chop",
+	qingcheng = "sweep,thrust,sweep",
+	kongtong = "palm,kick,uppercut",
+	namgung = "thrust,chop,sweep",
+	tang = "sweep,thrust,double",
+	diancang = "thrust,thrust,sweep",
+	murong = "sweep,palm,thrust",
+	kunlun = "sweep,uppercut,thrust",
+}
+
 -- 강호인 비무 상대 (ReplicatedStorage.Wanderers): 들판의 문파 무인이 비무·시비에 응하면 이 몬스터로 바뀐다.
 -- 정해진 자리에 나오지 않고(사냥터 목록에 없음), 서버 Wanderers 스크립트가 그때그때 불러낸다.
 do
@@ -297,7 +317,62 @@ do
 		for k, v in pairs(w.look) do
 			d[k] = v
 		end
+		d.atkStyles = SECT_ATK[w.sect]
 		MonsterData[w.duelId] = d
+	end
+end
+
+-- 본거지 대전 호법 무사: 문파마다 셋 (hq_<문파>_1 수문 검수 · _2 중갑 호법 · _3 수좌/당주)
+--   차림은 MonsterLooks hq_sect (강호인 look + 문파 특색 + 역할), 문파 무공(DuelArts)은 1 = 첫째 초식, 2 = 둘째, 3 = 둘 다
+--   세기는 모두 비슷하게 (옛 호법 무사 900/2d8+6 기준), 문파 레벨(강호인 level)에 따라 ±12% 안에서만 다르다
+--   2는 단단하고 느리며 덜 아프게, 3은 덜 단단하지만 빠르고 아프게 친다
+do
+	local Wanderers = require(game:GetService("ReplicatedStorage"):WaitForChild("Wanderers"))
+	local HQ_NAMES = {
+		shaolin = { "나한당 무승", "계율원 호법승", "달마원 수좌" },
+		wudang = { "태극검 수문제자", "진무전 호법도인", "자소궁 수좌" },
+		huashan = { "매화검 수문제자", "낙안봉 호법검수", "매화검 수좌" },
+		zhongnan = { "비석림 수문검수", "종남 호법도인", "전진각 수좌" },
+		zhuge = { "팔괘진 수문가병", "제갈 호법무사", "와룡각 책사" },
+		emei = { "금정 수문여승", "아미 호법사태", "만불정 수좌" },
+		peng = { "오호문 수문도객", "팽가 철갑도수", "오호당 당주" },
+		qingcheng = { "송풍검 수문제자", "청성 호법도인", "상청궁 수좌" },
+		kongtong = { "칠상권 수문권사", "공동 철권호법", "칠상당 수좌" },
+		namgung = { "창궁검 수문검사", "남궁 호위무사", "창궁각 총관" },
+		tang = { "당가 수문암기수", "독공당 호법", "만독당 당주" },
+		diancang = { "쾌검 수문검수", "점창 호법쌍검", "창산각 수좌" },
+		murong = { "두전성이 수문검사", "모용 호위무사", "연자오 총관" },
+		kunlun = { "설산 수문검수", "곤륜 호법검객", "옥허궁 수좌" },
+		beggars = { "개방 수문걸개", "타구진 호법", "오결 장로" },
+	}
+	local ROLE = {
+		{ hp = 1.0, dmg = 1.0, speed = 13, size = 5.2, pick = { 1 } },
+		{ hp = 1.25, dmg = 0.9, speed = 11, size = 5.8, pick = { 2 }, atk = "chop,uppercut,chop" },
+		{ hp = 0.85, dmg = 1.12, speed = 14, size = 5.4, pick = { 1, 2 } },
+	}
+	for _, w in ipairs(Wanderers.list) do
+		local names = HQ_NAMES[w.sect]
+		if names then
+			local mult = 1 + math.clamp((w.level - 14) * 0.012, -0.12, 0.12)
+			for r, R in ipairs(ROLE) do
+				local hp = math.floor(900 * mult * R.hp)
+				local d = m(names[r], hp, { 2, 8, math.floor(6 * mult * R.dmg + 0.5) }, math.floor(420 * mult), { 90, 170 }, R.size, w.look.robe, R.speed, 3, 0.06, {
+					look = "hq_sect",
+					aggroRange = 30,
+					respawn = 300,
+					attackCooldown = r == 3 and 1.15 or (r == 2 and 1.6 or 1.35),
+				})
+				for k, v in pairs(w.look) do
+					d[k] = v
+				end
+				d.sect, d.role, d.hqGuard = w.sect, r, true
+				d.artPick = R.pick
+				d.artLevel = w.level + 6
+				d.showLevel = 18 + math.floor((w.level - 14) / 4) + (r == 3 and 1 or 0)
+				d.atkStyles = (r == 2 and (w.sect == "kongtong" or w.sect == "shaolin")) and "palm,kick,palm" or (R.atk or SECT_ATK[w.sect])
+				MonsterData["hq_" .. w.sect .. "_" .. r] = d
+			end
+		end
 	end
 end
 
