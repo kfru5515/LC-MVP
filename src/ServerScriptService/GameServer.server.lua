@@ -2771,7 +2771,7 @@ local function learnSkills(player, data, oldLevel)
 end
 
 local function grantExp(player, data, amount)
-	amount = math.floor(amount * (1 + SectArts.totals(data).expPct)) -- 비전 (종남 비석구결 등)
+	amount = math.floor(amount * (1 + SectArts.totals(data).expPct)) -- 비전 (종남 선천공 등)
 	local oldLevel = data.level
 	data.exp += amount
 

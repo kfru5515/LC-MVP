@@ -158,7 +158,7 @@ QuestData.main = {
 	},
 	{
 		id = "q_lv20", title = "새외로 나설 때",
-		desc = "레벨 20에 도달하자. 그래야 옥문관 너머 새외에서 버틸 수 있다.",
+		desc = "레벨 20에 도달하자. 그래야 진마관 너머 새외에서 버틸 수 있다.",
 		goal = { kind = "level", level = 20 },
 		reward = { gold = 3000, items = { { "scroll_enhance", 4 }, { "scroll_accessory", 1 } } },
 	},
@@ -188,8 +188,8 @@ QuestData.main = {
 	},
 	-- 새외
 	{
-		id = "q_xiyu", title = "옥문관 너머",
-		desc = "서쪽 옥문관을 지나 새외의 서역 사막으로 가자. 중원의 법이 닿지 않는 땅이다.",
+		id = "q_xiyu", title = "진마관 너머",
+		desc = "서쪽 진마관을 지나 새외의 서역 사막으로 가자. 중원의 법이 닿지 않는 땅이다.",
 		goal = { kind = "visit", region = "xiyu" },
 		reward = { exp = 7600, gold = 1200 },
 	},
@@ -207,7 +207,7 @@ QuestData.main = {
 	},
 	{
 		id = "q_sandstorm", title = "모래바람 속 마적단",
-		desc = "옥문관 밖 대상로를 노리는 마적단이 다시 모였다. 서역 마적 12명을 쓰러뜨리자.",
+		desc = "진마관 밖 대상로를 노리는 마적단이 다시 모였다. 서역 마적 12명을 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "sand_bandit", count = 12 },
 		reward = { exp = 27900, gold = 4000, items = { { "potion_hp2", 8 }, { "scroll_armor", 1 } } },
 	},

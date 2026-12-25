@@ -3,7 +3,7 @@
 -- 좌표: 낙양 = (0, 0, 0). -Z = 북쪽, +X = 동쪽. 지면 높이 = 0. (1 칸 ≈ 600 스터드)
 -- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 순간이동·지역 이름에만 이 데이터를 쓴다.
 --
--- 새외(塞外): 옥문관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단 (tools/_Saewoe.lua)
+-- 새외(塞外): 진마관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단 (tools/_Saewoe.lua)
 -- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500
 
 local WorldMap = {}
@@ -14,7 +14,7 @@ WorldMap.HQ_SCALE = 2.6 -- 2 → 2.6 (본거지가 캐릭터에 비해 작았다
 WorldMap.bounds = { minX = -2500, maxX = 1500, minZ = -900, maxZ = 1500 }
 -- 원래 중원 지도 서쪽 끝 (이 서쪽은 새외 분지와 그 둘레 산)
 WorldMap.centralMinX = -1500
--- 새외 분지: 옥문관에서 서쪽으로 열린 평지. 둘레는 천산 산줄기가 막는다.
+-- 새외 분지: 진마관에서 서쪽으로 열린 평지. 둘레는 천산 산줄기가 막는다.
 WorldMap.saewoe = { minX = -2380, maxX = -1500, minZ = -660, maxZ = 260 }
 
 -- kind: "sect"(구파일방) / "clan"(오대세가) / "mountain"(오악 명소·사냥터) / "town"(낙양)
@@ -149,7 +149,7 @@ WorldMap.regions = {
 		},
 	},
 
-	-- 새외 (옥문관 서쪽)
+	-- 새외 (진마관 서쪽)
 	{
 		id = "xiyu", name = "서역 사막", kind = "frontier", pos = Vector3.new(-1720, 0, 20), color = Color3.fromRGB(210, 170, 100),
 		via = { Vector3.new(-1400, 0, -60) }, level = "Lv.20~26",
@@ -195,7 +195,7 @@ WorldMap.lakes = {
 	{ name = "태호", at = Vector3.new(1260, 0, 1340), radius = 110 },
 }
 
--- 실제 지도를 따른 도시·관문 (필드 장식: tools/_Landscape.lua). at은 대략의 자리, 평지를 찾아 그 근처에 짓는다.
+-- 실제 지도를 따른 도시 (옛 옥문관 성읍은 진마관으로 대신해 없앴다) (필드 장식: tools/_Landscape.lua). at은 대략의 자리, 평지를 찾아 그 근처에 짓는다.
 -- style: north(화북 회색 벽돌) / south(호광 붉은 기둥) / sichuan(파촉 목조·대숲) / jiangnan(강남 흰 벽·검은 기와) / fort(서역 토성)
 WorldMap.towns = {
 	{ id = "changan", name = "장안", han = "長安", at = Vector3.new(-600, 0, 110), style = "north", landmark = "bigGoose" },
@@ -204,13 +204,12 @@ WorldMap.towns = {
 	{ id = "chengdu", name = "성도", han = "成都", at = Vector3.new(-820, 0, 660), style = "sichuan", landmark = "teahouse" },
 	{ id = "wuchang", name = "무창", han = "武昌", at = Vector3.new(330, 0, 810), style = "south", landmark = "yellowCrane" },
 	{ id = "suzhou", name = "소주", han = "蘇州", at = Vector3.new(1320, 0, 1170), style = "jiangnan", landmark = "humpBridge" },
-	{ id = "yumen", name = "옥문관", han = "玉門關", at = Vector3.new(-1400, 0, -60), style = "fort" },
 }
 
 -- 만리장성: 북쪽 끝을 동서로 가로질러 바다(산해관)에서 끝난다
 WorldMap.greatWall = { z = -862, x0 = -1000, label = "만리장성", passX = 330, passName = "거용관", seaName = "산해관" }
 
--- 진마관: 옥문관 서쪽 협곡을 남북으로 막은 대관문 (tools/_GreatGate.lua). z0~z1 = 성벽 끝, gateZ = 성문
+-- 진마관: 서역으로 나가는 협곡을 남북으로 막은 대관문 (옛 옥문관 자리 바로 서쪽) (tools/_GreatGate.lua). z0~z1 = 성벽 끝, gateZ = 성문
 WorldMap.westGate = { x = -1490, z0 = -448, z1 = 384, gateZ = -40, label = "진마관" }
 
 -- 해안선: z(남북)에 따른 바다 시작 x. 북쪽은 발해만, 가운데는 산동 반도(바다 없음), 남쪽은 동해.

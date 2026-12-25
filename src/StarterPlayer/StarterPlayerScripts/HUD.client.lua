@@ -2260,7 +2260,7 @@ local function rebuildNpc()
 			local left = untilT - os.time()
 			ownerText = "점령 문파: [" .. owner .. "]" .. (left > 0 and string.format("\n보호 중 %d분 남음", math.ceil(left / 60)) or "\n지금 점령전 가능")
 		else
-			ownerText = "점령 문파 없음\n대전 앞 인장석을 차지해 보세요."
+			ownerText = "점령 문파 없음\n대전의 문파 신물을 차지해 보세요."
 		end
 		makeText(ownerRow, ownerText, UDim2.new(1, -16, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 13, TextWrapped = true })
 		local mine = lastState and lastState.clan and owner == lastState.clan
@@ -2273,7 +2273,7 @@ local function rebuildNpc()
 				r:FireServer(npc.hq, "bless")
 			end
 		end)
-		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 인장석을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.\n\n점령하면: 정문에 문파 깃발 · 영토(정문·사냥터 주변)에서 경험치·금전 +%d%% · 주문서 없이 무료 순간이동 · %d분마다 녹봉 %d 금전(가끔 주문서) · 가호 무료.",
+		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 문파 신물을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.\n\n점령하면: 정문에 문파 깃발 · 영토(정문·사냥터 주변)에서 경험치·금전 +%d%% · 주문서 없이 무료 순간이동 · %d분마다 녹봉 %d 금전(가끔 주문서) · 가호 무료.",
 			HQ.captureHold, math.floor(HQ.protectSeconds / 60), math.floor((HQ.huntBonus or 0.1) * 100 + 0.5), math.floor((HQ.incomeInterval or 600) / 60), HQ.incomeGold or 100), UDim2.new(1, -8, 0, 140), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,
 		})

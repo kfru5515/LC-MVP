@@ -204,7 +204,16 @@ if gateSpots then
 	for _, def in ipairs(WorldConfig.npcs) do
 		local spot = def.gate and gateSpots:FindFirstChild(def.id)
 		if spot then
-			spawnNpc(def, spot.CFrame)
+			-- 표지를 놓은 뒤 땅이 바뀌었을 수 있다 (모래를 더 깔았거나 깎았거나): 발밑 땅을 다시 찾아 세운다
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { gateSpots, folder }
+			local hit = workspace:Raycast(spot.Position + Vector3.new(0, 2.5, 0), Vector3.new(0, -12, 0), rp)
+			local cf = spot.CFrame
+			if hit then
+				cf = cf + Vector3.new(0, hit.Position.Y - cf.Position.Y, 0)
+			end
+			spawnNpc(def, cf)
 		end
 	end
 end

@@ -5,7 +5,7 @@
 -- SpawnPoints 폴더가 없으면 테스트용 포인트를 자동으로 만든다. (마을에서 100 스터드 이상 떨어진 곳)
 -- 몬스터는 Anchored 큐브이고, AI가 CFrame으로 직접 이동시킨다. (Humanoid는 체력 관리 용도)
 -- 안전지대 안의 플레이어는 공격 대상에서 제외하고, 몬스터도 안전지대로 들어오지 않는다.
--- 본거지 호법 무사: 대전(World > HqInteriors) 인장석 둘레에 스폰 포인트를 만든다 (Attribute "HqId").
+-- 본거지 호법 무사: 대전(World > HqInteriors) 문파 신물(HqSeal) 둘레에 스폰 포인트를 만든다 (Attribute "HqId").
 --   그 본거지를 점령한 문파의 문파원은 공격하지 않는다 (ReplicatedStorage.HqState <id>_owner).
 -- 밤 몬스터: 밤(GameClock.night > 0.7)이 되면 사냥터 둘레의 NightSpawnPoints에 흑풍랑·원귀가 나오고,
 --   날이 밝으면 사라진다. 쓰러뜨리면 그 자리는 NIGHT_RESPAWN초 뒤에 다시 나온다.
@@ -539,7 +539,7 @@ for _, spawnPoint in ipairs(spawnFolder:GetChildren()) do
 	end
 end
 
--- 본거지 호법 무사: 인장석 앞 반원으로 선다 (실행할 때 만든다, 저장하지 않음)
+-- 본거지 호법 무사: 신물 앞 반원으로 선다 (실행할 때 만든다, 저장하지 않음)
 task.spawn(function()
 	local world = workspace:WaitForChild("World", 30)
 	local interiors = world and world:WaitForChild("HqInteriors", 30)
@@ -713,7 +713,15 @@ task.spawn(function()
 			local flatHome = Vector3.new(pos.X - home.X, 0, pos.Z - home.Z).Magnitude
 
 			-- 너무 멀리 끌려왔다: 싸움을 접고 집까지 돌아간다 (도중에 다시 덤비며 경계에서 오락가락하지 않게)
-			if not m.evading and flatHome > LEASH_RANGE then
+			-- 결전장(def.arena)이 있으면 거리 대신 그 상자를 벗어났는지로 잰다 (천마신교 총단 담장 안은 끝까지 쫓는다)
+			local arena = def.arena
+			local outOfBounds
+			if arena then
+				outOfBounds = math.abs(pos.X - arena.center.X) > arena.half.X or math.abs(pos.Z - arena.center.Z) > arena.half.Z
+			else
+				outOfBounds = flatHome > LEASH_RANGE
+			end
+			if not m.evading and outOfBounds then
 				m.evading, m.aggro, m.provoker, m.chase, m.wander = true, nil, nil, nil, nil
 				model:SetAttribute("Evading", true) -- 돌아가는 동안은 피해를 받지 않는다 (GameServer.dealDamage)
 			end
@@ -748,7 +756,15 @@ task.spawn(function()
 				target, dist = pick(m.provoker, PROVOKE_RANGE)
 			end
 			if not target and m.chase then
-				target, dist = pick(m.chase, def.aggroRange * CHASE_KEEP)
+				if arena then
+					-- 결전장 안이면 어디까지든 쫓는다. 담장 밖으로 나간 상대는 놓아준다
+					target, dist = pick(m.chase, math.huge)
+					if target and (math.abs(target.pos.X - arena.center.X) > arena.half.X or math.abs(target.pos.Z - arena.center.Z) > arena.half.Z) then
+						target, dist = nil, nil
+					end
+				else
+					target, dist = pick(m.chase, def.aggroRange * CHASE_KEEP)
+				end
 			end
 			if not target then
 				target, dist = nearestPlayer(pos, def.aggroRange, m.hqId)
@@ -764,6 +780,14 @@ task.spawn(function()
 					m.aggro = true
 					m.burstUntil = now + 1.2
 					model:SetAttribute("Roar", (model:GetAttribute("Roar") or 0) + 1)
+					-- 같은 결전장의 보스들(천마·좌우호법)은 하나가 덤비면 함께 그 적을 노린다
+					if arena then
+						for other, om in pairs(active) do
+							if om ~= m and om.def.arena == arena and not om.chase and not om.evading then
+								om.chase = target.player
+							end
+						end
+					end
 				end
 				if def.patterns then
 					BossPatterns.tick(model, m, root, def, target, now)
