@@ -1077,6 +1077,14 @@ local LOOKS = {
 	yeti = function(K, s, d)
 		humanoid(K, s, { bulk = 1.3, skin = Color3.fromRGB(150, 170, 190), cloth = d.color, fur = Color3.fromRGB(244, 248, 252), ape = true, brow = true, eye = Color3.fromRGB(120, 210, 255), glow = true })
 	end,
+	-- 강호인 비무 상대: 문파 옷차림을 그대로 (ReplicatedStorage.Wanderers 의 look → MonsterData duel_<문파>)
+	duelist = function(K, s, d)
+		humanoid(K, s, { bulk = d.bulk, skin = Color3.fromRGB(222, 182, 146), cloth = d.robe, trim = d.trim, pants = shade(d.robe, 0.6), belt = d.trim, hat = d.hat, hatColor = d.hatColor, weapon = d.weapon, weapon2 = d.weapon2, longHair = d.longHair, brow = true, boot = Color3.fromRGB(40, 32, 28) })
+	end,
+	-- 장강수로채주 철갑룡: 우람한 거구, 붉은 머리띠, 쇠비늘 갑옷과 남빛 망토, 애꾸, 거대한 작살창
+	boss_pirate = function(K, s, d)
+		humanoid(K, s, { bulk = 1.35, skin = Color3.fromRGB(180, 130, 92), cloth = d.color, trim = Color3.fromRGB(200, 170, 90), pants = Color3.fromRGB(30, 40, 54), belt = Color3.fromRGB(160, 40, 30), hat = "band", hatColor = Color3.fromRGB(180, 30, 30), weapon = "spear", beard = Color3.fromRGB(30, 24, 20), shoulder = Color3.fromRGB(90, 100, 110), armor = Color3.fromRGB(70, 84, 96), cape = Color3.fromRGB(24, 40, 70), eyepatch = true, brow = true, eye = Color3.fromRGB(120, 200, 255), glow = true, boot = Color3.fromRGB(30, 26, 24) })
+	end,
 	-- 강남 물길의 수적: 삿갓 + 남빛 짧은 옷 + 손도끼, 맨발에 가까운 짚신
 	river_pirate = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(196, 150, 110), cloth = d.color, trim = Color3.fromRGB(220, 210, 180), pants = Color3.fromRGB(60, 70, 80), belt = Color3.fromRGB(170, 130, 80), hat = "straw", hatColor = Color3.fromRGB(200, 176, 120), mask = Color3.fromRGB(40, 60, 80), weapon = "axe", eye = Color3.fromRGB(60, 40, 30), boot = Color3.fromRGB(150, 120, 80) })

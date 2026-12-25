@@ -143,7 +143,7 @@ WorldMap.regions = {
 	{
 		id = "murong", name = "모용세가", kind = "clan", pos = Vector3.new(1080, 0, 1150), color = Color3.fromRGB(170, 60, 160),
 		hq = true, level = "Lv.20~28",
-		hunt = { { at = Vector3.new(815, 0, 1272), monsters = { "river_pirate", "river_pirate", "river_pirate", "river_pirate" } } },
+		hunt = { { at = Vector3.new(770, 0, 1085), monsters = { "river_pirate", "river_pirate", "river_pirate", "river_pirate" } } }, -- 장강수로채 (tools/_WaterFort)
 	},
 
 	-- 새외 (옥문관 서쪽)

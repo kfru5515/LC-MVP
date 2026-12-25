@@ -111,6 +111,14 @@ for _, npc in ipairs({
 	table.insert(WorldConfig.npcs, npc)
 end
 
+-- 강호인: 본거지 근처 들판의 구파일방·오대세가 무인 (ReplicatedStorage.Wanderers). 대화창에서 비무·시비·부탁을 고른다
+for _, w in ipairs(require(game:GetService("ReplicatedStorage"):WaitForChild("Wanderers")).list) do
+	table.insert(WorldConfig.npcs, {
+		id = w.id, name = w.name, title = w.title, kind = "martial", style = "disciple_" .. w.sect .. "_2", icon = "⚔",
+		pos = w.pos, face = w.face, color = w.look.robe, greeting = w.greet,
+	})
+end
+
 -- 문파·세가 본거지 대전의 장문인(가주). Npcs 스크립트가 아니라 Hq 스크립트가 각 본거지 안에 세운다.
 -- kind = "master": 대화창에 문파 소개 + 점령 현황 + 가호(버프) 받기
 local MASTERS = {

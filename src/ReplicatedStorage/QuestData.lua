@@ -169,6 +169,12 @@ QuestData.main = {
 		reward = { exp = 20500, gold = 3200, items = { { "scroll_accessory", 1 }, { "potion_hp2", 5 } } },
 	},
 	{
+		id = "q_waterfort", title = "장강수로채 토벌",
+		desc = "수적들의 소굴 장강수로채(장강 남쪽 기슭)에 쳐들어가 채주 철갑룡을 쓰러뜨리자. 여럿이 함께 가는 게 좋다.",
+		goal = { kind = "kill", monster = "boss_pirate", count = 1 },
+		reward = { exp = 26000, gold = 4500, items = { { "scroll_enhance", 3 }, { "scroll_armor", 1 } } },
+	},
+	{
 		id = "q_yeti", title = "곤륜 설산의 설인",
 		desc = "곤륜파 제자들이 눈보라 속 거대한 설인을 보았다고 한다. 설인 6마리를 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "yeti", count = 6 },

@@ -425,7 +425,7 @@ local function spawnMonster(spawnPoint)
 		return
 	end
 	-- 필드 몬스터는 가끔 정예로 나온다 (보스·밤 몬스터·호법 무사 제외)
-	if not def.boss and not def.night and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
+	if not def.boss and not def.night and not def.duel and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
 		and not spawnPoint:GetAttribute("Summoned") and math.random() < CombatRules.ELITE.chance then
 		def = eliteDef(id)
 	end
@@ -475,8 +475,8 @@ local function spawnMonster(spawnPoint)
 			spawnPoint:Destroy()
 			return
 		end
-		if spawnPoint:GetAttribute("Summoned") then
-			-- 보스가 불러낸 부하: 다시 나오지 않는다
+		if spawnPoint:GetAttribute("Summoned") or spawnPoint:GetAttribute("Duel") then
+			-- 보스가 불러낸 부하 · 강호인 비무 상대: 다시 나오지 않는다
 			spawnPoint:Destroy()
 			return
 		end
@@ -871,6 +871,45 @@ do
 			return groundHeightAt(pos)
 		end,
 	})
+	-- 강호인 비무 상대 (ServerScriptService.Wanderers): 그 자리에 불러내고 / 승부가 안 나면 치운다
+	local duelPoints = setmetatable({}, { __mode = "k" }) -- [model] = 비무 자리
+	local duelSpawn = Instance.new("BindableFunction")
+	duelSpawn.Name = "SpawnDuel" -- (몬스터 id, 위치 Vector3) -> model
+	duelSpawn.Parent = game:GetService("ServerStorage")
+	duelSpawn.OnInvoke = function(id, pos)
+		local p = Instance.new("Part")
+		p.Name = "DuelPoint"
+		p.Size = Vector3.new(2, 1, 2)
+		p.Position = Vector3.new(pos.X, groundHeightAt(pos) + 1, pos.Z)
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Transparency = 1
+		p:SetAttribute("Monster", id)
+		p:SetAttribute("Duel", true)
+		p.Parent = raidFolder
+		local model = spawnMonster(p)
+		if not model then
+			p:Destroy()
+			return nil
+		end
+		duelPoints[model] = p
+		return model
+	end
+	local duelDespawn = Instance.new("BindableFunction")
+	duelDespawn.Name = "DespawnDuel" -- (model) : 보상 없이 치운다
+	duelDespawn.Parent = game:GetService("ServerStorage")
+	duelDespawn.OnInvoke = function(model)
+		if model and active[model] then
+			active[model] = nil
+		end
+		if model then
+			if duelPoints[model] then
+				duelPoints[model]:Destroy()
+				duelPoints[model] = nil
+			end
+			model:Destroy()
+		end
+		return true
+	end
 	for id, d in pairs(MonsterData) do
 		if (d.raid or d.regionBoss) and d.lair then
 			local p = Instance.new("Part")

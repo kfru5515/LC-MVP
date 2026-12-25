@@ -1115,6 +1115,8 @@ local function pushState(player)
 		hitChance = hitChanceOf(player, data),
 		critChance = CombatRules.critChance(data.stats.dex) + SectArts.totals(data).crit,
 		arts = data.arts, -- 문파 비전 (배운 것·장착·시련 진행)
+		wq = data.wq, -- 강호인 부탁 진행 (Wanderers)
+		wqDone = data.wqDone,
 		title = (Titles.best(data) or {}).name,
 		titleNext = titleNextText(data),
 		maxHp = maxHpOf(data),

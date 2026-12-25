@@ -219,6 +219,9 @@ SKILLS.slam_boss_jiangshi = {
 	end,
 }
 
+-- 장강수로채주: 산적왕처럼 작살창을 치켜들고 뛰어올라 내리찍는다
+SKILLS.slam_boss_pirate = SKILLS.slam_boss_bandit
+
 -- 천마군림: 두 팔을 하늘로 벌리고 떠올랐다가 → 땅을 내리찍는다
 SKILLS.gunrim = {
 	hit = 0.8,
