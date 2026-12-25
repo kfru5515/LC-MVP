@@ -150,46 +150,47 @@ end
 --   "slam_<몬스터>"(지역 보스·장로 내려찍기)는 표에 없으면 SLAM 기본값. 몸집이 작을수록 높게 낸다
 ---------------------------------------------------------------------
 local SKILL_SFX = {
-	gunrim = { start = { "cast", 0.6, "roar", 0.75, 0.2 }, hit = { "boom", 0.95 } }, -- 천마군림: 부양 → 내려찍기
-	pacheon = { start = { "cast", 0.7 }, hit = { "whoosh", 0.8, "boom", 1.15, 0.12 } }, -- 천마파천: 회전베기
-	geomgang = { start = { "cast", 0.85 }, hit = { "whoosh", 1.15, "boom", 1.3, 0.08 } }, -- 천마검강: 부채꼴 검기
-	hyeolu = { start = { "cast", 0.55, "rumble", 1.15, 0.3 } }, -- 혈우: 하늘에서 핏방울
-	sohwan = { start = { "roar", 0.8, "cast", 0.5, 0.25 } }, -- 혈영소환
-	haeche = { start = { "rumble", 0.85, "cast", 0.45, 0.4 }, hit = { "boom", 0.75, "rumble", 1.0, 0.15 } }, -- 천마해체대법
+	-- 사람 무인의 초식 (천마·비무 상대·호법 무사): 짐승 포효 대신 기합("kiai" = 기합 넷 중 하나)
+	gunrim = { start = { "kiai", 0.95, "cast", 0.6, 0.15 }, hit = { "boom", 0.95 } }, -- 천마군림: 부양 → 내려찍기
+	pacheon = { start = { "kiai", 1.0, "cast", 0.7, 0.1 }, hit = { "spin", 1.0, "whoosh", 0.8, 0.08, "slash", 1.05, 0.18 } }, -- 천마파천: 회전베기
+	geomgang = { start = { "kiai", 1.05, "cast", 0.85, 0.1 }, hit = { "slash", 1.1, "whoosh", 1.15, 0.05 } }, -- 천마검강: 부채꼴 검기
+	hyeolu = { start = { "kiai", 0.95, "cast", 0.55, 0.15 }, hit = { "whoosh", 1.3, "boom", 1.4, 0.1 } }, -- 혈우: 하늘에서 핏방울
+	sohwan = { start = { "kiai", 0.9, "cast", 0.5, 0.25 } }, -- 혈영소환
+	haeche = { start = { "kiai", 0.85, "rumble", 0.85, 0.2, "cast", 0.45, 0.4 }, hit = { "boom", 0.75, "rumble", 1.0, 0.15 } }, -- 천마해체대법
 	slam_boss_tiger = { start = { "roar", 1.15 }, hit = { "boom", 1.05 } }, -- 백호왕: 포효 → 덮치기
 	slam_boss_jiangshi = { start = { "cast", 0.5 }, hit = { "boom", 0.9 } }, -- 천년 강시: 기괴한 부양
 	slam_boss_serpent = { start = { "roar", 1.45, "whoosh", 0.7, 0.3 }, hit = { "boom", 1.15 } }, -- 만독사왕: 쉭 하는 포효 → 덮치기
-	slam_boss_bloodtao = { start = { "cast", 0.6, "rumble", 1.25, 0.25 }, hit = { "whoosh", 1.1, "boom", 1.0, 0.08 } }, -- 혈운도인: 혈기 모으기 → 비검과 함께 내리꽂힘
+	slam_boss_bloodtao = { start = { "kiai", 1.0, "cast", 0.6, 0.15 }, hit = { "slash", 1.1, "boom", 1.0, 0.08 } }, -- 혈운도인: 혈기 모으기 → 비검과 함께 내리꽂힘
 }
 -- 지역 보스 고유 초식: 보스마다 다른 소리 (산적왕 = 거친 포효, 백호 = 짐승 울음·발톱, 수로채주 = 화포·쇠닻, 사왕 = 쉭쉭, 혈운 = 징·비검, 강시 = 비명)
 for k, v in pairs({
-	bandit_leap = { start = { "roar", 1.25 }, hit = { "boom", 1.15 } },
-	bandit_spin = { start = { "whoosh", 0.85 }, hit = { "spin", 0.8, "whoosh", 1.0, 0.15 } },
-	bandit_charge = { start = { "roar", 1.4, "rumble", 1.5, 0.1 }, hit = { "boom", 1.3 } },
+	bandit_leap = { start = { "kiai", 0.9 }, hit = { "boom", 1.15 } },
+	bandit_spin = { start = { "kiai", 0.9, "whoosh", 0.85, 0.1 }, hit = { "spin", 0.8, "whoosh", 1.0, 0.15 } },
+	bandit_charge = { start = { "kiai", 0.95, "rumble", 1.5, 0.1 }, hit = { "hit", 0.8, "boom", 1.3, 0.05 } },
 	tiger_roar = { start = { "roar", 0.85, "rumble", 0.8, 0.3 }, hit = { "roar", 0.7 } },
 	tiger_pounce = { start = { "whoosh", 1.3 }, hit = { "boom", 0.95 } },
 	tiger_claw = { start = { "slash", 0.7 }, hit = { "slash", 0.6, "slash", 0.75, 0.08 } },
 	pirate_cannon = { start = { "cast", 0.5 }, hit = { "boom", 0.7, "boom", 0.9, 0.15, "boom", 1.1, 0.3 } },
-	pirate_anchor = { start = { "thrust", 0.6, "whoosh", 0.6, 0.2 }, hit = { "boom", 0.8, "hit", 0.6, 0.05 } },
-	pirate_wave = { start = { "rumble", 0.7 }, hit = { "whoosh", 0.55, "boom", 0.6, 0.1 } },
+	pirate_anchor = { start = { "kiai", 0.85, "whoosh", 0.6, 0.2 }, hit = { "boom", 0.8, "hit", 0.6, 0.05 } },
+	pirate_wave = { start = { "kiai", 0.85, "rumble", 0.7, 0.1 }, hit = { "whoosh", 0.55, "boom", 0.6, 0.1 } },
 	serpent_spit = { start = { "roar", 1.7 }, hit = { "fan", 0.6, "whoosh", 1.6, 0.05 } },
 	serpent_tail = { start = { "whoosh", 0.5 }, hit = { "boom", 0.75 } },
 	serpent_bog = { start = { "rumble", 1.6, "cast", 0.4, 0.2 }, hit = { "boom", 1.45 } },
-	blood_swords = { start = { "cast", 0.9, "slash", 1.3, 0.4 }, hit = { "whoosh", 1.25, "slash", 1.1, 0.06 } },
-	blood_rain = { start = { "rumble", 1.2 }, hit = { "boom", 1.6 } },
-	blood_bagua = { start = { "levelup", 0.55, "cast", 0.5, 0.3 }, hit = { "boom", 0.85, "rumble", 1.1, 0.1 } },
+	blood_swords = { start = { "kiai", 1.0, "cast", 0.9, 0.15, "slash", 1.3, 0.4 }, hit = { "whoosh", 1.25, "slash", 1.1, 0.06 } },
+	blood_rain = { start = { "kiai", 0.95, "rumble", 1.2, 0.15 }, hit = { "whoosh", 1.4, "boom", 1.6, 0.08 } },
+	blood_bagua = { start = { "kiai", 0.9, "cast", 0.5, 0.3 }, hit = { "boom", 0.85, "rumble", 1.1, 0.1 } },
 	jiang_leap = { start = { "cast", 0.45 }, hit = { "boom", 0.75 } },
 	jiang_miasma = { start = { "rumble", 0.6, "fan", 0.5, 0.2 }, hit = { "whoosh", 0.5 } },
 	jiang_wail = { start = { "roar", 1.9 }, hit = { "boom", 1.5 } },
 	-- 좌호법(권): 묵직한 주먹 소리 · 우호법(창): 날카로운 찌르기·회전
-	fist_dash = { start = { "roar", 1.05, "rumble", 1.3, 0.15 }, hit = { "hit", 0.7, "boom", 1.25, 0.04 } },
-	fist_wave = { start = { "cast", 0.8 }, hit = { "hit", 0.85, "whoosh", 0.9, 0.05, "hit", 0.75, 0.12 } },
-	fist_quake = { start = { "roar", 0.9 }, hit = { "boom", 0.7, "rumble", 0.9, 0.08 } },
-	fist_leap = { start = { "whoosh", 1.2 }, hit = { "hit", 0.6, "boom", 1.05, 0.05 } },
-	spear_thrust = { start = { "thrust", 0.8, "cast", 1.1, 0.25 }, hit = { "thrust", 1.1, "whoosh", 1.5, 0.04 } },
-	spear_spin = { start = { "whoosh", 0.75 }, hit = { "spin", 1.0, "whoosh", 1.2, 0.12, "slash", 1.0, 0.24 } },
-	spear_rain = { start = { "cast", 0.65, "whoosh", 1.6, 0.3 }, hit = { "thrust", 1.4, "boom", 1.4, 0.1 } },
-	spear_charge = { start = { "roar", 1.25 }, hit = { "thrust", 0.95, "hit", 0.9, 0.05 } },
+	fist_dash = { start = { "kiai", 0.9, "whoosh", 1.0, 0.15 }, hit = { "punch", 0.9, "boom", 1.25, 0.04 } },
+	fist_wave = { start = { "kiai", 0.95, "cast", 0.8, 0.1 }, hit = { "punch", 1.0, "whoosh", 0.9, 0.05, "punch", 0.85, 0.14 } },
+	fist_quake = { start = { "kiai", 0.85 }, hit = { "boom", 0.7, "rumble", 0.9, 0.08 } },
+	fist_leap = { start = { "kiai", 0.95, "whoosh", 1.2, 0.1 }, hit = { "punch", 0.8, "boom", 1.05, 0.05 } },
+	spear_thrust = { start = { "kiai", 1.0, "cast", 1.1, 0.25 }, hit = { "thrust", 1.1, "whoosh", 1.5, 0.04 } },
+	spear_spin = { start = { "kiai", 1.0, "whoosh", 0.75, 0.1 }, hit = { "spin", 1.0, "whoosh", 1.2, 0.12, "slash", 1.0, 0.24 } },
+	spear_rain = { start = { "kiai", 0.95, "cast", 0.65, 0.15, "whoosh", 1.6, 0.3 }, hit = { "thrust", 1.4, "boom", 1.4, 0.1 } },
+	spear_charge = { start = { "kiai", 1.05 }, hit = { "thrust", 0.95, "hit", 0.9, 0.05 } },
 }) do
 	SKILL_SFX[k] = v
 end
@@ -209,6 +210,11 @@ local function playSet(set, model)
 		local step = (i > 1) and 3 or 2
 		task.delay(delay, function()
 			if r.Parent then
+				if name == "kiai" then
+					-- 기합: 넷 중 하나, 사람 목소리라 몸집 따라 너무 낮아지지 않게
+					Sfx.play3D("kiai" .. math.random(1, 4), r.Position, pitch * math.clamp(pitchMul, 0.9, 1.1) * (0.95 + math.random() * 0.1), 1.15)
+					return
+				end
 				Sfx.play3D(name, r.Position, pitch * pitchMul * (0.96 + math.random() * 0.08), 1.15)
 			end
 		end)

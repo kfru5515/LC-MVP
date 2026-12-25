@@ -165,7 +165,7 @@ Wanderers.list = {
 		duelLine = "운룡대팔식, 구름을 밟고 상대하겠소.",
 		provokeLine = "설산의 바람보다 차가운 말이군. 얼려 주겠소.",
 		winLine = "구름에서 떨어졌군… 아래 세상도 만만치 않소.",
-		quest = { monster = "yeti", count = 5, line = "설인들이 수련 동굴을 차지했소. 다섯을 쫓아내 주시오.", done = "동굴을 되찾았소. 곤륜이 감사하오." },
+		quest = { monster = "tiger", count = 5, line = "범들이 수련 동굴을 차지했소. 다섯을 쫓아내 주시오.", done = "동굴을 되찾았소. 곤륜이 감사하오." },
 		look = { robe = rgb(240, 244, 250), trim = rgb(110, 150, 200), hat = "qing", hatColor = rgb(110, 150, 200), weapon = "longsword" },
 	},
 }

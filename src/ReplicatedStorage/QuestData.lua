@@ -91,9 +91,9 @@ QuestData.main = {
 		reward = { exp = 600, gold = 400 },
 	},
 	{
-		id = "q_snowwolf", title = "설랑 사냥",
-		desc = "항산의 설랑 6마리를 잡아 눈길을 열자.",
-		goal = { kind = "kill", monster = "snow_wolf", count = 6 },
+		id = "q_snowwolf", title = "항산의 곰",
+		desc = "항산 북쪽 기슭에서 사람을 덮치는 곰 6마리를 잡아 산길을 열자.",
+		goal = { kind = "kill", monster = "bear", count = 6 },
 		reward = { exp = 2500, gold = 1000, items = { { "scroll_enhance", 3 } } },
 	},
 	{
@@ -181,9 +181,9 @@ QuestData.main = {
 		reward = { exp = 26000, gold = 4500, items = { { "scroll_enhance", 3 }, { "scroll_armor", 1 } } },
 	},
 	{
-		id = "q_yeti", title = "곤륜 설산의 설인",
-		desc = "곤륜파 제자들이 눈보라 속 거대한 설인을 보았다고 한다. 설인 6마리를 쓰러뜨리자.",
-		goal = { kind = "kill", monster = "yeti", count = 6 },
+		id = "q_yeti", title = "곤륜 산기슭의 범",
+		desc = "곤륜파 제자들이 산기슭에서 붉은 눈의 범들을 보았다고 한다. 호랑이 6마리를 쓰러뜨리자.",
+		goal = { kind = "kill", monster = "tiger", count = 6 },
 		reward = { exp = 22000, gold = 3400, items = { { "scroll_enhance", 2 } } },
 	},
 	-- 새외

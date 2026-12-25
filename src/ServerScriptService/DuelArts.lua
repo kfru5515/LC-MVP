@@ -25,6 +25,9 @@ local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 
 local D = {}
 
+-- 초식 이름을 말풍선으로 외치는 사람 보스 (나머지 보스는 짐승·강시라 글씨만 떠오른다). 비무 상대·호법 무사도 외친다
+local SPEAKERS = { boss_bandit = true, boss_pirate = true, boss_bloodtao = true, boss_demon_left = true, boss_demon_right = true, heavenly_demon = true }
+
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
@@ -319,8 +322,12 @@ local function cast(model, m, root, def, art, target)
 		end
 	end
 
-	-- 기합: 무공 이름 + 동작·효과음 신호 (MonsterAnim)
-	CombatRules.showDamage(root, art.name .. "!", art.color, true)
+	-- 기합: 무공 이름 + 동작·효과음 신호 (MonsterAnim). 사람 무인은 머리 위 말풍선으로 외치고, 짐승 보스는 떠오르는 글씨
+	if def.duel or def.hqGuard or SPEAKERS[model:GetAttribute("MonsterId")] then
+		CombatFx.say(model, art.name .. "!", art.color)
+	else
+		CombatRules.showDamage(root, art.name .. "!", art.color, true)
+	end
 	model:SetAttribute("WindupTime", warn)
 	model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
 	model:SetAttribute("SkillName", art.skill or art.anim)

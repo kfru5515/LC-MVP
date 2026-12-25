@@ -47,7 +47,7 @@ Dungeons.list = {
 		band = { 23, 28 },
 		boss = "boss_bloodtao",
 		region = "kunlun", -- 곤륜·공동 사이 깊은 협곡
-		gate = Vector3.new(-1040, 2, -930), -- 협곡 서쪽 벼랑 아래 (동쪽을 본다). 남쪽 맵 경계벽(z = -980) 안쪽
+		gate = Vector3.new(-1042, 2, -860), -- 협곡 서쪽 벼랑 아래 (동쪽을 본다). 지도·미니맵 남쪽 끝(z = -900) 안쪽이라 표시가 보인다
 		gateFace = Vector3.new(1, 0, 0),
 		origin = Vector3.new(5400, 248, 5200),
 		style = "blood",

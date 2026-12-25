@@ -1324,6 +1324,75 @@ local function creditPk(victim)
 	end
 end
 
+-- Studio 시험용 임시 무인 (workspace.DebugPlayers): 만들고, 죽으면 진짜 플레이어처럼 PK 판정, 임시 무인이 진짜 플레이어를 때리는 시험도
+if game:GetService("RunService"):IsStudio() then
+	local bf = Instance.new("BindableFunction")
+	bf.Name = "DebugDummy"
+	-- ("spawn", 이름, 위치, { Lawful, Pvp }) -> Model  |  ("hit", 임시 무인, 대상 Player, 피해) -> 맞았는지, 막힌 까닭
+	bf.OnInvoke = function(op, a, b, c)
+		if op == "spawn" then
+			local folder = workspace:FindFirstChild("DebugPlayers") or Instance.new("Folder")
+			folder.Name = "DebugPlayers"
+			folder.Parent = workspace
+			local m = Instance.new("Model")
+			m.Name = a
+			local root = Instance.new("Part")
+			root.Name = "HumanoidRootPart"
+			root.Size = Vector3.new(2, 2, 1)
+			root.Transparency = 1
+			root.Anchored = true
+			root.CFrame = CFrame.new(b)
+			root.Parent = m
+			local torso = Instance.new("Part")
+			torso.Name = "Head"
+			torso.Size = Vector3.new(2, 5, 1)
+			torso.Color = Color3.fromRGB(200, 60, 60)
+			torso.Anchored = true
+			torso.CanCollide = false
+			torso.CFrame = CFrame.new(b)
+			torso.Parent = m
+			local hum = Instance.new("Humanoid")
+			hum.MaxHealth = 300
+			hum.Health = 300
+			hum.Parent = m
+			m.PrimaryPart = root
+			m:SetAttribute("Lawful", (c and c.Lawful) or 0)
+			m:SetAttribute("Pvp", (c and c.Pvp) or false)
+			m.Parent = folder
+			hum.Died:Connect(function()
+				local attacker = Players:GetPlayerByUserId(m:GetAttribute("LastHitByPlayer") or 0)
+				if attacker and os.time() - (m:GetAttribute("LastHitTime") or 0) <= PK_CREDIT_SECONDS then
+					if (m:GetAttribute("Lawful") or 0) >= 0 then
+						addLawful(attacker, -LAWFUL_PK_PENALTY)
+						notify(attacker, "무고한 무인을 해쳤습니다. 협의가 떨어집니다.")
+					end
+				end
+			end)
+			return m
+		elseif op == "hit" then
+			local root = a:FindFirstChild("HumanoidRootPart")
+			local vChar = b.Character
+			local vHum = vChar and vChar:FindFirstChildOfClass("Humanoid")
+			local vRoot = vChar and vChar:FindFirstChild("HumanoidRootPart")
+			if not (root and vHum and vRoot) then
+				return false, "nochar"
+			end
+			if not a:GetAttribute("Pvp") then
+				return false, "pvp"
+			end
+			if WorldConfig.isInSafeZone(vRoot.Position) or WorldConfig.isInSafeZone(root.Position) then
+				return false, "safe"
+			end
+			if a:GetAttribute("PartyId") and a:GetAttribute("PartyId") == b:GetAttribute("PartyId") then
+				return false, "party"
+			end
+			vHum:TakeDamage(c or 10)
+			return true
+		end
+	end
+	bf.Parent = ServerStorage
+end
+
 handleDeath = function(player, position)
 	applyDeathPenalty(player)
 	chaoticDeathLoss(player, position)
@@ -2110,6 +2179,32 @@ local function getAttacker(player)
 	return data, hum, root
 end
 
+-- 플레이어끼리 공격(PK) 규칙: 공격하는 쪽이 공격 모드(PK ON)일 때만, 둘 다 마을(안전 지대) 밖이고, 같은 파티가 아닐 때.
+-- 파티는 ServerScriptService.Party가 플레이어 속성 "PartyId"로 알려 준다. victim = Player 또는 임시 무인 Model
+local function sameParty(a, b)
+	local pa = a and a:GetAttribute("PartyId")
+	return pa ~= nil and pa == (b and b:GetAttribute("PartyId"))
+end
+local function pkAllowed(attacker, attackerPos, victim, victimPos)
+	if not pvpMode[attacker] then
+		return false, "pvp"
+	end
+	if WorldConfig.isInSafeZone(victimPos) or (attackerPos and WorldConfig.isInSafeZone(attackerPos)) then
+		return false, "safe"
+	end
+	if sameParty(attacker, victim) then
+		return false, "party"
+	end
+	return true
+end
+
+-- Studio 시험용 임시 무인: workspace.DebugPlayers 안의 캐릭터 Model을 플레이어처럼 때릴 수 있다 (실서버에서는 쓰지 않는다).
+-- 속성: Lawful(협의, 기본 0) · PartyId · Pvp(임시 무인이 공격 모드인지) — DebugDummy 함수로 만든다
+local IS_STUDIO_PK = game:GetService("RunService"):IsStudio()
+local function dummyFolder()
+	return IS_STUDIO_PK and workspace:FindFirstChild("DebugPlayers") or nil
+end
+
 -- 클라이언트가 보낸 대상이 공격 가능한지 확인한다. 가능하면 종류와 Humanoid/Root를 돌려준다.
 local function resolveTarget(player, target)
 	if typeof(target) ~= "Instance" or not target:IsA("Model") then
@@ -2126,8 +2221,13 @@ local function resolveTarget(player, target)
 		return "monster", tHum, tRoot
 	end
 
+	local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local targetPlayer = Players:GetPlayerFromCharacter(target)
-	if targetPlayer and targetPlayer ~= player and pvpMode[player] and not WorldConfig.isInSafeZone(tRoot.Position) then
+	if targetPlayer and targetPlayer ~= player and pkAllowed(player, myRoot and myRoot.Position, targetPlayer, tRoot.Position) then
+		return "player", tHum, tRoot
+	end
+	local df = dummyFolder()
+	if df and target.Parent == df and pkAllowed(player, myRoot and myRoot.Position, target, tRoot.Position) then
 		return "player", tHum, tRoot
 	end
 	return nil
@@ -2149,13 +2249,25 @@ local function nearbyEnemies(player, center, radius)
 	end
 
 	if pvpMode[player] then
+		local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local myPos = myRoot and myRoot.Position
 		for _, other in ipairs(Players:GetPlayers()) do
 			local char = other.Character
 			local h = char and char:FindFirstChildOfClass("Humanoid")
 			local rp = char and char:FindFirstChild("HumanoidRootPart")
-			if other ~= player and h and rp and h.Health > 0 and not WorldConfig.isInSafeZone(rp.Position) then
+			if other ~= player and h and rp and h.Health > 0 and pkAllowed(player, myPos, other, rp.Position) then
 				if (rp.Position - center).Magnitude <= radius then
 					table.insert(list, { kind = "player", model = char, hum = h, root = rp })
+				end
+			end
+		end
+		local df = dummyFolder()
+		if df then
+			for _, d in ipairs(df:GetChildren()) do
+				local h = d:FindFirstChildOfClass("Humanoid")
+				local rp = d:FindFirstChild("HumanoidRootPart")
+				if h and rp and h.Health > 0 and (rp.Position - center).Magnitude <= radius and pkAllowed(player, myPos, d, rp.Position) then
+					table.insert(list, { kind = "player", model = d, hum = h, root = rp })
 				end
 			end
 		end
@@ -2899,9 +3011,28 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 	end
 
 	-- 함께 사냥: 근처(40스터드)에서 같이 싸우던 다른 플레이어도 경험치 절반 (레벨 차 10 이내, 보스는 기여 보상이 따로 있어 제외)
+	-- 파티원은 더 넓게(80스터드)·더 많이(70%) 받고 레벨 차도 15까지 (Party). 보스도 파티원에게는 30%
+	local partyShared = {}
+	if position and player:GetAttribute("PartyId") then
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and sameParty(player, other) then
+				local oData = PlayerData.Get(other)
+				local oChar = other.Character
+				local oHum = oChar and oChar:FindFirstChildOfClass("Humanoid")
+				local oRoot = oChar and oChar:FindFirstChild("HumanoidRootPart")
+				if oData and oHum and oRoot and oHum.Health > 0
+					and (oRoot.Position - position).Magnitude <= 80
+					and math.abs(oData.level - data.level) <= 15 then
+					partyShared[other] = true
+					grantExp(other, oData, math.floor(def.exp * (def.boss and 0.3 or 0.7) * (expMult or 1)))
+					pushState(other)
+				end
+			end
+		end
+	end
 	if not def.boss and position then
 		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
+			if other ~= player and not partyShared[other] then
 				local oData = PlayerData.Get(other)
 				local oChar = other.Character
 				local oHum = oChar and oChar:FindFirstChildOfClass("Humanoid")

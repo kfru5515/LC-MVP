@@ -102,4 +102,78 @@ function CombatFx.lunge(root, targetPos)
 	end)
 end
 
+-- 사람 무인(보스·비무 상대·호법 무사)이 초식 이름을 외친다: 머리 위 말풍선 (2.2초 뒤 사라진다).
+-- 같은 무인이 다시 외치면 앞의 말풍선을 바꾼다. color = 테두리·글자 그림자 색
+local TweenService = game:GetService("TweenService")
+function CombatFx.say(model, text, color)
+	local head = model and (model:FindFirstChild("Head", true) or model.PrimaryPart)
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("SpeechBubble")
+	if old then
+		old:Destroy()
+	end
+	color = color or Color3.fromRGB(255, 90, 70)
+	local g = Instance.new("BillboardGui")
+	g.Name = "SpeechBubble"
+	g.Size = UDim2.new(0, 260, 0, 54)
+	g.StudsOffsetWorldSpace = Vector3.new(0, math.max(head.Size.Y, 1) * 0.6 + 3.2, 0)
+	g.MaxDistance = 90
+	g.AlwaysOnTop = true
+	g.LightInfluence = 0
+	g.Parent = head
+	local box = Instance.new("Frame")
+	box.AnchorPoint = Vector2.new(0.5, 1)
+	box.Position = UDim2.new(0.5, 0, 1, -8)
+	box.Size = UDim2.new(0, 0, 0, 38)
+	box.AutomaticSize = Enum.AutomaticSize.X
+	box.BackgroundColor3 = Color3.fromRGB(20, 14, 14)
+	box.BackgroundTransparency = 0.15
+	box.Parent = g
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 10)
+	local st = Instance.new("UIStroke")
+	st.Color = color
+	st.Thickness = 2
+	st.Parent = box
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	pad.Parent = box
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.new(0, 0, 1, 0)
+	l.AutomaticSize = Enum.AutomaticSize.X
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBlack
+	l.TextSize = 22
+	l.TextColor3 = Color3.fromRGB(255, 244, 220)
+	l.TextStrokeColor3 = color
+	l.TextStrokeTransparency = 0.35
+	l.Text = text
+	l.Parent = box
+	-- 말풍선 꼬리
+	local tail = Instance.new("Frame")
+	tail.AnchorPoint = Vector2.new(0.5, 0)
+	tail.Position = UDim2.new(0.5, 0, 1, -9)
+	tail.Size = UDim2.new(0, 12, 0, 12)
+	tail.Rotation = 45
+	tail.BackgroundColor3 = box.BackgroundColor3
+	tail.BackgroundTransparency = 0.15
+	tail.ZIndex = 0
+	tail.Parent = g
+	-- 튀어나오듯 커졌다가, 끝에 흐려지며 사라진다
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.6
+	scale.Parent = box
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(1.9, function()
+		if g.Parent then
+			TweenService:Create(box, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(l, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(st, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+			TweenService:Create(tail, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		end
+	end)
+	game:GetService("Debris"):AddItem(g, 2.3)
+end
+
 return CombatFx
