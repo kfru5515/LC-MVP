@@ -39,7 +39,7 @@ SectArts.list = {
 	{ sect = "murong", name = "두전성이", han = "斗轉星移", level = 20, desc = "피해 +2 · 받는 피해 -3% · 명중 +2%", fx = { dmg = 2, reduction = 0.03, hit = 0.02 },
 		lore = "상대의 수로 상대를 꺾는 모용의 묘리.", trial = { monsters = { "river_pirate" }, count = 22 } },
 	{ sect = "kunlun", name = "운룡대팔식", han = "雲龍大八式", level = 22, desc = "이동 +2 · 받는 피해 -4%", fx = { speed = 2, reduction = 0.04 },
-		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "snow_wolf", "yeti" }, count = 24 } },
+		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "tiger", "bear" }, count = 24 } },
 }
 
 SectArts.bySect = {}

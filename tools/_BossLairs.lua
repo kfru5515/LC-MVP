@@ -1,7 +1,7 @@
 -- 개발용: 지역 보스 거처 꾸미기 (Studio 편집 모드에서 실행)
 --   local L = require(game.ServerStorage._BossLairs)  L.build()
 -- 자리는 MonsterData의 lair를 따른다. 가운데(반지름 20)는 보스가 내려찍는 자리라 비워 둔다.
---   boss_bandit   흑호채(黑虎寨): 목책 울타리, 천막, 모닥불, 무기대, 범 가죽 깃발
+--   boss_bandit   흑호채(黑虎寨): 목책 울타리, 천막, 모닥불, 무기대, 범 가죽 깃발 (지금은 짓지 않는다)
 --   boss_tiger    백호굴(白虎窟): 둥글게 둘러선 바위, 동굴 입구, 흩어진 뼈
 --   boss_jiangshi 천년고분(千年古墳): 봉분, 비석, 깨진 관, 부적 말뚝, 푸른 귀화
 --   boss_serpent  독룡담(毒龍潭): 초록 독물 못, 독안개, 말라 죽은 나무, 허물, 뼈 무더기, 빛나는 독버섯, 귀문 독 항아리
@@ -348,7 +348,7 @@ local function bloodtao(m, c)
 end
 
 -- 만독사왕·혈운도인은 던전(tools/_Dungeons.lua) 보스 방으로 옮겼다. serpent·bloodtao는 그 장식의 원본으로 남겨 둔다.
-local BUILD = { boss_bandit = bandit, boss_tiger = tiger, boss_jiangshi = jiangshi }
+local BUILD = { boss_tiger = tiger, boss_jiangshi = jiangshi } -- 흑호채(bandit)는 뺐다: 제갈세가 옆 목책 울타리가 필요 없다는 의견
 
 -- 거처 하나만 다시 지으려면 L.build({ boss_serpent = true })
 function L.build(only)

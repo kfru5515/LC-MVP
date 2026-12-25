@@ -72,7 +72,7 @@ WorldMap.regions = {
 		id = "hengshan_n", name = "항산 (북악)", kind = "mountain", pos = Vector3.new(0, 0, -470),
 		mountain = { at = Vector3.new(0, 0, -700), height = 200, radius = 190, snow = true },
 		level = "Lv.10~16",
-		hunt = { { at = Vector3.new(-170, 0, -480), monsters = { "snow_wolf", "wolf", "snow_wolf", "snow_wolf" } } },
+		hunt = { { at = Vector3.new(-170, 0, -480), monsters = { "wolf", "bear", "wolf", "bear" } } },
 	},
 	{
 		id = "peng", name = "하북팽가", kind = "clan", pos = Vector3.new(620, 0, -560), color = Color3.fromRGB(150, 40, 40),
@@ -89,7 +89,7 @@ WorldMap.regions = {
 		id = "kunlun", name = "곤륜파", kind = "sect", pos = Vector3.new(-1130, 0, -420), color = Color3.fromRGB(70, 120, 190),
 		mountain = { at = Vector3.new(-1346, 0, -784), height = 322, radius = 336, snow = true },
 		hq = true, terrace = 60, level = "Lv.22~30",
-		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "snow_wolf", "yeti", "snow_wolf", "yeti" } } },
+		hunt = { { at = Vector3.new(-1000, 0, -300), monsters = { "tiger", "bear", "tiger", "tiger" } } },
 	},
 	-- 남쪽
 	{

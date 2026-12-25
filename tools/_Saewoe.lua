@@ -458,21 +458,7 @@ function S.outpost()
 		P(m, Vector3.new(0.6, 4.6, 4.6), cart * CFrame.new(sx, 2.3, 0), Color3.fromRGB(80, 56, 36), Mat.Wood, "Wheel", "cyl")
 	end
 	P(m, Vector3.new(4, 2, 6), cart * CFrame.new(0, 4, 0), Color3.fromRGB(210, 190, 140), Mat.Fabric, "Cargo")
-	-- 낙타 (단순한 형체)
-	for i, pos in ipairs({ { 36, 2 }, { 40, 10 } }) do
-		local c = at(pos[1], 0, pos[2]) * CFrame.Angles(0, math.rad(80 + i * 15), 0)
-		local col = Color3.fromRGB(196, 156, 100)
-		P(m, Vector3.new(3, 3, 6.5), c * CFrame.new(0, 6, 0), col, Mat.Fabric, "CamelBody", "ball")
-		P(m, Vector3.new(2.4, 2.2, 2.4), c * CFrame.new(0, 7.8, -1.2), col, Mat.Fabric, "Hump", "ball")
-		P(m, Vector3.new(2.2, 2, 2.2), c * CFrame.new(0, 7.6, 1.6), col, Mat.Fabric, "Hump", "ball")
-		P(m, Vector3.new(1, 4.6, 1), c * CFrame.new(0, 8, -4) * CFrame.Angles(math.rad(-25), 0, 0), col, Mat.Fabric, "Neck")
-		P(m, Vector3.new(1.3, 1.2, 2.4), c * CFrame.new(0, 10.2, -5.2), col, Mat.Fabric, "Head")
-		for _, lx in ipairs({ -1, 1 }) do
-			for _, lz in ipairs({ -2.2, 2.2 }) do
-				P(m, Vector3.new(0.6, 5, 0.6), c * CFrame.new(lx, 2.5, lz), col, Mat.Fabric, "Leg")
-			end
-		end
-	end
+	-- (낙타는 뺐다: 진마관 근처 낙타가 어색하다는 의견)
 	-- 이름표 + 깃발
 	local post = P(m, Vector3.new(0.8, 10, 0.8), at(0, 5, -14), Color3.fromRGB(60, 40, 30), Mat.Wood, "SignPost")
 	sign(m, at(0, 8.4, -14.5), Vector3.new(5, 2.4, 0.3), "西域", Color3.fromRGB(150, 40, 30))

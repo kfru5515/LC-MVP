@@ -38,8 +38,14 @@ local function alive(model)
 	return model.Parent ~= nil and hum ~= nil and hum.Health > 0
 end
 
+-- 천마가 초식 이름을 외친다: 머리 위 말풍선 (CombatFx.say)
 local function shout(root, text, color)
-	CombatRules.showDamage(root, text, color or Color3.fromRGB(255, 80, 60), true)
+	local model = root and root.Parent
+	if model and model:IsA("Model") then
+		CombatFx.say(model, text, color or Color3.fromRGB(255, 80, 60))
+	else
+		CombatRules.showDamage(root, text, color or Color3.fromRGB(255, 80, 60), true)
+	end
 end
 
 -- 바닥 표시: 원판 (Cylinder를 눕힌다)

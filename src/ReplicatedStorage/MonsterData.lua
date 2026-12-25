@@ -54,16 +54,14 @@ local MonsterData = {
 	bandit_chief = m("산적 두목", 300, { 2, 6, 3 }, 130, { 40, 80 }, 5.6, Color3.fromRGB(72, 50, 50), 11, 2, 0.06),
 	scorpion = m("독전갈", 280, { 2, 6, 3 }, 140, { 40, 75 }, 4, Color3.fromRGB(175, 122, 60), 12, 2, 0.05),
 	bear = m("곰", 380, { 2, 8, 2 }, 160, { 45, 90 }, 6, Color3.fromRGB(62, 46, 36), 10, 3, 0.02),
-	snow_wolf = m("설랑", 300, { 2, 6, 4 }, 150, { 40, 85 }, 4, Color3.fromRGB(226, 232, 238), 15, 3, 0.02),
 	mounted_bandit = m("마적", 460, { 2, 8, 5 }, 220, { 60, 120 }, 5.6, Color3.fromRGB(102, 70, 50), 13, 3, 0.03),
 	jiangshi = m("강시", 420, { 2, 8, 3 }, 190, { 50, 100 }, 5, Color3.fromRGB(92, 112, 122), 9, 3, 0.03),
 	tiger = m("호랑이", 520, { 2, 10, 4 }, 240, { 70, 140 }, 6, Color3.fromRGB(232, 142, 40), 14, 3, 0.04),
-	-- 지역 특색 몬스터: 사천당가의 독충, 곤륜 설산의 설인, 강남 물길의 수적
+	-- 지역 특색 몬스터: 사천당가의 독충, 강남 물길의 수적
 	poison_toad = m("독두꺼비", 300, { 2, 6, 3 }, 150, { 40, 80 }, 3.6, Color3.fromRGB(96, 110, 54), 9, 2, 0.05),
 	poison_spider = m("독거미", 340, { 2, 6, 4 }, 170, { 45, 85 }, 4, Color3.fromRGB(48, 34, 56), 14, 3, 0.03),
 	centipede = m("왕지네", 430, { 2, 8, 4 }, 205, { 50, 95 }, 5, Color3.fromRGB(70, 34, 26), 13, 3, 0.03),
 	river_pirate = m("수적", 500, { 2, 8, 5 }, 235, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
-	yeti = m("설인", 580, { 2, 10, 4 }, 265, { 75, 150 }, 6.4, Color3.fromRGB(232, 238, 246), 12, 3, 0.04),
 
 	-- 새외 (진마관 서쪽): 서역 사막과 천마신교. 4단계 무기가 떨어진다.
 	sand_bandit = m("서역 마적", 600, { 2, 8, 6 }, 280, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
@@ -112,6 +110,7 @@ local MonsterData = {
 	boss_bandit = m("산적왕 흑호", 2600, { 2, 8, 6 }, 900, { 300, 500 }, 7.5, Color3.fromRGB(60, 30, 28), 11, 2, 0.5, {
 		look = "bandit_chief",
 		boss = true,
+		atkStyles = "sweep,uppercut,double,chop", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
 		lair = Vector3.new(720, 0, 540), -- 제갈세가 동쪽 흑호채
 		lairName = "흑호채",
@@ -136,6 +135,7 @@ local MonsterData = {
 	-- 장강수로채주 (장강수로채 안마당, tools/_WaterFort)
 	boss_pirate = m("장강수로채주 철갑룡", 9500, { 3, 8, 9 }, 3200, { 800, 1400 }, 8, Color3.fromRGB(34, 58, 84), 11, 3, 0.35, {
 		boss = true,
+		atkStyles = "thrust,sweep,kick,thrust", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
 		lair = Vector3.new(1393, 0, 720), -- 동해 바닷가 장강수로채 취의청 앞마당
 		lairName = "장강수로채",
@@ -160,6 +160,7 @@ local MonsterData = {
 	-- 혈운도인 (곤륜·공동 사이 깊은 협곡 아래 던전 혈운동천의 혈운전): 곤륜에서 파문당하고 마교에 귀순한 도인
 	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 10 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
 		boss = true,
+		atkStyles = "thrust,sweep,double,palm", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
 		dungeon = "hyeolun",
 		lairName = "혈운동천",
@@ -172,6 +173,7 @@ local MonsterData = {
 	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
 		look = "jiangshi",
 		boss = true,
+		atkStyles = "palm,double,palm", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
 		lair = Vector3.new(260, 0, 1220), -- 형산 기슭 천년고분
 		lairName = "천년고분",
@@ -187,6 +189,7 @@ local MonsterData = {
 	-- arena: 이 상자(총단 담장 안) 어디로 달아나도 끝까지 쫓아오고, 담장 밖으로 나가야 싸움을 접는다 (MonsterSpawner)
 	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
 		boss = true,
+		atkStyles = "sweep,double,thrust,uppercut,kick", -- 평타를 칠 때마다 돌아가며
 		raid = true,
 		lair = Vector3.new(-2284, 0, -263), -- 총단 안 결전장 가운데 (tools/_Saewoe S.mogyo)
 		patterns = true,
