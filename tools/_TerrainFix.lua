@@ -6,6 +6,8 @@
 --                    건물·성벽·다리 같은 World 파트가 있는 칸, 물(강·바다), 길 위는 건드리지 않는다.
 --   F.decor()        떠 있는 나무·소품(문파·마을 안 장식 포함)을 바로 아래 땅이나 바닥 파트에 맞춘다.
 --   그다음 require(game.ServerStorage._GroundFix:Clone()).run() 으로 들판 나무를 다시 땅에 맞춘다.
+--   F.props()        천마신교·마교 가는 길·장강수로채·보스 거처의 땅바닥 작은 소품(돌·뼈·짐짝·등롱 등) 충돌을 끈다.
+--                    보법·질주로 지나가다 발이 걸려 넘어지던 곳. 성벽 위 여장·난간·계단·나무 줄기는 그대로 둔다.
 local F = {}
 
 local T = workspace.Terrain
@@ -313,6 +315,43 @@ function F.decor()
 		end
 	end
 	return "decor fixed " .. n
+end
+
+
+-- 4) 발에 걸리는 작은 소품의 충돌 끄기
+local KEEP = { "Merlon", "Balustrade", "Rail", "Step", "Stair", "Trunk", "Wall", "Floor", "Pier", "Plank", "Deck", "Base" }
+function F.props(roots)
+	roots = roots or { "Saewoe", "WaterFort", "BossLairs" }
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { workspace.Terrain }
+	local n, seen = 0, 0
+	for _, name in ipairs(roots) do
+		local root = workspace.World:FindFirstChild(name)
+		for _, p in ipairs(root and root:GetDescendants() or {}) do
+			if p:IsA("BasePart") and p.CanCollide and p.Transparency < 1 then
+				local sz = p.Size
+				if math.max(sz.X, sz.Y, sz.Z) < 3.6 then
+					seen += 1
+					local keep = false
+					for _, k in ipairs(KEEP) do
+						if p.Name:find(k) then
+							keep = true
+							break
+						end
+					end
+					-- 땅바닥 근처(윗면이 지면 +4 아래)만: 성벽·지붕 위 장식은 그대로
+					local hit = workspace:Raycast(p.Position + Vector3.new(0, 30, 0), Vector3.new(0, -120, 0), rp)
+					local top = p.Position.Y + sz.Magnitude / 2
+					if not keep and hit and top < hit.Position.Y + 4 then
+						p.CanCollide = false
+						n += 1
+					end
+				end
+			end
+		end
+	end
+	return string.format("props: small %d · collision off %d", seen, n)
 end
 
 return F
