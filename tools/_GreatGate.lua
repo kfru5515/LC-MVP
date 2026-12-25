@@ -362,12 +362,32 @@ function G.build()
 	for i, sct in ipairs(SECTS) do
 		local side = (i % 2 == 1) and 1 or -1
 		local k = math.floor((i - 1) / 2)
-		local x = inner + k * 5 -- 옥문관 마을(서쪽 벽 x≈-1430) 앞에서 끝나게
+		local x = inner + k * 5
 		local z = GZ + side * 14
 		banner(f, Vector3.new(x, gy(x, z), z), sct[3], sct[2])
-		-- 대제자: 깃발 앞, 길 쪽을 보고 선다
-		local nz = GZ + side * 9
-		spot("heir_" .. sct[1], Vector3.new(x, gy(x, nz), nz), Vector3.new(x, 0, GZ))
+	end
+	-- 대제자: 깃발 길에 줄 세우지 않고 안마당 여기저기 (둘씩 마주 보고 말을 나누거나 혼자 길을 지켜본다)
+	-- { 문파, 성문 안쪽에서 동쪽 거리, 성문 축에서 남북 거리, 바라볼 곳(같은 좌표계) }
+	local HEIRS = {
+		{ "shaolin", 3, 11, { 3, 0 } },
+		{ "wudang", 6, -12, { 3, 11 } },
+		{ "huashan", 17, 19, { 23, 16 } },
+		{ "zhongnan", 23, 16, { 17, 19 } },
+		{ "emei", 14, -18, { 20, -21 } },
+		{ "qingcheng", 20, -21, { 14, -18 } },
+		{ "kunlun", 33, 12, { 33, 0 } },
+		{ "kongtong", 39, -15, { 39, 0 } },
+		{ "diancang", 49, 20, { 55, 14 } },
+		{ "beggars", 55, 14, { 49, 20 } },
+		{ "namgung", 59, -10, { 65, -6 } },
+		{ "murong", 65, -6, { 59, -10 } },
+		{ "peng", 45, 32, { 45, 0 } },
+		{ "tang", 71, -24, { 60, 0 } },
+		{ "zhuge", 46, -34, { 39, -15 } },
+	}
+	for _, h in ipairs(HEIRS) do
+		local x, z = inner + h[2], GZ + h[3]
+		spot("heir_" .. h[1], Vector3.new(x, gy(x, z), z), Vector3.new(inner + h[4][1], 0, GZ + h[4][2]))
 	end
 	P(f, Vector3.new(44, 0.5, 12), CFrame.new(inner + 16, base + 0.05, GZ), rgb(160, 148, 128), Mat.Cobblestone, "BannerRoad")
 

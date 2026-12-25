@@ -6,6 +6,9 @@
 --        { id = "아이템id", chance = 확률 } 또는
 --        { weaponTier = 단계, chance = 확률 } = 잡은 플레이어 직업의 해당 단계 무기 (ItemData.jobWeapons)
 
+-- 천마신교 총단 담장 안 (tools/_Saewoe S.mogyo: 담장 x -2400~-2162, z -382~-144). 천마·좌우호법이 이 안에서는 끝까지 쫓는다
+local MOGYO_ARENA = { center = Vector3.new(-2281, 0, -263), half = Vector3.new(112, 0, 112) }
+
 local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChance, extra)
 	local d = {
 		name = name,
@@ -62,7 +65,7 @@ local MonsterData = {
 	river_pirate = m("수적", 500, { 2, 8, 5 }, 235, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
 	yeti = m("설인", 580, { 2, 10, 4 }, 265, { 75, 150 }, 6.4, Color3.fromRGB(232, 238, 246), 12, 3, 0.04),
 
-	-- 새외 (옥문관 서쪽): 서역 사막과 천마신교. 4단계 무기가 떨어진다.
+	-- 새외 (진마관 서쪽): 서역 사막과 천마신교. 4단계 무기가 떨어진다.
 	sand_bandit = m("서역 마적", 600, { 2, 8, 6 }, 280, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
 	blood_wolf = m("혈랑", 640, { 2, 10, 5 }, 300, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
 	-- 천마신교: 새외 끝의 최상위 사냥터. 서역 사막보다 한 단계 위로, 무리 지어 몰아친다.
@@ -95,8 +98,8 @@ local MonsterData = {
 		night = true,
 	}),
 
-	-- 본거지 대전의 호법 무사 (점령전 방어 NPC). 인장석 둘레에 서 있고, 점령 문파원은 공격하지 않는다.
-	-- 모두 쓰러뜨려야 인장석을 점령할 수 있다. 쓰러지면 respawn초 뒤 다시 선다.
+	-- 본거지 대전의 호법 무사 (점령전 방어 NPC). 신물 둘레에 서 있고, 점령 문파원은 공격하지 않는다.
+	-- 모두 쓰러뜨려야 신물을 차지해 점령할 수 있다. 쓰러지면 respawn초 뒤 다시 선다.
 	hq_guard = m("호법 무사", 900, { 2, 8, 6 }, 420, { 90, 170 }, 5.4, Color3.fromRGB(120, 34, 30), 13, 3, 0.06, {
 		aggroRange = 30,
 		respawn = 300,
@@ -181,6 +184,7 @@ local MonsterData = {
 
 	-- 천마(天魔): 천마신교 총단 안마당에 머무는 토벌 보스. 필드 보스 순번에는 끼지 않는다 (raid).
 	-- 쓰러지면 respawn초 뒤 다시 나온다. 패턴은 ServerScriptService.BossPatterns (체력 60%·25%에서 국면이 바뀐다).
+	-- arena: 이 상자(총단 담장 안) 어디로 달아나도 끝까지 쫓아오고, 담장 밖으로 나가야 싸움을 접는다 (MonsterSpawner)
 	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
 		boss = true,
 		raid = true,
@@ -189,6 +193,39 @@ local MonsterData = {
 		aggroRange = 40,
 		attackCooldown = 1.5,
 		respawn = 20 * 60,
+		arena = MOGYO_ARENA,
+	}),
+	-- 천마의 좌우 호법: 결전장에서 천마 양옆을 지킨다 (천마는 동쪽 정문을 본다: 왼쪽 = 남, 오른쪽 = 북).
+	-- 지역 보스처럼 늘 그 자리에 있고 쓰러지면 10분 뒤 다시 나온다. 셋 중 하나가 덤비면 나머지도 같은 적을 노린다.
+	-- 초식은 DuelArts.ARTS.boss_demon_left/right (좌호법 = 권법, 우호법 = 창술)
+	boss_demon_left = m("좌호법 파천권마", 12500, { 4, 9, 12 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(72, 16, 20), 14, 4, 0.45, {
+		boss = true,
+		regionBoss = true,
+		hideMark = true, -- 지도에는 천마 표시 하나만
+		lair = Vector3.new(-2258, 0, -292),
+		lairName = "천마신교 총단",
+		respawn = 10 * 60,
+		band = { 26, 99 },
+		aggroRange = 34,
+		attackCooldown = 1.25,
+		slamRadius = 14,
+		atkStyles = "palm,kick,uppercut,double,palm,kick",
+		arena = MOGYO_ARENA,
+	}),
+	boss_demon_right = m("우호법 혈영창마", 12000, { 4, 10, 12 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(40, 14, 24), 13, 4, 0.45, {
+		boss = true,
+		regionBoss = true,
+		hideMark = true,
+		lair = Vector3.new(-2258, 0, -234),
+		lairName = "천마신교 총단",
+		respawn = 10 * 60,
+		band = { 26, 99 },
+		aggroRange = 34,
+		attackRange = 7.5, -- 창이 길다
+		attackCooldown = 1.45,
+		slamRadius = 14,
+		atkStyles = "thrust,sweep,thrust,double",
+		arena = MOGYO_ARENA,
 	}),
 
 	-- 예전 테스트용 몬스터 (필드에는 배치하지 않음)
@@ -347,8 +384,8 @@ do
 	}
 	local ROLE = {
 		{ hp = 1.0, dmg = 1.0, speed = 13, size = 5.2, pick = { 1 } },
-		{ hp = 1.25, dmg = 0.9, speed = 11, size = 5.8, pick = { 2 }, atk = "chop,uppercut,chop" },
-		{ hp = 0.85, dmg = 1.12, speed = 14, size = 5.4, pick = { 1, 2 } },
+		{ hp = 1.25, dmg = 0.9, speed = 11, size = 5.8, pick = { 2, 3 }, atk = "chop,uppercut,chop" },
+		{ hp = 0.85, dmg = 1.12, speed = 14, size = 5.4, pick = { 1, 2, 3 } }, -- 수좌는 세 절기를 모두 쓴다
 	}
 	for _, w in ipairs(Wanderers.list) do
 		local names = HQ_NAMES[w.sect]

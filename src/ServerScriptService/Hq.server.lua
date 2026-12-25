@@ -4,10 +4,10 @@
 --  들어가기 : 바깥 본거지 정전의 "HqEntrance" 문 → 대전 내부(workspace.World.HqInteriors.<id>)의 "HqSpawn"
 --  나오기   : 대전 안 "HqExit" 문 → 바깥 정전 문 앞
 --  장문인   : 대전 안 "MasterSpot" 자리에 세운다 (WorldConfig.npcs 중 hq가 있는 것, kind = "master")
---  점령전   : 대전 안 "HqSeal"(문파 인장석)을 WorldConfig.hq.captureHold초 동안 눌러 버티면
+--  점령전   : 대전 안 "HqSeal"(문파 신물 자리, WorldConfig.hq.relics)을 WorldConfig.hq.captureHold초 동안 눌러 버티면
 --             그 플레이어의 문파(data.clan)가 본거지를 차지한다. 버티는 동안 피해를 받으면 실패.
 --             점령 직후 protectSeconds 동안은 다시 빼앗을 수 없다. 점령 현황은 DataStore에 저장된다.
---             인장석 둘레의 호법 무사(MonsterSpawner, Attribute "HqId")를 모두 쓰러뜨려야 점령할 수 있다.
+--             신물 둘레의 호법 무사(MonsterSpawner, Attribute "HqId")를 모두 쓰러뜨려야 점령할 수 있다.
 --  가호     : 장문인에게 받는 버프. 점령 문파원은 무료, 그 밖에는 blessCost 금전.
 --  녹봉     : incomeInterval마다 본거지 하나당 incomeGold 금전을 접속한 점령 문파원에게 지급.
 --  사냥 보너스: GameServer가 처리 (본거지 근처에서 점령 문파원 경험치·금전 +huntBonus).
@@ -407,7 +407,7 @@ local function regionName(id)
 	return r and r.name or id
 end
 
--- 점령 성공 처리 (인장석 Triggered, Studio 시험용 신호가 함께 쓴다)
+-- 점령 성공 처리 (신물 Triggered, Studio 시험용 신호가 함께 쓴다)
 local function completeCapture(id, clan, player)
 	owners[id] = { clan = clan, since = os.time() }
 	saveOwners(id)
@@ -476,13 +476,14 @@ local function setup(v)
 	-- 장문인
 	local def = mastersByHq[id]
 	if def and spot then
-		-- 대전 안쪽 옥좌 위에 앉힌다 (MasterSpot 뒤 4스터드, 좌석 높이): 앞의 인장석에 가려지지 않게
+		-- 대전 안쪽 옥좌 위에 앉힌다 (MasterSpot 뒤 4스터드, 좌석 높이): 앞의 신물에 가려지지 않게
 		buildMaster(def, spot.CFrame * CFrame.new(0, 2.2, 3.6), r.color or Color3.fromRGB(120, 40, 34))
 	end
 
-	-- 점령전: 문파 인장석
+	-- 점령전: 문파 신물 (소림 역근경, 무당 진무검 …)
 	if seal then
-		local p = prompt(seal, "점령", "문파 인장석", CFG.captureHold, 12)
+		local relic = (CFG.relics and CFG.relics[id] and CFG.relics[id].name) or "문파 신물"
+		local p = prompt(seal, "점령", relic, CFG.captureHold, 12)
 		p.PromptButtonHoldBegan:Connect(function(player)
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			holding[player] = { id = id, hp = hum and hum.Health or 0 }
@@ -490,13 +491,13 @@ local function setup(v)
 			local o = owners[id]
 			local guards = guardsAlive(id)
 			if guards > 0 and data and data.clan and not (o and o.clan == data.clan) then
-				Api.notify(player, "호법 무사 " .. guards .. "명이 인장석을 지키고 있습니다. 먼저 모두 쓰러뜨리세요!")
+				Api.notify(player, "호법 무사 " .. guards .. "명이 " .. relic .. "을(를) 지키고 있습니다. 먼저 모두 쓰러뜨리세요!")
 			elseif data and data.clan then
 				-- 같은 본거지 안의 모두에게 경고
 				for _, other in ipairs(Players:GetPlayers()) do
 					local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 					if root and (root.Position - seal.Position).Magnitude < 150 and other ~= player then
-						Api.notify(other, "⚠ [" .. data.clan .. "] " .. player.DisplayName .. "님이 인장석을 점령하려 합니다!")
+						Api.notify(other, "⚠ [" .. data.clan .. "] " .. player.DisplayName .. "님이 " .. relic .. "을(를) 차지하려 합니다!")
 					end
 				end
 			end
@@ -542,16 +543,17 @@ local function setup(v)
 				return
 			end
 			if not h or h.id ~= id or hum.Health < h.hp - 0.5 then
-				Api.notify(player, "인장석을 지키는 동안 피해를 받아 점령에 실패했습니다!")
+				Api.notify(player, relic .. "을(를) 붙들고 버티는 동안 피해를 받아 점령에 실패했습니다!")
 				return
 			end
 			completeCapture(id, data.clan, player)
-			-- 인장석이 번쩍
+			-- 신물이 번쩍
 			local light = seal:FindFirstChildWhichIsA("PointLight")
 			if light then
-				light.Brightness = 6
+				local was = light.Brightness
+				light.Brightness = 4
 				task.delay(1.2, function()
-					light.Brightness = 1
+					light.Brightness = was
 				end)
 			end
 		end)

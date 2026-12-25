@@ -1,7 +1,7 @@
 -- ModuleScript | 위치: ServerScriptService > DuelArts
 -- 강호인 비무·시비 상대(MonsterData duel = true, duel_<문파>)가 쓰는 문파 무공.
 -- MonsterSpawner AI 루프가 대상이 있을 때 틱마다 DuelArts.tick을 부른다.
--- 문파마다 무공 두 가지를 번갈아 쓴다. 바닥에 경고(원·띠)가 warn초 동안 차오른 뒤 터지므로 보법으로 피할 수 있다.
+-- 문파마다 무공 세 가지(문파의 대표 절기)를 번갈아 쓴다. 본거지 호법 무사는 역할마다 그 가운데 일부만 (MonsterData artPick). 바닥에 경고(원·띠)가 warn초 동안 차오른 뒤 터지므로 보법으로 피할 수 있다.
 --   ring  : 자기 둘레 원                       { r }
 --   line  : 상대 쪽으로 곧은 띠                 { len, w, dash = 끝까지 돌진 }
 --   fan   : 상대 쪽으로 부채꼴 여러 줄기          { n, spread(도), len, w }
@@ -33,62 +33,77 @@ D.ARTS = {
 	beggars = {
 		{ name = "타구봉법", kind = "ring", r = 10, dmg = 1.5, color = rgb(150, 200, 90), anim = "pacheon" },
 		{ name = "항룡십팔장", kind = "line", len = 26, w = 8, dmg = 1.9, color = rgb(255, 200, 80), anim = "geomgang" },
+		{ name = "봉타쌍견", kind = "fan", n = 2, spread = 50, len = 18, w = 5, dmg = 1.5, color = rgb(130, 220, 110), anim = "pacheon", waves = 2 }, -- 타구봉법: 좌우로 개를 쫓듯 휘두른다
 	},
 	shaolin = {
 		{ name = "나한권", kind = "line", len = 16, w = 6, dash = true, dmg = 1.6, color = rgb(255, 170, 60), anim = "geomgang" },
 		{ name = "사자후", kind = "ring", r = 13, dmg = 1.4, color = rgb(255, 215, 110), anim = "gunrim" },
+		{ name = "대력금강장", kind = "line", len = 14, w = 11, dmg = 2.1, color = rgb(255, 190, 80), anim = "geomgang", warn = 1.1 }, -- 넓고 짧게 밀어내는 금강의 손바닥
 	},
 	wudang = {
 		{ name = "태극검", kind = "ring", r = 11, dmg = 1.5, color = rgb(200, 220, 255), anim = "pacheon" },
 		{ name = "양의검법", kind = "fan", n = 2, spread = 26, len = 22, w = 4, dmg = 1.5, color = rgb(160, 190, 255), anim = "geomgang" },
+		{ name = "태극권 사량발천근", kind = "donut", r1 = 4, r2 = 12, dmg = 1.5, color = rgb(230, 240, 255), anim = "pacheon" }, -- 가까이 붙은 힘을 흘려 둘레로 되돌린다
 	},
 	huashan = {
 		{ name = "이십사수매화검법", kind = "rain", n = 6, r = 5, spread = 9, dmg = 1.3, color = rgb(255, 130, 190), anim = "hyeolu" },
 		{ name = "암향표", kind = "line", len = 20, w = 5, dash = true, dmg = 1.6, color = rgb(255, 170, 210), anim = "geomgang" },
+		{ name = "자하신공", kind = "heal", pct = 0.08, r = 8, dmg = 1.2, color = rgb(210, 120, 255), anim = "sohwan" }, -- 보랏빛 자하기로 내상을 다스린다
 	},
 	zhongnan = {
 		{ name = "천하삼십육검", kind = "fan", n = 3, spread = 22, len = 22, w = 4, dmg = 1.5, color = rgb(150, 170, 230), anim = "geomgang" },
 		{ name = "비석낙검", kind = "spot", r = 8, dmg = 1.8, color = rgb(200, 200, 210), anim = "hyeolu" },
+		{ name = "선천공", kind = "ring", r = 12, dmg = 1.5, color = rgb(170, 190, 255), anim = "gunrim" }, -- 왕중양의 선천 진기를 둘레로 터뜨린다
 	},
 	zhuge = {
 		{ name = "팔괘진", kind = "rain", n = 8, r = 4.5, spread = 10, dmg = 1.3, color = rgb(230, 230, 160), anim = "hyeolu" },
 		{ name = "제갈신노", kind = "line", len = 34, w = 4, dmg = 1.8, color = rgb(240, 240, 220), anim = "geomgang" },
+		{ name = "원융연노", kind = "fan", n = 5, spread = 40, len = 30, w = 2.4, dmg = 1.2, color = rgb(250, 240, 180), anim = "geomgang", waves = 2 }, -- 제갈연노: 화살 다섯 대를 잇달아
 	},
 	emei = {
 		{ name = "금정불광", kind = "heal", pct = 0.12, r = 9, dmg = 1.1, color = rgb(255, 230, 150), anim = "sohwan" },
 		{ name = "멸절검", kind = "line", len = 22, w = 5, dmg = 1.8, color = rgb(200, 200, 230), anim = "geomgang" },
+		{ name = "금정면장", kind = "ring", r = 10, dmg = 1.5, color = rgb(255, 240, 200), anim = "pacheon" }, -- 부드럽게 감싸 치는 아미의 장법
 	},
 	peng = {
 		{ name = "오호단문도", kind = "line", len = 20, w = 9, dmg = 2.1, color = rgb(255, 90, 60), anim = "gunrim" },
 		{ name = "혼원벽력도", kind = "ring", r = 12, dmg = 1.7, color = rgb(255, 150, 60), anim = "pacheon" },
+		{ name = "맹호하산", kind = "spot", r = 9, leap = true, dmg = 2.0, color = rgb(255, 110, 50), anim = "gunrim" }, -- 오호단문도: 범처럼 뛰어내려 내리찍는다
 	},
 	qingcheng = {
 		{ name = "송풍검법", kind = "line", len = 22, w = 5, dash = true, dmg = 1.6, color = rgb(150, 230, 160), anim = "geomgang" },
 		{ name = "최심장", kind = "spot", r = 7, dmg = 2.0, color = rgb(90, 200, 120), anim = "hyeolu" },
+		{ name = "회봉탈명검", kind = "fan", n = 3, spread = 36, len = 20, w = 4, dmg = 1.5, color = rgb(170, 240, 180), anim = "geomgang" }, -- 바람을 되감아 세 갈래로 찌른다
 	},
 	kongtong = {
 		{ name = "칠상권", kind = "ring", r = 10, dmg = 2.0, self = 0.04, color = rgb(230, 120, 60), anim = "gunrim" },
 		{ name = "붕산권", kind = "line", len = 18, w = 8, dmg = 1.8, color = rgb(210, 150, 90), anim = "geomgang" },
+		{ name = "번천인", kind = "spot", r = 9, leap = true, dmg = 1.9, color = rgb(240, 140, 70), anim = "gunrim" }, -- 하늘을 뒤집듯 내리찍는 인장
 	},
 	namgung = {
 		{ name = "창궁무애검법", kind = "fan", n = 3, spread = 30, len = 26, w = 5, dmg = 1.6, color = rgb(120, 170, 255), anim = "geomgang" },
 		{ name = "제왕검형", kind = "spot", r = 10, dmg = 1.9, color = rgb(255, 215, 100), anim = "gunrim" },
+		{ name = "창궁검강", kind = "line", len = 34, w = 5, dmg = 1.8, color = rgb(150, 190, 255), anim = "geomgang", warn = 1.0 }, -- 하늘빛 검강을 길게 뻗는다
 	},
 	tang = {
 		{ name = "만천화우", kind = "fan", n = 7, spread = 70, len = 26, w = 2.4, dmg = 1.2, color = rgb(120, 255, 140), anim = "geomgang" },
 		{ name = "독무진", kind = "rain", n = 5, r = 6, spread = 10, dmg = 1.3, poison = true, color = rgb(90, 220, 90), anim = "hyeolu" },
+		{ name = "탈명표", kind = "line", len = 32, w = 2.6, dmg = 1.6, poison = true, color = rgb(160, 255, 120), anim = "geomgang", warn = 0.8 }, -- 소리 없이 날아드는 독 비수
 	},
 	diancang = {
 		{ name = "회풍낙엽검", kind = "line", len = 26, w = 4, dash = true, warn = 0.75, dmg = 1.8, color = rgb(170, 220, 255), anim = "geomgang" },
 		{ name = "사일검법", kind = "fan", n = 3, spread = 18, len = 24, w = 3.5, dmg = 1.5, color = rgb(255, 230, 140), anim = "geomgang" },
+		{ name = "낙영분광", kind = "rain", n = 6, r = 4, spread = 9, dmg = 1.3, color = rgb(200, 230, 255), anim = "hyeolu" }, -- 흩어지는 빛 그림자 같은 검영
 	},
 	murong = {
 		{ name = "두전성이", kind = "fan", n = 2, spread = 160, len = 22, w = 5, dmg = 1.6, color = rgb(200, 170, 255), anim = "pacheon" },
 		{ name = "참합검", kind = "ring", r = 11, dmg = 1.6, color = rgb(170, 140, 230), anim = "pacheon" },
+		{ name = "이피지도 환시피신", kind = "line", len = 24, w = 6, dmg = 1.8, color = rgb(220, 190, 255), anim = "geomgang" }, -- 그 사람의 수법을 그 사람에게 되돌려 준다
 	},
 	kunlun = {
 		{ name = "운룡대팔식", kind = "spot", r = 9, leap = true, dmg = 1.9, color = rgb(190, 220, 255), anim = "gunrim" },
 		{ name = "곤륜설검", kind = "fan", n = 3, spread = 24, len = 24, w = 4, dmg = 1.6, color = rgb(220, 240, 255), anim = "geomgang" },
+		{ name = "설산비룡", kind = "line", len = 26, w = 5, dash = true, dmg = 1.7, color = rgb(200, 230, 255), anim = "geomgang" }, -- 눈보라를 타고 날아드는 돌진
 	},
 }
 
@@ -122,6 +137,19 @@ D.ARTS.boss_jiangshi = { -- 천년 강시: 도약·시독·원혼
 	{ name = "강시도약", kind = "spot", r = 10, leap = true, dmg = 1.8, color = rgb(120, 220, 255), skill = "jiang_leap", warn = 1.3, waves = 2 },
 	{ name = "시독무", kind = "ring", r = 13, dmg = 1.2, poison = true, color = rgb(120, 200, 150), skill = "jiang_miasma", warn = 1.4 },
 	{ name = "원혼곡", kind = "rain", n = 8, r = 4, spread = 15, dmg = 1.3, color = rgb(170, 220, 255), skill = "jiang_wail", warn = 1.3, reach = 40 },
+}
+-- 천마의 좌우 호법 (천마신교 총단 결전장)
+D.ARTS.boss_demon_left = { -- 좌호법 파천권마: 마공 권법 — 돌진 일권, 권풍, 진각, 뛰어들어 난타
+	{ name = "파천일권", kind = "line", len = 30, w = 7, dash = true, dmg = 1.8, color = rgb(255, 70, 50), skill = "fist_dash", warn = 1.05 },
+	{ name = "백보마권", kind = "fan", n = 5, spread = 50, len = 26, w = 4, dmg = 1.4, color = rgb(255, 120, 70), skill = "fist_wave", warn = 1.0, waves = 2 },
+	{ name = "천마붕산각", kind = "ring", r = 14, dmg = 1.7, color = rgb(200, 40, 40), skill = "fist_quake", warn = 1.4 },
+	{ name = "혈수난타", kind = "spot", r = 8, leap = true, dmg = 1.9, color = rgb(255, 40, 60), skill = "fist_leap", warn = 1.2 },
+}
+D.ARTS.boss_demon_right = { -- 우호법 혈영창마: 창술 — 길게 꿰뚫는 일창, 회전 창막, 창비, 찌르며 돌진
+	{ name = "혈영관일창", kind = "line", len = 40, w = 4, dmg = 1.9, color = rgb(255, 50, 80), skill = "spear_thrust", warn = 1.1 },
+	{ name = "이화접목창", kind = "donut", r1 = 5, r2 = 15, dmg = 1.6, color = rgb(200, 40, 90), skill = "spear_spin", warn = 1.3 },
+	{ name = "만창낙혈", kind = "rain", n = 7, r = 4.5, spread = 14, dmg = 1.3, color = rgb(230, 60, 110), skill = "spear_rain", warn = 1.2, waves = 2, reach = 40 },
+	{ name = "돌창섬", kind = "line", len = 26, w = 5, dash = true, dmg = 1.6, color = rgb(255, 110, 140), skill = "spear_charge", warn = 0.9 },
 }
 
 function D.has(id)

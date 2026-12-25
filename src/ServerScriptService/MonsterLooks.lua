@@ -779,6 +779,14 @@ humanoid = function(K, s, o)
 			K.on(fore, "Wrist", Vector3.new(0.3 * k, 0.3 * k, 0.3 * k), CFrame.new(0, -lowA / 2, 0), o.skin, SM, "ell")
 			local hand = K.on(fore, "Hand", Vector3.new(0.42 * k, 0.5 * k, 0.4 * k), CFrame.new(0, -lowA / 2 - 0.2 * k, 0), o.skin, SM, "ell")
 			K.on(hand, "Thumb", Vector3.new(0.14 * k, 0.26 * k, 0.14 * k), CFrame.new(sx * -0.16 * k, 0.04 * k, -0.14 * k) * CFrame.Angles(math.rad(-20), 0, 0), o.skin, SM, "ell")
+			if o.fists then
+				-- 권법가: 쇠 권갑 + 손등의 마기 (o.fists = 권갑 색, o.fistGlow = 빛)
+				K.on(hand, "Gauntlet", Vector3.new(0.54 * k, 0.5 * k, 0.52 * k), CFrame.new(0, 0.06 * k, 0), o.fists, METAL, "ell")
+				K.on(fore, "Bracer", Vector3.new(0.5 * k, lowA * 0.42, 0.5 * k), CFrame.new(0, -lowA * 0.22, 0), o.fists, METAL, "cyl")
+				if o.fistGlow then
+					K.on(hand, "FistGlow", Vector3.new(0.6 * k, 0.56 * k, 0.6 * k), CFrame.new(0, 0.04 * k, 0), o.fistGlow, Enum.Material.Neon, "ell").Transparency = 0.55
+				end
+			end
 			if i == 2 and o.weapon then
 				weapon(K, hand, k, o.weapon)
 			elseif i == 1 and o.weapon2 then
@@ -1194,6 +1202,14 @@ local LOOKS = {
 	boss_pirate = function(K, s, d)
 		humanoid(K, s, { bulk = 1.35, skin = Color3.fromRGB(180, 130, 92), cloth = d.color, trim = Color3.fromRGB(200, 170, 90), pants = Color3.fromRGB(30, 40, 54), belt = Color3.fromRGB(160, 40, 30), hat = "band", hatColor = Color3.fromRGB(180, 30, 30), weapon = "spear", beard = Color3.fromRGB(30, 24, 20), shoulder = Color3.fromRGB(90, 100, 110), armor = Color3.fromRGB(70, 84, 96), cape = Color3.fromRGB(24, 40, 70), eyepatch = true, brow = true, eye = Color3.fromRGB(120, 200, 255), glow = true, boot = Color3.fromRGB(30, 26, 24) })
 	end,
+	-- 좌호법 파천권마: 맨손의 거구 권마. 민머리에 붉은 머리띠, 웃통 위로 검붉은 갑주, 쇠 권갑에 핏빛 마기
+	boss_demon_left = function(K, s, d)
+		humanoid(K, s, { bulk = 1.4, skin = Color3.fromRGB(200, 150, 120), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(26, 14, 18), belt = Color3.fromRGB(220, 170, 60), hat = "band", hatColor = Color3.fromRGB(190, 20, 30), facepaint = Color3.fromRGB(210, 30, 30), beard = Color3.fromRGB(24, 16, 14), shoulder = Color3.fromRGB(110, 20, 26), armor = Color3.fromRGB(46, 16, 20), fists = Color3.fromRGB(60, 56, 60), fistGlow = Color3.fromRGB(255, 40, 30), brow = true, eye = Color3.fromRGB(255, 60, 30), glow = true, boot = Color3.fromRGB(20, 12, 14) })
+	end,
+	-- 우호법 혈영창마: 호리호리한 창수. 검은 투구에 붉은 술, 긴 머리, 검붉은 비늘갑옷과 피풍, 긴 창
+	boss_demon_right = function(K, s, d)
+		humanoid(K, s, { bulk = 1.05, skin = Color3.fromRGB(214, 190, 176), cloth = d.color, trim = Color3.fromRGB(200, 30, 60), pants = Color3.fromRGB(20, 12, 18), belt = Color3.fromRGB(200, 30, 60), hat = "helmet", longHair = Color3.fromRGB(16, 10, 14), weapon = "spear", shoulder = Color3.fromRGB(60, 20, 30), armor = Color3.fromRGB(34, 14, 22), cape = Color3.fromRGB(150, 14, 40), mask = Color3.fromRGB(30, 14, 20), brow = true, eye = Color3.fromRGB(255, 40, 90), glow = true, boot = Color3.fromRGB(14, 10, 12) })
+	end,
 	-- 강남 물길의 수적: 삿갓 + 남빛 짧은 옷 + 손도끼, 맨발에 가까운 짚신
 	river_pirate = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(196, 150, 110), cloth = d.color, trim = Color3.fromRGB(220, 210, 180), pants = Color3.fromRGB(60, 70, 80), belt = Color3.fromRGB(170, 130, 80), hat = "straw", hatColor = Color3.fromRGB(200, 176, 120), mask = Color3.fromRGB(40, 60, 80), weapon = "axe", eye = Color3.fromRGB(60, 40, 30), boot = Color3.fromRGB(150, 120, 80) })
@@ -1247,6 +1263,30 @@ local FX = {
 			l.Shadows = false
 			l.Parent = head
 		end
+	end,
+	-- 좌호법: 두 주먹에서 피어오르는 마기
+	boss_demon_left = function(model, s)
+		for _, p in ipairs(model:GetDescendants()) do
+			if p.Name == "FistGlow" then
+				emitter(p, { color = Color3.fromRGB(255, 50, 30), alpha = 0.75, size0 = s * 0.06, size1 = s * 0.2, rate = 10, light = 0.6, speed = NumberRange.new(0.4, 1.2), accel = Vector3.new(0, 2, 0) })
+			end
+		end
+		local torso = model:FindFirstChild("Torso")
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 60, 40)
+			l.Range = s * 1.8
+			l.Brightness = 0.7
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
+	-- 우호법: 창끝과 피풍 둘레의 검붉은 기운
+	boss_demon_right = function(model, s)
+		local tip = model:FindFirstChild("SpearHead", true)
+		emitter(tip, { color = Color3.fromRGB(255, 40, 90), alpha = 0.7, size0 = s * 0.05, size1 = s * 0.16, rate = 12, light = 0.7, speed = NumberRange.new(0.2, 0.8), accel = Vector3.new(0, 1, 0) })
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(150, 20, 50), alpha = 0.85, size0 = s * 0.18, size1 = s * 0.45, rate = 5, light = 0.3, speed = NumberRange.new(0.5, 1.2), accel = Vector3.new(0, 1.2, 0) })
 	end,
 	-- 혈운도인: 몸 둘레의 핏빛 안개
 	boss_bloodtao = function(model, s)

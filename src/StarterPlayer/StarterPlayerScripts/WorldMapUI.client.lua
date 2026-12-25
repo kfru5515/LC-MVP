@@ -645,7 +645,7 @@ local regionBossMarks = {}
 do
 	local MonsterData = require(game:GetService("ReplicatedStorage"):WaitForChild("MonsterData"))
 	for id, d in pairs(MonsterData) do
-		if type(d) == "table" and d.regionBoss then
+		if type(d) == "table" and d.regionBoss and not d.hideMark then
 			regionBossMarks[id] = {
 				name = d.name,
 				label = make("TextLabel", {

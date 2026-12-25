@@ -181,6 +181,15 @@ for k, v in pairs({
 	jiang_leap = { start = { "cast", 0.45 }, hit = { "boom", 0.75 } },
 	jiang_miasma = { start = { "rumble", 0.6, "fan", 0.5, 0.2 }, hit = { "whoosh", 0.5 } },
 	jiang_wail = { start = { "roar", 1.9 }, hit = { "boom", 1.5 } },
+	-- 좌호법(권): 묵직한 주먹 소리 · 우호법(창): 날카로운 찌르기·회전
+	fist_dash = { start = { "roar", 1.05, "rumble", 1.3, 0.15 }, hit = { "hit", 0.7, "boom", 1.25, 0.04 } },
+	fist_wave = { start = { "cast", 0.8 }, hit = { "hit", 0.85, "whoosh", 0.9, 0.05, "hit", 0.75, 0.12 } },
+	fist_quake = { start = { "roar", 0.9 }, hit = { "boom", 0.7, "rumble", 0.9, 0.08 } },
+	fist_leap = { start = { "whoosh", 1.2 }, hit = { "hit", 0.6, "boom", 1.05, 0.05 } },
+	spear_thrust = { start = { "thrust", 0.8, "cast", 1.1, 0.25 }, hit = { "thrust", 1.1, "whoosh", 1.5, 0.04 } },
+	spear_spin = { start = { "whoosh", 0.75 }, hit = { "spin", 1.0, "whoosh", 1.2, 0.12, "slash", 1.0, 0.24 } },
+	spear_rain = { start = { "cast", 0.65, "whoosh", 1.6, 0.3 }, hit = { "thrust", 1.4, "boom", 1.4, 0.1 } },
+	spear_charge = { start = { "roar", 1.25 }, hit = { "thrust", 0.95, "hit", 0.9, 0.05 } },
 }) do
 	SKILL_SFX[k] = v
 end
@@ -602,6 +611,14 @@ SKILLS.blood_bagua = SKILLS.gunrim
 SKILLS.jiang_leap = SKILLS.slam_boss_jiangshi
 SKILLS.jiang_miasma = SKILLS.hyeolu
 SKILLS.jiang_wail = SKILLS.sohwan
+SKILLS.fist_dash = SKILLS.geomgang
+SKILLS.fist_wave = SKILLS.geomgang
+SKILLS.fist_quake = SKILLS.gunrim
+SKILLS.fist_leap = SKILLS.slam_boss_bandit
+SKILLS.spear_thrust = SKILLS.geomgang
+SKILLS.spear_spin = SKILLS.pacheon
+SKILLS.spear_rain = SKILLS.hyeolu
+SKILLS.spear_charge = SKILLS.geomgang
 
 -- 지금 스킬 단계: ph("charge"|"hit"|"cast"), 진행 u(0~1), fade(끝날 때 서서히 0), 시작 뒤 지난 시간. 끝났으면 nil
 local function skillPhase(sk, now)

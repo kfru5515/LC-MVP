@@ -3,7 +3,7 @@
 -- workspace.World.HqInteriors.<id> 에 지어지고, 게임 중에는 Hq 스크립트가 쓴다.
 -- 대전은 지도 바깥 멀리(x, z = 4000~) 떠 있는 닫힌 방이라 필드에서는 보이지 않는다.
 -- Hq 스크립트가 찾는 이름:
---   HqSpawn(들어왔을 때 서는 자리) / HqExit(나가는 문) / HqSeal(문파 인장석, 점령전) /
+--   HqSpawn(들어왔을 때 서는 자리) / HqExit(나가는 문) / HqSeal(점령 자리, 점령전) /
 --   MasterSpot(장문인 자리) / OwnerBanner(점령 문파 이름 현수막)
 
 local M = {}
@@ -503,7 +503,8 @@ function M.build(id, origin)
 		end
 	end
 
-	-- 문파 인장석 (점령전): 단상에서 앞으로 떨어진 낮은 받침 위 (입구에서 볼 때 장문인을 가리지 않게)
+	-- 점령 자리 (점령전): 대전을 짓고 나면 tools/_HqRelics가 이 인장석을 숨기고 문파 신물 모형을 세운다.
+	-- 단상에서 앞으로 떨어진 낮은 받침 위 (입구에서 볼 때 장문인을 가리지 않게)
 	local sealBase = at(0, 0, dz0 - 22)
 	P(f, Vector3.new(9, 1, 9), sealBase * CFrame.new(0, 0.5, 0), STONE_D, Mat.Slate, "SealPedestal")
 	P(f, Vector3.new(7, 1.2, 7), sealBase * CFrame.new(0, 1.6, 0), GOLD, Mat.Metal, "SealTrim")
