@@ -114,6 +114,50 @@ for id, st in pairs(D) do
 	M.STYLES[id] = st
 end
 
+-- 진마관(서역 대관문) 각 문파 차기 대제자: 장문인 차림을 젊게 + 전장이라 경갑(vest)을 걸친다
+local HEIR = {
+	shaolin = { prop = "staff", burly = true, brows = "bold" },
+	wudang = { hat = "taoist", back = "sword", prop = false },
+	huashan = { hat = "band", hatColor = rgb(200, 70, 130), prop = "plumsword" },
+	emei = { female = true, hat = false, hairStyle = "bun", back = "sword", prop = false },
+	kunlun = { hairStyle = "long", hat = false, back = "sword" },
+	kongtong = { hat = "band", hatColor = rgb(200, 60, 40), bareArms = true, burly = true },
+	diancang = { hat = "straw", hatColor = rgb(200, 180, 130), back = "sword" },
+	qingcheng = { female = true, hat = false, hairStyle = "bun", back = "sword", prop = false },
+	zhongnan = { hat = "band", hatColor = rgb(30, 36, 56), back = "sword", prop = false },
+	beggars = { hairStyle = "messy", prop = "dogstaff", back = "gourd", patches = true },
+	namgung = { hat = "band", hatColor = rgb(30, 50, 90), back = "sword", burly = true },
+	zhuge = { hat = "scholar", prop = "featherfan" },
+	peng = { hat = "band", prop = "saber", burly = true, bareArms = true },
+	tang = { female = true, hat = false, hairStyle = "twinbun", mask = rgb(20, 30, 24), gloves = rgb(20, 30, 24) },
+	murong = { hat = "noble", prop = "fan", back = "sword" },
+}
+for sect, extra in pairs(HEIR) do
+	local base = M.STYLES["master_" .. sect]
+	if base then
+		local st = table.clone(base)
+		st.old, st.beard, st.beardColor = nil, nil, nil
+		if st.hairStyle ~= "bald" then
+			st.hair = BLACK
+			st.hairStyle = st.hairStyle == "long" and "long" or "topknot"
+		end
+		st.vest = shade(base.robe, 0.5)
+		st.brows = "stern"
+		for k, v in pairs(extra) do
+			if v == false then
+				st[k] = nil
+			else
+				st[k] = v
+			end
+		end
+		M.STYLES["heir_" .. sect] = st
+	end
+end
+-- 진마관 관병: 붉은 군복에 쇠 경갑·투구, 창
+M.STYLES.gate_guard = { robe = rgb(128, 36, 30), trim = GOLD, sash = rgb(60, 30, 24), pants = rgb(40, 34, 30), vest = rgb(92, 94, 100), hair = BLACK, hairStyle = "topknot", hat = "helmet", hatColor = rgb(110, 112, 120), prop = "spear", brows = "stern" }
+M.STYLES.gate_archer = { robe = rgb(70, 60, 50), trim = rgb(150, 40, 30), sash = rgb(150, 40, 30), pants = rgb(40, 34, 30), vest = rgb(110, 84, 56), hair = BLACK, hairStyle = "topknot", hat = "helmet", hatColor = rgb(96, 84, 70), prop = "shield", back = "sword", brows = "stern" }
+M.STYLES.gate_captain = { robe = rgb(110, 24, 24), trim = GOLD, sash = GOLD, pants = rgb(30, 26, 24), vest = rgb(170, 136, 64), hair = BLACK, hairStyle = "topknot", hat = "helmet", hatColor = rgb(190, 150, 70), prop = "saber", beard = "full", beardColor = BLACK, burly = true, brows = "bold" }
+
 -- 마을 사람(구경꾼) 차림새를 무작위로: 수수한 무명옷, 삿갓·두건·쪽머리, 가끔 수염·등짐
 local PLAIN = { rgb(120, 104, 84), rgb(96, 110, 120), rgb(140, 120, 90), rgb(84, 96, 74), rgb(150, 140, 120), rgb(110, 80, 70), rgb(70, 84, 110) }
 local BRIGHT = { rgb(200, 110, 120), rgb(220, 180, 120), rgb(150, 190, 200), rgb(190, 150, 210), rgb(230, 200, 170) }
@@ -437,6 +481,13 @@ function M.build(model, base, st, pose)
 	elseif st.hat == "band" then
 		cyl("Headband", Vector3.new(1.14, 0.2, 1.2), CFrame.new(0, headY + 0.25, 0.02), hc, FAB)
 		P("BandTail", Vector3.new(0.14, 0.8, 0.05), CFrame.new(0.16, headY - 0.05, 0.64) * CFrame.Angles(math.rad(22), 0, math.rad(-12)), hc, FAB)
+	elseif st.hat == "helmet" then
+		-- 관병 투구: 둥근 쇠 투구 + 챙 + 꼭지 + 붉은 술
+		ell("Helmet", Vector3.new(1.3, 0.95, 1.34), CFrame.new(0, headY + 0.3, 0.02), hc, METAL)
+		cyl("HelmetRim", Vector3.new(1.46, 0.14, 1.5), CFrame.new(0, headY + 0.02, 0.02), shade(hc, 0.75), METAL)
+		P("HelmetSpike", Vector3.new(0.12, 0.5, 0.12), CFrame.new(0, headY + 0.95, 0.02), GOLD, METAL)
+		P("Plume", Vector3.new(0.34, 0.5, 0.34), CFrame.new(0, headY + 1.28, 0.06), RED, FAB)
+		P("NeckGuard", Vector3.new(1.2, 0.5, 0.12), CFrame.new(0, headY - 0.3, 0.6), shade(hc, 0.85), METAL)
 	elseif st.hat == "nun" then
 		-- 여승의 두건
 		ell("Hood", Vector3.new(1.22, 1.3, 1.26), CFrame.new(0, headY + 0.2, 0.06), hc, FAB)
@@ -510,6 +561,12 @@ function M.build(model, base, st, pose)
 			local c = atHand(CFrame.new(0, 0, 0))
 			local green = prop == "dogstaff"
 			cyl("Staff", Vector3.new(0.16, 6.2, 0.16), c * CFrame.new(0, 0.3, 0), green and rgb(80, 160, 90) or rgb(110, 76, 44), green and Mat.Glass or WOOD)
+		elseif prop == "spear" then
+			-- 창: 긴 자루 + 쇠 창날 + 붉은 술
+			local c = atHand(CFrame.new(0, 0, 0))
+			cyl("SpearShaft", Vector3.new(0.14, 7.4, 0.14), c * CFrame.new(0, 0.9, 0), rgb(96, 64, 38), WOOD)
+			P("SpearTip", Vector3.new(0.22, 0.9, 0.08), c * CFrame.new(0, 5.05, 0), rgb(205, 205, 215), METAL)
+			P("SpearTassel", Vector3.new(0.32, 0.4, 0.32), c * CFrame.new(0, 4.45, 0), RED, FAB)
 		elseif prop == "scroll" then
 			local c = atHand(CFrame.new(0, 0, -0.1) * CFrame.Angles(0, 0, math.rad(80)))
 			cyl("Scroll", Vector3.new(0.26, 1.2, 0.26), c, rgb(236, 224, 190), FAB)

@@ -2875,7 +2875,7 @@ local function inOwnedLand(data, position)
 	return bestId ~= nil and hqState:GetAttribute(bestId .. "_owner") == data.clan
 end
 
-killedEvent.Event:Connect(function(userId, monsterId, position, elite)
+killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 	local player = userId and Players:GetPlayerByUserId(userId)
 	local def = MonsterData[monsterId]
 	if not player or not def then
@@ -2892,6 +2892,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 	-- 게임패스 「수련 비급」: 처치 경험치 +50% (Monetization이 PassExp 속성을 켠다)
 	-- 수련 단약(상점): 남은 시간 동안 처치 경험치 2배
 	local boost = (player:GetAttribute("ExpBoostUntil") or 0) > os.time() and 2 or 1
+	boost *= expMult or 1 -- 레벨 편차: 높은 레벨로 나온 몬스터는 경험치를 조금 더
 	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1) * (player:GetAttribute("PassExp") and 1.5 or 1) * boost))
 	if E then
 		notify(player, string.format("정예 %s 처치! 경험치·금전 %d배", def.name, E.exp))

@@ -8,6 +8,10 @@
 --   spot  : 상대 발밑 원 (leap = 그 자리로 뛰어든다) { r, leap }
 --   rain  : 상대 주변 작은 원 여러 개            { n, r, spread }
 --   heal  : 최대 체력 pct 회복 + 둘레 원        { pct, r }
+--   donut : 자기 둘레 고리 (r1 안쪽은 안전)        { r1, r2 }
+-- 공통: warn(경고 초) · waves(같은 초식을 몇 번 잇달아, 매번 상대 자리를 새로 노린다) · skill(클라이언트 동작·효과음 이름, 없으면 anim)
+--       poison(맞으면 3초 중독) · reach(이 거리 안일 때만 쓴다)
+-- 지역 보스도 같은 틀을 쓴다: ARTS[몬스터 id]에 초식 셋 (MonsterSpawner가 내려찍기 대신 이것을 부른다)
 -- 피해 = 그 무인의 평타 피해 × dmg (방어구 감소 적용). anim = 클라이언트 MonsterAnim 스킬 동작 이름.
 
 local Players = game:GetService("Players")
@@ -87,6 +91,42 @@ D.ARTS = {
 		{ name = "곤륜설검", kind = "fan", n = 3, spread = 24, len = 24, w = 4, dmg = 1.6, color = rgb(220, 240, 255), anim = "geomgang" },
 	},
 }
+
+---------------------------------------------------------------- 지역 보스 초식 (보스마다 생김새·성격에 맞게, 효과음도 저마다)
+D.ARTS.boss_bandit = { -- 산적왕 흑호: 힘으로 밀어붙이는 산적 두목
+	{ name = "흑호도약", kind = "spot", r = 10, leap = true, dmg = 1.7, color = rgb(255, 120, 60), skill = "bandit_leap", warn = 1.4 },
+	{ name = "대부회전", kind = "ring", r = 12, dmg = 1.4, color = rgb(230, 170, 90), skill = "bandit_spin", warn = 1.3 },
+	{ name = "산적돌격", kind = "line", len = 28, w = 8, dash = true, dmg = 1.6, color = rgb(200, 90, 50), skill = "bandit_charge", warn = 1.2 },
+}
+D.ARTS.boss_tiger = { -- 백호왕: 포효·덮치기·할퀴기
+	{ name = "백호포효", kind = "ring", r = 17, dmg = 1.3, color = rgb(230, 240, 255), skill = "tiger_roar", warn = 1.5 },
+	{ name = "맹호출림", kind = "spot", r = 9, leap = true, dmg = 1.9, color = rgb(255, 210, 120), skill = "tiger_pounce", warn = 1.1 },
+	{ name = "호조난격", kind = "fan", n = 3, spread = 70, len = 20, w = 6, dmg = 1.6, color = rgb(255, 240, 200), skill = "tiger_claw", warn = 0.95, waves = 2 },
+}
+D.ARTS.boss_pirate = { -- 장강수로채주 철갑룡: 화포·철닻·물결
+	{ name = "화포 일제사격", kind = "rain", n = 7, r = 5, spread = 16, dmg = 1.4, color = rgb(255, 150, 60), skill = "pirate_cannon", warn = 1.4, waves = 2, reach = 40 },
+	{ name = "철닻 투척", kind = "line", len = 34, w = 5, dmg = 1.9, color = rgb(160, 190, 220), skill = "pirate_anchor", warn = 1.2 },
+	{ name = "노도참", kind = "donut", r1 = 6, r2 = 16, dmg = 1.6, color = rgb(90, 170, 255), skill = "pirate_wave", warn = 1.4 },
+}
+D.ARTS.boss_serpent = { -- 만독사왕: 독액·꼬리·독늪
+	{ name = "만독분사", kind = "fan", n = 5, spread = 64, len = 28, w = 4, dmg = 1.3, poison = true, color = rgb(130, 255, 90), skill = "serpent_spit", warn = 1.2 },
+	{ name = "독사미", kind = "donut", r1 = 7, r2 = 18, dmg = 1.7, color = rgb(90, 200, 80), skill = "serpent_tail", warn = 1.3 },
+	{ name = "독룡늪", kind = "rain", n = 5, r = 7, spread = 14, dmg = 1.2, poison = true, color = rgb(160, 90, 220), skill = "serpent_bog", warn = 1.5, reach = 40 },
+}
+D.ARTS.boss_bloodtao = { -- 혈운도인: 비검·혈우·팔괘혈진
+	{ name = "혈운비검", kind = "fan", n = 5, spread = 44, len = 32, w = 3.4, dmg = 1.5, color = rgb(255, 60, 70), skill = "blood_swords", warn = 1.15 },
+	{ name = "혈우", kind = "rain", n = 6, r = 4.5, spread = 13, dmg = 1.2, color = rgb(200, 20, 40), skill = "blood_rain", warn = 1.0, waves = 3, reach = 40 },
+	{ name = "팔괘혈진", kind = "ring", r = 15, dmg = 1.8, color = rgb(150, 10, 30), skill = "blood_bagua", warn = 1.6 },
+}
+D.ARTS.boss_jiangshi = { -- 천년 강시: 도약·시독·원혼
+	{ name = "강시도약", kind = "spot", r = 10, leap = true, dmg = 1.8, color = rgb(120, 220, 255), skill = "jiang_leap", warn = 1.3, waves = 2 },
+	{ name = "시독무", kind = "ring", r = 13, dmg = 1.2, poison = true, color = rgb(120, 200, 150), skill = "jiang_miasma", warn = 1.4 },
+	{ name = "원혼곡", kind = "rain", n = 8, r = 4, spread = 15, dmg = 1.3, color = rgb(170, 220, 255), skill = "jiang_wail", warn = 1.3, reach = 40 },
+}
+
+function D.has(id)
+	return D.ARTS[id] ~= nil and id:sub(1, 5) == "boss_"
+end
 
 local RANGE = 60
 
@@ -184,7 +224,7 @@ end
 
 local function hurt(model, def, art, v, center)
 	local dmg = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * art.dmg
-	dmg *= (model:GetAttribute("DamageMult") or 1)
+	dmg *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1) -- 약화 스킬 · 정예·레벨 편차
 	dmg *= 1 - (v.char:GetAttribute("DamageReduction") or 0)
 	dmg = math.max(1, math.floor(dmg))
 	v.hum:TakeDamage(dmg)
@@ -214,6 +254,7 @@ end
 -- 무공 하나 펼치기 (경고 → warn초 뒤 판정)
 local function cast(model, m, root, def, art, target)
 	local warn = art.warn or (def.artLevel and def.artLevel >= 18 and 0.95 or 1.15)
+	warn *= model:GetAttribute("ArtHaste") or 1 -- 보스가 몰리면(체력 낮을 때) 빨라진다
 	local pos = root.Position
 	local base = Vector3.new(pos.X, groundAt(pos), pos.Z)
 	local tpos = target.pos
@@ -224,6 +265,10 @@ local function cast(model, m, root, def, art, target)
 	local spots -- rain
 	if art.kind == "ring" or art.kind == "heal" then
 		fillDisc(base, art.r, art.color, warn, list)
+	elseif art.kind == "donut" then
+		fillDisc(base, art.r2, art.color, warn, list)
+		-- 안쪽 안전한 곳: 어두운 원 (보스 품으로 파고들면 산다)
+		table.insert(list, disc(base, art.r1, Color3.fromRGB(10, 10, 14), 0.25, 0.3))
 	elseif art.kind == "line" then
 		fillRect(base, dir, art.len, art.w, art.color, warn, list)
 	elseif art.kind == "fan" then
@@ -250,7 +295,7 @@ local function cast(model, m, root, def, art, target)
 	CombatRules.showDamage(root, art.name .. "!", art.color, true)
 	model:SetAttribute("WindupTime", warn)
 	model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
-	model:SetAttribute("SkillName", art.anim)
+	model:SetAttribute("SkillName", art.skill or art.anim)
 	model:SetAttribute("SkillTime", warn)
 	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
@@ -271,7 +316,13 @@ local function cast(model, m, root, def, art, target)
 				hurt(model, def, art, v, center)
 			end
 		end
-		if art.kind == "ring" or art.kind == "heal" then
+		if art.kind == "donut" then
+			flashDisc(base, art.r2, art.color)
+			for _, v in ipairs(vs) do
+				local dd = flat(v.root.Position - base).Magnitude
+				tryHit(v, dd > art.r1 - 0.5 and dd <= art.r2 + 1, base)
+			end
+		elseif art.kind == "ring" or art.kind == "heal" then
 			flashDisc(base, art.r, art.color)
 			for _, v in ipairs(vs) do
 				tryHit(v, flat(v.root.Position - base).Magnitude <= art.r + 1, base)
@@ -331,30 +382,60 @@ local function cast(model, m, root, def, art, target)
 	return warn
 end
 
+-- 지금 노리는 대상의 새 위치 (잇단 초식 waves가 매번 다시 노린다)
+local function retarget(root, target)
+	local char = target.char
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		return { pos = hrp.Position, char = char, player = target.player }
+	end
+	return target
+end
+
 function D.tick(model, m, root, def, target, now)
-	if not target or not def.sect then
+	if not target then
 		return
 	end
-	local arts = D.ARTS[def.sect]
+	local arts = def.sect and D.ARTS[def.sect] or D.ARTS[model:GetAttribute("MonsterId")]
 	if not arts then
 		return
 	end
 	if not m.nextArt then
-		m.nextArt = now + 2.5 + math.random() * 1.5
+		m.nextArt = now + (def.boss and 3.5 or 2.5) + math.random() * 1.5
 		return
 	end
 	if now < m.nextArt or (m.windupUntil and now < m.windupUntil) then
 		return
 	end
 	local dist = flat(target.pos - root.Position).Magnitude
-	if dist > 30 then
+	-- 보스는 셋 중 무작위 (같은 초식 두 번 연달아는 안 쓴다), 비무 상대는 번갈아
+	local idx
+	if def.boss then
+		idx = math.random(1, #arts)
+		if idx == m.artIndex then
+			idx = idx % #arts + 1
+		end
+	else
+		idx = (m.artIndex or math.random(0, 1)) % #arts + 1
+	end
+	local art = arts[idx]
+	if dist > (art.reach or 30) then
 		return
 	end
-	m.artIndex = (m.artIndex or math.random(0, 1)) % #arts + 1
-	local art = arts[m.artIndex]
+	m.artIndex = idx
 	local warn = cast(model, m, root, def, art, target)
-	m.windupUntil = now + warn + 0.35
-	m.nextArt = now + warn + 4.5 + math.random() * 2
+	local total = warn
+	for w = 2, art.waves or 1 do
+		local delay = (w - 1) * (warn + 0.35)
+		total = delay + warn
+		task.delay(delay, function()
+			if model.Parent and alive(model) then
+				cast(model, m, root, def, art, retarget(root, target))
+			end
+		end)
+	end
+	m.windupUntil = now + total + 0.35
+	m.nextArt = now + total + (def.boss and 3.5 or 4.5) + math.random() * 2
 end
 
 return D

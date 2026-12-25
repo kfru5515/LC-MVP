@@ -411,6 +411,26 @@ if gw then
 	label(gw.label, -300, gw.z, 12, Color3.fromRGB(96, 64, 40), 6, 12, nil, 1)
 end
 
+-- 진마관: 서역 사막을 막는 성벽 + 성문 표시 (그림 지도에는 없어서 늘 그린다)
+do
+	local wg = WorldMap.westGate
+	if wg then
+	local a, c = Vector3.new(wg.x, 0, wg.z0), Vector3.new(wg.x, 0, wg.z1)
+	line(a, c, 4, Color3.fromRGB(96, 70, 48), 4)
+	line(a, c, 1.5, Color3.fromRGB(214, 190, 150), 4)
+	local mx, my = toMap(wg.x, wg.gateZ)
+	make("Frame", {
+		Size = UDim2.new(0, 8, 0, 8),
+		Position = UDim2.new(mx, 0, my, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(150, 34, 30),
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, canvas)
+	label(wg.label, wg.x - 60, wg.gateZ - 30, 11, Color3.fromRGB(150, 40, 30), 6, 12, nil, 2)
+	end
+end
+
 -- 도시·관문
 for _, t in ipairs(WorldMap.towns or {}) do
 	local mx, my = toMap(t.at.X, t.at.Z)

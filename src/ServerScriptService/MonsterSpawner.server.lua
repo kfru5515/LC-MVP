@@ -329,7 +329,7 @@ local function createMonster(id, position, defOverride)
 	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 14
-	label.Text = monsterLevel[id] and string.format("Lv.%d %s", monsterLevel[id], def.name) or def.name
+	label.Text = monsterLevel[id] and string.format("Lv.%d %s", math.max(1, monsterLevel[id] + (def.lvOff or 0)), def.name) or def.name
 	if def.elite then
 		model:SetAttribute("Elite", true)
 		label.Text = "【정예】 " .. label.Text
@@ -432,6 +432,19 @@ local function spawnMonster(spawnPoint)
 	end
 
 	local hqId = spawnPoint:GetAttribute("HqId")
+	-- 같은 몬스터라도 조금씩 다르게: 레벨 -1~+2 (이름판 Lv), 체력은 레벨 차 7% + 무작위 ±6%, 공격·경험치·몸집도 살짝
+	if not def.boss and not def.duel and not hqId and not spawnPoint:GetAttribute("Summoned") then
+		local r = math.random()
+		local lvOff = r < 0.2 and -1 or (r < 0.62 and 0 or (r < 0.9 and 1 or 2))
+		local d = table.clone(def)
+		d.hp = math.max(1, math.floor(def.hp * (1 + lvOff * 0.07 + (math.random() * 2 - 1) * 0.06)))
+		d.dmgMult = (def.dmgMult or 1) * (1 + lvOff * 0.05)
+		d.expMult = 1 + lvOff * 0.08
+		d.size = def.size * (1 + lvOff * 0.025)
+		d.attackRange = def.attackRange + (d.size - def.size) / 2
+		d.lvOff = lvOff
+		def = d
+	end
 	local rayUp = hqId and 6 or spawnPoint:GetAttribute("RayUp") -- 대전·던전 안: 지붕(천장) 아래에서 바닥을 찾는다
 	local groundY = groundHeightAt(spawnPoint.Position, rayUp)
 	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
@@ -464,7 +477,7 @@ local function spawnMonster(spawnPoint)
 
 	hum.Died:Connect(function()
 		active[model] = nil
-		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z), def.elite == true)
+		killedEvent:Fire(model:GetAttribute("LastHitBy"), id, Vector3.new(root.Position.X, root.Position.Y - def.size / 2, root.Position.Z), def.elite == true, def.expMult)
 		task.delay(2, function()
 			model:Destroy()
 		end)
@@ -749,10 +762,17 @@ task.spawn(function()
 				if def.patterns then
 					BossPatterns.tick(model, m, root, def, target, now)
 				end
-				if def.duel then
+				-- 문파 무공(비무 상대) · 지역 보스 고유 초식 (DuelArts). 초식이 있는 보스는 예전 내려찍기를 쓰지 않는다
+				local mid = model:GetAttribute("MonsterId")
+				local hasArts = DuelArts.has(mid)
+				if def.duel or hasArts then
+					if hasArts then
+						local h = model:FindFirstChildOfClass("Humanoid")
+						model:SetAttribute("ArtHaste", (h and h.Health < h.MaxHealth * 0.4) and 0.82 or nil) -- 몰리면 초식이 빨라진다
+					end
 					DuelArts.tick(model, m, root, def, target, now)
 				end
-				if def.slamRadius and not m.windupUntil and flatDist <= def.slamRadius and now >= (m.nextSlam or now + 4) then
+				if def.slamRadius and not hasArts and not m.windupUntil and flatDist <= def.slamRadius and now >= (m.nextSlam or now + 4) then
 					-- 보스 광역기: 발밑에 붉은 원 → SLAM_WARN초 뒤 원 안 전원에게 큰 피해 (보법으로 빠져나가면 피한다)
 					m.nextSlam = now + 7 + math.random() * 2
 					m.windupUntil = now + SLAM_WARN + 0.2
