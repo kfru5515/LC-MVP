@@ -1057,6 +1057,29 @@ local LOOKS = {
 	monkey = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(226, 170, 140), cloth = d.color, tail = true, ape = true })
 	end,
+	-- 만독사왕: 거대한 독사 + 용처럼 뒤로 휜 두 뿔 + 머리 양옆 붉은 지느러미 + 독이 맺힌 이빨
+	boss_serpent = function(K, s, d)
+		snake(K, s, { color = d.color, color2 = Color3.fromRGB(70, 30, 90), belly = Color3.fromRGB(214, 200, 120) })
+		local bottom = -s / 2
+		local headCF = CFrame.new(0, bottom + s * 0.52, -s * 0.82)
+		local BONE = Color3.fromRGB(226, 214, 180)
+		local FRILL = Color3.fromRGB(170, 40, 50)
+		for _, sx in ipairs({ -1, 1 }) do
+			local base = headCF * CFrame.new(sx * s * 0.1, s * 0.1, s * 0.1)
+			K.part("Horn", Vector3.new(s * 0.05, s * 0.05, s * 0.22), base * CFrame.Angles(math.rad(35), math.rad(sx * 18), 0) * CFrame.new(0, 0, s * 0.1), BONE)
+			K.part("HornTip", Vector3.new(s * 0.035, s * 0.035, s * 0.14), base * CFrame.Angles(math.rad(60), math.rad(sx * 22), 0) * CFrame.new(0, s * 0.03, s * 0.24), BONE)
+			for k = 0, 2 do
+				K.part("Frill", Vector3.new(s * 0.012, s * (0.16 - k * 0.03), s * 0.09), headCF * CFrame.new(sx * s * 0.19, s * 0.02, s * (0.02 + k * 0.08)) * CFrame.Angles(0, 0, math.rad(sx * (30 + k * 10))), FRILL, Enum.Material.SmoothPlastic)
+			end
+			K.part("Fang", Vector3.new(s * 0.025, s * 0.07, s * 0.025), headCF * CFrame.new(sx * s * 0.06, -s * 0.09, -s * 0.17), BONE)
+			K.ell("Venom", Vector3.new(s * 0.03, s * 0.03, s * 0.03), headCF * CFrame.new(sx * s * 0.06, -s * 0.13, -s * 0.17), Color3.fromRGB(150, 255, 90), Enum.Material.Neon)
+		end
+		K.part("Crest", Vector3.new(s * 0.03, s * 0.08, s * 0.3), headCF * CFrame.new(0, s * 0.12, s * 0.06), FRILL)
+	end,
+	-- 혈운도인: 곤륜 도포 위에 피 얼룩, 장로관, 백발, 장검, 몸 둘레를 떠도는 핏빛 비검, 등의 붉은 피풍
+	boss_bloodtao = function(K, s, d)
+		humanoid(K, s, { bulk = 1.05, skin = Color3.fromRGB(206, 186, 170), cloth = Color3.fromRGB(196, 200, 210), trim = Color3.fromRGB(150, 24, 34), pants = Color3.fromRGB(60, 50, 60), belt = Color3.fromRGB(120, 20, 28), hat = "elder", hatColor = Color3.fromRGB(40, 30, 36), weapon = "longsword", longHair = Color3.fromRGB(230, 226, 220), auraBlades = true, cape = Color3.fromRGB(110, 14, 22), talismans = true, brow = true, eye = Color3.fromRGB(255, 50, 50), glow = true, boot = Color3.fromRGB(30, 22, 26) })
+	end,
 	snake = function(K, s, d)
 		snake(K, s, { color = d.color, color2 = Color3.fromRGB(40, 70, 30), belly = Color3.fromRGB(200, 210, 140) })
 	end,
@@ -1126,6 +1149,32 @@ end
 
 local FX = {
 	-- 강시: 몸에서 피어오르는 초록 시기(尸氣) + 은은한 초록빛
+	-- 만독사왕: 머리에서 독안개가 피어오르고 초록 빛
+	boss_serpent = function(model, s)
+		local head = model:FindFirstChild("Head", true)
+		emitter(head, { color = Color3.fromRGB(140, 230, 80), alpha = 0.75, size0 = s * 0.15, size1 = s * 0.5, rate = 9, light = 0.5, speed = NumberRange.new(0.5, 1.5), accel = Vector3.new(0, 1, 0) })
+		if head then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(150, 255, 90)
+			l.Range = s * 2
+			l.Brightness = 0.8
+			l.Shadows = false
+			l.Parent = head
+		end
+	end,
+	-- 혈운도인: 몸 둘레의 핏빛 안개
+	boss_bloodtao = function(model, s)
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(200, 30, 40), alpha = 0.8, size0 = s * 0.2, size1 = s * 0.55, rate = 8, light = 0.4, speed = NumberRange.new(0.6, 1.6), accel = Vector3.new(0, 1.5, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 50, 50)
+			l.Range = s * 2.2
+			l.Brightness = 0.8
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
 	jiangshi = function(model, s)
 		local torso = model:FindFirstChild("Torso")
 		emitter(torso, { color = Color3.fromRGB(110, 230, 150), alpha = 0.78, size0 = s * 0.25, size1 = s * 0.6, rate = 7, light = 0.6, speed = NumberRange.new(0.6, 1.6), accel = Vector3.new(0, 1.2, 0) })

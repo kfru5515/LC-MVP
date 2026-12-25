@@ -151,6 +151,12 @@ QuestData.main = {
 		reward = { exp = 19600, gold = 3000, items = { { "scroll_enhance", 3 } } },
 	},
 	{
+		id = "q_serpent", title = "독룡담의 만독사왕",
+		desc = "혈독의 근원을 찾았다. 옥문관 남쪽 고원의 독룡담에 사는 거대 독사 만독사왕을 쓰러뜨리자. 여럿이 함께 가는 게 좋다.",
+		goal = { kind = "kill", monster = "boss_serpent", count = 1 },
+		reward = { exp = 21000, gold = 3600, items = { { "scroll_enhance", 3 }, { "scroll_armor", 1 } } },
+	},
+	{
 		id = "q_lv20", title = "새외로 나설 때",
 		desc = "레벨 20에 도달하자. 그래야 옥문관 너머 새외에서 버틸 수 있다.",
 		goal = { kind = "level", level = 20 },
@@ -216,6 +222,12 @@ QuestData.main = {
 		desc = "레벨 24에 도달하자. 천마신교 총단은 그보다 약하면 살아 돌아오기 어렵다.",
 		goal = { kind = "level", level = 24 },
 		reward = { gold = 5000, items = { { "scroll_enhance", 5 }, { "potion_hp2", 10 } } },
+	},
+	{
+		id = "q_bloodtao", title = "혈운관의 배신자",
+		desc = "곤륜에서 파문당하고 마교에 몸을 판 혈운도인이 곤륜과 공동 사이 협곡의 혈운관에 숨어 있다. 그를 쓰러뜨리고 마교와 주고받은 서신을 찾자.",
+		goal = { kind = "kill", monster = "boss_bloodtao", count = 1 },
+		reward = { exp = 30000, gold = 5200, items = { { "scroll_enhance", 4 }, { "scroll_accessory", 1 } } },
 	},
 	{
 		id = "q_wanderer", title = "털린 대상 행렬",

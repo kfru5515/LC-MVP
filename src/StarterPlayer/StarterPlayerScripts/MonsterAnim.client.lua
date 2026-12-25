@@ -74,6 +74,8 @@ local SKILL_SFX = {
 	haeche = { start = { "rumble", 0.85, "cast", 0.45, 0.4 }, hit = { "boom", 0.75, "rumble", 1.0, 0.15 } }, -- 천마해체대법
 	slam_boss_tiger = { start = { "roar", 1.15 }, hit = { "boom", 1.05 } }, -- 백호왕: 포효 → 덮치기
 	slam_boss_jiangshi = { start = { "cast", 0.5 }, hit = { "boom", 0.9 } }, -- 천년 강시: 기괴한 부양
+	slam_boss_serpent = { start = { "roar", 1.45, "whoosh", 0.7, 0.3 }, hit = { "boom", 1.15 } }, -- 만독사왕: 쉭 하는 포효 → 덮치기
+	slam_boss_bloodtao = { start = { "cast", 0.6, "rumble", 1.25, 0.25 }, hit = { "whoosh", 1.1, "boom", 1.0, 0.08 } }, -- 혈운도인: 혈기 모으기 → 비검과 함께 내리꽂힘
 }
 local SLAM = { start = { "roar", 1.0 }, hit = { "boom", 1.1 } }
 local function playSet(set, model)
@@ -266,6 +268,9 @@ SKILLS.slam_boss_jiangshi = {
 
 -- 장강수로채주: 산적왕처럼 작살창을 치켜들고 뛰어올라 내리찍는다
 SKILLS.slam_boss_pirate = SKILLS.slam_boss_bandit
+-- 만독사왕: 백호왕처럼 몸을 웅크렸다가 덮친다 / 혈운도인: 천년 강시처럼 떠올라 돌다가 내리꽂힌다
+SKILLS.slam_boss_serpent = SKILLS.slam_boss_tiger
+SKILLS.slam_boss_bloodtao = SKILLS.slam_boss_jiangshi
 
 -- 천마군림: 두 팔을 하늘로 벌리고 떠올랐다가 → 땅을 내리찍는다
 SKILLS.gunrim = {
