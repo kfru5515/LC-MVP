@@ -1,6 +1,7 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > QuestUI
 -- 의뢰 추적창 (오른쪽 위). 지금 의뢰의 내용·진행·보상과, 목적지 방향·거리를 보여 준다.
 -- 목적지는 LocalPlayer 속성 QuestTarget(Vector3)으로도 알려 주어 지도(WorldMapUI)에 표시된다.
+-- 줄거리(Story): 머리에 지금 장 이름, 새 장에 들어서면 화면 가운데 장 제목 카드. 장 번호는 LocalPlayer 속성 StoryChapter(HUD의 NPC 대사가 읽는다).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,8 @@ local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
 local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
 local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
 local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
+local Story = require(ReplicatedStorage:WaitForChild("Story"))
+local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -281,11 +284,83 @@ local function refresh()
 	claimBtn.Visible = cur.done
 end
 
+---------------------------------------------------------------------
+-- 장 제목 카드: 새 장에 들어서면 화면 가운데에 5초 (먹 띠 + 장 번호 + 제목 + 줄거리)
+---------------------------------------------------------------------
+local cardGui = make("ScreenGui", { Name = "StoryCard", ResetOnSpawn = false, DisplayOrder = 6, IgnoreGuiInset = true, Enabled = false }, player:WaitForChild("PlayerGui"))
+local band = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.new(1, 0, 0, isMobile and 150 or 190),
+	BackgroundColor3 = Color3.fromRGB(14, 10, 8), BackgroundTransparency = 1, BorderSizePixel = 0,
+}, cardGui)
+make("UIGradient", {
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.22, 0.15), NumberSequenceKeypoint.new(0.78, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+}, band)
+local function cardText(y, h, size, color, font)
+	return make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(0.9, 0, 0, h),
+		BackgroundTransparency = 1, Text = "", TextSize = size, Font = font, TextColor3 = color, TextTransparency = 1,
+		TextWrapped = true, TextStrokeTransparency = 1, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+	}, band)
+end
+local cardNo = cardText(isMobile and 10 or 16, 20, isMobile and 14 or 16, Color3.fromRGB(200, 160, 90), Enum.Font.GothamBold)
+local cardTitle = cardText(isMobile and 30 or 40, isMobile and 34 or 44, isMobile and 28 or 38, Color3.fromRGB(245, 214, 140), Enum.Font.Antique)
+local cardBody = cardText(isMobile and 70 or 92, isMobile and 72 or 86, isMobile and 12 or 15, Color3.fromRGB(225, 212, 190), Enum.Font.Gotham)
+local cardToken = 0
+local function showChapter(c)
+	local ch = Story.chapters[c]
+	if not ch then
+		return
+	end
+	cardToken += 1
+	local token = cardToken
+	cardNo.Text = "— " .. ch.no .. " —"
+	cardTitle.Text = ch.title
+	cardBody.Text = ch.text
+	cardGui.Enabled = true
+	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad)
+	TweenService:Create(band, info, { BackgroundTransparency = 0 }):Play()
+	for _, l in ipairs({ cardNo, cardTitle, cardBody }) do
+		TweenService:Create(l, info, { TextTransparency = 0, TextStrokeTransparency = 0.6 }):Play()
+	end
+	Sfx.play2D("levelup", 0.7)
+	task.delay(6, function()
+		if token ~= cardToken then
+			return
+		end
+		local out = TweenInfo.new(1.2, Enum.EasingStyle.Quad)
+		TweenService:Create(band, out, { BackgroundTransparency = 1 }):Play()
+		for _, l in ipairs({ cardNo, cardTitle, cardBody }) do
+			TweenService:Create(l, out, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+		task.delay(1.3, function()
+			if token == cardToken then
+				cardGui.Enabled = false
+			end
+		end)
+	end)
+end
+-- 개발 시험: player:SetAttribute("StoryCardTest", 장 번호)
+player:GetAttributeChangedSignal("StoryCardTest"):Connect(function()
+	showChapter(player:GetAttribute("StoryCardTest"))
+end)
+
+local shownChapter = nil
 updateRemote.OnClientEvent:Connect(function(i, n, done)
 	local wasDone = cur.done
 	local oldI = cur.i
 	cur.i, cur.n, cur.done = i, n, done
 	panel.Visible = true
+	-- 지금 장: 의뢰창 머리 + NPC 대사용 속성. 장이 바뀌었으면 (또는 새 캐릭터의 첫 의뢰면) 제목 카드
+	if i and i > 0 then
+		local c = Story.chapterOf(i)
+		local ch = Story.chapters[c]
+		headerText.Text = ch and ("◆ " .. ch.no .. " · " .. ch.title) or "◆ 의뢰"
+		player:SetAttribute("StoryChapter", c)
+		if (shownChapter and c > shownChapter) or (shownChapter == nil and i == 1 and n == 0) then
+			task.delay(shownChapter and 1.5 or 3, showChapter, c)
+		end
+		shownChapter = c
+	end
 	refresh()
 	if done and not wasDone and oldI == i then
 		Sfx.play2D("coin")

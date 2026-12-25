@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local QuestData = require(ReplicatedStorage:WaitForChild("QuestData"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("WorldMap"))
 local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local Story = require(ReplicatedStorage:WaitForChild("Story")) -- 의뢰를 주는 사람의 대사
 local Api = require(script.Parent:WaitForChild("ServerApi")).waitReady()
 
 local VISIT_RANGE = 70
@@ -77,6 +78,13 @@ local function send(player, force)
 	local done = isComplete(q, st, data)
 	local sig = (q and st.i or 0) .. ":" .. st.n .. ":" .. tostring(done)
 	if force or lastSent[player] ~= sig then
+		-- 새 캐릭터의 첫 의뢰: 안내인의 첫 대사
+		if lastSent[player] == nil and q and st.i == 1 and st.n == 0 then
+			local line = Story.quests[q.id]
+			if line then
+				Api.notify(player, Story.say(line.who, line.start))
+			end
+		end
 		lastSent[player] = sig
 		updateRemote:FireClient(player, q and st.i or 0, st.n, done)
 	end
@@ -181,12 +189,20 @@ claimRemote.OnServerEvent:Connect(function(player)
 		itemNames[id] = def.name
 	end
 	Api.notify(player, "의뢰 완료: " .. q.title .. " → " .. QuestData.rewardText(q, itemNames))
+	local doneLine = Story.quests[q.id]
+	if doneLine and doneLine.done then
+		Api.notify(player, Story.say(doneLine.who, doneLine.done))
+	end
 	if r.exp then
 		Api.grantExp(player, data, r.exp)
 	end
-	local nextQ = list[st.i]
+	local nextQ = QuestData.get(st.i) -- 주 의뢰 다음은 반복 의뢰
 	if nextQ then
 		Api.notify(player, "새 의뢰: " .. nextQ.title)
+		local startLine = Story.quests[nextQ.id]
+		if startLine then
+			Api.notify(player, Story.say(startLine.who, startLine.start))
+		end
 	end
 	Api.pushState(player)
 	send(player, true)
