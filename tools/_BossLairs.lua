@@ -4,6 +4,9 @@
 --   boss_bandit   흑호채(黑虎寨): 목책 울타리, 천막, 모닥불, 무기대, 범 가죽 깃발
 --   boss_tiger    백호굴(白虎窟): 둥글게 둘러선 바위, 동굴 입구, 흩어진 뼈
 --   boss_jiangshi 천년고분(千年古墳): 봉분, 비석, 깨진 관, 부적 말뚝, 푸른 귀화
+--   boss_serpent  독룡담(毒龍潭): 초록 독물 못, 독안개, 말라 죽은 나무, 허물, 뼈 무더기, 빛나는 독버섯, 귀문 독 항아리
+--   boss_bloodtao 혈운관(血雲觀): 협곡 바닥을 평평하게 고른 뒤 무너진 도관 — 패방, 반쯤 무너진 정전, 핏빛 향로,
+--                 깨진 태극 바닥, 귀문 깃발, 쓰러진 곤륜 비석, 붉은 불꽃 팔괘 기둥
 local L = {}
 local Mat = Enum.Material
 
@@ -217,9 +220,137 @@ local function jiangshi(m, c)
 	end
 end
 
-local BUILD = { boss_bandit = bandit, boss_tiger = tiger, boss_jiangshi = jiangshi }
+---------------------------------------------------------------- 독룡담 (만독사왕)
+local function serpent(m, c)
+	local TOX = Color3.fromRGB(130, 230, 70)
+	local BONE = Color3.fromRGB(220, 210, 180)
+	local DEAD = Color3.fromRGB(70, 60, 52)
+	-- 뒤쪽 독물 못 (지름 30) + 못가 바위 + 피어오르는 독안개
+	local pond = ring(c, math.rad(270), 38)
+	local water = P(m, Vector3.new(0.6, 30, 30), pond * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), TOX, Mat.Neon, "PoisonPond", "cyl")
+	water.Transparency = 0.35
+	water.CanCollide = false
+	local mist = Instance.new("ParticleEmitter")
+	mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	mist.Color = ColorSequence.new(TOX)
+	mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	mist.Size = NumberSequence.new(4, 10)
+	mist.Lifetime = NumberRange.new(4, 6)
+	mist.Rate = 5
+	mist.Speed = NumberRange.new(0.5, 1.5)
+	mist.SpreadAngle = Vector2.new(60, 60)
+	mist.EmissionDirection = Enum.NormalId.Right
+	mist.LightEmission = 0.4
+	mist.Parent = water
+	light(water, TOX, 40, 1.2)
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		local cf = pond * CFrame.new(math.cos(a) * 16, 0, math.sin(a) * 16) * CFrame.Angles(math.rad(i * 37), math.rad(i * 53), 0)
+		P(m, Vector3.new(3 + i % 3, 2 + i % 2, 3), cf, Color3.fromRGB(70, 74, 64), Mat.Slate, "PondRock")
+	end
+	sign(m, ring(c, math.rad(270), 20, 5) * CFrame.Angles(0, math.pi, 0), Vector3.new(10, 2.6, 0.3), "毒龍潭", Color3.fromRGB(40, 50, 36), Color3.fromRGB(180, 255, 130))
+	P(m, Vector3.new(0.6, 6, 0.6), ring(c, math.rad(270), 20, 2), DEAD, Mat.Wood, "SignPost")
+	-- 말라 죽은 나무 다섯 (가지 둘)
+	for i, deg in ipairs({ 30, 110, 160, 210, 330 }) do
+		local cf = ring(c, math.rad(deg), 34 + (i % 2) * 6)
+		local h = 12 + i % 3 * 3
+		P(m, Vector3.new(1.4, h, 1.4), cf * CFrame.new(0, h / 2 - 0.5, 0) * CFrame.Angles(0, 0, math.rad(i * 3 - 6)), DEAD, Mat.Wood, "DeadTrunk")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(0.6, 6, 0.6), cf * CFrame.new(sx * 1.8, h * 0.75, 0) * CFrame.Angles(0, 0, math.rad(sx * -45)), DEAD, Mat.Wood, "DeadBranch")
+		end
+	end
+	-- 거대한 허물 (반투명 마디 고리)
+	local skin = ring(c, math.rad(60), 28, 1)
+	for k = 0, 7 do
+		local seg = P(m, Vector3.new(3.6 - k * 0.3, 3.6 - k * 0.3, 2.6), skin * CFrame.Angles(0, math.rad(90 + k * 12), 0) * CFrame.new(0, 0, k * 2.4), Color3.fromRGB(220, 214, 170), Mat.SmoothPlastic, "ShedSkin", "ball")
+		seg.Transparency = 0.45
+		seg.CanCollide = false
+	end
+	-- 뼈 무더기 + 빛나는 독버섯
+	for i = 0, 5 do
+		local cf = ring(c, i / 6 * math.pi * 2 + 0.4, 25, 0.6)
+		P(m, Vector3.new(1.6, 1.6, 1.6), cf, BONE, Mat.SmoothPlastic, "Skull", "ball")
+		P(m, Vector3.new(0.4, 0.4, 3), cf * CFrame.new(1.4, -0.3, 0.4) * CFrame.Angles(0, math.rad(40), 0), BONE, Mat.SmoothPlastic, "Bone")
+		local cap = P(m, Vector3.new(1.6, 0.8, 1.6), ring(c, i / 6 * math.pi * 2 + 0.9, 30, 1.6), Color3.fromRGB(180, 60, 200), Mat.Neon, "ToxicCap", "ball")
+		light(cap, Color3.fromRGB(190, 90, 255), 10, 0.8)
+		P(m, Vector3.new(0.5, 1.6, 0.5), ring(c, i / 6 * math.pi * 2 + 0.9, 30, 0.8), Color3.fromRGB(230, 220, 200), Mat.SmoothPlastic, "ToxicStem")
+	end
+	-- 귀문이 새겨진 독 항아리 셋 (마교가 독을 짜 가던 자리)
+	for _, deg in ipairs({ 240, 255, 290 }) do
+		local cf = ring(c, math.rad(deg), 26, 1.4)
+		P(m, Vector3.new(2.4, 2.8, 2.4), cf, Color3.fromRGB(60, 36, 30), Mat.Slate, "PoisonJar", "ball")
+		local mark = P(m, Vector3.new(1, 1, 0.1), cf * CFrame.new(0, 0.3, -1.2), Color3.fromRGB(200, 30, 30), Mat.Neon, "GuimunMark")
+		mark.CanCollide = false
+	end
+end
 
-function L.build()
+---------------------------------------------------------------- 혈운관 (혈운도인)
+local function bloodtao(m, c)
+	local RED = Color3.fromRGB(150, 24, 34)
+	local BLACKWOOD = Color3.fromRGB(36, 28, 30)
+	local STONE = Color3.fromRGB(150, 146, 140)
+	-- 협곡 바닥 고르기: 반지름 44 원을 높이 c.Y로 (위는 비우고 아래는 채운다)
+	local T = workspace.Terrain
+	T:FillCylinder(CFrame.new(c.X, c.Y + 30, c.Z), 60, 44, Mat.Air)
+	T:FillCylinder(CFrame.new(c.X, c.Y - 6, c.Z), 12, 44, Mat.Ground)
+	T:FillCylinder(CFrame.new(c.X, c.Y - 0.5, c.Z), 1, 44, Mat.Mud)
+	-- 패방 (입구, 남쪽) + 현판
+	local gate = ring(c, math.rad(90), 40)
+	for _, sx in ipairs({ -1, 1 }) do
+		P(m, Vector3.new(2, 16, 2), gate * CFrame.new(sx * 8, 8, 0), BLACKWOOD, Mat.Wood, "GatePillar")
+	end
+	P(m, Vector3.new(22, 1.6, 3), gate * CFrame.new(0, 15.6, 0), RED, Mat.Wood, "GateBeam")
+	P(m, Vector3.new(24, 1, 4), gate * CFrame.new(0, 16.8, 0), BLACKWOOD, Mat.Slate, "GateRoof")
+	sign(m, gate * CFrame.new(0, 13.4, -1.6) * CFrame.Angles(0, math.pi, 0), Vector3.new(9, 2.4, 0.3), "血雲觀", Color3.fromRGB(30, 20, 22), Color3.fromRGB(230, 70, 70))
+	-- 반쯤 무너진 정전 (북쪽): 기단 + 기둥(몇 개는 부러짐) + 기울어진 지붕
+	local hall = ring(c, math.rad(270), 40)
+	P(m, Vector3.new(30, 2, 16), hall * CFrame.new(0, 1, 0), STONE, Mat.Slate, "HallBase")
+	for i = -2, 2 do
+		local broken = i == 1 or i == -2
+		local h = broken and 5 or 11
+		P(m, Vector3.new(1.6, h, 1.6), hall * CFrame.new(i * 6, 2 + h / 2, -6), RED, Mat.Wood, "HallPillar")
+	end
+	P(m, Vector3.new(26, 10, 1), hall * CFrame.new(0, 7, 6), Color3.fromRGB(70, 50, 48), Mat.WoodPlanks, "HallWall")
+	P(m, Vector3.new(30, 1.2, 14), hall * CFrame.new(-3, 13, 0) * CFrame.Angles(math.rad(8), 0, math.rad(-9)), BLACKWOOD, Mat.Slate, "BrokenRoof")
+	-- 핏빛 향로 (정전 앞)
+	local censer = ring(c, math.rad(270), 26)
+	P(m, Vector3.new(4.4, 3, 4.4), censer * CFrame.new(0, 1.5, 0), Color3.fromRGB(70, 56, 40), Mat.Metal, "Censer", "cyl").CFrame = censer * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	local flame = P(m, Vector3.new(2, 0.6, 2), censer * CFrame.new(0, 3.2, 0), RED, Mat.Neon, "CenserFire")
+	fire(flame, Color3.fromRGB(255, 40, 40), 6)
+	light(flame, Color3.fromRGB(255, 60, 60), 30, 2)
+	-- 깨진 태극 바닥 (가운데, 판 몇 장)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		local tile = P(m, Vector3.new(7, 0.4, 5), CFrame.new(c.X + math.cos(a) * 11, c.Y + 0.15, c.Z + math.sin(a) * 11) * CFrame.Angles(0, -a, math.rad((i % 3 - 1) * 3)), i % 2 == 0 and Color3.fromRGB(40, 34, 36) or Color3.fromRGB(200, 196, 190), Mat.Slate, "TaijiTile")
+		tile.CanCollide = false
+	end
+	-- 팔괘 기둥 여덟 + 붉은 불꽃 (입구·정전 쪽은 비운다)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2 + math.pi / 8
+		local cf = ring(c, a, 30)
+		P(m, Vector3.new(1.8, 8, 1.8), cf * CFrame.new(0, 4, 0), Color3.fromRGB(56, 50, 52), Mat.Slate, "BaguaPillar")
+		local f = P(m, Vector3.new(1.4, 0.4, 1.4), cf * CFrame.new(0, 8.2, 0), RED, Mat.Neon, "BaguaFire")
+		fire(f, Color3.fromRGB(255, 50, 50), 3.5)
+	end
+	-- 귀문 깃발 넷 + 쓰러진 곤륜 비석 둘
+	for _, deg in ipairs({ 45, 135, 225, 315 }) do
+		local cf = ring(c, math.rad(deg), 37)
+		P(m, Vector3.new(0.5, 14, 0.5), cf * CFrame.new(0, 7, 0), BLACKWOOD, Mat.Wood, "BannerPole")
+		local flag = P(m, Vector3.new(0.15, 7, 3.4), cf * CFrame.new(0, 10, 1.8), Color3.fromRGB(110, 14, 22), Mat.Fabric, "GuimunBanner")
+		flag.CanCollide = false
+		local mark = P(m, Vector3.new(0.2, 2, 2), cf * CFrame.new(0, 10.5, 1.8), Color3.fromRGB(20, 10, 10), Mat.SmoothPlastic, "GuimunMark")
+		mark.CanCollide = false
+	end
+	for _, deg in ipairs({ 160, 20 }) do
+		local cf = ring(c, math.rad(deg), 24, 0.7) * CFrame.Angles(math.rad(80), math.rad(deg), 0)
+		P(m, Vector3.new(4, 8, 1.2), cf, STONE, Mat.Slate, "FallenStele")
+	end
+end
+
+local BUILD = { boss_bandit = bandit, boss_tiger = tiger, boss_jiangshi = jiangshi, boss_serpent = serpent, boss_bloodtao = bloodtao }
+
+-- 거처 하나만 다시 지으려면 L.build({ boss_serpent = true })
+function L.build(only)
 	local MonsterData = require(game.ReplicatedStorage.MonsterData:Clone())
 	local world = workspace:FindFirstChild("World")
 	local f = world:FindFirstChild("BossLairs") or Instance.new("Folder")
@@ -228,7 +359,7 @@ function L.build()
 	local out = {}
 	for id, fn in pairs(BUILD) do
 		local d = MonsterData[id]
-		if d and d.lair then
+		if d and d.lair and (not only or only[id]) then
 			local old = f:FindFirstChild(id)
 			if old then
 				old:Destroy()
@@ -237,6 +368,9 @@ function L.build()
 			m.Name = id
 			m.Parent = f
 			local c = Vector3.new(d.lair.X, groundY(d.lair.X, d.lair.Z), d.lair.Z)
+			if id == "boss_bloodtao" then
+				c = Vector3.new(c.X, 36, c.Z) -- 협곡 바닥 높이로 고른다
+			end
 			fn(m, c)
 			table.insert(out, id .. " " .. #m:GetDescendants())
 		end

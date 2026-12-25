@@ -142,6 +142,30 @@ local MonsterData = {
 		attackCooldown = 1.7,
 		slamRadius = 15,
 	}),
+	-- 만독사왕 (옥문관과 사천당가 사이 고원의 독룡담, tools/_BossLairs): 혈독의 근원이 된 거대 독사
+	boss_serpent = m("만독사왕", 8200, { 3, 8, 8 }, 2900, { 700, 1200 }, 12, Color3.fromRGB(58, 104, 52), 13, 3, 0.35, {
+		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(-1300, 0, 360), -- 청해 고원 독룡담
+		lairName = "독룡담",
+		respawn = 10 * 60,
+		band = { 16, 23 },
+		aggroRange = 36,
+		attackCooldown = 1.6,
+		slamRadius = 15,
+	}),
+	-- 혈운도인 (곤륜파와 공동파 사이 협곡의 혈운관): 곤륜에서 파문당하고 마교에 귀순한 도인
+	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 10 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
+		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(-950, 0, -680), -- 곤륜·공동 사이 협곡 혈운관
+		lairName = "혈운관",
+		respawn = 10 * 60,
+		band = { 22, 28 },
+		aggroRange = 36,
+		attackCooldown = 1.5,
+		slamRadius = 16,
+	}),
 	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
 		look = "jiangshi",
 		boss = true,
