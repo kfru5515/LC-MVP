@@ -21,6 +21,7 @@ local WeaponModels = ReplicatedStorage:WaitForChild("WeaponModels")
 local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
 local Costumes = require(ReplicatedStorage:WaitForChild("Costumes"))
 local Titles = require(ReplicatedStorage:WaitForChild("Titles"))
+local SectArts = require(ReplicatedStorage:WaitForChild("SectArts")) -- 문파 비전 (장착한 것의 효과)
 
 -- 무기를 드는 방향 (ItemData의 hold 값). 손 기준 회전.
 --   forward: 날 끝이 앞으로 (검·창)
@@ -320,7 +321,8 @@ local function maxHpOf(data)
 	local job = jobOf(data)
 	local hpBonus = equipBonus(data)
 	local base = CombatRules.maxHp(data.level, data.stats.con)
-	return math.floor(base * (job and job.hpMult or 1)) + hpBonus
+	local artHp = 1 + SectArts.totals(data).hpPct -- 비전 (소림 역근경)
+	return math.floor((math.floor(base * (job and job.hpMult or 1)) + hpBonus) * artHp)
 end
 
 local function maxMpOf(data)
@@ -346,6 +348,12 @@ local function buffTotals(player)
 			totals.reduction += b.reduction or 0
 		end
 	end
+	-- 장착한 문파 비전 (늘 켜져 있는 효과)
+	local art = SectArts.totals(PlayerData.Get(player))
+	totals.dmg += art.dmg
+	totals.hit += art.hit
+	totals.speed += art.speed
+	totals.reduction += art.reduction
 	totals.reduction = math.min(0.8, totals.reduction)
 	return totals
 end
@@ -1105,7 +1113,8 @@ local function pushState(player)
 		armorReduction = ItemData.armorReduction(defenseOf(data)),
 		damageText = CombatRules.diceText(count, sides, flat),
 		hitChance = hitChanceOf(player, data),
-		critChance = CombatRules.critChance(data.stats.dex),
+		critChance = CombatRules.critChance(data.stats.dex) + SectArts.totals(data).crit,
+		arts = data.arts, -- 문파 비전 (배운 것·장착·시련 진행)
 		title = (Titles.best(data) or {}).name,
 		titleNext = titleNextText(data),
 		maxHp = maxHpOf(data),
@@ -2190,14 +2199,32 @@ local function dealDamage(player, victim, damage, color, canCrit)
 		damage = math.max(1, math.floor(damage * (1 - reduction)))
 	end
 	local crit = false
+	local art = canCrit and SectArts.totals(PlayerData.Get(player)) or nil
 	if canCrit then
 		local data = PlayerData.Get(player)
-		if data and math.random() < CombatRules.critChance(data.stats.dex) then
+		if data and math.random() < CombatRules.critChance(data.stats.dex) + art.crit then
 			crit = true
 			damage = math.floor(damage * CombatRules.CRIT_MULT)
 		end
 	end
 	victim.hum:TakeDamage(damage)
+	if art then
+		-- 비전: 금정신공(준 피해만큼 체력 회복) · 만천화우(독: 0.4초 뒤 추가 피해 40%)
+		if art.leech > 0 then
+			local myHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if myHum and myHum.Health > 0 then
+				myHum.Health = math.min(myHum.MaxHealth, myHum.Health + damage * art.leech)
+			end
+		end
+		if art.poison > 0 and math.random() < art.poison then
+			local extra = math.max(1, math.floor(damage * 0.4))
+			task.delay(0.4, function()
+				if victim.hum.Parent and victim.hum.Health > 0 then
+					dealDamage(player, victim, extra, Color3.fromRGB(120, 220, 90), false)
+				end
+			end)
+		end
+	end
 	if crit then
 		CombatRules.showDamage(victim.root, damage .. "!", Color3.fromRGB(255, 150, 40), true)
 	else
@@ -2738,6 +2765,7 @@ local function learnSkills(player, data, oldLevel)
 end
 
 local function grantExp(player, data, amount)
+	amount = math.floor(amount * (1 + SectArts.totals(data).expPct)) -- 비전 (종남 비석구결 등)
 	local oldLevel = data.level
 	data.exp += amount
 
@@ -2779,6 +2807,16 @@ do
 		for _, p in ipairs(Players:GetPlayers()) do
 			refreshNameTag(p)
 		end
+	end
+	-- 문파 비전을 바꿨을 때: 최대 체력·이동·받는 피해·상태창 다시 계산
+	Api.refreshStats = function(player)
+		local data = PlayerData.Get(player)
+		if data then
+			refreshMaxHealth(player, data, false)
+		end
+		applyBuffEffects(player)
+		pushState(player)
+		pushVitals(player)
 	end
 	Api.addBuff = function(player, id, buff)
 		local r = rt(player)
@@ -2876,7 +2914,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite)
 
 	-- 금전 드롭
 	-- 게임패스 「만금 전낭」: 금전 +50%
-	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1) * (player:GetAttribute("PassGold") and 1.5 or 1))
+	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1) * (player:GetAttribute("PassGold") and 1.5 or 1) * (1 + SectArts.totals(data).goldPct))
 	createGroundDrop(position, "gold", "💰 금전 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,

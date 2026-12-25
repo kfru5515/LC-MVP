@@ -2179,6 +2179,79 @@ local function rebuildNpc()
 		makeText(loreRow, npc.lore or "", UDim2.new(1, -16, 1, 0), UDim2.new(0, 8, 0, 0), {
 			TextSize = 12, TextWrapped = true, TextColor3 = C.gold,
 		})
+		-- 문파 비전: 시련 받기 → 지역 몬스터 처치 → 전수 → 장착 (아무 장문인 앞에서나 바꿔 끼기)
+		-- (HUD는 최상위 지역 변수가 한도(200)에 가까워 여기서 불러온다)
+		local SectArts = require(ReplicatedStorage:WaitForChild("SectArts"))
+		local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+		local artRemote = remotes:FindFirstChild("SectArt")
+		local function artAction(sect, action)
+			if artRemote then
+				artRemote:FireServer(sect, action)
+			end
+		end
+		local arts = type(lastState.arts) == "table" and lastState.arts or {}
+		local learned = type(arts.learned) == "table" and arts.learned or {}
+		local equipped = type(arts.equipped) == "table" and arts.equipped or {}
+		local trial = type(arts.trial) == "table" and arts.trial or nil
+		local slots = SectArts.slots(lastState.level)
+		local art = SectArts.bySect[npc.hq]
+		if art then
+			local artRow = npcRow(74)
+			local status, btnText, action
+			if learned[art.sect] then
+				if table.find(equipped, art.sect) then
+					status, btnText, action = "전수받음 · 장착 중", "해제", "unequip"
+				else
+					status, btnText, action = "전수받음", "장착", "equip"
+				end
+			elseif trial and trial.sect == art.sect then
+				if (trial.n or 0) >= art.trial.count then
+					status, btnText, action = "시련 완료!", "전수", "learn"
+				else
+					status = string.format("시련 중 %d / %d", trial.n or 0, art.trial.count)
+				end
+			elseif (lastState.level or 1) < art.level then
+				status = string.format("Lv.%d부터 시련을 받을 수 있다", art.level)
+			else
+				status, btnText, action = (trial and "다른 문파 시련 중 (새로 받으면 그 시련은 사라짐)" or "시련을 받을 수 있다"), "시련", "trial"
+			end
+			local names = {}
+			for _, id in ipairs(art.trial.monsters) do
+				local d = MonsterData[id]
+				table.insert(names, d and d.name or id)
+			end
+			makeText(artRow, string.format("비전 「%s」 %s\n%s\n<font color=\"#A6927A\">시련: %s %d마리 · %s</font>", art.name, art.han, art.desc, table.concat(names, "·"), art.trial.count, status),
+				UDim2.new(1, btnText and -84 or -14, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true, TextColor3 = C.text })
+			if btnText then
+				rowButton(artRow, btnText, 64, 8).MouseButton1Click:Connect(function()
+					artAction(art.sect, action)
+				end)
+			end
+		end
+		-- 배운 비전 목록: 여기서도 장착·해제
+		local learnedList = {}
+		for _, a in ipairs(SectArts.list) do
+			if learned[a.sect] then
+				table.insert(learnedList, a)
+			end
+		end
+		if #learnedList > 0 then
+			makeText(npcList, string.format("배운 비전 %d/%d · 장착 %d/%d (Lv.20부터 3칸)", #learnedList, #SectArts.list, #equipped, slots), UDim2.new(1, -8, 0, 18), UDim2.new(0, 0, 0, 0), {
+				TextSize = 12, TextColor3 = C.gold,
+			})
+			for _, a in ipairs(learnedList) do
+				if a.sect ~= npc.hq then
+					local on = table.find(equipped, a.sect) ~= nil
+					local r = npcRow(34)
+					makeText(r, string.format("%s%s — %s", on and "● " or "", a.name, a.desc), UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), {
+						TextSize = 12, TextWrapped = true, TextColor3 = on and C.gold or C.text,
+					})
+					rowButton(r, on and "해제" or "장착", 64, 8).MouseButton1Click:Connect(function()
+						artAction(a.sect, on and "unequip" or "equip")
+					end)
+				end
+			end
+		end
 		local ownerRow = npcRow(44)
 		local ownerText
 		if owner ~= "" then
