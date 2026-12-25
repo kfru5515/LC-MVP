@@ -2047,7 +2047,9 @@ local function rebuildNpc()
 	end
 
 	npcTitle.Text = (npc.icon or "") .. " " .. npc.name
-	npcGreeting.Text = (npc.title and ("〈" .. npc.title .. "〉 ") or "") .. (npc.greeting or "")
+	-- 줄거리 진행(장)에 따라 주요 NPC의 대사가 바뀐다 (ReplicatedStorage.Story, 장 번호는 QuestUI가 정하는 StoryChapter 속성)
+	local storyLine = require(ReplicatedStorage:WaitForChild("Story")).npcLine(npc.id, game:GetService("Players").LocalPlayer:GetAttribute("StoryChapter") or 1)
+	npcGreeting.Text = (npc.title and ("〈" .. npc.title .. "〉 ") or "") .. (storyLine or npc.greeting or "")
 	npcGold.Text = "금전: " .. lastState.gold
 
 	local isShop = npc.kind == "shop"
