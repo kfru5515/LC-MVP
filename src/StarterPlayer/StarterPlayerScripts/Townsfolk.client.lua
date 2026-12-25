@@ -185,6 +185,10 @@ RunService.Heartbeat:Connect(function(dt)
 		if away then
 			continue
 		end
+		-- 카메라에서 130 넘게 먼 사람은 걷기 계산도 멈춘다 (마을 밖 사냥터에서 보이지도 않는데 계속 걷던 것)
+		if (v.pos - camPos).Magnitude > 130 then
+			continue
+		end
 		local walking = false
 		if v.target then
 			local to = Vector3.new(v.target.X - v.pos.X, 0, v.target.Z - v.pos.Z)
