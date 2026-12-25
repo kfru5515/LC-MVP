@@ -25,7 +25,7 @@ SectArts.list = {
 	{ sect = "emei", name = "금정신공", han = "金頂神功", level = 10, desc = "준 피해의 3% 체력 회복", fx = { leech = 0.03 },
 		lore = "자비의 기운이 상처를 다스린다.", trial = { monsters = { "snake", "monkey" }, count = 18 } },
 	{ sect = "qingcheng", name = "송풍검법", han = "松風劍法", level = 12, desc = "치명타 +3% · 이동 +1", fx = { crit = 0.03, speed = 1 },
-		lore = "대숲을 가르는 바람처럼 가볍고 날카롭게.", trial = { monsters = { "snake", "monkey", "bandit_chief" }, count = 18 } },
+		lore = "대숲을 가르는 바람처럼 가볍고 날카롭게.", trial = { monsters = { "snake", "monkey", "poison_toad" }, count = 18 } },
 	{ sect = "peng", name = "오호단문도", han = "五虎斷門刀", level = 12, desc = "피해 +5", fx = { dmg = 5 },
 		lore = "다섯 범이 문을 끊는 묵직한 한 칼.", trial = { monsters = { "mounted_bandit", "bandit_chief" }, count = 18 } },
 	{ sect = "kongtong", name = "칠상권", han = "七傷拳", level = 14, desc = "피해 +4 · 명중 +3%", fx = { dmg = 4, hit = 0.03 },
@@ -33,13 +33,13 @@ SectArts.list = {
 	{ sect = "namgung", name = "창궁무애검법", han = "蒼穹無涯劍法", level = 14, desc = "피해 +3 · 명중 +4%", fx = { dmg = 3, hit = 0.04 },
 		lore = "하늘처럼 끝이 없는 남궁의 검.", trial = { monsters = { "bear", "bandit_chief" }, count = 20 } },
 	{ sect = "tang", name = "만천화우", han = "滿天花雨", level = 16, desc = "타격 때 15% 확률로 독 (추가 피해 40%)", fx = { poison = 0.15 },
-		lore = "하늘 가득 꽃비처럼 쏟아지는 독 암기.", trial = { monsters = { "scorpion", "snake" }, count = 20 } },
+		lore = "하늘 가득 꽃비처럼 쏟아지는 독 암기.", trial = { monsters = { "poison_spider", "centipede", "poison_toad" }, count = 20 } },
 	{ sect = "diancang", name = "회풍낙엽검", han = "回風落葉劍", level = 20, desc = "명중 +6% · 치명타 +3%", fx = { hit = 0.06, crit = 0.03 },
-		lore = "점창의 쾌검은 한 번이면 족하다.", trial = { monsters = { "jiangshi", "snake", "tiger" }, count = 22 } },
+		lore = "점창의 쾌검은 한 번이면 족하다.", trial = { monsters = { "tiger", "centipede" }, count = 22 } },
 	{ sect = "murong", name = "두전성이", han = "斗轉星移", level = 20, desc = "피해 +2 · 받는 피해 -3% · 명중 +2%", fx = { dmg = 2, reduction = 0.03, hit = 0.02 },
-		lore = "상대의 수로 상대를 꺾는 모용의 묘리.", trial = { monsters = { "mounted_bandit", "tiger" }, count = 22 } },
+		lore = "상대의 수로 상대를 꺾는 모용의 묘리.", trial = { monsters = { "river_pirate" }, count = 22 } },
 	{ sect = "kunlun", name = "운룡대팔식", han = "雲龍大八式", level = 22, desc = "이동 +2 · 받는 피해 -4%", fx = { speed = 2, reduction = 0.04 },
-		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "snow_wolf", "tiger" }, count = 24 } },
+		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "snow_wolf", "yeti" }, count = 24 } },
 }
 
 SectArts.bySect = {}
