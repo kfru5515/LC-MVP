@@ -1,0 +1,90 @@
+-- ModuleScript | 위치: ReplicatedStorage > SectArts
+-- 문파 비전(秘傳): 문파·세가마다 하나씩 있는 고유 무공. 장문인(가주)에게 시련을 받아 마치면 전수받고,
+-- 배운 비전 가운데 slots(level)개까지 장착해 늘 효과를 받는다. (서버: ServerScriptService.SectArts, 효과 반영: GameServer)
+--   시련: 그 문파 근처 사냥터의 몬스터(trial.monsters 중 아무거나)를 trial.count마리 처치 → 장문인에게 돌아와 전수
+--   data.arts = { learned = { [문파 id] = true }, equipped = { 문파 id, ... }, trial = { sect = 문파 id, n = 처치 수 } }
+-- 효과 키:
+--   hpPct 최대 체력 % · reduction 받는 피해 감소 · crit 치명타 확률 · dmg 피해 + · hit 명중 + · speed 이동 +
+--   expPct 경험치 % · goldPct 금전 % · leech 준 피해의 %만큼 체력 회복 · poison 타격 때 독 확률(추가 피해 40%)
+
+local SectArts = {}
+
+SectArts.list = {
+	{ sect = "beggars", name = "타구봉법", han = "打狗棒法", level = 1, desc = "금전 +12%", fx = { goldPct = 0.12 },
+		lore = "개방의 정보망이 돈 될 냄새를 먼저 맡는다.", trial = { monsters = { "wild_dog", "bandit" }, count = 12 } },
+	{ sect = "shaolin", name = "역근경", han = "易筋經", level = 3, desc = "최대 체력 +10%", fx = { hpPct = 0.10 },
+		lore = "근육과 힘줄을 바꾸는 소림의 내공 심법.", trial = { monsters = { "boar", "bandit" }, count = 15 } },
+	{ sect = "wudang", name = "태극심법", han = "太極心法", level = 5, desc = "받는 피해 -6%", fx = { reduction = 0.06 },
+		lore = "부드러움으로 단단함을 받아넘긴다.", trial = { monsters = { "boar", "monkey" }, count = 15 } },
+	{ sect = "huashan", name = "매화검결", han = "梅花劍訣", level = 5, desc = "치명타 확률 +6%", fx = { crit = 0.06 },
+		lore = "스물네 송이 검화가 급소에 핀다.", trial = { monsters = { "wolf", "bandit" }, count = 15 } },
+	{ sect = "zhongnan", name = "비석구결", han = "碑石口訣", level = 8, desc = "경험치 +8%", fx = { expPct = 0.08 },
+		lore = "비석 숲의 깨달음이 수련을 빠르게 한다.", trial = { monsters = { "wolf", "bandit_chief" }, count = 15 } },
+	{ sect = "zhuge", name = "팔괘진법", han = "八卦陣法", level = 10, desc = "받는 피해 -3% · 경험치 +4%", fx = { reduction = 0.03, expPct = 0.04 },
+		lore = "발 디딜 자리를 진법으로 고른다.", trial = { monsters = { "bandit", "bandit_chief" }, count = 18 } },
+	{ sect = "emei", name = "금정신공", han = "金頂神功", level = 10, desc = "준 피해의 3% 체력 회복", fx = { leech = 0.03 },
+		lore = "자비의 기운이 상처를 다스린다.", trial = { monsters = { "snake", "monkey" }, count = 18 } },
+	{ sect = "qingcheng", name = "송풍검법", han = "松風劍法", level = 12, desc = "치명타 +3% · 이동 +1", fx = { crit = 0.03, speed = 1 },
+		lore = "대숲을 가르는 바람처럼 가볍고 날카롭게.", trial = { monsters = { "snake", "monkey", "bandit_chief" }, count = 18 } },
+	{ sect = "peng", name = "오호단문도", han = "五虎斷門刀", level = 12, desc = "피해 +5", fx = { dmg = 5 },
+		lore = "다섯 범이 문을 끊는 묵직한 한 칼.", trial = { monsters = { "mounted_bandit", "bandit_chief" }, count = 18 } },
+	{ sect = "kongtong", name = "칠상권", han = "七傷拳", level = 14, desc = "피해 +4 · 명중 +3%", fx = { dmg = 4, hit = 0.03 },
+		lore = "내 몸을 먼저 다치게 하는 패도의 권.", trial = { monsters = { "scorpion", "mounted_bandit" }, count = 20 } },
+	{ sect = "namgung", name = "창궁무애검법", han = "蒼穹無涯劍法", level = 14, desc = "피해 +3 · 명중 +4%", fx = { dmg = 3, hit = 0.04 },
+		lore = "하늘처럼 끝이 없는 남궁의 검.", trial = { monsters = { "bear", "bandit_chief" }, count = 20 } },
+	{ sect = "tang", name = "만천화우", han = "滿天花雨", level = 16, desc = "타격 때 15% 확률로 독 (추가 피해 40%)", fx = { poison = 0.15 },
+		lore = "하늘 가득 꽃비처럼 쏟아지는 독 암기.", trial = { monsters = { "scorpion", "snake" }, count = 20 } },
+	{ sect = "diancang", name = "회풍낙엽검", han = "回風落葉劍", level = 20, desc = "명중 +6% · 치명타 +3%", fx = { hit = 0.06, crit = 0.03 },
+		lore = "점창의 쾌검은 한 번이면 족하다.", trial = { monsters = { "jiangshi", "snake", "tiger" }, count = 22 } },
+	{ sect = "murong", name = "두전성이", han = "斗轉星移", level = 20, desc = "피해 +2 · 받는 피해 -3% · 명중 +2%", fx = { dmg = 2, reduction = 0.03, hit = 0.02 },
+		lore = "상대의 수로 상대를 꺾는 모용의 묘리.", trial = { monsters = { "mounted_bandit", "tiger" }, count = 22 } },
+	{ sect = "kunlun", name = "운룡대팔식", han = "雲龍大八式", level = 22, desc = "이동 +2 · 받는 피해 -4%", fx = { speed = 2, reduction = 0.04 },
+		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "snow_wolf", "tiger" }, count = 24 } },
+}
+
+SectArts.bySect = {}
+for _, a in ipairs(SectArts.list) do
+	SectArts.bySect[a.sect] = a
+end
+
+-- 장착할 수 있는 비전 수
+function SectArts.slots(level)
+	return (level or 1) >= 20 and 3 or 2
+end
+
+-- 장착한 비전들의 효과 합 (없으면 0)
+local KEYS = { "hpPct", "reduction", "crit", "dmg", "hit", "speed", "expPct", "goldPct", "leech", "poison" }
+function SectArts.totals(data)
+	local t = {}
+	for _, k in ipairs(KEYS) do
+		t[k] = 0
+	end
+	local a = data and data.arts
+	if type(a) == "table" and type(a.equipped) == "table" then
+		for _, sect in ipairs(a.equipped) do
+			local art = SectArts.bySect[sect]
+			if art and a.learned and a.learned[sect] then
+				for k, v in pairs(art.fx) do
+					t[k] += v
+				end
+			end
+		end
+	end
+	return t
+end
+
+-- 배운 비전 수 (칭호 조건)
+function SectArts.learnedCount(data)
+	local n = 0
+	local a = data and data.arts
+	if type(a) == "table" and type(a.learned) == "table" then
+		for sect in pairs(a.learned) do
+			if SectArts.bySect[sect] then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+return SectArts
