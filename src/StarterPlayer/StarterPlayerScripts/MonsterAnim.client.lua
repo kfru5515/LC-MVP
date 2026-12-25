@@ -64,6 +64,437 @@ local dying = setmetatable({}, { __mode = "k" })
 local hooked = setmetatable({}, { __mode = "k" }) -- 공격 신호를 이미 연결한 모델
 
 ---------------------------------------------------------------------
+-- 보스 스킬 동작: 서버가 "SkillName"·"SkillTime"을 정하고 "Skill"을 1 올리면 그 스킬 동작을 한다.
+--   charge(기 모으기, SkillTime초) → 서버의 "Attack" 신호에 맞춰 hit(내려찍기·회전·베기) → 제자리
+--   cast 스킬은 때리는 순간 없이 SkillTime 동안 시전 동작만 한다 (혈우·혈영소환)
+-- joint(j, ph, u, now): 관절별 더할 각도 x(앞뒤), z(옆으로; sx 쪽이 바깥) / body(ph, u, size, now): 몸 전체 CFrame
+-- 몸 전체 움직임(도약·회전·공중 부양)은 히트박스를 내 화면에서만 옮겨 그린다 (판정은 서버 위치 그대로)
+---------------------------------------------------------------------
+local function E(u)
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+-- 관절이 어느 쪽인지: 왼쪽(-1)·오른쪽(1). 팔꿈치·무릎은 붙은 팔·다리를 따른다
+local function sideOf(j)
+	local n = (j.part == "Forearm" or j.part == "Shin") and j.parentName or j.part
+	return (n == "Arm1" or n == "Leg1" or n == "Leg3") and -1 or 1
+end
+local function kind(j)
+	local n = j.part
+	if n == "Forearm" then
+		return "elbow"
+	elseif n == "Shin" then
+		local p = j.parentName
+		return (j.quad and (p == "Leg1" or p == "Leg2")) and "fshin" or (j.quad and "hshin" or "knee")
+	elseif n == "Arm1" or n == "Arm2" then
+		return "arm"
+	elseif n == "Leg1" or n == "Leg2" then
+		return j.quad and "fleg" or "leg"
+	elseif n == "Leg3" or n == "Leg4" then
+		return "hleg"
+	end
+end
+-- hit 진행 v를 두 토막으로: s = 내려치는 순간(앞 cut), r = 제자리로 돌아오기(나머지)
+local function split(v, cut)
+	return E(v / cut), (v <= cut) and 0 or E((v - cut) / (1 - cut))
+end
+
+local SKILLS = {}
+
+-- 산적왕 흑호: 양날 도끼를 머리 위로 치켜들고 웅크렸다가 → 뛰어올라 → 내려찍는다
+SKILLS.slam_boss_bandit = {
+	hit = 0.85,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		if ph == "charge" then
+			local c, jump = E(u / 0.7), E((u - 0.7) / 0.3)
+			if k == "arm" then
+				return 2.7 * c, sideOf(j) * -0.25 * c
+			elseif k == "elbow" then
+				return 0.7 * c
+			elseif k == "leg" then
+				return lerp(0.5 * c, 1.0, jump)
+			elseif k == "knee" then
+				return lerp(-0.9 * c, -1.4, jump)
+			end
+		else
+			local s, r = split(u, 0.16)
+			if k == "arm" then
+				return lerp(2.7, 0.35, s) * (1 - r), sideOf(j) * -0.25 * (1 - s)
+			elseif k == "elbow" then
+				return 0.7 * (1 - s)
+			elseif k == "leg" then
+				return lerp(1.0, 0.8, s) * (1 - r)
+			elseif k == "knee" then
+				return lerp(-1.4, -1.3, s) * (1 - r)
+			end
+		end
+	end,
+	body = function(ph, u, size)
+		if ph == "charge" then
+			local c, jump = E(u / 0.7), E((u - 0.7) / 0.3)
+			return CFrame.new(0, -0.08 * size * c * (1 - jump) + 0.5 * size * jump, 0) * CFrame.Angles(0.18 * c * (1 - jump) + 0.1 * jump, 0, 0)
+		end
+		local s, r = split(u, 0.16)
+		local y = 0.5 * size * (1 - s) - 0.12 * size * s * (1 - r)
+		return CFrame.new(0, y, -0.15 * size * s * (1 - r)) * CFrame.Angles(lerp(0.1, -0.35, s) * (1 - r), 0, 0)
+	end,
+}
+
+-- 백호왕: 몸을 낮춰 웅크렸다가 앞발을 치켜들고 일어서 → 앞으로 덮쳐 내리찍는다
+SKILLS.slam_boss_tiger = {
+	hit = 0.9,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		if ph == "charge" then
+			local c, rear = E(u / 0.6), E((u - 0.6) / 0.4)
+			if k == "fleg" then
+				return lerp(-0.3 * c, 1.4, rear)
+			elseif k == "fshin" then
+				return 0.9 * rear
+			elseif k == "hleg" then
+				return 0.5 * c
+			elseif k == "hshin" then
+				return -0.6 * c
+			end
+		else
+			local a = E(u / 0.35)
+			local r = u <= 0.35 and 0 or E((u - 0.35) / 0.65)
+			if k == "fleg" then
+				return lerp(1.4, -0.5, a) * (1 - r)
+			elseif k == "fshin" then
+				return 0.9 * (1 - a) * (1 - r)
+			elseif k == "hleg" then
+				return lerp(0.5, -0.7, a) * (1 - r)
+			elseif k == "hshin" then
+				return -0.6 * (1 - a) * (1 - r)
+			end
+		end
+	end,
+	body = function(ph, u, size)
+		if ph == "charge" then
+			local c, rear = E(u / 0.6), E((u - 0.6) / 0.4)
+			return CFrame.new(0, -0.12 * size * c * (1 - rear) + 0.08 * size * rear, 0) * CFrame.Angles(-0.08 * c * (1 - rear) + 0.5 * rear, 0, 0)
+		end
+		local a = math.min(u / 0.35, 1)
+		local r = u <= 0.35 and 0 or E((u - 0.35) / 0.65)
+		local h = math.sin(math.pi * a) * 0.35 * size
+		return CFrame.new(0, h, -0.55 * size * E(a) * (1 - r)) * CFrame.Angles(lerp(0.5, -0.3, E(a)) * (1 - r), 0, 0)
+	end,
+}
+
+-- 천년 강시: 두 팔을 벌린 채 천천히 떠올라 한 바퀴 돌고 → 땅으로 내리꽂힌다
+SKILLS.slam_boss_jiangshi = {
+	hit = 0.8,
+	joint = function(j, ph, u, now)
+		local k = kind(j)
+		if ph == "charge" then
+			local c = E(u)
+			if k == "arm" then
+				return 0.5 * c + math.sin(now * 30) * 0.04 * c, sideOf(j) * 1.0 * c
+			elseif k == "leg" then
+				return -0.2 * c
+			end
+		else
+			local s, r = split(u, 0.15)
+			if k == "arm" then
+				return lerp(0.5, -1.1, s) * (1 - r), sideOf(j) * 1.0 * (1 - s)
+			elseif k == "leg" then
+				return lerp(-0.2, 0.7, s) * (1 - r)
+			elseif k == "knee" then
+				return -1.0 * s * (1 - r)
+			end
+		end
+	end,
+	body = function(ph, u, size, now)
+		if ph == "charge" then
+			local c = E(u)
+			return CFrame.new(0, 0.5 * size * c, 0) * CFrame.Angles(math.sin(now * 25) * 0.025 * c, math.pi * 2 * c, 0)
+		end
+		local s, r = split(u, 0.15)
+		return CFrame.new(0, 0.5 * size * (1 - s) - 0.14 * size * s * (1 - r), 0) * CFrame.Angles(-0.25 * s * (1 - r), 0, 0)
+	end,
+}
+
+-- 천마군림: 두 팔을 하늘로 벌리고 떠올랐다가 → 땅을 내리찍는다
+SKILLS.gunrim = {
+	hit = 0.8,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		if ph == "charge" then
+			local c = E(u)
+			if k == "arm" then
+				return 0.5 * c, sideOf(j) * 1.6 * c
+			elseif k == "elbow" then
+				return 0.3 * c
+			elseif k == "leg" then
+				return -0.15 * c
+			end
+		else
+			local s, r = split(u, 0.15)
+			if k == "arm" then
+				return lerp(0.5, 1.1, s) * (1 - r), sideOf(j) * 1.6 * (1 - s) * (1 - r)
+			elseif k == "elbow" then
+				return 0.3 * (1 - r)
+			elseif k == "leg" then
+				return 0.8 * s * (1 - r)
+			elseif k == "knee" then
+				return -1.2 * s * (1 - r)
+			end
+		end
+	end,
+	body = function(ph, u, size, now)
+		if ph == "charge" then
+			local c = E(u)
+			return CFrame.new(0, 0.35 * size * c + math.sin(now * 6) * 0.03 * size * c, 0) * CFrame.Angles(0.2 * c, 0, 0)
+		end
+		local s, r = split(u, 0.15)
+		return CFrame.new(0, 0.35 * size * (1 - s) - 0.1 * size * s * (1 - r), 0) * CFrame.Angles(lerp(0.2, -0.35, s) * (1 - r), 0, 0)
+	end,
+}
+
+-- 천마파천: 검을 뒤로 끌며 몸을 비틀었다가 → 검을 펼친 채 한 바퀴 휘돈다
+SKILLS.pacheon = {
+	hit = 0.9,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		local sx = sideOf(j)
+		if ph == "charge" then
+			local c = E(u)
+			if k == "arm" then
+				if sx > 0 then
+					return -0.9 * c, 0.5 * c -- 오른팔: 검을 뒤로
+				end
+				return 1.2 * c, 0.6 * c -- 왼팔: 앞으로 가로질러
+			elseif k == "leg" then
+				return sx * 0.4 * c
+			elseif k == "knee" then
+				return -0.5 * c
+			end
+		else
+			local s, r = split(u, 0.5)
+			if k == "arm" then
+				local x0, z0 = sx > 0 and -0.9 or 1.2, sx > 0 and 0.5 or 0.6
+				return lerp(x0, 0.3, s) * (1 - r), lerp(z0, sx * 1.5, s) * (1 - r)
+			elseif k == "leg" then
+				return sx * 0.4 * (1 - s)
+			elseif k == "knee" then
+				return -0.5 * (1 - s)
+			end
+		end
+	end,
+	body = function(ph, u, size)
+		if ph == "charge" then
+			local c = E(u)
+			return CFrame.new(0, -0.06 * size * c, 0) * CFrame.Angles(0, 0.8 * c, 0)
+		end
+		local a = math.min(u / 0.5, 1)
+		local yaw = 0.8 - (0.8 + math.pi * 2) * E(a)
+		return CFrame.new(0, 0.12 * size * math.sin(math.pi * a), 0) * CFrame.Angles(0, yaw, 0)
+	end,
+}
+
+-- 천마검강: 거대한 검을 두 손으로 머리 위로 치켜들었다가 → 앞으로 내딛으며 내려벤다
+SKILLS.geomgang = {
+	hit = 0.75,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		local sx = sideOf(j)
+		if ph == "charge" then
+			local c = E(u)
+			if k == "arm" then
+				return 2.9 * c, sx * -0.3 * c
+			elseif k == "elbow" then
+				return 0.4 * c
+			elseif k == "leg" then
+				return (sx < 0 and 0.3 or -0.4) * c
+			end
+		else
+			local s, r = split(u, 0.15)
+			if k == "arm" then
+				return lerp(2.9, 0.3, s) * (1 - r), sx * -0.3 * (1 - r)
+			elseif k == "elbow" then
+				return 0.4 * (1 - s)
+			elseif k == "leg" then
+				return lerp(sx < 0 and 0.3 or -0.4, sx < 0 and 0.9 or -0.5, s) * (1 - r)
+			elseif k == "knee" then
+				return (sx < 0 and -0.8 or -0.2) * s * (1 - r)
+			end
+		end
+	end,
+	body = function(ph, u, size)
+		if ph == "charge" then
+			local c = E(u)
+			return CFrame.new(0, 0.05 * size * c, 0.08 * size * c) * CFrame.Angles(0.15 * c, 0, 0)
+		end
+		local s, r = split(u, 0.15)
+		return CFrame.new(0, -0.05 * size * s * (1 - r), lerp(0.08, -0.3, s) * size * (1 - r)) * CFrame.Angles(lerp(0.15, -0.4, s) * (1 - r), 0, 0)
+	end,
+}
+
+-- 혈우: 떠올라 한 팔을 하늘로 뻗고, 피비가 떨어질 때마다(0.8초마다) 팔을 내리치며 천천히 한 바퀴 돈다
+local function inOut(u)
+	return E(u / 0.12) * (1 - E((u - 0.86) / 0.14))
+end
+SKILLS.hyeolu = {
+	cast = true,
+	joint = function(j, ph, u, now, el)
+		local k = kind(j)
+		local e = inOut(u)
+		local pulse = math.exp(-((el or 0) % 0.8) * 6) * e -- 매 0.8초 팔을 내리친다
+		if k == "arm" then
+			if sideOf(j) > 0 then
+				return (3.0 - 0.9 * pulse) * e, 0.2 * e
+			end
+			return 0.4 * e, -1.2 * e
+		elseif k == "elbow" then
+			return 0.3 * pulse
+		elseif k == "leg" then
+			return -0.15 * e
+		end
+	end,
+	body = function(ph, u, size)
+		local e = inOut(u)
+		return CFrame.new(0, 0.25 * size * e, 0) * CFrame.Angles(0.1 * e, math.pi * 2 * E(u), 0)
+	end,
+}
+
+-- 혈영소환: 두 팔을 하늘로 활짝 펼치고 고개를 젖힌다
+SKILLS.sohwan = {
+	cast = true,
+	joint = function(j, ph, u)
+		local k = kind(j)
+		local e = inOut(u)
+		if k == "arm" then
+			return 0.6 * e, sideOf(j) * 2.0 * e
+		elseif k == "elbow" then
+			return 0.5 * e
+		end
+	end,
+	body = function(ph, u, size)
+		local e = inOut(u)
+		return CFrame.new(0, 0.15 * size * e, 0) * CFrame.Angles(0.25 * e, 0, 0)
+	end,
+}
+
+-- 천마해체대법: 가부좌로 떠올라 두 바퀴 돌며 기를 모으고(갈수록 떨린다) → 사지를 펼치며 폭발, 내려앉는다
+SKILLS.haeche = {
+	hit = 1.2,
+	joint = function(j, ph, u, now)
+		local k = kind(j)
+		if ph == "charge" then
+			local c = E(u / 0.3)
+			local shake = math.sin(now * 37) * 0.08 * u
+			if k == "arm" then
+				return 1.3 * c + shake, sideOf(j) * -0.5 * c
+			elseif k == "elbow" then
+				return 0.9 * c
+			elseif k == "leg" then
+				return 1.4 * c
+			elseif k == "knee" then
+				return -2.0 * c
+			end
+		else
+			local s, r = split(u, 0.2)
+			if k == "arm" then
+				return lerp(1.3, 0.4, s) * (1 - r), sideOf(j) * lerp(-0.5, 2.2, s) * (1 - r)
+			elseif k == "elbow" then
+				return 0.9 * (1 - s)
+			elseif k == "leg" then
+				return lerp(1.4, -0.2, s) * (1 - r)
+			elseif k == "knee" then
+				return -2.0 * (1 - s)
+			end
+		end
+	end,
+	body = function(ph, u, size, now)
+		if ph == "charge" then
+			local c = E(u / 0.3)
+			local jit = math.noise(now * 9, 1.7) * 0.06 * size * u
+			return CFrame.new(jit, 0.55 * size * c, math.noise(now * 9, 4.1) * 0.06 * size * u) * CFrame.Angles(math.sin(now * 33) * 0.05 * u, math.pi * 4 * E(u), 0)
+		end
+		local s = E(u / 0.2)
+		local fall = E((u - 0.2) / 0.5)
+		local r = E((u - 0.7) / 0.3)
+		return CFrame.new(0, 0.55 * size * (1 - fall) - 0.1 * size * fall * (1 - r), 0) * CFrame.Angles(0.35 * s * (1 - r), 0, 0)
+	end,
+}
+
+-- 지금 스킬 단계: ph("charge"|"hit"|"cast"), 진행 u(0~1), fade(끝날 때 서서히 0), 시작 뒤 지난 시간. 끝났으면 nil
+local function skillPhase(sk, now)
+	local def = SKILLS[sk.name]
+	if not def then
+		return nil
+	end
+	local el = now - sk.at
+	if def.cast then
+		if el > sk.dur then
+			return nil
+		end
+		return def, "cast", el / sk.dur, 1, el
+	end
+	if sk.hitAt then
+		local v = (now - sk.hitAt) / (def.hit or 0.8)
+		if v > 1 then
+			return nil
+		end
+		return def, "hit", v, 1, el
+	end
+	if el <= sk.dur then
+		return def, "charge", el / sk.dur, 1, el
+	end
+	-- 때리는 신호가 끝내 안 오면 (기절·사망) 0.6초 버티다 0.4초에 걸쳐 풀린다
+	local f = 1 - (el - sk.dur - 0.6) / 0.4
+	if f <= 0 then
+		return nil
+	end
+	return def, "charge", 1, math.min(1, f), el
+end
+
+-- 스킬이 곧바로 이어지면 (천마 콤보: 군림 → 파천) 앞 스킬 자세에서 0.25초 동안 섞어 넘긴다
+local BLEND = 0.25
+local function prevMix(s, now)
+	local pv = s.skillPrev
+	if not pv or now - pv.from > BLEND then
+		s.skillPrev = nil
+		return nil
+	end
+	local def, ph, u, fade, el = skillPhase(pv.sk, pv.from) -- 넘어가던 순간의 자세로 멈춘 채 섞는다
+	if not def then
+		s.skillPrev = nil
+		return nil
+	end
+	return def, ph, u, fade, el, 1 - E((now - pv.from) / BLEND)
+end
+
+-- 몸 전체 움직임 (히트박스 기준). 스킬 중이 아니면 nil
+local function skillBody(model, root, now)
+	local s = states[model]
+	local sk = s and s.skill
+	if not sk then
+		return nil
+	end
+	local def, ph, u, fade = skillPhase(sk, now)
+	if not def then
+		s.skill = nil
+		return nil
+	end
+	local size = root.Size.Y
+	local off = def.body(ph, u, size, now)
+	if fade < 1 then
+		off = CFrame.new():Lerp(off, fade)
+	end
+	local pd, pph, pu, pf, _, w = prevMix(s, now)
+	if pd then
+		off = off:Lerp(CFrame.new():Lerp(pd.body(pph, pu, size, now), pf), w)
+	end
+	return off
+end
+
+---------------------------------------------------------------------
 -- 박진감 연출 도구
 ---------------------------------------------------------------------
 local function myDistance(pos)
@@ -259,6 +690,15 @@ local function setup(model)
 		hooked[model] = true
 		model:GetAttributeChangedSignal("Attack"):Connect(function()
 			local st = states[model]
+			if st and st.skill and not st.skill.hitAt and not (SKILLS[st.skill.name] or {}).cast then
+				-- 보스 스킬의 때리는 순간: 스킬 동작의 hit 단계로 넘어간다
+				st.skill.hitAt = os.clock()
+				local r = model.PrimaryPart
+				if r and myDistance(r.Position) < 45 then
+					CameraFx.shake(0.32)
+				end
+				return
+			end
 			if st then
 				-- 예비 동작에서 이미 치켜들었으면 바로 내리치기부터 (공격 동작의 45% 지점)
 				local raised = os.clock() - st.windupAt < st.windupDur + 0.3
@@ -279,6 +719,17 @@ local function setup(model)
 			end
 			if model.PrimaryPart and myDistance(model.PrimaryPart.Position) < ANIM_RANGE then
 				telegraph(model, dur)
+			end
+		end)
+		model:GetAttributeChangedSignal("Skill"):Connect(function()
+			local st = states[model]
+			local name = model:GetAttribute("SkillName")
+			if st and name and SKILLS[name] then
+				local now = os.clock()
+				if st.skill and skillPhase(st.skill, now) then
+					st.skillPrev = { sk = st.skill, from = now }
+				end
+				st.skill = { name = name, at = now, dur = math.max(0.2, model:GetAttribute("SkillTime") or 1) }
 			end
 		end)
 		model:GetAttributeChangedSignal("Roar"):Connect(function()
@@ -363,6 +814,12 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 			--   (몸통을 옮기면 붙은 파트가 다 같이 움직여 비싸다. 멀리서는 끊겨 움직이는 게 티가 나지 않는다)
 			local toRoot = cf.Position - camPos
 			if toRoot.Magnitude > 70 or (toRoot:Dot(camLook) < -root.Size.Magnitude and toRoot.Magnitude > 12) then
+				if st.offOn then
+					-- 스킬로 옮겨 그리던 몸을 서버 위치로 되돌린다
+					st.offOn = false
+					cf = st.srv
+					root.CFrame = cf
+				end
 				st.disp, st.written = cf, cf
 				continue
 			end
@@ -371,8 +828,16 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 				st.vel = st.vel * 0.5 -- 한동안 새 값이 없으면 멈춘 것: 더 밀어 그리지 않는다
 			end
 			local target = st.srv.Rotation + (st.srv.Position + st.vel * ahead)
+			local off = skillBody(model, root, now)
+			if off or st.offOn then
+				-- 보스 스킬: 도약·회전·부양을 몸 전체에 더해 그린다 (매 프레임)
+				st.disp = st.disp:Lerp(target, 1 - math.exp(-dt * 22))
+				local final = off and st.disp * off or st.disp
+				st.offOn = off ~= nil
+				st.written = final
+				root.CFrame = final
 			-- 이미 따라잡았으면 쓰지 않는다 (서 있는 몬스터까지 매 프레임 옮기지 않게)
-			if (st.disp.Position - target.Position).Magnitude > 0.002 or st.disp.LookVector:Dot(target.LookVector) < 0.99999 then
+			elseif (st.disp.Position - target.Position).Magnitude > 0.002 or st.disp.LookVector:Dot(target.LookVector) < 0.99999 then
 				local k = 1 - math.exp(-dt * 22)
 				st.disp = st.disp:Lerp(target, k)
 				st.written = st.disp
@@ -423,6 +888,18 @@ RunService.Heartbeat:Connect(function(frameDt)
 					s.phase += dt * (6 + speed * 0.5)
 				end
 				local idleK = 1 - s.amount
+				-- 보스 스킬 중이면 일반 공격·예비·포효 동작 대신 스킬 동작
+				local skDef, skPh, skU, skFade, skEl
+				if s.skill then
+					skDef, skPh, skU, skFade, skEl = skillPhase(s.skill, now)
+					if not skDef then
+						s.skill = nil
+					end
+				end
+				local pvDef, pvPh, pvU, pvFade, pvEl, pvW
+				if skDef then
+					pvDef, pvPh, pvU, pvFade, pvEl, pvW = prevMix(s, now)
+				end
 				local at = (now - s.attackAt) / ATTACK_TIME
 				local attacking = at >= 0 and at <= 1
 				-- 예비 동작: 공격 동작의 치켜드는 부분(0~45%)을 예비 시간에 맞춰 천천히, 끝까지 들고 버틴다
@@ -439,6 +916,9 @@ RunService.Heartbeat:Connect(function(frameDt)
 				if not attacking and rt >= 0 and rt <= 1 then
 					attacking, at = true, 0.45 * math.sin(math.pi * rt)
 				end
+				if skDef then
+					attacking = false
+				end
 				for _, j in ipairs(s.joints) do
 					if j.weld.Parent then
 						local wave = math.sin(s.phase + j.phase)
@@ -453,7 +933,19 @@ RunService.Heartbeat:Connect(function(frameDt)
 						if attacking then
 							a += attackPose(j, at)
 						end
-						local rot = j.axis == "Y" and CFrame.Angles(0, a, 0) or CFrame.Angles(a, 0, 0)
+						local zr = 0
+						if skDef and j.axis ~= "Y" then
+							local x, z = skDef.joint(j, skPh, skU, now, skEl)
+							x, z = (x or 0) * skFade, (z or 0) * skFade
+							if pvDef then
+								local px, pz = pvDef.joint(j, pvPh, pvU, now, pvEl)
+								x = lerp(x, (px or 0) * pvFade, pvW)
+								z = lerp(z, (pz or 0) * pvFade, pvW)
+							end
+							a = a * (1 - 0.7 * skFade) + x -- 걷기 흔들림은 줄이고 스킬 자세를 얹는다
+							zr = z
+						end
+						local rot = j.axis == "Y" and CFrame.Angles(0, a, 0) or (zr ~= 0 and CFrame.Angles(a, 0, zr) or CFrame.Angles(a, 0, 0))
 						if j.motor then
 							j.weld.Transform = rot
 						else

@@ -139,6 +139,13 @@ local function signal(model, warn)
 	model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
 end
 
+-- 스킬 동작 신호: 클라이언트(MonsterAnim)가 이름에 맞는 동작(기 모으기 → 때리기)을 한다
+local function skill(model, name, dur)
+	model:SetAttribute("SkillName", name)
+	model:SetAttribute("SkillTime", dur)
+	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
+end
+
 local function strike(model)
 	model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1)
 end
@@ -161,6 +168,7 @@ function patterns.gunrim(model, root, def, st, target, delay0)
 		local center = feet(root, def)
 		local parts = fillDisc(center, r, RED, warn)
 		signal(model, warn)
+		skill(model, "gunrim", warn)
 		shout(root, "천마군림(天魔君臨)!")
 		task.delay(warn, function()
 			clear(parts)
@@ -192,6 +200,7 @@ function patterns.pacheon(model, root, def, st, target, delay0)
 		local safe = disc(center, rIn, DARK, 0.15, 0.3) -- 검은 원: 여기는 안전
 		table.insert(parts, safe)
 		signal(model, warn)
+		skill(model, "pacheon", warn)
 		shout(root, "천마파천(天魔破天)!", Color3.fromRGB(200, 120, 255))
 		task.delay(warn, function()
 			clear(parts)
@@ -233,6 +242,7 @@ function patterns.geomgang(model, root, def, st, target)
 		end
 	end
 	signal(model, warn)
+	skill(model, "geomgang", warn)
 	shout(root, "천마검강(天魔劍罡)!")
 	task.delay(warn, function()
 		clear(all)
@@ -260,6 +270,7 @@ function patterns.hyeolu(model, root, def, st)
 	local waves = 3
 	local gap = 0.8
 	signal(model, warn)
+	skill(model, "hyeolu", (waves - 1) * gap + warn)
 	shout(root, "혈우(血雨)!", Color3.fromRGB(255, 40, 60))
 	for w = 0, waves - 1 do
 		task.delay(w * gap, function()
@@ -291,6 +302,7 @@ end
 function patterns.sohwan(model, root, def, st)
 	shout(root, "혈영소환(血影召喚)! 호신강기!", Color3.fromRGB(255, 200, 120))
 	signal(model, 1)
+	skill(model, "sohwan", 1.6)
 	local adds = {}
 	st.adds = {}
 	local ids = { "demon_blade", "demon_blade", "demon_cultist", "demon_cultist" }
@@ -361,6 +373,7 @@ function patterns.haeche(model, root, def, st)
 		table.insert(parts, disc(c, 6, GOLD, 0.25, 0.35))
 	end
 	signal(model, warn)
+	skill(model, "haeche", warn)
 	shout(root, "천마해체대법(天魔解體大法)! 금빛 원으로!", GOLD)
 	task.delay(warn, function()
 		clear(parts)
