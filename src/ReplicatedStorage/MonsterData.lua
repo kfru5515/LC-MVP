@@ -130,6 +130,18 @@ local MonsterData = {
 		attackCooldown = 1.6,
 		slamRadius = 15,
 	}),
+	-- 장강수로채주 (장강수로채 안마당, tools/_WaterFort)
+	boss_pirate = m("장강수로채주 철갑룡", 9500, { 3, 8, 9 }, 3200, { 800, 1400 }, 8, Color3.fromRGB(34, 58, 84), 11, 3, 0.35, {
+		boss = true,
+		regionBoss = true,
+		lair = Vector3.new(770, 0, 1092), -- 장강 남쪽 기슭 장강수로채 취의청 앞마당
+		lairName = "장강수로채",
+		respawn = 10 * 60,
+		band = { 18, 26 },
+		aggroRange = 36,
+		attackCooldown = 1.7,
+		slamRadius = 15,
+	}),
 	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
 		look = "jiangshi",
 		boss = true,
@@ -228,6 +240,27 @@ local MonsterData = {
 
 -- 천마 전용 드롭: 천마 혈옥패 (35%)
 table.insert(MonsterData.heavenly_demon.drops, { id = "demon_pendant", chance = 0.35 })
+
+-- 강호인 비무 상대 (ReplicatedStorage.Wanderers): 들판의 문파 무인이 비무·시비에 응하면 이 몬스터로 바뀐다.
+-- 정해진 자리에 나오지 않고(사냥터 목록에 없음), 서버 Wanderers 스크립트가 그때그때 불러낸다.
+do
+	local Wanderers = require(game:GetService("ReplicatedStorage"):WaitForChild("Wanderers"))
+	for _, w in ipairs(Wanderers.list) do
+		local L = math.max(4, w.level)
+		local tier = L < 8 and 1 or (L < 16 and 2 or 3)
+		local d = m(w.name, 140 + L * 42, { 2, 4 + math.floor(L / 4), math.floor(L / 3) }, 40 + L * 16, { L * 8, L * 15 }, 4.4, w.look.robe, 14, tier, 0.12, {
+			look = "duelist",
+			duel = true,
+			aggroRange = 40,
+			attackCooldown = 1.3,
+			respawn = 999999,
+		})
+		for k, v in pairs(w.look) do
+			d[k] = v
+		end
+		MonsterData[w.duelId] = d
+	end
+end
 
 -- 보스는 주문서가 잘 떨어진다
 for _, d in pairs(MonsterData) do

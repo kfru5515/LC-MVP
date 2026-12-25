@@ -2275,6 +2275,62 @@ local function rebuildNpc()
 			HQ.captureHold, math.floor(HQ.protectSeconds / 60), math.floor((HQ.huntBonus or 0.1) * 100 + 0.5), math.floor((HQ.incomeInterval or 600) / 60), HQ.incomeGold or 100), UDim2.new(1, -8, 0, 140), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,
 		})
+	elseif npc.kind == "martial" then
+		-- 강호인 (구파일방·오대세가 무인): 대답을 고른다 → 비무 / 시비 / 부탁 / 그냥 지나간다
+		local Wanderers = require(ReplicatedStorage:WaitForChild("Wanderers"))
+		local MonsterData = require(ReplicatedStorage:WaitForChild("MonsterData"))
+		local w = Wanderers.byId[npc.id]
+		local act = remotes:FindFirstChild("WandererAct")
+		local function send(action)
+			if act then
+				act:FireServer(npc.id, action)
+			end
+		end
+		if w then
+			local lv = lastState.level or 1
+			local danger = lv + 2 < w.level and "  <font color=\"#FF7050\">(위험)</font>" or ""
+			local r1 = npcRow(44)
+			makeText(r1, string.format("「비무를 청합니다.」\n<font color=\"#A6927A\">예를 갖춘 대련 · 권장 Lv.%d%s · 이기면 주문서 확률, 이 문파 비전 시련 +5</font>", w.level, danger),
+				UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
+			rowButton(r1, "비무", 64, 8).MouseButton1Click:Connect(function()
+				send("duel")
+			end)
+			-- 부탁
+			local q = type(lastState.wq) == "table" and lastState.wq or nil
+			local done = type(lastState.wqDone) == "table" and lastState.wqDone[npc.id] or nil
+			local md = MonsterData[w.quest.monster]
+			local mname = md and md.name or w.quest.monster
+			local r2 = npcRow(56)
+			local text, btn, action
+			if q and q.npc == npc.id then
+				if (q.n or 0) >= w.quest.count then
+					text, btn, action = string.format("「부탁하신 일, 마쳤습니다.」\n<font color=\"#A6927A\">%s %d/%d · 완료</font>", mname, q.n, w.quest.count), "보고", "claim"
+				else
+					text = string.format("「부탁하신 일은 하는 중입니다.」\n<font color=\"#A6927A\">%s %d/%d</font>", mname, q.n or 0, w.quest.count)
+				end
+			elseif done and os.time() < done + Wanderers.COOLDOWN then
+				text = string.format("「또 도울 일은 없습니까?」\n<font color=\"#A6927A\">지금은 없다 (%d분 뒤)</font>", math.ceil((done + Wanderers.COOLDOWN - os.time()) / 60))
+			else
+				text, btn, action = string.format("「도울 일이 있소?」\n<font color=\"#A6927A\">%s</font>", w.quest.line), "부탁", "quest"
+			end
+			makeText(r2, text, UDim2.new(1, btn and -84 or -14, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
+			if btn then
+				rowButton(r2, btn, 64, 8).MouseButton1Click:Connect(function()
+					send(action)
+				end)
+			end
+			local r3 = npcRow(40)
+			makeText(r3, "「길을 비켜라. 거슬리는군.」\n<font color=\"#A6927A\">시비를 건다 · 화를 내며 덤빈다 (이기면 성향 -10)</font>", UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
+			rowButton(r3, "시비", 64, 8).MouseButton1Click:Connect(function()
+				send("provoke")
+			end)
+			local r4 = npcRow(30)
+			makeText(r4, "「실례했습니다. 갈 길을 가지요.」", UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12 })
+			rowButton(r4, "떠난다", 64, 8).MouseButton1Click:Connect(function()
+				npcPanel.Visible = false
+				currentNpc = nil
+			end)
+		end
 	elseif npc.kind == "trainer" then
 		-- 무관 사범: 능력치 초기화
 		local spent = 0
