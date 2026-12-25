@@ -103,7 +103,7 @@ end
 
 -- 낙양성 NPC
 for _, def in ipairs(WorldConfig.npcs) do
-	if def.hq or def.sect then
+	if def.hq or def.sect or def.gate then
 		continue -- 본거지 장문인은 Hq 스크립트가 대전 안에, 문파 제자는 아래에서 본거지 마당에 세운다
 	end
 	if def.pos then
@@ -192,5 +192,19 @@ for _, def in ipairs(WorldConfig.npcs) do
 		local p = Vector3.new(spot.X, y, spot.Z)
 		local faceAt = foot + look * (e.Size.X * 5.5) -- 마당 가운데 길 쪽(들어오는 손님)을 비스듬히 바라본다
 		spawnNpc(def, CFrame.lookAt(p, Vector3.new(faceAt.X, y, faceAt.Z)), discipleStyle(def))
+	end
+end
+
+---------------------------------------------------------------------
+-- 진마관(서역 대관문) 대제자·관병: tools/_GreatGate.lua가 놓아 둔 표지(World.GreatGate.Spots.<id>)에 세운다
+---------------------------------------------------------------------
+local greatGate = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("GreatGate")
+local gateSpots = greatGate and greatGate:FindFirstChild("Spots")
+if gateSpots then
+	for _, def in ipairs(WorldConfig.npcs) do
+		local spot = def.gate and gateSpots:FindFirstChild(def.id)
+		if spot then
+			spawnNpc(def, spot.CFrame)
+		end
 	end
 end

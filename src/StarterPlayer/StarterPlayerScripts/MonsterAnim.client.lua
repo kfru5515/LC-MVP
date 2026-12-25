@@ -77,6 +77,29 @@ local SKILL_SFX = {
 	slam_boss_serpent = { start = { "roar", 1.45, "whoosh", 0.7, 0.3 }, hit = { "boom", 1.15 } }, -- 만독사왕: 쉭 하는 포효 → 덮치기
 	slam_boss_bloodtao = { start = { "cast", 0.6, "rumble", 1.25, 0.25 }, hit = { "whoosh", 1.1, "boom", 1.0, 0.08 } }, -- 혈운도인: 혈기 모으기 → 비검과 함께 내리꽂힘
 }
+-- 지역 보스 고유 초식: 보스마다 다른 소리 (산적왕 = 거친 포효, 백호 = 짐승 울음·발톱, 수로채주 = 화포·쇠닻, 사왕 = 쉭쉭, 혈운 = 징·비검, 강시 = 비명)
+for k, v in pairs({
+	bandit_leap = { start = { "roar", 1.25 }, hit = { "boom", 1.15 } },
+	bandit_spin = { start = { "whoosh", 0.85 }, hit = { "spin", 0.8, "whoosh", 1.0, 0.15 } },
+	bandit_charge = { start = { "roar", 1.4, "rumble", 1.5, 0.1 }, hit = { "boom", 1.3 } },
+	tiger_roar = { start = { "roar", 0.85, "rumble", 0.8, 0.3 }, hit = { "roar", 0.7 } },
+	tiger_pounce = { start = { "whoosh", 1.3 }, hit = { "boom", 0.95 } },
+	tiger_claw = { start = { "slash", 0.7 }, hit = { "slash", 0.6, "slash", 0.75, 0.08 } },
+	pirate_cannon = { start = { "cast", 0.5 }, hit = { "boom", 0.7, "boom", 0.9, 0.15, "boom", 1.1, 0.3 } },
+	pirate_anchor = { start = { "thrust", 0.6, "whoosh", 0.6, 0.2 }, hit = { "boom", 0.8, "hit", 0.6, 0.05 } },
+	pirate_wave = { start = { "rumble", 0.7 }, hit = { "whoosh", 0.55, "boom", 0.6, 0.1 } },
+	serpent_spit = { start = { "roar", 1.7 }, hit = { "fan", 0.6, "whoosh", 1.6, 0.05 } },
+	serpent_tail = { start = { "whoosh", 0.5 }, hit = { "boom", 0.75 } },
+	serpent_bog = { start = { "rumble", 1.6, "cast", 0.4, 0.2 }, hit = { "boom", 1.45 } },
+	blood_swords = { start = { "cast", 0.9, "slash", 1.3, 0.4 }, hit = { "whoosh", 1.25, "slash", 1.1, 0.06 } },
+	blood_rain = { start = { "rumble", 1.2 }, hit = { "boom", 1.6 } },
+	blood_bagua = { start = { "levelup", 0.55, "cast", 0.5, 0.3 }, hit = { "boom", 0.85, "rumble", 1.1, 0.1 } },
+	jiang_leap = { start = { "cast", 0.45 }, hit = { "boom", 0.75 } },
+	jiang_miasma = { start = { "rumble", 0.6, "fan", 0.5, 0.2 }, hit = { "whoosh", 0.5 } },
+	jiang_wail = { start = { "roar", 1.9 }, hit = { "boom", 1.5 } },
+}) do
+	SKILL_SFX[k] = v
+end
 local SLAM = { start = { "roar", 1.0 }, hit = { "boom", 1.1 } }
 local function playSet(set, model)
 	local r = model.PrimaryPart
@@ -475,6 +498,26 @@ SKILLS.haeche = {
 		return CFrame.new(0, 0.55 * size * (1 - fall) - 0.1 * size * fall * (1 - r), 0) * CFrame.Angles(0.35 * s * (1 - r), 0, 0)
 	end,
 }
+
+-- 지역 보스 고유 초식 (서버 DuelArts.ARTS.boss_*): 생김새에 맞는 기존 동작을 빌려 쓴다
+SKILLS.bandit_leap = SKILLS.slam_boss_bandit
+SKILLS.bandit_spin = SKILLS.pacheon
+SKILLS.bandit_charge = SKILLS.geomgang
+SKILLS.tiger_roar = SKILLS.slam_boss_tiger
+SKILLS.tiger_pounce = SKILLS.slam_boss_tiger
+SKILLS.tiger_claw = SKILLS.slam_boss_tiger
+SKILLS.pirate_cannon = SKILLS.hyeolu
+SKILLS.pirate_anchor = SKILLS.geomgang
+SKILLS.pirate_wave = SKILLS.pacheon
+SKILLS.serpent_spit = SKILLS.slam_boss_serpent
+SKILLS.serpent_tail = SKILLS.slam_boss_serpent
+SKILLS.serpent_bog = SKILLS.slam_boss_serpent
+SKILLS.blood_swords = SKILLS.geomgang
+SKILLS.blood_rain = SKILLS.hyeolu
+SKILLS.blood_bagua = SKILLS.gunrim
+SKILLS.jiang_leap = SKILLS.slam_boss_jiangshi
+SKILLS.jiang_miasma = SKILLS.hyeolu
+SKILLS.jiang_wail = SKILLS.sohwan
 
 -- 지금 스킬 단계: ph("charge"|"hit"|"cast"), 진행 u(0~1), fade(끝날 때 서서히 0), 시작 뒤 지난 시간. 끝났으면 nil
 local function skillPhase(sk, now)
