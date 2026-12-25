@@ -1,5 +1,5 @@
 -- ModuleScript | 위치: ReplicatedStorage > JobData
--- 직업 5종과 직업별 스킬 8개(F1~F8). 수치는 전부 임시 값이니 여기서 자유롭게 바꾸면 된다.
+-- 직업 5종과 직업별 스킬 10개 (Lv.1~8에 8개, Lv.12·20에 광역 무공 하나씩). 단축창은 F1~F8. 수치는 전부 임시 값이니 여기서 자유롭게 바꾸면 된다.
 --
 -- 직업 필드
 --   baseStats  : 시작 능력치 (힘/민첩/체력/지능/지혜)
@@ -22,6 +22,7 @@
 --   [heal]   heal={주사위 수, 면 수, 고정값}, radius=주변 아군 범위(없으면 자신만)
 --   [buff]   buff={duration=초, dmg=, hit=, speed=, reduction=}, radius=주변 아군 범위(없으면 자신만)
 --   icon / image : 아이콘(무림풍 한자 한 글자) / (선택) 이미지 에셋 ID
+--   motion   : (선택) 시전 동작 (Motions.list 이름). 없으면 범위는 회전, 단일은 직업 연속 공격 2타
 
 local JobData = {}
 
@@ -41,14 +42,16 @@ JobData.jobs = {
 		damageStat = "str",
 		hpMult = 1.2, mpMult = 0.8, dmgMult = 1.2, attackRange = 8, -- 2026-12 밸런스: 사냥 속도가 다른 직업의 2/3 수준이라 1.1 → 1.2
 		skills = {
-			{ id = "sw_strike", name = "강타", icon = "斬", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 8, mult = 1.9, desc = "대상에게 강한 일격을 가한다." },
-			{ id = "sw_combo", name = "연속 베기", icon = "連", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 8, mult = 0.85, hits = 3, desc = "대상을 3번 연속으로 벤다." },
-			{ id = "sw_guard", name = "방어 태세", icon = "守", level = 3, mp = 8, cooldown = 25, kind = "buff", buff = { duration = 20, reduction = 0.3 }, desc = "20초 동안 받는 피해가 30% 줄어든다." },
-			{ id = "sw_spin", name = "회전 베기", icon = "旋", level = 4, mp = 10, cooldown = 8, kind = "attack", selfAoe = true, radius = 10, mult = 1.3, desc = "주변의 모든 적을 벤다." },
-			{ id = "sw_spirit", name = "투지", icon = "鬪", level = 5, mp = 10, cooldown = 40, kind = "buff", buff = { duration = 30, dmg = 4, hit = 0.1 }, desc = "30초 동안 데미지와 명중률이 오른다." },
-			{ id = "sw_charge", name = "돌진 베기", icon = "突", level = 6, mp = 12, cooldown = 12, kind = "attack", range = 18, mult = 1.8, rush = true, stun = 1.5, desc = "대상 앞으로 돌진해 베고 기절시킨다." },
-			{ id = "sw_wall", name = "철벽", icon = "鐵", level = 7, mp = 15, cooldown = 45, kind = "buff", buff = { duration = 8, reduction = 0.6 }, desc = "8초 동안 받는 피해가 60% 줄어든다." },
-			{ id = "sw_burst", name = "검기 폭발", icon = "氣", level = 8, mp = 20, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 2.2, desc = "검기를 터뜨려 주변 적에게 큰 피해를 준다." },
+			{ id = "sw_strike", name = "일섬참", icon = "斬", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 8, mult = 1.9, desc = "一閃斬. 번개처럼 한 번에 베어 낸다." },
+			{ id = "sw_combo", name = "삼재검", icon = "連", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 8, mult = 0.85, hits = 3, desc = "三才劍. 하늘·땅·사람의 세 초식으로 3번 연속 벤다." },
+			{ id = "sw_guard", name = "금강호체", icon = "守", level = 3, mp = 8, cooldown = 25, kind = "buff", buff = { duration = 20, reduction = 0.3 }, desc = "金剛護體. 20초 동안 받는 피해가 30% 줄어든다." },
+			{ id = "sw_spin", name = "선풍검", icon = "旋", level = 4, mp = 10, cooldown = 8, kind = "attack", selfAoe = true, radius = 10, mult = 1.3, desc = "旋風劍. 몸을 회오리처럼 돌려 주변의 모든 적을 벤다." },
+			{ id = "sw_spirit", name = "검의일체", icon = "鬪", level = 5, mp = 10, cooldown = 40, kind = "buff", buff = { duration = 30, dmg = 4, hit = 0.1 }, desc = "劍意一體. 검과 마음이 하나 되어 30초 동안 데미지와 명중률이 오른다." },
+			{ id = "sw_charge", name = "비연섬", icon = "突", level = 6, mp = 12, cooldown = 12, kind = "attack", range = 18, radius = 6, mult = 1.8, rush = true, stun = 1.5, desc = "飛燕閃. 제비처럼 날아들어 베고, 대상과 그 주변 적을 기절시킨다." },
+			{ id = "sw_wall", name = "철포삼", icon = "鐵", level = 7, mp = 15, cooldown = 45, kind = "buff", buff = { duration = 8, reduction = 0.6 }, desc = "鐵布衫. 몸을 쇠처럼 굳혀 8초 동안 받는 피해가 60% 줄어든다." },
+			{ id = "sw_burst", name = "검강폭렬", icon = "氣", level = 8, mp = 20, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 2.2, desc = "劍罡爆裂. 검강을 터뜨려 주변 적에게 큰 피해를 준다." },
+			{ id = "sw_wave", name = "노도검랑", icon = "浪", level = 12, mp = 18, cooldown = 14, kind = "attack", range = 22, radius = 9, mult = 1.6, slow = { 0.6, 3 }, motion = "slash3", desc = "怒濤劍浪. 성난 파도 같은 검기를 날려 대상 주변의 적을 휩쓴다." },
+			{ id = "sw_rain", name = "만검귀종", icon = "萬", level = 20, mp = 32, cooldown = 28, kind = "attack", selfAoe = true, radius = 16, mult = 1.5, hits = 2, stun = 1, desc = "萬劍歸宗. 하늘에서 수많은 검이 쏟아져 넓은 범위의 적을 두 번 꿰뚫는다." },
 		},
 	},
 
@@ -60,14 +63,16 @@ JobData.jobs = {
 		damageStat = "dex",
 		hpMult = 1.0, mpMult = 0.9, dmgMult = 0.95, attackRange = 28,
 		skills = {
-			{ id = "ar_aim", name = "정조준 사격", icon = "準", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 30, mult = 1.6, desc = "정확하게 조준해 강하게 쏜다." },
-			{ id = "ar_rapid", name = "연발 사격", icon = "速", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 28, mult = 0.65, hits = 3, desc = "화살 3발을 연속으로 쏜다." },
-			{ id = "ar_wind", name = "질풍", icon = "風", level = 3, mp = 8, cooldown = 35, kind = "buff", buff = { duration = 30, speed = 6, hit = 0.08 }, desc = "30초 동안 이동 속도와 명중률이 오른다." },
-			{ id = "ar_poison", name = "독 화살", icon = "毒", level = 4, mp = 8, cooldown = 10, kind = "attack", range = 28, mult = 0.8, dot = { 4, 8 }, desc = "독이 묻은 화살. 8초 동안 중독시킨다." },
-			{ id = "ar_multi", name = "다중 사격", icon = "散", level = 5, mp = 12, cooldown = 10, kind = "attack", range = 28, radius = 8, mult = 1.0, desc = "대상 주변의 적들을 함께 맞춘다." },
-			{ id = "ar_trap", name = "속박 사격", icon = "縛", level = 6, mp = 8, cooldown = 12, kind = "attack", range = 28, mult = 0.5, stun = 1.0, slow = { 0.3, 6 }, desc = "대상을 잠시 묶고 이동을 느리게 한다." },
-			{ id = "ar_focus", name = "집중", icon = "集", level = 7, mp = 12, cooldown = 40, kind = "buff", buff = { duration = 20, dmg = 6, hit = 0.15 }, desc = "20초 동안 데미지와 명중률이 크게 오른다." },
-			{ id = "ar_storm", name = "폭풍 화살", icon = "雨", level = 8, mp = 20, cooldown = 20, kind = "attack", range = 28, radius = 12, mult = 2.0, desc = "넓은 범위에 화살비를 퍼붓는다." },
+			{ id = "ar_aim", name = "관일전", icon = "準", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 30, mult = 1.6, desc = "貫日箭. 해를 꿰뚫을 듯 정확하게 쏜다." },
+			{ id = "ar_rapid", name = "연주전", icon = "速", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 28, mult = 0.65, hits = 3, desc = "連珠箭. 구슬을 꿰듯 화살 3발을 잇달아 쏜다." },
+			{ id = "ar_wind", name = "표풍신법", icon = "風", level = 3, mp = 8, cooldown = 35, kind = "buff", buff = { duration = 30, speed = 6, hit = 0.08 }, desc = "飄風身法. 바람을 타듯 30초 동안 이동 속도와 명중률이 오른다." },
+			{ id = "ar_poison", name = "비독전", icon = "毒", level = 4, mp = 8, cooldown = 10, kind = "attack", range = 28, radius = 6, mult = 0.8, dot = { 4, 8 }, desc = "飛毒箭. 독안개를 퍼뜨리는 화살. 대상 주변 적을 8초 동안 중독시킨다." },
+			{ id = "ar_multi", name = "산화전", icon = "散", level = 5, mp = 12, cooldown = 10, kind = "attack", range = 28, radius = 8, mult = 1.0, desc = "散花箭. 꽃잎처럼 흩어지는 화살로 대상 주변의 적들을 함께 맞춘다." },
+			{ id = "ar_trap", name = "박영전", icon = "縛", level = 6, mp = 8, cooldown = 12, kind = "attack", range = 28, mult = 0.5, stun = 1.0, slow = { 0.3, 6 }, desc = "縛影箭. 그림자를 꿰어 대상을 잠시 묶고 이동을 느리게 한다." },
+			{ id = "ar_focus", name = "응안", icon = "集", level = 7, mp = 12, cooldown = 40, kind = "buff", buff = { duration = 20, dmg = 6, hit = 0.15 }, desc = "鷹眼. 매의 눈으로 20초 동안 데미지와 명중률이 크게 오른다." },
+			{ id = "ar_storm", name = "만전우", icon = "雨", level = 8, mp = 20, cooldown = 20, kind = "attack", range = 28, radius = 12, mult = 2.0, desc = "萬箭雨. 넓은 범위에 화살비를 퍼붓는다." },
+			{ id = "ar_burst", name = "벽력전", icon = "爆", level = 12, mp = 16, cooldown = 13, kind = "attack", range = 30, radius = 10, mult = 1.5, slow = { 0.5, 4 }, motion = "bow3", desc = "霹靂箭. 화약을 단 화살이 터지며 대상 주변 적을 날려 버리고 느리게 만든다." },
+			{ id = "ar_heaven", name = "천라지망", icon = "網", level = 20, mp = 30, cooldown = 28, kind = "attack", range = 30, radius = 15, mult = 1.2, hits = 2, slow = { 0.35, 5 }, motion = "bow3", desc = "天羅地網. 하늘을 덮는 화살 그물로 넓은 범위를 두 번 꿰뚫고 묶어 둔다." },
 		},
 	},
 
@@ -79,14 +84,16 @@ JobData.jobs = {
 		damageStat = "int",
 		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.0, attackRange = 22,
 		skills = {
-			{ id = "ta_fire", name = "화염부", icon = "炎", level = 1, mp = 4, cooldown = 3, kind = "attack", range = 22, power = { 2, 6, 2 }, desc = "불꽃 부적으로 마법 피해를 준다." },
-			{ id = "ta_heal", name = "치유", icon = "癒", level = 1, mp = 6, cooldown = 5, kind = "heal", heal = { 2, 8, 4 }, desc = "자신의 체력을 회복한다." },
-			{ id = "ta_weak", name = "약화 주술", icon = "弱", level = 3, mp = 8, cooldown = 15, kind = "attack", range = 22, mult = 0, weaken = { 0.5, 15 }, desc = "대상이 주는 피해를 15초 동안 절반으로 줄인다." },
-			{ id = "ta_bolt", name = "번개부", icon = "雷", level = 4, mp = 10, cooldown = 8, kind = "attack", range = 22, radius = 6, power = { 3, 6, 3 }, desc = "대상 주변에 번개를 떨어뜨린다." },
-			{ id = "ta_curse", name = "독 주술", icon = "呪", level = 5, mp = 8, cooldown = 12, kind = "attack", range = 22, power = { 1, 6, 1 }, dot = { 6, 10 }, desc = "10초 동안 지속 피해를 준다." },
-			{ id = "ta_ward", name = "결계", icon = "界", level = 6, mp = 15, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 25, reduction = 0.25 }, desc = "주변 아군이 받는 피해를 25% 줄인다." },
-			{ id = "ta_bind", name = "속박 주문", icon = "鎖", level = 7, mp = 10, cooldown = 20, kind = "attack", range = 22, mult = 0, stun = 3, slow = { 0.4, 6 }, desc = "대상을 3초 동안 묶는다." },
-			{ id = "ta_storm", name = "뇌우", icon = "霆", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 14, power = { 5, 6, 6 }, desc = "주변 모든 적에게 번개를 내린다." },
+			{ id = "ta_fire", name = "열화부", icon = "炎", level = 1, mp = 4, cooldown = 3, kind = "attack", range = 22, power = { 2, 6, 2 }, desc = "烈火符. 불꽃 부적으로 술법 피해를 준다." },
+			{ id = "ta_heal", name = "회춘술", icon = "癒", level = 1, mp = 6, cooldown = 5, kind = "heal", heal = { 2, 8, 4 }, desc = "回春術. 기혈을 돌려 자신의 체력을 회복한다." },
+			{ id = "ta_weak", name = "쇄공주", icon = "弱", level = 3, mp = 8, cooldown = 15, kind = "attack", range = 22, mult = 0, weaken = { 0.5, 15 }, desc = "鎖功呪. 내공을 묶어 대상이 주는 피해를 15초 동안 절반으로 줄인다." },
+			{ id = "ta_bolt", name = "장심뢰", icon = "雷", level = 4, mp = 10, cooldown = 8, kind = "attack", range = 22, radius = 6, power = { 3, 6, 3 }, desc = "掌心雷. 손바닥의 뇌기를 날려 대상 주변에 번개를 떨어뜨린다." },
+			{ id = "ta_curse", name = "부골주", icon = "呪", level = 5, mp = 8, cooldown = 12, kind = "attack", range = 22, radius = 6, power = { 1, 6, 1 }, dot = { 6, 10 }, desc = "腐骨呪. 뼈를 썩이는 저주로 대상 주변 적에게 10초 동안 지속 피해를 준다." },
+			{ id = "ta_ward", name = "팔괘진", icon = "界", level = 6, mp = 15, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 25, reduction = 0.25 }, desc = "八卦陣. 팔괘 결계를 펼쳐 주변 아군이 받는 피해를 25% 줄인다." },
+			{ id = "ta_bind", name = "정신부", icon = "鎖", level = 7, mp = 10, cooldown = 20, kind = "attack", range = 22, mult = 0, stun = 3, slow = { 0.4, 6 }, desc = "定身符. 부적을 붙여 대상을 3초 동안 꼼짝 못하게 묶는다." },
+			{ id = "ta_storm", name = "오뢰정법", icon = "霆", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 14, power = { 5, 6, 6 }, desc = "五雷正法. 다섯 우레를 불러 주변 모든 적에게 번개를 내린다." },
+			{ id = "ta_firewall", name = "화룡진", icon = "龍", level = 12, mp = 20, cooldown = 15, kind = "attack", range = 22, radius = 10, power = { 4, 6, 4 }, dot = { 5, 6 }, motion = "fan3", desc = "火龍陣. 불의 용이 대상 주변을 휘감아 태우고 6초 동안 불길이 남는다." },
+			{ id = "ta_meteor", name = "천화낙성", icon = "星", level = 20, mp = 36, cooldown = 30, kind = "attack", range = 24, radius = 15, power = { 7, 6, 8 }, stun = 1, motion = "raise", desc = "天火落星. 하늘의 불별을 떨어뜨려 넓은 범위를 불태우고 잠시 기절시킨다." },
 		},
 	},
 
@@ -99,14 +106,16 @@ JobData.jobs = {
 		hpMult = 1.3, mpMult = 1.0, dmgMult = 0.95, attackRange = 8,
 		canCreateClan = true,
 		skills = {
-			{ id = "ma_command", name = "호령", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "창을 치켜들고 호령해 주변 아군의 데미지를 올린다." },
-			{ id = "ma_bash", name = "창대 후려치기", icon = "擊", level = 1, mp = 5, cooldown = 8, kind = "attack", range = 9, mult = 1.0, stun = 1.5, desc = "창대로 대상을 후려쳐 1.5초 동안 기절시킨다." },
-			{ id = "ma_whirl", name = "회선창", icon = "旋", level = 3, mp = 8, cooldown = 9, kind = "attack", selfAoe = true, radius = 10, mult = 1.1, slow = { 0.6, 3 }, desc = "창을 크게 휘둘러 주변 적을 베고 잠시 느리게 만든다." },
-			{ id = "ma_awe", name = "위압", icon = "威", level = 4, mp = 12, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 0, weaken = { 0.6, 12 }, slow = { 0.3, 8 }, desc = "창을 땅에 내리꽂아 주변 적을 약화시키고 느리게 만든다." },
-			{ id = "ma_chain", name = "연환창", icon = "突", level = 5, mp = 7, cooldown = 7, kind = "attack", range = 10, mult = 0.75, hits = 4, desc = "창끝을 네 번 빠르게 찔러 넣는다." },
-			{ id = "ma_banner", name = "군기", icon = "旗", level = 6, mp = 14, cooldown = 45, kind = "buff", radius = 16, buff = { duration = 40, hit = 0.12, speed = 4 }, desc = "창에 군기를 매달아 주변 아군의 명중률과 이동 속도를 올린다." },
-			{ id = "ma_resolve", name = "불굴", icon = "堅", level = 7, mp = 15, cooldown = 50, kind = "buff", buff = { duration = 10, reduction = 0.5 }, desc = "10초 동안 받는 피해가 절반이 된다." },
-			{ id = "ma_charge", name = "총공격 명령", icon = "戰", level = 8, mp = 25, cooldown = 60, kind = "buff", radius = 16, buff = { duration = 20, dmg = 8 }, desc = "주변 아군의 데미지를 크게 올린다." },
+			{ id = "ma_command", name = "호령천하", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "號令天下. 창을 치켜들고 호령해 주변 아군의 데미지를 올린다." },
+			{ id = "ma_bash", name = "봉두격", icon = "擊", level = 1, mp = 5, cooldown = 8, kind = "attack", range = 9, radius = 5, mult = 1.0, stun = 1.5, desc = "鳳頭擊. 창대로 내려쳐 대상과 바로 곁의 적을 1.5초 동안 기절시킨다." },
+			{ id = "ma_whirl", name = "횡소천군", icon = "旋", level = 3, mp = 8, cooldown = 9, kind = "attack", selfAoe = true, radius = 10, mult = 1.1, slow = { 0.6, 3 }, desc = "橫掃千軍. 창을 크게 휘둘러 천군을 쓸어내듯 주변 적을 베고 느리게 만든다." },
+			{ id = "ma_awe", name = "패왕위", icon = "威", level = 4, mp = 12, cooldown = 20, kind = "attack", selfAoe = true, radius = 12, mult = 0, weaken = { 0.6, 12 }, slow = { 0.3, 8 }, desc = "覇王威. 창을 땅에 내리꽂은 패왕의 기세로 주변 적을 약화시키고 느리게 만든다." },
+			{ id = "ma_chain", name = "매화사창", icon = "突", level = 5, mp = 7, cooldown = 7, kind = "attack", range = 10, mult = 0.75, hits = 4, desc = "梅花四槍. 매화잎이 흩날리듯 창끝을 네 번 빠르게 찔러 넣는다." },
+			{ id = "ma_banner", name = "군령기", icon = "旗", level = 6, mp = 14, cooldown = 45, kind = "buff", radius = 16, buff = { duration = 40, hit = 0.12, speed = 4 }, desc = "軍令旗. 창에 군령기를 매달아 주변 아군의 명중률과 이동 속도를 올린다." },
+			{ id = "ma_resolve", name = "부동심", icon = "堅", level = 7, mp = 15, cooldown = 50, kind = "buff", buff = { duration = 10, reduction = 0.5 }, desc = "不動心. 흔들림 없는 마음으로 10초 동안 받는 피해가 절반이 된다." },
+			{ id = "ma_charge", name = "만군돌격", icon = "戰", level = 8, mp = 25, cooldown = 60, kind = "buff", radius = 16, buff = { duration = 20, dmg = 8 }, desc = "萬軍突擊. 돌격 명령으로 주변 아군의 데미지를 크게 올린다." },
+			{ id = "ma_quake", name = "패왕진각", icon = "震", level = 12, mp = 18, cooldown = 15, kind = "attack", selfAoe = true, radius = 13, mult = 1.4, stun = 1.2, desc = "覇王震脚. 땅을 짓밟아 주변 적을 쓰러뜨리고 잠시 기절시킨다." },
+			{ id = "ma_dragon", name = "창룡출해", icon = "蛟", level = 20, mp = 30, cooldown = 26, kind = "attack", range = 18, radius = 12, mult = 1.4, hits = 2, rush = true, slow = { 0.5, 4 }, motion = "thrust3", desc = "蒼龍出海. 바다를 뚫고 나오는 용처럼 돌진해 대상 주변의 적을 두 번 꿰뚫는다." },
 		},
 	},
 
@@ -118,14 +127,16 @@ JobData.jobs = {
 		damageStat = "wis",
 		hpMult = 0.9, mpMult = 1.4, dmgMult = 0.95, attackRange = 18,
 		skills = {
-			{ id = "mu_wave", name = "음파 타격", icon = "音", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 18, power = { 2, 5, 2 }, desc = "음파를 쏘아 피해를 준다." },
-			{ id = "mu_might", name = "힘의 선율", icon = "力", level = 1, mp = 8, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 40, dmg = 3 }, desc = "주변 아군의 데미지를 올린다." },
-			{ id = "mu_heal", name = "치유의 선율", icon = "和", level = 2, mp = 8, cooldown = 8, kind = "heal", radius = 14, heal = { 2, 6, 2 }, desc = "주변 아군의 체력을 회복한다." },
-			{ id = "mu_discord", name = "불협화음", icon = "亂", level = 3, mp = 10, cooldown = 10, kind = "attack", selfAoe = true, radius = 10, power = { 2, 6, 3 }, stun = 1, desc = "주변 적에게 피해를 주고 잠시 기절시킨다." },
-			{ id = "mu_swift", name = "질주의 선율", icon = "疾", level = 4, mp = 8, cooldown = 35, kind = "buff", radius = 14, buff = { duration = 30, speed = 6 }, desc = "주변 아군의 이동 속도를 올린다." },
-			{ id = "mu_sleep", name = "수면의 곡", icon = "眠", level = 5, mp = 12, cooldown = 20, kind = "attack", range = 18, mult = 0, stun = 3, desc = "대상을 3초 동안 잠재운다." },
-			{ id = "mu_guard", name = "수호의 선율", icon = "護", level = 6, mp = 12, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.25 }, desc = "주변 아군이 받는 피해를 25% 줄인다." },
-			{ id = "mu_grand", name = "대합주", icon = "樂", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 16, power = { 4, 6, 4 }, desc = "모든 악기를 울려 주변 적에게 큰 피해를 준다." },
+			{ id = "mu_wave", name = "탄지음", icon = "音", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 18, power = { 2, 5, 2 }, desc = "彈指音. 줄을 튕겨 날카로운 음공을 쏘아 피해를 준다." },
+			{ id = "mu_might", name = "파진악", icon = "力", level = 1, mp = 8, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 40, dmg = 3 }, desc = "破陣樂. 진을 깨뜨리는 군악으로 주변 아군의 데미지를 올린다." },
+			{ id = "mu_heal", name = "청심곡", icon = "和", level = 2, mp = 8, cooldown = 8, kind = "heal", radius = 14, heal = { 2, 6, 2 }, desc = "淸心曲. 마음을 맑게 하는 가락으로 주변 아군의 체력을 회복한다." },
+			{ id = "mu_discord", name = "섭혼음", icon = "亂", level = 3, mp = 10, cooldown = 10, kind = "attack", selfAoe = true, radius = 10, power = { 2, 6, 3 }, stun = 1, desc = "攝魂音. 넋을 빼앗는 소리로 주변 적에게 피해를 주고 잠시 기절시킨다." },
+			{ id = "mu_swift", name = "유수곡", icon = "疾", level = 4, mp = 8, cooldown = 35, kind = "buff", radius = 14, buff = { duration = 30, speed = 6 }, desc = "流水曲. 흐르는 물 같은 가락으로 주변 아군의 이동 속도를 올린다." },
+			{ id = "mu_sleep", name = "몽접곡", icon = "眠", level = 5, mp = 12, cooldown = 20, kind = "attack", range = 18, radius = 6, mult = 0, stun = 2.5, desc = "夢蝶曲. 나비 꿈 같은 가락으로 대상과 그 주변 적을 2.5초 동안 잠재운다." },
+			{ id = "mu_guard", name = "고산곡", icon = "護", level = 6, mp = 12, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.25 }, desc = "高山曲. 산처럼 굳센 가락으로 주변 아군이 받는 피해를 25% 줄인다." },
+			{ id = "mu_grand", name = "천뢰음", icon = "樂", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 16, power = { 4, 6, 4 }, desc = "天籟音. 하늘의 소리를 울려 주변 적에게 큰 피해를 준다." },
+			{ id = "mu_ambush", name = "십면매복", icon = "伏", level = 12, mp = 18, cooldown = 14, kind = "attack", selfAoe = true, radius = 14, power = { 3, 6, 4 }, hits = 2, slow = { 0.5, 4 }, desc = "十面埋伏. 사방에서 칼끝 같은 음공이 몰아쳐 주변 적을 두 번 베고 느리게 만든다." },
+			{ id = "mu_guangling", name = "광릉산", icon = "絶", level = 20, mp = 34, cooldown = 28, kind = "attack", range = 24, radius = 15, power = { 6, 6, 7 }, weaken = { 0.7, 8 }, motion = "strum3", desc = "廣陵散. 끊어진 절세의 곡조로 넓은 범위의 적을 찢고 8초 동안 약화시킨다." },
 		},
 	},
 }

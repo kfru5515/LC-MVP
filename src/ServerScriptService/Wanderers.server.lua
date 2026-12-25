@@ -2,7 +2,7 @@
 -- 강호인: 들판의 구파일방·오대세가 무인 (목록 ReplicatedStorage.Wanderers, 모습은 Npcs 스크립트가 세운다).
 -- 대화창(HUD) 버튼 → Remotes.WandererAct:FireServer(npc id, action)
 --   "duel"    : 비무. 무인이 사라지고 그 자리에 비무 상대(MonsterData duel_<문파>)가 나온다
---   "provoke" : 시비. 싸움은 같지만 화를 내며 덤비고, 이기면 성향 -10
+--   "provoke" : 시비. 싸움은 같지만 화를 내며 덤비고, 이기면 협의 -10
 --   "quest"   : 부탁 받기 (data.wq = { npc, n }) — 한 번에 하나, 다른 부탁 중이면 바뀐다
 --   "claim"   : 부탁을 마쳤으면 보상 (data.wqDone[npc] = 끝낸 시각 → COOLDOWN 뒤 다시)
 -- 비무 결과: 비무 상대를 쓰러뜨리면 무인이 승복하고 보상(경험치·금전은 처치로 이미 받음 + 주문서 확률 + 그 문파 비전 시련 +5).
@@ -124,7 +124,7 @@ local function startDuel(player, w, provoked)
 				end
 				if d.provoked then
 					data.lawful = math.max(-500, (data.lawful or 0) - 10)
-					table.insert(extra, "성향 -10")
+					table.insert(extra, "협의 -10")
 				end
 				task.delay(1.2, function()
 					Api.notify(winner, string.format("%s: \"%s\"%s", w.name, w.winLine, #extra > 0 and ("  (" .. table.concat(extra, " · ") .. ")") or ""))
