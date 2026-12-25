@@ -166,15 +166,31 @@ end
 ---------------------------------------------------------------------
 -- 목적지 계산
 ---------------------------------------------------------------------
+-- 내 레벨 (상태 갱신에서 받는다): 사냥터를 고를 때 지역 추천 레벨과 비교
+local playerLevel = 1
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("StateUpdate").OnClientEvent:Connect(function(st)
+	if type(st) == "table" and type(st.level) == "number" then
+		playerLevel = st.level
+	end
+end)
+
+-- 그 몬스터가 나오는 사냥터들: { at, count(그 몬스터 칸 수), minLevel(지역 추천 최소 레벨) }. 토벌 보스는 거처(lair)
 local function huntSpotsOf(monsterId)
 	local spots = {}
+	local def = MonsterData[monsterId]
+	if def and def.lair then
+		table.insert(spots, { at = def.lair, count = 1 })
+	end
 	for _, r in ipairs(WorldMap.regions) do
 		for _, h in ipairs(r.hunt or {}) do
+			local c = 0
 			for _, m in ipairs(h.monsters) do
 				if m == monsterId then
-					table.insert(spots, h.at)
-					break
+					c += 1
 				end
+			end
+			if c > 0 then
+				table.insert(spots, { at = h.at, count = c, minLevel = tonumber(tostring(r.level):match("(%d+)")) or 1 })
 			end
 		end
 	end
@@ -207,9 +223,15 @@ local function targetOf(q, from, qi)
 				return nil
 			end
 		end
+		-- 가까우면서 그 몬스터가 많은 사냥터 (거리 ÷ 칸 수가 가장 작은 곳)
+		--   예전에는 가장 가까운 곳만 골라, 그 몬스터가 한 마리뿐인 사냥터로 보내기도 했다
 		local best, bd = nil, math.huge
-		for _, p in ipairs(huntSpotsOf(monster)) do
-			local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(from.X, 0, from.Z)).Magnitude
+		for _, sp in ipairs(huntSpotsOf(monster)) do
+			local p = sp.at
+			local d = ((Vector3.new(p.X, 0, p.Z) - Vector3.new(from.X, 0, from.Z)).Magnitude + 60) / sp.count
+			if sp.minLevel and sp.minLevel > playerLevel + 2 then
+				d *= 4 -- 추천 레벨보다 한참 높은 지역은 되도록 피한다 (Lv11에 Lv20~28 모용세가로 보내지 않게)
+			end
 			if d < bd then
 				best, bd = p, d
 			end
