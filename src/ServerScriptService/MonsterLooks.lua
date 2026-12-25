@@ -335,7 +335,63 @@ end
 -- o: { skin, cloth, trim, pants, belt, hat, hatColor, weapon("club"|"dao"), armsForward, hop, tail, beard,
 --      shoulder, armor, mask, cape, ape, eye, glow, hair }
 local function weapon(K, hand, k, kind)
-	if kind == "club" then
+	-- 손 기준: 칼자루를 -90도 돌려 앞(-Z)으로 뻗는다. 자루 기준 +Y가 칼끝
+	local FWD = CFrame.new(0, -0.05 * k, -0.15 * k) * CFrame.Angles(math.rad(-90), 0, 0)
+	if kind == "spear" then
+		-- 창: 손을 가운데 두고 앞뒤로 긴 자루 + 창날 + 붉은 술
+		local shaft = K.on(hand, "Weapon", Vector3.new(0.16 * k, 5.4 * k, 0.16 * k), FWD * CFrame.new(0, 0.9 * k, 0), Color3.fromRGB(110, 78, 50), WOOD, "cyl")
+		K.on(shaft, "SpearHead", Vector3.new(0.08 * k, 0.9 * k, 0.32 * k), CFrame.new(0, 3.1 * k, 0), STEEL, METAL, Enum.PartType.Wedge)
+		K.on(shaft, "SpearCollar", Vector3.new(0.24 * k, 0.22 * k, 0.24 * k), CFrame.new(0, 2.62 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "cyl")
+		K.on(shaft, "Tassel", Vector3.new(0.34 * k, 0.46 * k, 0.34 * k), CFrame.new(0, 2.38 * k, 0), RED, FAB, "ell")
+		K.on(shaft, "ButtCap", Vector3.new(0.2 * k, 0.3 * k, 0.2 * k), CFrame.new(0, -2.75 * k, 0), Color3.fromRGB(70, 70, 76), METAL, "cyl")
+	elseif kind == "axe" or kind == "greataxe" then
+		-- 도끼: 두꺼운 자루 + 넓은 도끼날 (greataxe는 양날, 더 크다)
+		local g = kind == "greataxe" and 1.35 or 1
+		local shaft = K.on(hand, "Weapon", Vector3.new(0.24 * k * g, 3.3 * k * g, 0.24 * k * g), FWD * CFrame.new(0, 0.9 * k * g, 0), Color3.fromRGB(86, 58, 38), WOOD, "cyl")
+		local head = K.on(shaft, "AxeHead", Vector3.new(0.3 * k * g, 0.5 * k * g, 0.36 * k * g), CFrame.new(0, 1.45 * k * g, 0), Color3.fromRGB(60, 60, 66), METAL)
+		local sides = kind == "greataxe" and { -1, 1 } or { 1 }
+		for _, sd in ipairs(sides) do
+			local blade = K.on(head, "AxeBlade", Vector3.new(0.1 * k * g, 1.2 * k * g, 0.9 * k * g), CFrame.new(0, 0, sd * 0.6 * k * g), STEEL, METAL)
+			K.on(blade, "AxeEdge", Vector3.new(0.11 * k * g, 1.2 * k * g, 0.06 * k * g), CFrame.new(0, 0, sd * 0.45 * k * g), WHITE, Enum.Material.Neon).Transparency = 0.55
+		end
+		if kind == "axe" then
+			K.on(head, "AxeSpike", Vector3.new(0.1 * k, 0.24 * k, 0.4 * k), CFrame.new(0, 0, -0.38 * k) * CFrame.Angles(0, math.rad(180), 0), STEEL, METAL, Enum.PartType.Wedge)
+		end
+		K.on(shaft, "Wrap", Vector3.new(0.28 * k * g, 0.6 * k * g, 0.28 * k * g), CFrame.new(0, -0.9 * k * g, 0), Color3.fromRGB(60, 40, 28), LEATHER, "cyl")
+	elseif kind == "staff" then
+		-- 지팡이: 세로로 쥐고, 꼭대기에 해골 + 보랏빛 구슬
+		local shaft = K.on(hand, "Weapon", Vector3.new(0.18 * k, 4.6 * k, 0.18 * k), CFrame.new(0, 0.9 * k, -0.08 * k), Color3.fromRGB(56, 36, 30), WOOD, "cyl")
+		local skull = K.on(shaft, "StaffSkull", Vector3.new(0.5 * k, 0.48 * k, 0.5 * k), CFrame.new(0, 2.5 * k, 0), IVORY, SM, "ell")
+		K.on(skull, "SkullEye", Vector3.new(0.12 * k, 0.1 * k, 0.04 * k), CFrame.new(-0.11 * k, 0.04 * k, -0.25 * k), BLACK)
+		K.on(skull, "SkullEye", Vector3.new(0.12 * k, 0.1 * k, 0.04 * k), CFrame.new(0.11 * k, 0.04 * k, -0.25 * k), BLACK)
+		K.on(shaft, "StaffOrb", Vector3.new(0.42 * k, 0.42 * k, 0.42 * k), CFrame.new(0, 2.95 * k, 0), Color3.fromRGB(190, 90, 255), Enum.Material.Neon, Enum.PartType.Ball)
+		for a = 0, 2 do
+			K.on(shaft, "StaffClaw", Vector3.new(0.07 * k, 0.5 * k, 0.07 * k), CFrame.new(0, 2.85 * k, 0) * CFrame.Angles(0, math.rad(a * 120), 0) * CFrame.new(0, 0, -0.22 * k) * CFrame.Angles(math.rad(-20), 0, 0), Color3.fromRGB(56, 36, 30), WOOD)
+		end
+	elseif kind == "scimitar" or kind == "longsword" or kind == "greatsword" then
+		-- scimitar: 넓고 끝이 휜 서역 칼 / longsword: 가늘고 곧은 검(劍) / greatsword: 천마의 거대한 검붉은 검
+		local L = kind == "greatsword" and 4.2 or (kind == "longsword" and 2.8 or 2.1)
+		local W = kind == "greatsword" and 0.75 or (kind == "longsword" and 0.22 or 0.5)
+		local bladeCol = kind == "greatsword" and Color3.fromRGB(34, 20, 24) or STEEL
+		local edgeCol = kind == "greatsword" and Color3.fromRGB(255, 40, 30) or WHITE
+		local grip = K.on(hand, "Weapon", Vector3.new(0.22 * k, (kind == "greatsword" and 1.1 or 0.75) * k, 0.22 * k), FWD, Color3.fromRGB(40, 24, 20), LEATHER, "cyl")
+		local gy = (kind == "greatsword" and 0.55 or 0.42) * k
+		K.on(grip, "Guard", Vector3.new((kind == "greatsword" and 1.3 or 0.7) * k, 0.12 * k, (kind == "longsword" and 0.3 or 0.45) * k), CFrame.new(0, gy, 0), Color3.fromRGB(200, 160, 70), METAL, kind == "longsword" and nil or "ell")
+		local blade = K.on(grip, "Blade", Vector3.new(0.08 * k, L * k, W * k), CFrame.new(0, gy + L * k / 2, 0), bladeCol, METAL)
+		K.on(blade, "Edge", Vector3.new(0.09 * k, L * k, 0.06 * k), CFrame.new(0, 0, -W * k / 2), edgeCol, Enum.Material.Neon).Transparency = kind == "greatsword" and 0.2 or 0.6
+		if kind == "scimitar" then
+			-- 끝으로 갈수록 넓어지며 뒤로 휜다
+			K.on(blade, "BladeFlare", Vector3.new(0.08 * k, 0.7 * k, 0.75 * k), CFrame.new(0, L * k * 0.32, 0.12 * k), bladeCol, METAL)
+			K.on(blade, "BladeTip", Vector3.new(0.08 * k, 0.6 * k, 0.75 * k), CFrame.new(0, L * k * 0.5 + 0.28 * k, 0.12 * k) * CFrame.Angles(0, math.rad(90), 0), bladeCol, METAL, Enum.PartType.Wedge)
+		else
+			K.on(blade, "BladeTip", Vector3.new(0.08 * k, W * 1.2 * k, W * k), CFrame.new(0, L * k / 2 + W * 0.6 * k, 0) * CFrame.Angles(0, math.rad(90), 0), bladeCol, METAL, Enum.PartType.Wedge)
+		end
+		if kind == "longsword" then
+			K.on(grip, "SwordTassel", Vector3.new(0.12 * k, 0.6 * k, 0.12 * k), CFrame.new(0, -0.6 * k, 0.1 * k), RED, FAB, "ell")
+		elseif kind == "greatsword" then
+			K.on(blade, "Rune", Vector3.new(0.1 * k, L * 0.6 * k, 0.1 * k), CFrame.new(0, -L * 0.1 * k, 0.05 * k), Color3.fromRGB(255, 60, 40), Enum.Material.Neon)
+		end
+	elseif kind == "club" then
 		local shaft = K.on(hand, "Weapon", Vector3.new(0.3 * k, 2.4 * k, 0.3 * k), CFrame.new(0, 0, -1.0 * k) * CFrame.Angles(math.rad(-90), 0, 0), Color3.fromRGB(104, 72, 44), WOOD, "cyl")
 		local head = K.on(shaft, "ClubHead", Vector3.new(0.55 * k, 0.9 * k, 0.55 * k), CFrame.new(0, 1.1 * k, 0), Color3.fromRGB(90, 62, 38), WOOD, "cyl")
 		for a = 0, 5 do
@@ -361,9 +417,13 @@ local function humanoid(K, s, o)
 	local torso = CFrame.new(0, torsoY, 0)
 	if o.ape then
 		torso = torso * CFrame.new(0, -0.2 * k, 0) * CFrame.Angles(math.rad(-18), 0, 0)
+	elseif o.hunch then
+		-- 구부정한 자세 (장로·강시 왕): 상체를 앞으로 숙인다
+		torso = torso * CFrame.new(0, -0.15 * k, 0) * CFrame.Angles(math.rad(-o.hunch), 0, 0)
 	end
 	local trim = o.trim or shade(o.cloth, 0.6)
-	local TW, TD = 1.9 * k, 1.12 * k -- 몸통 너비·두께 (타원)
+	local bw = o.bulk or 1 -- 체격: 1보다 크면 우람하게, 작으면 호리호리하게
+	local TW, TD = 1.9 * k * bw, 1.12 * k * (0.5 + bw * 0.5) -- 몸통 너비·두께 (타원)
 	-- 타원 몸통 앞면의 z (x만큼 옆으로 갔을 때): 장식을 몸에 붙이는 데 쓴다
 	local function front(x, inset)
 		local t = math.clamp(x / (TW / 2), -0.98, 0.98)
@@ -378,7 +438,7 @@ local function humanoid(K, s, o)
 		K.ell("Torso", Vector3.new(TW, torsoH * 1.08, TD), torso * CFrame.new(0, 0.05 * k, 0), o.cloth, FAB)
 		K.ell("Chest", Vector3.new(TW * 1.02, torsoH * 0.6, TD * 1.04), torso * CFrame.new(0, torsoH * 0.2, -0.02 * k), o.cloth, FAB)
 		K.ell("Waist", Vector3.new(TW * 0.9, torsoH * 0.55, TD * 0.92), torso * CFrame.new(0, -torsoH * 0.3, 0), o.cloth, FAB)
-		K.ell("Shoulders", Vector3.new(2.3 * k, 0.72 * k, 1.12 * k), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
+		K.ell("Shoulders", Vector3.new(2.3 * k * bw, 0.72 * k, TD), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
 		-- 교령 (V자 깃): 가슴 곡면을 따라 붙인다
 		for _, sx in ipairs({ -1, 1 }) do
 			K.part("Collar", Vector3.new(0.28 * k, torsoH * 0.82, 0.06 * k), torso * CFrame.new(sx * 0.24 * k, 0.1 * k, front(0.24 * k, -0.02 * k)) * CFrame.Angles(0, sx * math.rad(-12), math.rad(sx * -24)), trim, FAB)
@@ -409,7 +469,7 @@ local function humanoid(K, s, o)
 	end
 	if o.shoulder then
 		for _, sx in ipairs({ -1, 1 }) do
-			local pd = K.ell("Pauldron", Vector3.new(1.0 * k, 0.6 * k, 1.25 * k), torso * CFrame.new(sx * 1.08 * k, torsoH * 0.44, 0) * CFrame.Angles(0, 0, math.rad(sx * -20)), o.shoulder, METAL)
+			local pd = K.ell("Pauldron", Vector3.new(1.0 * k * bw, 0.6 * k, 1.25 * k), torso * CFrame.new(sx * 1.08 * k * bw, torsoH * 0.44, 0) * CFrame.Angles(0, 0, math.rad(sx * -20)), o.shoulder, METAL)
 			K.on(pd, "PauldronRim", Vector3.new(1.04 * k, 0.14 * k, 1.29 * k), CFrame.new(0, -0.18 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "ell")
 		end
 	end
@@ -475,14 +535,141 @@ local function humanoid(K, s, o)
 		for j = 0, 2 do
 			K.part("Hat", Vector3.new(2.4 * k - j * 0.75 * k, 0.12 * k, 2.4 * k - j * 0.75 * k), headCF * CFrame.new(0, 0.55 * k + j * 0.14 * k, 0), Color3.fromRGB(196, 168, 100), WOOD, "cyl")
 		end
+	elseif o.hat == "turban" then
+		-- 서역 두건: 머리를 감싼 천 + 뒤로 늘어진 자락
+		local hc = o.hatColor or IVORY
+		K.ell("Turban", Vector3.new(1.45 * k, 0.75 * k, 1.45 * k), headCF * CFrame.new(0, 0.42 * k, 0.02 * k), hc, FAB)
+		K.ell("TurbanWrap", Vector3.new(1.5 * k, 0.28 * k, 1.5 * k), headCF * CFrame.new(0, 0.2 * k, 0), shade(hc, 0.85), FAB)
+		K.part("TurbanTail", Vector3.new(0.4 * k, 1.3 * k, 0.07 * k), headCF * CFrame.new(0.15 * k, -0.35 * k, 0.66 * k) * CFrame.Angles(math.rad(14), 0, math.rad(-8)), hc, FAB)
+		K.ball("TurbanJewel", 0.2 * k, headCF * CFrame.new(0, 0.36 * k, -0.72 * k), Color3.fromRGB(60, 200, 160), Enum.Material.Neon)
+	elseif o.hat == "hood" then
+		-- 마교 두건: 뾰족하게 솟은 붉은 고깔 두건
+		local hc = o.hatColor or RED
+		K.part("Hood", Vector3.new(1.4 * k, 1.0 * k, 1.42 * k), headCF * CFrame.new(0, 0.24 * k, 0.06 * k), hc, FAB)
+		K.part("HoodPeak", Vector3.new(1.0 * k, 0.9 * k, 1.0 * k), headCF * CFrame.new(0, 1.05 * k, 0.12 * k) * CFrame.Angles(math.rad(-12), math.rad(45), 0), shade(hc, 0.9), FAB, Enum.PartType.Wedge)
+		K.part("HoodRim", Vector3.new(1.46 * k, 0.12 * k, 0.1 * k), headCF * CFrame.new(0, 0.62 * k, -0.68 * k), Color3.fromRGB(20, 14, 16), FAB)
+		K.part("HoodDrape", Vector3.new(1.6 * k, 0.9 * k, 0.1 * k), headCF * CFrame.new(0, -0.5 * k, 0.66 * k), hc, FAB)
+	elseif o.hat == "bamboo" then
+		-- 삿갓 + 얼굴을 가리는 검은 망사 (혈마검수)
+		for j = 0, 4 do
+			K.part("Bamboo", Vector3.new(3.0 * k - j * 0.6 * k, 0.12 * k, 3.0 * k - j * 0.6 * k), headCF * CFrame.new(0, 0.62 * k + j * 0.15 * k, 0), j % 2 == 0 and Color3.fromRGB(40, 32, 30) or Color3.fromRGB(56, 44, 38), WOOD, "cyl")
+		end
+		for a = 0, 7 do
+			local ang = a / 8 * math.pi * 2
+			local veil = K.part("Veil", Vector3.new(1.15 * k, 1.1 * k, 0.04 * k), headCF * CFrame.new(math.sin(ang) * 1.38 * k, 0.05 * k, -math.cos(ang) * 1.38 * k) * CFrame.Angles(0, -ang, 0), Color3.fromRGB(16, 12, 14), FAB)
+			veil.Transparency = 0.35
+		end
+	elseif o.hat == "crown" then
+		-- 천마의 뿔 달린 관: 금 띠 + 크게 휘어 솟은 두 뿔 + 이마의 붉은 보석
+		K.part("CrownBand", Vector3.new(1.32 * k, 0.28 * k, 1.32 * k), headCF * CFrame.new(0, 0.3 * k, 0), Color3.fromRGB(40, 20, 24), METAL)
+		K.part("CrownTrim", Vector3.new(1.36 * k, 0.08 * k, 1.36 * k), headCF * CFrame.new(0, 0.44 * k, 0), Color3.fromRGB(230, 180, 70), METAL)
+		K.ball("CrownGem", 0.3 * k, headCF * CFrame.new(0, 0.32 * k, -0.68 * k), Color3.fromRGB(255, 30, 30), Enum.Material.Neon)
+		for _, sx in ipairs({ -1, 1 }) do
+			local base = headCF * CFrame.new(sx * 0.5 * k, 0.55 * k, 0) * CFrame.Angles(0, 0, math.rad(sx * -28))
+			local h1 = K.part("Horn", Vector3.new(0.34 * k, 0.9 * k, 0.34 * k), base * CFrame.new(0, 0.4 * k, 0), Color3.fromRGB(30, 22, 24), SM)
+			local h2 = K.on(h1, "Horn", Vector3.new(0.26 * k, 0.8 * k, 0.26 * k), CFrame.new(0, 0.45 * k, 0) * CFrame.Angles(0, 0, math.rad(sx * 30)) * CFrame.new(0, 0.38 * k, 0), Color3.fromRGB(40, 28, 30), SM)
+			K.on(h2, "HornTip", Vector3.new(0.18 * k, 0.5 * k, 0.18 * k), CFrame.new(0, 0.38 * k, 0) * CFrame.Angles(0, 0, math.rad(sx * 25)) * CFrame.new(0, 0.22 * k, 0), Color3.fromRGB(200, 40, 34), Enum.Material.Neon)
+		end
+	elseif o.hat == "helmet" then
+		-- 장수 투구: 둥근 철모 + 챙 + 붉은 술 장식 + 볼 가리개
+		K.part("Helmet", Vector3.new(1.38 * k, 0.62 * k, 1.38 * k), headCF * CFrame.new(0, 0.42 * k, 0), Color3.fromRGB(120, 122, 132), METAL)
+		K.part("HelmetBrim", Vector3.new(1.6 * k, 0.1 * k, 1.6 * k), headCF * CFrame.new(0, 0.16 * k, 0), Color3.fromRGB(200, 160, 70), METAL)
+		K.part("HelmetSpike", Vector3.new(0.12 * k, 0.5 * k, 0.12 * k), headCF * CFrame.new(0, 0.95 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "cyl")
+		K.ell("Plume", Vector3.new(0.5 * k, 0.6 * k, 0.5 * k), headCF * CFrame.new(0, 1.3 * k, 0.05 * k), RED, FAB)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("CheekGuard", Vector3.new(0.1 * k, 0.6 * k, 0.6 * k), headCF * CFrame.new(sx * 0.66 * k, -0.15 * k, 0.05 * k), Color3.fromRGB(110, 112, 122), METAL)
+		end
+	elseif o.hat == "tigerhood" then
+		-- 범 가죽 두건: 범 머리를 통째로 뒤집어썼다 (산적왕 흑호)
+		local fur, stripe = Color3.fromRGB(214, 130, 50), BLACK
+		local hood = K.part("TigerHood", Vector3.new(1.5 * k, 0.85 * k, 1.6 * k), headCF * CFrame.new(0, 0.48 * k, 0.05 * k), fur, FAB)
+		for j = -1, 1 do
+			K.on(hood, "TigerStripe", Vector3.new(0.12 * k, 0.86 * k, 1.62 * k), CFrame.new(j * 0.38 * k, 0, 0), stripe, FAB)
+		end
+		K.on(hood, "TigerSnout", Vector3.new(0.9 * k, 0.4 * k, 0.5 * k), CFrame.new(0, 0.05 * k, -0.95 * k), Color3.fromRGB(236, 220, 196), FAB)
+		for _, sx in ipairs({ -1, 1 }) do
+			K.on(hood, "TigerEar", Vector3.new(0.34 * k, 0.34 * k, 0.16 * k), CFrame.new(sx * 0.55 * k, 0.5 * k, 0.1 * k), fur, FAB)
+			K.on(hood, "TigerFang", Vector3.new(0.1 * k, 0.32 * k, 0.1 * k), CFrame.new(sx * 0.24 * k, -0.3 * k, -1.08 * k), IVORY, SM, Enum.PartType.Wedge)
+			K.on(hood, "TigerEye", Vector3.new(0.18 * k, 0.1 * k, 0.04 * k), CFrame.new(sx * 0.3 * k, 0.28 * k, -0.81 * k), Color3.fromRGB(255, 200, 40), Enum.Material.Neon)
+		end
+		K.part("TigerPelt", Vector3.new(1.7 * k, 2.2 * k, 0.1 * k), headCF * CFrame.new(0, -0.9 * k, 0.75 * k) * CFrame.Angles(math.rad(6), 0, 0), fur, FAB)
+	elseif o.hat == "elder" then
+		-- 장로의 높은 관: 위가 넓은 검은 관 + 금 띠 + 관을 꿰는 비녀
+		K.part("ElderHat", Vector3.new(0.85 * k, 1.1 * k, 0.85 * k), headCF * CFrame.new(0, 0.95 * k, 0.05 * k), o.hatColor or BLACK, FAB)
+		K.part("ElderHatTop", Vector3.new(1.05 * k, 0.12 * k, 1.05 * k), headCF * CFrame.new(0, 1.52 * k, 0.05 * k), o.hatColor or BLACK, FAB)
+		K.part("ElderHatBand", Vector3.new(0.9 * k, 0.14 * k, 0.9 * k), headCF * CFrame.new(0, 0.55 * k, 0.05 * k), Color3.fromRGB(220, 170, 60), METAL)
+		K.part("ElderPin", Vector3.new(1.7 * k, 0.08 * k, 0.08 * k), headCF * CFrame.new(0, 0.85 * k, 0.05 * k), Color3.fromRGB(220, 170, 60), METAL)
+	end
+
+	-- 얼굴·몸 꾸밈
+	if o.eyepatch then
+		K.part("EyePatch", Vector3.new(0.34 * k, 0.3 * k, 0.06 * k), headCF * CFrame.new(-0.22 * k, 0.08 * k, -0.6 * k), BLACK, LEATHER)
+		K.part("PatchStrap", Vector3.new(1.3 * k, 0.07 * k, 1.3 * k), headCF * CFrame.new(0, 0.12 * k, 0) * CFrame.Angles(0, 0, math.rad(-14)), BLACK, LEATHER)
+	end
+	if o.facepaint then
+		for _, sx in ipairs({ -1, 1 }) do
+			K.part("FacePaint", Vector3.new(0.08 * k, 0.4 * k, 0.04 * k), headCF * CFrame.new(sx * 0.24 * k, -0.18 * k, -0.6 * k), o.facepaint, Enum.Material.Neon)
+		end
+	end
+	if o.longHair then
+		-- 등까지 흘러내리는 긴 머리
+		K.part("LongHair", Vector3.new(1.15 * k, 2.2 * k, 0.32 * k), headCF * CFrame.new(0, -0.9 * k, 0.62 * k) * CFrame.Angles(math.rad(8), 0, 0), o.longHair, FAB)
+	end
+	if o.fur then
+		-- 어깨를 덮은 털 망토
+		K.ell("FurMantle", Vector3.new(2.7 * k * bw, 0.9 * k, TD * 1.5), torso * CFrame.new(0, torsoH * 0.42, 0.08 * k), o.fur, FAB)
+		K.part("FurCape", Vector3.new(2.2 * k * bw, 2.4 * k, 0.12 * k), torso * CFrame.new(0, -0.3 * k, TD * 0.58) * CFrame.Angles(math.rad(6), 0, 0), shade(o.fur, 0.85), FAB)
+	end
+	if o.backswords then
+		-- 등에 X자로 멘 두 자루 검
+		for _, sx in ipairs({ -1, 1 }) do
+			local sw = K.part("BackSword", Vector3.new(0.07 * k, 2.6 * k, 0.2 * k), torso * CFrame.new(0, 0.2 * k, TD * 0.55 + 0.08 * k) * CFrame.Angles(0, 0, math.rad(sx * 35)), STEEL, METAL)
+			K.on(sw, "BackHilt", Vector3.new(0.12 * k, 0.6 * k, 0.12 * k), CFrame.new(0, 1.55 * k, 0), Color3.fromRGB(40, 24, 20), LEATHER, "cyl")
+			K.on(sw, "BackGuard", Vector3.new(0.5 * k, 0.1 * k, 0.24 * k), CFrame.new(0, 1.28 * k, 0), Color3.fromRGB(200, 160, 70), METAL)
+		end
+	end
+	if o.auraBlades then
+		-- 천마 등 뒤에 부채처럼 떠 있는 검붉은 기검 다섯 자루 (칼끝이 위로, 등에 바짝)
+		for j = 0, 4 do
+			local ang = math.rad(-50 + j * 25)
+			local cf = torso * CFrame.new(0, 0.2 * k, TD * 0.5 + 0.55 * k) * CFrame.Angles(0, 0, ang) * CFrame.new(0, 1.5 * k, 0)
+			local b = K.part("AuraBlade", Vector3.new(0.07 * k, 1.5 * k, 0.24 * k), cf * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(40, 14, 20), METAL)
+			K.on(b, "AuraEdge", Vector3.new(0.08 * k, 1.5 * k, 0.06 * k), CFrame.new(0, 0, -0.12 * k), Color3.fromRGB(255, 40, 30), Enum.Material.Neon).Transparency = 0.2
+			K.on(b, "AuraTip", Vector3.new(0.07 * k, 0.3 * k, 0.24 * k), CFrame.new(0, 0.9 * k, 0), Color3.fromRGB(255, 60, 40), Enum.Material.Neon, Enum.PartType.Wedge)
+		end
+	end
+	if o.chains then
+		-- 몸을 감은 쇠사슬 (천년 강시): 비스듬한 사슬 두 줄 + 손목에서 늘어진 사슬
+		for _, sx in ipairs({ -1, 1 }) do
+			for j = 0, 6 do
+				local t = j / 6 - 0.5
+				K.part("Chain", Vector3.new(0.22 * k, 0.12 * k, 0.32 * k), torso * CFrame.new(t * TW * 0.95 * sx, t * torsoH * 0.9, front(t * TW * 0.95, 0.04 * k)) * CFrame.Angles(0, 0, math.rad(sx * 45 + j * 90)), Color3.fromRGB(80, 82, 88), METAL)
+			end
+		end
+	end
+	if o.coffin then
+		-- 등에 묶은 관짝 + 부적
+		local cof = K.part("Coffin", Vector3.new(1.7 * k, 3.4 * k, 0.6 * k), torso * CFrame.new(0, 0.1 * k, TD * 0.5 + 0.38 * k) * CFrame.Angles(math.rad(6), 0, 0), Color3.fromRGB(46, 30, 24), WOOD)
+		K.on(cof, "CoffinLid", Vector3.new(1.5 * k, 3.2 * k, 0.1 * k), CFrame.new(0, 0, 0.32 * k), Color3.fromRGB(70, 44, 32), WOOD)
+		for j = -1, 1 do
+			K.on(cof, "CoffinTalisman", Vector3.new(0.4 * k, 0.8 * k, 0.04 * k), CFrame.new(j * 0.42 * k, 0.3 * k - math.abs(j) * 0.5 * k, 0.39 * k), Color3.fromRGB(240, 210, 80), FAB)
+		end
+		K.on(cof, "CoffinRope", Vector3.new(1.8 * k, 0.12 * k, 0.7 * k), CFrame.new(0, 0.8 * k, 0), Color3.fromRGB(150, 120, 80), FAB)
+	end
+	if o.talismans then
+		-- 몸 곳곳에 붙은 노란 부적
+		for j, xy in ipairs({ { -0.5, 0.3 }, { 0.45, 0.1 }, { -0.2, -0.35 }, { 0.3, -0.5 } }) do
+			local x = xy[1] * k
+			K.part("BodyTalisman", Vector3.new(0.36 * k, 0.6 * k, 0.04 * k), torso * CFrame.new(x, xy[2] * k, front(x, 0.04 * k)) * CFrame.Angles(0, 0, math.rad(j * 17 - 30)), Color3.fromRGB(240, 210, 80), FAB)
+		end
 	end
 
 	-- 팔: 어깨 관절 → 위팔 → 팔꿈치(굽는 관절) → 아래팔·넓은 소매 → 손 (강시는 앞으로 뻗은 채 고정)
 	local armLen = (o.ape and 2.3 or 1.8) * k
 	local upA, lowA = armLen * 0.5, armLen * 0.5
-	local armW = 0.5 * k
+	local armW = 0.5 * k * bw
 	for i, sx in ipairs({ -1, 1 }) do
-		local shoulder = torso * CFrame.new(sx * 1.12 * k, torsoH * 0.38, 0)
+		local shoulder = torso * CFrame.new(sx * 1.12 * k * bw, torsoH * 0.38, 0)
 		K.ell("ShoulderJoint", Vector3.new(0.7 * k, 0.7 * k, 0.7 * k), shoulder, o.cloth, FAB)
 		if o.armsForward then
 			local upper = shoulder * CFrame.Angles(math.rad(90), 0, 0) -- 팔을 앞으로 (-Y가 앞)
@@ -512,15 +699,17 @@ local function humanoid(K, s, o)
 			K.on(hand, "Thumb", Vector3.new(0.14 * k, 0.26 * k, 0.14 * k), CFrame.new(sx * -0.16 * k, 0.04 * k, -0.14 * k) * CFrame.Angles(math.rad(-20), 0, 0), o.skin, SM, "ell")
 			if i == 2 and o.weapon then
 				weapon(K, hand, k, o.weapon)
+			elseif i == 1 and o.weapon2 then
+				weapon(K, hand, k, o.weapon2) -- 쌍검 등 왼손 무기
 			end
 		end
 	end
 	-- 다리: 엉덩이 관절 → 허벅지 → 무릎(뒤로만 굽는 관절) → 정강이 → 장화
 	local upL = legLen * 0.52
 	for i, sx in ipairs({ -1, 1 }) do
-		local hip = torso * CFrame.new(sx * 0.46 * k, -torsoH / 2 + 0.1 * k, 0)
+		local hip = torso * CFrame.new(sx * 0.46 * k * bw, -torsoH / 2 + 0.1 * k, 0)
 		local phase = i == 1 and 0.5 or 0
-		local legW = 0.7 * k
+		local legW = 0.7 * k * (0.4 + bw * 0.6)
 		local thigh = K.swing("Leg" .. i, Vector3.new(legW, upL * 1.08, legW), hip, CFrame.new(0, -upL / 2, 0), o.pants or o.cloth, o.hop and 6 or 28, phase, "X", FAB, o.ape and "ell" or "cyl")
 		local kneeAt = CFrame.new(0, -upL / 2, 0)
 		K.on(thigh, "Knee", Vector3.new(legW * 1.04, legW * 1.04, legW * 1.04), kneeAt, o.pants or o.cloth, FAB, "ell")
@@ -659,11 +848,20 @@ local LOOKS = {
 	tiger = function(K, s, d)
 		quadruped(K, s, { L = 0.98, H = 0.36, W = 0.38, leg = 0.32, legW = 0.15, head = 0.38, snout = 0.14, ears = "round", tail = "long", color = d.color, belly = WHITE, stripes = BLACK, muzzle = WHITE, fangs = true, brow = true, claws = true, eye = Color3.fromRGB(240, 200, 40), glow = true, tailColor = d.color, earInner = WHITE, paws = Color3.fromRGB(240, 226, 200) })
 	end,
+	-- 백호왕 (필드 보스): 흰 바탕에 잿빛 줄무늬, 목을 두른 흰 갈기, 얼음빛으로 빛나는 눈, 더 큰 머리·어깨
+	boss_tiger = function(K, s, d)
+		quadruped(K, s, { L = 1.0, H = 0.4, W = 0.42, leg = 0.33, legW = 0.17, head = 0.44, snout = 0.15, ears = "round", tail = "long", color = d.color, belly = WHITE, stripes = Color3.fromRGB(70, 74, 86), ruff = WHITE, mane = Color3.fromRGB(226, 230, 240), hump = shade(d.color, 1.04), muzzle = WHITE, fangs = true, brow = true, claws = true, eye = Color3.fromRGB(110, 210, 255), glow = true, tailColor = d.color, tailTip = Color3.fromRGB(60, 64, 76), earInner = Color3.fromRGB(190, 200, 215), paws = WHITE })
+	end,
 	bandit = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(214, 170, 130), cloth = Color3.fromRGB(96, 84, 70), trim = Color3.fromRGB(60, 50, 40), pants = Color3.fromRGB(60, 52, 44), belt = Color3.fromRGB(40, 30, 24), hat = "band", hatColor = Color3.fromRGB(150, 40, 34), mask = Color3.fromRGB(40, 34, 30), weapon = "club" })
+		humanoid(K, s, { bulk = 0.88, skin = Color3.fromRGB(214, 170, 130), cloth = Color3.fromRGB(96, 84, 70), trim = Color3.fromRGB(60, 50, 40), pants = Color3.fromRGB(60, 52, 44), belt = Color3.fromRGB(40, 30, 24), hat = "band", hatColor = Color3.fromRGB(150, 40, 34), mask = Color3.fromRGB(40, 34, 30), weapon = "club" })
 	end,
 	bandit_chief = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(200, 150, 110), cloth = Color3.fromRGB(110, 34, 30), trim = Color3.fromRGB(200, 160, 60), pants = Color3.fromRGB(40, 30, 26), belt = Color3.fromRGB(50, 36, 28), hat = "band", hatColor = BLACK, weapon = "dao", beard = BLACK, shoulder = Color3.fromRGB(80, 80, 86), armor = Color3.fromRGB(96, 96, 104), cape = Color3.fromRGB(60, 20, 18), eye = Color3.fromRGB(150, 40, 30) })
+		-- 산적 두목: 우람한 체격 + 털 망토 + 애꾸 + 큰 도끼
+		humanoid(K, s, { bulk = 1.25, skin = Color3.fromRGB(200, 150, 110), cloth = Color3.fromRGB(110, 34, 30), trim = Color3.fromRGB(200, 160, 60), pants = Color3.fromRGB(40, 30, 26), belt = Color3.fromRGB(50, 36, 28), hat = "band", hatColor = BLACK, weapon = "axe", beard = BLACK, armor = Color3.fromRGB(96, 96, 104), fur = Color3.fromRGB(100, 76, 54), eyepatch = true, eye = Color3.fromRGB(150, 40, 30) })
+	end,
+	-- 산적왕 흑호 (필드 보스): 범 가죽 두건 + 검은 털 망토 + 양날 큰 도끼, 거구
+	boss_bandit = function(K, s, d)
+		humanoid(K, s, { bulk = 1.4, skin = Color3.fromRGB(190, 140, 100), cloth = Color3.fromRGB(40, 30, 28), trim = Color3.fromRGB(214, 130, 50), pants = Color3.fromRGB(30, 24, 22), belt = Color3.fromRGB(214, 130, 50), hat = "tigerhood", weapon = "greataxe", beard = BLACK, armor = Color3.fromRGB(56, 52, 54), shoulder = Color3.fromRGB(70, 60, 56), fur = Color3.fromRGB(30, 26, 26), eyepatch = true, brow = true, eye = Color3.fromRGB(255, 170, 40), glow = true, boot = Color3.fromRGB(24, 20, 18) })
 	end,
 	mounted_bandit = function(K, s, d)
 		-- 말 + 말 탄 도적
@@ -718,28 +916,38 @@ local LOOKS = {
 		K.part("Rein", Vector3.new(0.05 * k, 0.05 * k, s * 0.5), body * CFrame.new(0, H * 0.9, -s * 0.36) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(50, 34, 24), LEATHER)
 	end,
 	sand_bandit = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(190, 140, 96), cloth = d.color, trim = Color3.fromRGB(150, 60, 40), pants = Color3.fromRGB(120, 96, 66), belt = Color3.fromRGB(90, 50, 34), hat = "straw", hatColor = Color3.fromRGB(214, 190, 140), mask = Color3.fromRGB(170, 70, 50), weapon = "dao", beard = Color3.fromRGB(40, 30, 24), eye = Color3.fromRGB(60, 40, 30) })
+		-- 서역 마적: 두건 + 얼굴 가리개 + 휜 서역 칼, 호리호리
+		humanoid(K, s, { bulk = 0.92, skin = Color3.fromRGB(190, 140, 96), cloth = d.color, trim = Color3.fromRGB(150, 60, 40), pants = Color3.fromRGB(120, 96, 66), belt = Color3.fromRGB(170, 50, 40), hat = "turban", hatColor = Color3.fromRGB(226, 206, 160), mask = Color3.fromRGB(170, 70, 50), weapon = "scimitar", eye = Color3.fromRGB(60, 40, 30) })
 	end,
 	blood_wolf = function(K, s, d)
 		quadruped(K, s, { L = 0.98, H = 0.37, W = 0.35, leg = 0.38, head = 0.37, snout = 0.25, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(60, 20, 20), ruff = Color3.fromRGB(40, 14, 14), muzzle = Color3.fromRGB(70, 24, 24), fangs = true, brow = true, claws = true, eye = Color3.fromRGB(255, 60, 40), glow = true, tailTip = Color3.fromRGB(30, 10, 10) })
 	end,
 	demon_cultist = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "band", hatColor = Color3.fromRGB(170, 24, 30), mask = Color3.fromRGB(20, 16, 20), weapon = "dao", cape = Color3.fromRGB(110, 14, 20), eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
+		-- 마교 교도: 뾰족한 붉은 두건 + 창, 마른 체격
+		humanoid(K, s, { bulk = 0.9, skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "hood", hatColor = Color3.fromRGB(140, 18, 26), mask = Color3.fromRGB(20, 16, 20), weapon = "spear", eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
 	end,
 	heavenly_demon = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(226, 206, 196), cloth = d.color, trim = Color3.fromRGB(230, 180, 70), pants = Color3.fromRGB(18, 12, 16), belt = Color3.fromRGB(230, 180, 70), hat = "band", hatColor = Color3.fromRGB(170, 20, 28), hair = Color3.fromRGB(12, 8, 10), weapon = "dao", shoulder = Color3.fromRGB(120, 16, 24), armor = Color3.fromRGB(40, 14, 20), cape = Color3.fromRGB(150, 12, 22), brow = true, eye = Color3.fromRGB(255, 30, 20), glow = true, boot = Color3.fromRGB(12, 8, 10) })
+		-- 천마: 뿔 달린 관 + 흘러내린 긴 머리 + 붉은 얼굴 무늬 + 거대한 검붉은 검 + 등 뒤에 뜬 기검 여섯
+		humanoid(K, s, { bulk = 1.15, skin = Color3.fromRGB(226, 206, 196), cloth = d.color, trim = Color3.fromRGB(230, 180, 70), pants = Color3.fromRGB(18, 12, 16), belt = Color3.fromRGB(230, 180, 70), hat = "crown", hair = Color3.fromRGB(12, 8, 10), longHair = Color3.fromRGB(14, 10, 12), facepaint = Color3.fromRGB(255, 30, 30), weapon = "greatsword", auraBlades = true, shoulder = Color3.fromRGB(120, 16, 24), armor = Color3.fromRGB(40, 14, 20), cape = Color3.fromRGB(150, 12, 22), brow = true, eye = Color3.fromRGB(255, 30, 20), glow = true, boot = Color3.fromRGB(12, 8, 10) })
 	end,
 	demon_blade = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(196, 166, 146), cloth = d.color, trim = Color3.fromRGB(20, 14, 16), pants = Color3.fromRGB(20, 14, 16), belt = Color3.fromRGB(220, 40, 40), hat = "band", hatColor = Color3.fromRGB(20, 14, 16), mask = Color3.fromRGB(150, 16, 22), weapon = "dao", shoulder = Color3.fromRGB(40, 20, 22), armor = Color3.fromRGB(60, 16, 20), cape = Color3.fromRGB(150, 16, 22), brow = true, eye = Color3.fromRGB(255, 40, 30), glow = true, boot = Color3.fromRGB(14, 10, 12) })
+		-- 혈마검수: 망사 드리운 삿갓 + 양손에 곧은 검 + 등에 X자 검 두 자루
+		humanoid(K, s, { skin = Color3.fromRGB(196, 166, 146), cloth = d.color, trim = Color3.fromRGB(20, 14, 16), pants = Color3.fromRGB(20, 14, 16), belt = Color3.fromRGB(220, 40, 40), hat = "bamboo", mask = Color3.fromRGB(150, 16, 22), weapon = "longsword", weapon2 = "longsword", backswords = true, shoulder = Color3.fromRGB(40, 20, 22), cape = Color3.fromRGB(150, 16, 22), brow = true, eye = Color3.fromRGB(255, 40, 30), glow = true, boot = Color3.fromRGB(14, 10, 12) })
 	end,
 	demon_elder = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(214, 196, 180), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(30, 16, 28), belt = Color3.fromRGB(220, 170, 60), hat = "qing", hatColor = Color3.fromRGB(20, 14, 20), beard = Color3.fromRGB(236, 236, 240), weapon = "dao", shoulder = Color3.fromRGB(60, 20, 50), armor = Color3.fromRGB(40, 16, 36), cape = Color3.fromRGB(20, 10, 18), brow = true, eye = Color3.fromRGB(200, 80, 255), glow = true, boot = Color3.fromRGB(16, 12, 16) })
+		-- 마교 장로: 구부정한 등 + 높은 관 + 하얀 긴 머리·수염 + 해골 지팡이
+		humanoid(K, s, { hunch = 16, skin = Color3.fromRGB(214, 196, 180), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(30, 16, 28), belt = Color3.fromRGB(220, 170, 60), hat = "elder", hatColor = Color3.fromRGB(20, 14, 20), hair = Color3.fromRGB(236, 236, 240), longHair = Color3.fromRGB(230, 230, 236), beard = Color3.fromRGB(236, 236, 240), weapon = "staff", cape = Color3.fromRGB(20, 10, 18), brow = true, eye = Color3.fromRGB(200, 80, 255), glow = true, boot = Color3.fromRGB(16, 12, 16) })
 	end,
 	hq_guard = function(K, s, d)
-		humanoid(K, s, { skin = Color3.fromRGB(214, 172, 132), cloth = d.color, trim = Color3.fromRGB(212, 170, 70), pants = Color3.fromRGB(34, 30, 30), belt = Color3.fromRGB(200, 160, 60), hat = "band", hatColor = Color3.fromRGB(30, 26, 26), weapon = "dao", shoulder = Color3.fromRGB(150, 150, 160), armor = Color3.fromRGB(110, 112, 122), cape = Color3.fromRGB(70, 20, 18), brow = true, boot = Color3.fromRGB(24, 22, 22) })
+		-- 본거지 호법 무사: 술 달린 투구 + 창
+		humanoid(K, s, { bulk = 1.1, skin = Color3.fromRGB(214, 172, 132), cloth = d.color, trim = Color3.fromRGB(212, 170, 70), pants = Color3.fromRGB(34, 30, 30), belt = Color3.fromRGB(200, 160, 60), hat = "helmet", weapon = "spear", shoulder = Color3.fromRGB(150, 150, 160), armor = Color3.fromRGB(110, 112, 122), cape = Color3.fromRGB(70, 20, 18), brow = true, boot = Color3.fromRGB(24, 22, 22) })
 	end,
 	jiangshi = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(170, 192, 178), cloth = Color3.fromRGB(40, 50, 92), trim = Color3.fromRGB(190, 150, 60), pants = Color3.fromRGB(30, 36, 70), belt = Color3.fromRGB(180, 140, 50), hat = "qing", armsForward = true, hop = true, eye = Color3.fromRGB(230, 40, 40), glow = true, boot = Color3.fromRGB(20, 20, 26) })
+	end,
+	-- 천년 강시 (필드 보스): 구부정한 거구 + 등에 묶은 관짝 + 몸을 감은 쇠사슬 + 온몸의 부적, 낡은 잿빛 관복
+	boss_jiangshi = function(K, s, d)
+		humanoid(K, s, { bulk = 1.2, hunch = 10, skin = Color3.fromRGB(130, 160, 150), cloth = Color3.fromRGB(56, 60, 70), trim = Color3.fromRGB(150, 120, 60), pants = Color3.fromRGB(40, 44, 52), belt = Color3.fromRGB(140, 110, 50), hat = "qing", armsForward = true, hop = true, coffin = true, chains = true, talismans = true, longHair = Color3.fromRGB(30, 34, 36), eye = Color3.fromRGB(120, 255, 160), glow = true, boot = Color3.fromRGB(20, 20, 26) })
 	end,
 	monkey = function(K, s, d)
 		humanoid(K, s, { skin = Color3.fromRGB(226, 170, 140), cloth = d.color, tail = true, ape = true })
@@ -883,7 +1091,8 @@ local FX = {
 
 -- root: 몬스터의 HumanoidRootPart (히트박스). 외형을 만들고 히트박스는 투명하게 한다.
 function M.build(model, root, id, def)
-	local lookId = def.look or id -- 보스는 다른 몬스터의 외형을 크게 빌려 쓴다
+	-- 자기 외형이 있으면 그것을, 없으면 빌려 온 외형(def.look)을 쓴다 (필드 보스도 이제 자기 외형이 있다)
+	local lookId = LOOKS[id] and id or (def.look or id)
 	local fn = LOOKS[lookId]
 	local K = kit(model, root)
 	local ok, err = pcall(function()
@@ -899,8 +1108,9 @@ function M.build(model, root, id, def)
 	end
 	-- 큰 파트만 그림자를 드리운다 (발밑에 그림자가 생겨 땅에 붙어 보인다)
 	local s = def.size
-	if FX[lookId] then
-		pcall(FX[lookId], model, s)
+	local fxId = FX[lookId] and lookId or def.look
+	if fxId and FX[fxId] then
+		pcall(FX[fxId], model, s)
 	end
 	if def.elite then
 		-- 정예: 보랏빛 기운 + 작은 빛
