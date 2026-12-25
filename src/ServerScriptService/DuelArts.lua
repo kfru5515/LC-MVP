@@ -1,0 +1,360 @@
+-- ModuleScript | 위치: ServerScriptService > DuelArts
+-- 강호인 비무·시비 상대(MonsterData duel = true, duel_<문파>)가 쓰는 문파 무공.
+-- MonsterSpawner AI 루프가 대상이 있을 때 틱마다 DuelArts.tick을 부른다.
+-- 문파마다 무공 두 가지를 번갈아 쓴다. 바닥에 경고(원·띠)가 warn초 동안 차오른 뒤 터지므로 보법으로 피할 수 있다.
+--   ring  : 자기 둘레 원                       { r }
+--   line  : 상대 쪽으로 곧은 띠                 { len, w, dash = 끝까지 돌진 }
+--   fan   : 상대 쪽으로 부채꼴 여러 줄기          { n, spread(도), len, w }
+--   spot  : 상대 발밑 원 (leap = 그 자리로 뛰어든다) { r, leap }
+--   rain  : 상대 주변 작은 원 여러 개            { n, r, spread }
+--   heal  : 최대 체력 pct 회복 + 둘레 원        { pct, r }
+-- 피해 = 그 무인의 평타 피해 × dmg (방어구 감소 적용). anim = 클라이언트 MonsterAnim 스킬 동작 이름.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CombatRules = require(ReplicatedStorage:WaitForChild("CombatRules"))
+local WorldConfig = require(ReplicatedStorage:WaitForChild("WorldConfig"))
+local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
+
+local D = {}
+
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+D.ARTS = {
+	beggars = {
+		{ name = "타구봉법", kind = "ring", r = 10, dmg = 1.5, color = rgb(150, 200, 90), anim = "pacheon" },
+		{ name = "항룡십팔장", kind = "line", len = 26, w = 8, dmg = 1.9, color = rgb(255, 200, 80), anim = "geomgang" },
+	},
+	shaolin = {
+		{ name = "나한권", kind = "line", len = 16, w = 6, dash = true, dmg = 1.6, color = rgb(255, 170, 60), anim = "geomgang" },
+		{ name = "사자후", kind = "ring", r = 13, dmg = 1.4, color = rgb(255, 215, 110), anim = "gunrim" },
+	},
+	wudang = {
+		{ name = "태극검", kind = "ring", r = 11, dmg = 1.5, color = rgb(200, 220, 255), anim = "pacheon" },
+		{ name = "양의검법", kind = "fan", n = 2, spread = 26, len = 22, w = 4, dmg = 1.5, color = rgb(160, 190, 255), anim = "geomgang" },
+	},
+	huashan = {
+		{ name = "이십사수매화검법", kind = "rain", n = 6, r = 5, spread = 9, dmg = 1.3, color = rgb(255, 130, 190), anim = "hyeolu" },
+		{ name = "암향표", kind = "line", len = 20, w = 5, dash = true, dmg = 1.6, color = rgb(255, 170, 210), anim = "geomgang" },
+	},
+	zhongnan = {
+		{ name = "천하삼십육검", kind = "fan", n = 3, spread = 22, len = 22, w = 4, dmg = 1.5, color = rgb(150, 170, 230), anim = "geomgang" },
+		{ name = "비석낙검", kind = "spot", r = 8, dmg = 1.8, color = rgb(200, 200, 210), anim = "hyeolu" },
+	},
+	zhuge = {
+		{ name = "팔괘진", kind = "rain", n = 8, r = 4.5, spread = 10, dmg = 1.3, color = rgb(230, 230, 160), anim = "hyeolu" },
+		{ name = "제갈신노", kind = "line", len = 34, w = 4, dmg = 1.8, color = rgb(240, 240, 220), anim = "geomgang" },
+	},
+	emei = {
+		{ name = "금정불광", kind = "heal", pct = 0.12, r = 9, dmg = 1.1, color = rgb(255, 230, 150), anim = "sohwan" },
+		{ name = "멸절검", kind = "line", len = 22, w = 5, dmg = 1.8, color = rgb(200, 200, 230), anim = "geomgang" },
+	},
+	peng = {
+		{ name = "오호단문도", kind = "line", len = 20, w = 9, dmg = 2.1, color = rgb(255, 90, 60), anim = "gunrim" },
+		{ name = "혼원벽력도", kind = "ring", r = 12, dmg = 1.7, color = rgb(255, 150, 60), anim = "pacheon" },
+	},
+	qingcheng = {
+		{ name = "송풍검법", kind = "line", len = 22, w = 5, dash = true, dmg = 1.6, color = rgb(150, 230, 160), anim = "geomgang" },
+		{ name = "최심장", kind = "spot", r = 7, dmg = 2.0, color = rgb(90, 200, 120), anim = "hyeolu" },
+	},
+	kongtong = {
+		{ name = "칠상권", kind = "ring", r = 10, dmg = 2.0, self = 0.04, color = rgb(230, 120, 60), anim = "gunrim" },
+		{ name = "붕산권", kind = "line", len = 18, w = 8, dmg = 1.8, color = rgb(210, 150, 90), anim = "geomgang" },
+	},
+	namgung = {
+		{ name = "창궁무애검법", kind = "fan", n = 3, spread = 30, len = 26, w = 5, dmg = 1.6, color = rgb(120, 170, 255), anim = "geomgang" },
+		{ name = "제왕검형", kind = "spot", r = 10, dmg = 1.9, color = rgb(255, 215, 100), anim = "gunrim" },
+	},
+	tang = {
+		{ name = "만천화우", kind = "fan", n = 7, spread = 70, len = 26, w = 2.4, dmg = 1.2, color = rgb(120, 255, 140), anim = "geomgang" },
+		{ name = "독무진", kind = "rain", n = 5, r = 6, spread = 10, dmg = 1.3, poison = true, color = rgb(90, 220, 90), anim = "hyeolu" },
+	},
+	diancang = {
+		{ name = "회풍낙엽검", kind = "line", len = 26, w = 4, dash = true, warn = 0.75, dmg = 1.8, color = rgb(170, 220, 255), anim = "geomgang" },
+		{ name = "사일검법", kind = "fan", n = 3, spread = 18, len = 24, w = 3.5, dmg = 1.5, color = rgb(255, 230, 140), anim = "geomgang" },
+	},
+	murong = {
+		{ name = "두전성이", kind = "fan", n = 2, spread = 160, len = 22, w = 5, dmg = 1.6, color = rgb(200, 170, 255), anim = "pacheon" },
+		{ name = "참합검", kind = "ring", r = 11, dmg = 1.6, color = rgb(170, 140, 230), anim = "pacheon" },
+	},
+	kunlun = {
+		{ name = "운룡대팔식", kind = "spot", r = 9, leap = true, dmg = 1.9, color = rgb(190, 220, 255), anim = "gunrim" },
+		{ name = "곤륜설검", kind = "fan", n = 3, spread = 24, len = 24, w = 4, dmg = 1.6, color = rgb(220, 240, 255), anim = "geomgang" },
+	},
+}
+
+local RANGE = 60
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function groundAt(pos)
+	groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
+	local r = workspace:Raycast(pos + Vector3.new(0, 30, 0), Vector3.new(0, -90, 0), groundParams)
+	return r and r.Position.Y or pos.Y
+end
+
+local function part(size, cf, color, t)
+	local p = Instance.new("Part")
+	p.Name = "DuelTelegraph"
+	p.Size = size
+	p.CFrame = cf
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = t
+	p.Parent = workspace
+	return p
+end
+
+local function disc(center, r, color, t, y)
+	local p = part(Vector3.new(0.2, r * 2, r * 2), CFrame.new(center + Vector3.new(0, y or 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, t)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function fillDisc(center, r, color, warn, list)
+	table.insert(list, disc(center, r, color, 0.78))
+	local inner = disc(center, 0.25, color, 0.5, 0.2)
+	table.insert(list, inner)
+	TweenService:Create(inner, TweenInfo.new(warn, Enum.EasingStyle.Linear), { Size = Vector3.new(0.25, r * 2, r * 2) }):Play()
+end
+
+local function fillRect(origin, dir, len, w, color, warn, list)
+	local cf = CFrame.lookAt(origin, origin + dir)
+	table.insert(list, part(Vector3.new(w, 0.2, len), cf * CFrame.new(0, 0.15, -len / 2), color, 0.78))
+	local inner = part(Vector3.new(w, 0.2, 0.5), cf * CFrame.new(0, 0.2, -0.25), color, 0.5)
+	table.insert(list, inner)
+	TweenService:Create(inner, TweenInfo.new(warn, Enum.EasingStyle.Linear), {
+		Size = Vector3.new(w, 0.2, len),
+		CFrame = cf * CFrame.new(0, 0.2, -len / 2),
+	}):Play()
+end
+
+local function flashDisc(center, r, color)
+	local w = disc(center, 1, color, 0.15, 0.3)
+	TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.4, r * 2.2, r * 2.2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(w, 0.5)
+end
+
+local function flashRect(origin, dir, len, w, color)
+	local cf = CFrame.lookAt(origin, origin + dir)
+	local b = part(Vector3.new(w * 0.6, 1.2, len), cf * CFrame.new(0, 1.2, -len / 2), color, 0.1)
+	TweenService:Create(b, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(w * 1.1, 0.2, len),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(b, 0.4)
+end
+
+local function victims(root)
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and hrp and hum.Health > 0 and not WorldConfig.isInSafeZone(hrp.Position)
+			and (hrp.Position - root.Position).Magnitude <= RANGE then
+			table.insert(list, { char = char, hum = hum, root = hrp })
+		end
+	end
+	return list
+end
+
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- 점 p가 origin에서 dir 쪽으로 len, 폭 w인 띠 안에 있나
+local function inRect(p, origin, dir, len, w)
+	local off = flat(p - origin)
+	local along = off:Dot(dir)
+	if along < -1 or along > len + 1 then
+		return false
+	end
+	return (off - dir * along).Magnitude <= w / 2 + 1
+end
+
+local function hurt(model, def, art, v, center)
+	local dmg = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * art.dmg
+	dmg *= (model:GetAttribute("DamageMult") or 1)
+	dmg *= 1 - (v.char:GetAttribute("DamageReduction") or 0)
+	dmg = math.max(1, math.floor(dmg))
+	v.hum:TakeDamage(dmg)
+	CombatRules.showDamage(v.root, tostring(dmg), Color3.fromRGB(255, 90, 90))
+	CombatFx.hit({ kind = "player", model = v.char, root = v.root }, center, art.color)
+	if art.poison then
+		-- 당가 독: 3초 동안 1초마다 조금씩
+		task.spawn(function()
+			for _ = 1, 3 do
+				task.wait(1)
+				if v.hum.Health <= 0 or not v.root.Parent then
+					return
+				end
+				local p = math.max(1, math.floor(dmg * 0.15))
+				v.hum:TakeDamage(p)
+				CombatRules.showDamage(v.root, tostring(p), Color3.fromRGB(120, 230, 110))
+			end
+		end)
+	end
+end
+
+local function alive(model)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	return model.Parent ~= nil and hum ~= nil and hum.Health > 0 and not model:GetAttribute("Stunned")
+end
+
+-- 무공 하나 펼치기 (경고 → warn초 뒤 판정)
+local function cast(model, m, root, def, art, target)
+	local warn = art.warn or (def.artLevel and def.artLevel >= 18 and 0.95 or 1.15)
+	local pos = root.Position
+	local base = Vector3.new(pos.X, groundAt(pos), pos.Z)
+	local tpos = target.pos
+	local dir = flat(tpos - pos)
+	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
+	local tg = Vector3.new(tpos.X, groundAt(tpos), tpos.Z)
+	local list = {}
+	local spots -- rain
+	if art.kind == "ring" or art.kind == "heal" then
+		fillDisc(base, art.r, art.color, warn, list)
+	elseif art.kind == "line" then
+		fillRect(base, dir, art.len, art.w, art.color, warn, list)
+	elseif art.kind == "fan" then
+		for i = 1, art.n do
+			local a = art.n == 1 and 0 or math.rad(-art.spread / 2 + art.spread * (i - 1) / (art.n - 1))
+			local d = CFrame.Angles(0, a, 0):VectorToWorldSpace(dir)
+			fillRect(base, d, art.len, art.w, art.color, warn, list)
+		end
+	elseif art.kind == "spot" then
+		fillDisc(tg, art.r, art.color, warn, list)
+	elseif art.kind == "rain" then
+		spots = {}
+		for i = 1, art.n do
+			local a = (i / art.n) * math.pi * 2 + math.random() * 0.5
+			local r = i == 1 and 0 or art.spread * (0.45 + math.random() * 0.55)
+			local p = tg + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+			p = Vector3.new(p.X, groundAt(p), p.Z)
+			spots[i] = p
+			fillDisc(p, art.r, art.color, warn, list)
+		end
+	end
+
+	-- 기합: 무공 이름 + 동작·효과음 신호 (MonsterAnim)
+	CombatRules.showDamage(root, art.name .. "!", art.color, true)
+	model:SetAttribute("WindupTime", warn)
+	model:SetAttribute("Windup", (model:GetAttribute("Windup") or 0) + 1)
+	model:SetAttribute("SkillName", art.anim)
+	model:SetAttribute("SkillTime", warn)
+	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+
+	task.delay(warn, function()
+		for _, p in ipairs(list) do
+			p:Destroy()
+		end
+		if not alive(model) or not root.Parent then
+			return
+		end
+		model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1)
+		local vs = victims(root)
+		local hit = {}
+		local function tryHit(v, cond, center)
+			if not hit[v] and cond then
+				hit[v] = true
+				hurt(model, def, art, v, center)
+			end
+		end
+		if art.kind == "ring" or art.kind == "heal" then
+			flashDisc(base, art.r, art.color)
+			for _, v in ipairs(vs) do
+				tryHit(v, flat(v.root.Position - base).Magnitude <= art.r + 1, base)
+			end
+			if art.kind == "heal" then
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				local add = math.floor(hum.MaxHealth * art.pct)
+				hum.Health = math.min(hum.MaxHealth, hum.Health + add)
+				CombatRules.showDamage(root, "+" .. add, Color3.fromRGB(140, 255, 150))
+			end
+			if art.self then
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				hum.Health = math.max(1, hum.Health - hum.MaxHealth * art.self) -- 칠상권: 나를 먼저 다치게 한다
+			end
+		elseif art.kind == "line" then
+			flashRect(base, dir, art.len, art.w, art.color)
+			for _, v in ipairs(vs) do
+				tryHit(v, inRect(v.root.Position, base, dir, art.len, art.w), base)
+			end
+			if art.dash then
+				local e = base + dir * (art.len - 2)
+				local y = groundAt(e) + root.Size.Y / 2
+				root.CFrame = CFrame.lookAt(Vector3.new(e.X, y, e.Z), Vector3.new(e.X, y, e.Z) + dir)
+				m.goal = nil
+			end
+		elseif art.kind == "fan" then
+			for i = 1, art.n do
+				local a = art.n == 1 and 0 or math.rad(-art.spread / 2 + art.spread * (i - 1) / (art.n - 1))
+				local d = CFrame.Angles(0, a, 0):VectorToWorldSpace(dir)
+				flashRect(base, d, art.len, art.w, art.color)
+				for _, v in ipairs(vs) do
+					tryHit(v, inRect(v.root.Position, base, d, art.len, art.w), base)
+				end
+			end
+		elseif art.kind == "spot" then
+			if art.leap then
+				local y = tg.Y + root.Size.Y / 2
+				local from = flat(tg - base)
+				local back = from.Magnitude > 3 and from.Unit * 3 or Vector3.zero
+				local e = tg - back
+				root.CFrame = CFrame.lookAt(Vector3.new(e.X, y, e.Z), Vector3.new(tg.X, y, tg.Z) + dir * 0.01)
+				m.goal = nil
+			end
+			flashDisc(tg, art.r, art.color)
+			for _, v in ipairs(vs) do
+				tryHit(v, flat(v.root.Position - tg).Magnitude <= art.r + 1, tg)
+			end
+		elseif art.kind == "rain" then
+			for i, p in ipairs(spots) do
+				task.delay((i - 1) * 0.06, flashDisc, p, art.r, art.color)
+				for _, v in ipairs(vs) do
+					tryHit(v, flat(v.root.Position - p).Magnitude <= art.r + 0.8, p)
+				end
+			end
+		end
+	end)
+	return warn
+end
+
+function D.tick(model, m, root, def, target, now)
+	if not target or not def.sect then
+		return
+	end
+	local arts = D.ARTS[def.sect]
+	if not arts then
+		return
+	end
+	if not m.nextArt then
+		m.nextArt = now + 2.5 + math.random() * 1.5
+		return
+	end
+	if now < m.nextArt or (m.windupUntil and now < m.windupUntil) then
+		return
+	end
+	local dist = flat(target.pos - root.Position).Magnitude
+	if dist > 30 then
+		return
+	end
+	m.artIndex = (m.artIndex or math.random(0, 1)) % #arts + 1
+	local art = arts[m.artIndex]
+	local warn = cast(model, m, root, def, art, target)
+	m.windupUntil = now + warn + 0.35
+	m.nextArt = now + warn + 4.5 + math.random() * 2
+end
+
+return D

@@ -854,6 +854,12 @@ end
 ---------------------------------------------------------------------
 -- 지도에 쓸 내 위치: 본거지 대전 안이면 바깥 정문 자리 (대전은 맵 밖 먼 곳에 따로 있다)
 function mapPos(p)
+	-- 던전 안: 바깥 굴 입구 자리
+	local dg = player:GetAttribute("InDungeon")
+	local dgGate = dg and ReplicatedStorage:GetAttribute("DG_" .. dg .. "_Gate")
+	if typeof(dgGate) == "Vector3" then
+		return dgGate
+	end
 	local hq = player:GetAttribute("InHq")
 	local st = hq and ReplicatedStorage:FindFirstChild("HqState")
 	local gate = st and st:GetAttribute(hq .. "_gate")
@@ -862,6 +868,10 @@ end
 
 local function nearestRegionName(pos)
 	-- 본거지 대전 안 (대전은 맵 바깥 먼 곳에 따로 있어서 가장 가까운 지역으로 찾으면 엉뚱한 이름이 나온다)
+	local dg = player:GetAttribute("InDungeon")
+	if dg then
+		return ReplicatedStorage:GetAttribute("DG_" .. dg .. "_Name") or "던전"
+	end
 	local hq = player:GetAttribute("InHq")
 	if hq and WorldMap.byId[hq] then
 		return WorldMap.byId[hq].name .. " 대전"

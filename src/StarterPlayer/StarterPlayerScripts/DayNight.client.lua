@@ -62,7 +62,8 @@ local function track(d)
 		lights[d] = { d.Brightness, d.Range, managed = d.Enabled } -- 처음부터 꺼져 있던 등불은 켜지 않는다
 		-- 본거지 대전 안 등불은 낮밤에 따라 줄이지 않는다 (낮에도 대전 안은 등불로 밝혀야 보인다)
 		local interiors = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("HqInteriors")
-		lights[d].interior = interiors ~= nil and d:IsDescendantOf(interiors)
+		local dungeons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Dungeons")
+		lights[d].interior = (interiors ~= nil and d:IsDescendantOf(interiors)) or (dungeons ~= nil and d:IsDescendantOf(dungeons))
 	end
 end
 for _, d in ipairs(workspace:GetDescendants()) do
@@ -131,7 +132,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local s = sample(h)
 	local r = GameClock.rain()
 	local GREY = Color3.fromRGB(150, 156, 166)
-	local goal = localPlayer:GetAttribute("InHq") and 1 or 0
+	local goal = (localPlayer:GetAttribute("InHq") or localPlayer:GetAttribute("InDungeon")) and 1 or 0 -- 던전도 실내 조명
 	indoor += (goal - indoor) * 0.45
 	if math.abs(goal - indoor) < 0.02 then
 		indoor = goal

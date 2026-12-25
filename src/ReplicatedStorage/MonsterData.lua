@@ -142,26 +142,26 @@ local MonsterData = {
 		attackCooldown = 1.7,
 		slamRadius = 15,
 	}),
-	-- 만독사왕 (옥문관과 사천당가 사이 고원의 독룡담, tools/_BossLairs): 혈독의 근원이 된 거대 독사
+	-- 만독사왕 (사천당가 뒷산 아래 지하동굴 던전 독룡동의 가장 깊은 곳 독룡담, ReplicatedStorage.Dungeons): 혈독의 근원이 된 거대 독사
 	boss_serpent = m("만독사왕", 8200, { 3, 8, 8 }, 2900, { 700, 1200 }, 12, Color3.fromRGB(58, 104, 52), 13, 3, 0.35, {
 		boss = true,
 		regionBoss = true,
-		lair = Vector3.new(-1300, 0, 360), -- 청해 고원 독룡담
-		lairName = "독룡담",
+		dungeon = "dokryong", -- lair·mapLair는 아래에서 던전 보스 방·바깥 입구로 채운다
+		lairName = "독룡동",
 		respawn = 10 * 60,
-		band = { 16, 23 },
+		band = { 18, 23 },
 		aggroRange = 36,
 		attackCooldown = 1.6,
 		slamRadius = 15,
 	}),
-	-- 혈운도인 (곤륜파와 공동파 사이 협곡의 혈운관): 곤륜에서 파문당하고 마교에 귀순한 도인
+	-- 혈운도인 (곤륜·공동 사이 깊은 협곡 아래 던전 혈운동천의 혈운전): 곤륜에서 파문당하고 마교에 귀순한 도인
 	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 10 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
 		boss = true,
 		regionBoss = true,
-		lair = Vector3.new(-950, 0, -680), -- 곤륜·공동 사이 협곡 혈운관
-		lairName = "혈운관",
+		dungeon = "hyeolun",
+		lairName = "혈운동천",
 		respawn = 10 * 60,
-		band = { 22, 28 },
+		band = { 23, 28 },
 		aggroRange = 36,
 		attackCooldown = 1.5,
 		slamRadius = 16,
@@ -262,6 +262,19 @@ local MonsterData = {
 	},
 }
 
+-- 던전 보스: 보스 방 가운데(맵 밖 던전 안)에 나오고, 지도·의뢰 표시는 바깥 입구(mapLair)를 가리킨다
+do
+	local Dungeons = require(game:GetService("ReplicatedStorage"):WaitForChild("Dungeons"))
+	for _, dg in ipairs(Dungeons.list) do
+		local d = MonsterData[dg.boss]
+		if d then
+			d.lair = Dungeons.nodePos(dg, "boss")
+			d.mapLair = dg.gate
+			d.lairY = true -- lair.Y가 던전 바닥 높이 (MonsterSpawner가 천장 아래에서 바닥을 찾는다)
+		end
+	end
+end
+
 -- 천마 전용 드롭: 천마 혈옥패 (35%)
 table.insert(MonsterData.heavenly_demon.drops, { id = "demon_pendant", chance = 0.35 })
 
@@ -275,6 +288,8 @@ do
 		local d = m(w.name, 140 + L * 42, { 2, 4 + math.floor(L / 4), math.floor(L / 3) }, 40 + L * 16, { L * 8, L * 15 }, 4.4, w.look.robe, 14, tier, 0.12, {
 			look = "duelist",
 			duel = true,
+			sect = w.sect, -- 문파 무공 (ServerScriptService.DuelArts)
+			artLevel = L,
 			aggroRange = 40,
 			attackCooldown = 1.3,
 			respawn = 999999,
