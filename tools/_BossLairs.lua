@@ -347,7 +347,8 @@ local function bloodtao(m, c)
 	end
 end
 
-local BUILD = { boss_bandit = bandit, boss_tiger = tiger, boss_jiangshi = jiangshi, boss_serpent = serpent, boss_bloodtao = bloodtao }
+-- 만독사왕·혈운도인은 던전(tools/_Dungeons.lua) 보스 방으로 옮겼다. serpent·bloodtao는 그 장식의 원본으로 남겨 둔다.
+local BUILD = { boss_bandit = bandit, boss_tiger = tiger, boss_jiangshi = jiangshi }
 
 -- 거처 하나만 다시 지으려면 L.build({ boss_serpent = true })
 function L.build(only)

@@ -151,8 +151,8 @@ QuestData.main = {
 		reward = { exp = 19600, gold = 3000, items = { { "scroll_enhance", 3 } } },
 	},
 	{
-		id = "q_serpent", title = "독룡담의 만독사왕",
-		desc = "혈독의 근원을 찾았다. 옥문관 남쪽 고원의 독룡담에 사는 거대 독사 만독사왕을 쓰러뜨리자. 여럿이 함께 가는 게 좋다.",
+		id = "q_serpent", title = "독룡동의 만독사왕",
+		desc = "혈독의 근원을 찾았다. 사천당가 뒷산 아래 지하동굴 독룡동, 독물 호수 독룡담에 사는 거대 독사 만독사왕을 쓰러뜨리자. 굴 입구는 당가 뒤 산기슭에 있다.",
 		goal = { kind = "kill", monster = "boss_serpent", count = 1 },
 		reward = { exp = 21000, gold = 3600, items = { { "scroll_enhance", 3 }, { "scroll_armor", 1 } } },
 	},
@@ -224,8 +224,8 @@ QuestData.main = {
 		reward = { gold = 5000, items = { { "scroll_enhance", 5 }, { "potion_hp2", 10 } } },
 	},
 	{
-		id = "q_bloodtao", title = "혈운관의 배신자",
-		desc = "곤륜에서 파문당하고 마교에 몸을 판 혈운도인이 곤륜과 공동 사이 협곡의 혈운관에 숨어 있다. 그를 쓰러뜨리고 마교와 주고받은 서신을 찾자.",
+		id = "q_bloodtao", title = "혈운동천의 배신자",
+		desc = "곤륜에서 파문당하고 마교에 몸을 판 혈운도인이 곤륜과 공동 남쪽 깊은 협곡 아래 지하 도관 혈운동천에 숨어 있다. 강시와 원귀를 뚫고 혈운전까지 내려가 그를 쓰러뜨리자.",
 		goal = { kind = "kill", monster = "boss_bloodtao", count = 1 },
 		reward = { exp = 30000, gold = 5200, items = { { "scroll_enhance", 4 }, { "scroll_accessory", 1 } } },
 	},

@@ -25,6 +25,7 @@ local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local MonsterLooks = require(script.Parent:WaitForChild("MonsterLooks"))
 local Api = require(script.Parent:WaitForChild("ServerApi")) -- 문파 확인용 (Api.ready 뒤에만 쓴다)
 local BossPatterns = require(script.Parent:WaitForChild("BossPatterns")) -- 토벌 보스(천마) 패턴
+local DuelArts = require(script.Parent:WaitForChild("DuelArts")) -- 강호인 비무 상대의 문파 무공
 
 local LEASH_RANGE = 70 -- 스폰 위치에서 이만큼 벗어나면 싸움을 접고 돌아간다 (돌아가는 동안은 반응하지 않고, 돌아가면 체력이 다 찬다)
 local CHASE_KEEP = 1.6 -- 한번 노린 대상은 인식 범위의 이 배수까지 계속 쫓는다 (경계에서 멈칫거리지 않게)
@@ -431,7 +432,7 @@ local function spawnMonster(spawnPoint)
 	end
 
 	local hqId = spawnPoint:GetAttribute("HqId")
-	local rayUp = hqId and 6 or nil -- 대전 안: 지붕 아래에서 바닥을 찾는다
+	local rayUp = hqId and 6 or spawnPoint:GetAttribute("RayUp") -- 대전·던전 안: 지붕(천장) 아래에서 바닥을 찾는다
 	local groundY = groundHeightAt(spawnPoint.Position, rayUp)
 	local home = Vector3.new(spawnPoint.Position.X, groundY + def.size / 2, spawnPoint.Position.Z)
 	local model, hum, root = createMonster(id, home, def)
@@ -440,7 +441,7 @@ local function spawnMonster(spawnPoint)
 	end
 
 	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
-	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp, groundY = groundY, seed = math.random() * 10 }
+	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp, groundY = groundY, seed = math.random() * 10, wanderR = spawnPoint:GetAttribute("Wander") }
 
 	-- 맞으면 때린 플레이어를 기억한다 (GameServer가 TakeDamage 직전에 LastHitBy를 적는다)
 	local lastHealth = hum.Health
@@ -748,6 +749,9 @@ task.spawn(function()
 				if def.patterns then
 					BossPatterns.tick(model, m, root, def, target, now)
 				end
+				if def.duel then
+					DuelArts.tick(model, m, root, def, target, now)
+				end
 				if def.slamRadius and not m.windupUntil and flatDist <= def.slamRadius and now >= (m.nextSlam or now + 4) then
 					-- 보스 광역기: 발밑에 붉은 원 → SLAM_WARN초 뒤 원 안 전원에게 큰 피해 (보법으로 빠져나가면 피한다)
 					m.nextSlam = now + 7 + math.random() * 2
@@ -805,7 +809,7 @@ task.spawn(function()
 				end
 				m.aggro, m.provoker = nil, nil
 				m.goal, m.speed, m.stopDist = home, speed, 0
-			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= WANDER_RADIUS + 4 then
+			elseif not m.hqId and nearDist <= ACTIVE_RANGE and (Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)).Magnitude <= (m.wanderR or WANDER_RADIUS) + 4 then
 				-- 플레이어가 근처에 있으면 제자리에 서 있지 않고 둘레를 어슬렁거린다 (뭉쳐 보이지 않게)
 				if m.wander then
 					local d = Vector3.new(m.wander.X - pos.X, 0, m.wander.Z - pos.Z).Magnitude
@@ -816,7 +820,8 @@ task.spawn(function()
 						m.goal, m.speed, m.stopDist = m.wander, speed * WANDER_SPEED, 0
 					end
 				elseif now >= (m.nextWander or 0) then
-					local a, r = math.random() * math.pi * 2, 4 + math.random() * WANDER_RADIUS
+					local wr = m.wanderR or WANDER_RADIUS -- 던전 굴 안은 좁게 (벽을 뚫고 다니지 않게)
+					local a, r = math.random() * math.pi * 2, math.min(4, wr * 0.5) + math.random() * wr
 					local p = home + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
 					if not WorldConfig.isInSafeZone(p) then
 						m.wander = p
@@ -915,7 +920,13 @@ do
 			local p = Instance.new("Part")
 			p.Name = d.raid and "RaidPoint" or "RegionBossPoint"
 			p.Size = Vector3.new(2, 1, 2)
-			p.Position = Vector3.new(d.lair.X, groundHeightAt(Vector3.new(d.lair.X, 40, d.lair.Z)) + 1, d.lair.Z)
+			if d.lairY then
+				-- 던전 보스: lair.Y가 바닥 높이 (천장 아래에서 바닥을 찾는다)
+				p.Position = Vector3.new(d.lair.X, groundHeightAt(d.lair + Vector3.new(0, 2, 0), 6) + 1, d.lair.Z)
+				p:SetAttribute("RayUp", 6)
+			else
+				p.Position = Vector3.new(d.lair.X, groundHeightAt(Vector3.new(d.lair.X, 40, d.lair.Z)) + 1, d.lair.Z)
+			end
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 			p.Transparency = 1
 			p:SetAttribute("Monster", id)
@@ -928,7 +939,7 @@ do
 				ReplicatedStorage:SetAttribute("RaidAlive", true)
 			else
 				-- 지역 보스 지도 표시 (WorldMapUI): RB_<id>_Pos / _Alive / _Next
-				ReplicatedStorage:SetAttribute("RB_" .. id .. "_Pos", p.Position)
+				ReplicatedStorage:SetAttribute("RB_" .. id .. "_Pos", d.mapLair or p.Position) -- 던전 보스는 바깥 입구 자리
 				ReplicatedStorage:SetAttribute("RB_" .. id .. "_Alive", true)
 			end
 		end

@@ -182,7 +182,7 @@ local function huntSpotsOf(monsterId)
 	local spots = {}
 	local def = MonsterData[monsterId]
 	if def and def.lair then
-		table.insert(spots, { at = def.lair, count = 1 })
+		table.insert(spots, { at = def.mapLair or def.lair, count = 1 }) -- 던전 보스는 바깥 입구
 	end
 	for _, r in ipairs(WorldMap.regions) do
 		for _, h in ipairs(r.hunt or {}) do
@@ -425,6 +425,12 @@ task.spawn(function()
 		local gate = hqState and hqState:GetAttribute(inHq .. "_gate")
 		if typeof(gate) == "Vector3" then
 			here = gate
+		end
+		-- 던전 안도 맵 밖: 바깥 입구 기준
+		local dg = player:GetAttribute("InDungeon")
+		local dgGate = dg and ReplicatedStorage:GetAttribute("DG_" .. dg .. "_Gate")
+		if typeof(dgGate) == "Vector3" then
+			here = dgGate
 		end
 		if q and root and not cur.done then
 			local t = targetOf(q, here, cur.i)

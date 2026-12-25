@@ -62,7 +62,8 @@ local function track(d)
 		lights[d] = { d.Brightness, d.Range, managed = d.Enabled } -- 처음부터 꺼져 있던 등불은 켜지 않는다
 		-- 본거지 대전 안 등불은 낮밤에 따라 줄이지 않는다 (낮에도 대전 안은 등불로 밝혀야 보인다)
 		local interiors = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("HqInteriors")
-		lights[d].interior = interiors ~= nil and d:IsDescendantOf(interiors)
+		local dungeons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Dungeons")
+		lights[d].interior = (interiors ~= nil and d:IsDescendantOf(interiors)) or (dungeons ~= nil and d:IsDescendantOf(dungeons))
 	end
 end
 for _, d in ipairs(workspace:GetDescendants()) do
@@ -119,6 +120,12 @@ local INDOOR_OUT = c(132, 116, 100)
 local INDOOR_TINT = c(255, 238, 216)
 local INDOOR_BRIGHT = 2.2
 local INDOOR_EXPO = 0.1
+-- 던전(지하 동굴) 안: 대전보다 훨씬 어둡게 (결정·횃불 빛으로 보이게)
+local CAVE_AMB = c(44, 46, 50)
+local CAVE_OUT = c(38, 40, 44)
+local CAVE_TINT = c(226, 232, 236)
+local CAVE_BRIGHT = 0.6
+local CAVE_EXPO = -0.35
 local accum = 0
 local cullAccum = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -131,7 +138,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local s = sample(h)
 	local r = GameClock.rain()
 	local GREY = Color3.fromRGB(150, 156, 166)
-	local goal = localPlayer:GetAttribute("InHq") and 1 or 0
+	local goal = (localPlayer:GetAttribute("InHq") or localPlayer:GetAttribute("InDungeon")) and 1 or 0 -- 던전도 실내 조명
 	indoor += (goal - indoor) * 0.45
 	if math.abs(goal - indoor) < 0.02 then
 		indoor = goal
@@ -142,11 +149,16 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	Lighting.ClockTime = h
 	local outB = s.bright * (1 - 0.35 * r)
-	Lighting.Brightness = outB + (INDOOR_BRIGHT - outB) * k
-	Lighting.Ambient = s.amb:Lerp(INDOOR_AMB, k)
-	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r):Lerp(INDOOR_OUT, k)
+	local cave = localPlayer:GetAttribute("InDungeon") ~= nil
+	local inB, inAmb, inOut, inExpo, inTint = INDOOR_BRIGHT, INDOOR_AMB, INDOOR_OUT, INDOOR_EXPO, INDOOR_TINT
+	if cave then
+		inB, inAmb, inOut, inExpo, inTint = CAVE_BRIGHT, CAVE_AMB, CAVE_OUT, CAVE_EXPO, CAVE_TINT
+	end
+	Lighting.Brightness = outB + (inB - outB) * k
+	Lighting.Ambient = s.amb:Lerp(inAmb, k)
+	Lighting.OutdoorAmbient = s.out:Lerp(GREY, 0.3 * r):Lerp(inOut, k)
 	local outE = s.expo - 0.08 * r
-	Lighting.ExposureCompensation = outE + (INDOOR_EXPO - outE) * k
+	Lighting.ExposureCompensation = outE + (inExpo - outE) * k
 	if atmo then
 		atmo.Color = s.atmo:Lerp(GREY, 0.55 * r)
 		atmo.Decay = s.decay:Lerp(Color3.fromRGB(96, 102, 112), 0.5 * r)
@@ -154,7 +166,7 @@ RunService.Heartbeat:Connect(function(dt)
 		atmo.Density = (0.3 + 0.16 * r) * (1 - 0.6 * k)
 	end
 	if cc then
-		cc.TintColor = s.tint:Lerp(Color3.fromRGB(226, 232, 240), 0.6 * r):Lerp(INDOOR_TINT, 0.5 * k)
+		cc.TintColor = s.tint:Lerp(Color3.fromRGB(226, 232, 240), 0.6 * r):Lerp(inTint, 0.5 * k)
 		cc.Saturation = 0.1 - 0.22 * r
 	end
 	workspace:SetAttribute("Rain", r) -- Weather 스크립트용
