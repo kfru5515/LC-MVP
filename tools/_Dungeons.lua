@@ -11,6 +11,7 @@
 local B = {}
 local Mat = Enum.Material
 local T = workspace.Terrain
+local floorAt -- 아래 「짓기」에서 정의
 
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -125,7 +126,7 @@ local function crystals(m, cf, color, n, scale)
 	for k = 1, n do
 		local h = (2.5 + (k % 3) * 1.6) * scale
 		local c = P(m, Vector3.new(0.9 * scale, h, 0.9 * scale), cf * CFrame.new((k - n / 2) * 0.9 * scale, h / 2 - 0.3, (k % 2) * 0.8 * scale) * CFrame.Angles(math.rad((k - n / 2) * 14), 0, math.rad((k % 3 - 1) * 16)), color, Mat.Neon, "Crystal")
-		c.Transparency = 0.15
+		c.Transparency = 0.3
 		c.CanCollide = false
 		first = first or c
 	end
@@ -140,7 +141,7 @@ local function mushrooms(m, cf, cap, n)
 		local c = P(m, Vector3.new(1.8 * s, 0.8 * s, 1.8 * s), cf * off * CFrame.new(0, 1.7 * s, 0), cap, Mat.Neon, "ToxicCap", "ball")
 		c.CanCollide = false
 		if k == 1 then
-			light(c, cap, 14, 0.9)
+			light(c, cap, 12, 0.5)
 		end
 	end
 end
@@ -160,7 +161,7 @@ local function exitShaft(m, cf, color, name)
 	local glow = P(m, Vector3.new(0.3, 8, 8), cf * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Mat.Neon, "ExitGlow", "cyl")
 	glow.Transparency = 0.5
 	glow.CanCollide = false
-	light(glow, color, 22, 2)
+	light(glow, color, 20, 1.2)
 	for _, sx in ipairs({ -1, 1 }) do
 		P(m, Vector3.new(0.3, 20, 0.3), cf * CFrame.new(sx * 1.2, 10, 1.5), rgb(120, 92, 60), Mat.Fabric, "Rope")
 	end
@@ -215,8 +216,8 @@ local function carve(d)
 end
 
 ---------------------------------------------------------------- 독룡동 (poison)
-local TOX = rgb(130, 235, 70)
-local VIOLET = rgb(190, 90, 255)
+local TOX = rgb(110, 200, 70)
+local VIOLET = rgb(160, 80, 220)
 local BONE = rgb(222, 212, 182)
 local STONE = rgb(84, 88, 78)
 local DEAD = rgb(70, 60, 52)
@@ -229,7 +230,7 @@ local function poisonRoom(m, d, n, c, rng)
 		local cf = at(c, a, n.r - 2.5)
 		local cr = crystals(m, cf, k % 3 == 0 and VIOLET or TOX, 3 + k % 3, 0.9 + rng:NextNumber() * 0.6)
 		if k % 2 == 1 then
-			light(cr, k % 3 == 0 and VIOLET or TOX, 24, 1.3)
+			light(cr, k % 3 == 0 and VIOLET or TOX, 20, 0.7)
 		end
 	end
 	-- 종유석·석순
@@ -258,10 +259,10 @@ local function poisonRoom(m, d, n, c, rng)
 			P(m, Vector3.new(1.2, 12, 1.2), cf * CFrame.new(3, 6, 0), DEAD, Mat.Wood, "Support")
 			P(m, Vector3.new(8, 1.2, 1.4), cf * CFrame.new(0, 12, 0), DEAD, Mat.Wood, "SupportBeam")
 			local t = P(m, Vector3.new(0.5, 0.5, 0.5), cf * CFrame.new(0, 10, 0.8), TOX, Mat.Neon, "Torch")
-			fire(t, rgb(150, 255, 90), 2.5)
-			light(t, rgb(170, 255, 120), 26, 1.6)
+			fire(t, rgb(255, 160, 70), 2.5)
+			light(t, rgb(255, 210, 140), 24, 1.1) -- 갱도 횃불은 따뜻하게
 		end
-		sign(m, at(c, math.rad(180), n.r - 6, 6) * CFrame.Angles(0, math.pi, 0), Vector3.new(9, 2.4, 0.3), "毒龍洞", rgb(36, 46, 32), rgb(180, 255, 130))
+		sign(m, at(c, math.rad(180), n.r - 6, 6), Vector3.new(9, 2.4, 0.3), "毒龍洞", rgb(36, 46, 32), rgb(180, 255, 130))
 	elseif n.name == "web" then
 		-- 거미줄 (방을 가로지르는 줄) + 알주머니 + 고치
 		for k = 1, 10 do
@@ -290,7 +291,7 @@ local function poisonRoom(m, d, n, c, rng)
 		water.Transparency = 0.35
 		water.CanCollide = false
 		mist(water, TOX, 6, 5, Enum.NormalId.Right)
-		light(water, TOX, 36, 1.4)
+		light(water, TOX, 30, 0.9)
 		for k = 0, 9 do
 			local a = k / 10 * math.pi * 2
 			P(m, Vector3.new(3 + k % 3, 1.6 + k % 2, 3), CFrame.new(pc + Vector3.new(math.cos(a) * n.r * 0.46, 0.6, math.sin(a) * n.r * 0.46)) * CFrame.Angles(k, k * 2, 0), STONE, Mat.Slate, "PoolRock")
@@ -317,7 +318,7 @@ local function poisonRoom(m, d, n, c, rng)
 		water.Transparency = 0.3
 		water.CanCollide = false
 		mist(water, TOX, 8, 7, Enum.NormalId.Right)
-		light(water, TOX, 50, 1.6)
+		light(water, TOX, 44, 1.0)
 		for k = 0, 11 do
 			local a = k / 12 * math.pi * 2
 			P(m, Vector3.new(3.5 + k % 3, 2 + k % 2, 3.5), CFrame.new(lake + Vector3.new(math.cos(a) * 15.5, 0.7, math.sin(a) * 15.5)) * CFrame.Angles(k, k * 1.7, 0), STONE, Mat.Slate, "LakeRock")
@@ -354,7 +355,7 @@ local function poisonRoom(m, d, n, c, rng)
 			P(m, Vector3.new(2.6, 3, 2.6), cf, rgb(60, 36, 30), Mat.Slate, "PoisonJar", "ball")
 			P(m, Vector3.new(1, 1, 0.1), cf * CFrame.new(0, 0.3, -1.3), rgb(200, 30, 30), Mat.Neon, "GuimunMark").CanCollide = false
 		end
-		sign(m, at(c, math.rad(180), n.r - 8, 7) * CFrame.Angles(0, math.pi, 0), Vector3.new(12, 3, 0.3), "毒龍潭", rgb(36, 46, 32), rgb(180, 255, 130))
+		sign(m, at(c, math.rad(180), n.r - 8, 7), Vector3.new(12, 3, 0.3), "毒龍潭", rgb(36, 46, 32), rgb(180, 255, 130))
 	end
 end
 
@@ -370,7 +371,7 @@ local function lantern(m, cf)
 	local l = P(m, Vector3.new(2, 2.6, 2), cf, RED, Mat.Neon, "Lantern", "ball")
 	l.Transparency = 0.2
 	l.CanCollide = false
-	light(l, rgb(255, 80, 60), 22, 1.4)
+	light(l, rgb(255, 80, 60), 20, 0.9)
 end
 
 local function bloodRoom(m, d, n, c, rng)
@@ -392,7 +393,7 @@ local function bloodRoom(m, d, n, c, rng)
 		local r = n.r * (0.3 + rng:NextNumber() * 0.5)
 		local top = c + Vector3.new(math.cos(a) * r, n.h + n.r * 0.2 - r * 0.25, math.sin(a) * r)
 		local cr = crystals(m, CFrame.new(top) * CFrame.Angles(math.pi, 0, 0), RED, 3, 1.1)
-		light(cr, rgb(255, 50, 50), 20, 0.9)
+		light(cr, rgb(255, 50, 50), 18, 0.6)
 	end
 	for k = 1, math.floor(n.r / 6) do
 		local a = rng:NextNumber() * math.pi * 2
@@ -412,7 +413,7 @@ local function bloodRoom(m, d, n, c, rng)
 		for k = 0, 5 do
 			P(m, Vector3.new(10, 1, 3), back * CFrame.new(0, k + 0.5, k * 1.8 + 3), GREYSTONE, Mat.Slate, "Stair")
 		end
-		sign(m, at(c, math.rad(180), n.r - 4, 9) * CFrame.Angles(0, math.pi, 0), Vector3.new(10, 2.6, 0.3), "血雲洞天", rgb(30, 18, 20), rgb(235, 70, 70))
+		sign(m, at(c, math.rad(180), n.r - 4, 9), Vector3.new(10, 2.6, 0.3), "血雲洞天", rgb(30, 18, 20), rgb(235, 70, 70))
 	elseif n.name == "crypt" then
 		-- 관 (몇 개는 뚜껑이 열림) + 부적 + 향
 		for k = 1, 6 do
@@ -486,7 +487,7 @@ local function bloodRoom(m, d, n, c, rng)
 		end
 		P(m, Vector3.new(22, 1.6, 3), gate * CFrame.new(0, 15.6, 0), RED, Mat.Wood, "GateBeam")
 		P(m, Vector3.new(24, 1, 4), gate * CFrame.new(0, 16.8, 0), BLACKWOOD, Mat.Slate, "GateRoof")
-		sign(m, gate * CFrame.new(0, 13.4, 1.6), Vector3.new(9, 2.4, 0.3), "血雲殿", rgb(30, 20, 22), rgb(230, 70, 70))
+		sign(m, gate * CFrame.new(0, 13.4, -1.8), Vector3.new(9, 2.4, 0.3), "血雲殿", rgb(30, 20, 22), rgb(230, 70, 70))
 		local hall = at(c, 0, n.r - 9)
 		P(m, Vector3.new(30, 2, 16), hall * CFrame.new(0, 1, 0), GREYSTONE, Mat.Slate, "HallBase")
 		for i = -2, 2 do
@@ -535,7 +536,7 @@ local terrainOnly = RaycastParams.new()
 terrainOnly.FilterType = Enum.RaycastFilterType.Include
 terrainOnly.FilterDescendantsInstances = { T }
 
-local function buildGate(d, f)
+local function buildGate(d, f, prev)
 	local face = d.gateFace.Unit
 	local g0 = d.gate
 	local down = workspace:Raycast(Vector3.new(g0.X, 400, g0.Z), Vector3.new(0, -600, 0), terrainOnly)
@@ -546,14 +547,24 @@ local function buildGate(d, f)
 	local mouth = Vector3.new(wallP.X, gy, wallP.Z) + face * 2 -- 입구 바닥 (벼랑 면 바로 앞)
 	local fl = workspace:Raycast(mouth + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), terrainOnly)
 	mouth = Vector3.new(mouth.X, fl and fl.Position.Y or gy, mouth.Z)
+	if typeof(prev) == "Vector3" then
+		mouth = prev -- 다시 지을 때는 처음 찾은 자리 그대로 (이미 판 둔덕에 광선이 걸려 밀려나지 않게)
+	end
+	-- 입구 바닥 높이 = 입구 앞 들판 높이 (비탈 위에 걸려 굴이 공중에 뜨지 않게)
+	local front = workspace:Raycast(Vector3.new(mouth.X, 200, mouth.Z) + face * 14, Vector3.new(0, -400, 0), terrainOnly)
+	if front then
+		mouth = Vector3.new(mouth.X, front.Position.Y, mouth.Z)
+	end
 	local cf = CFrame.lookAt(mouth, mouth + face) -- 바깥을 본다 (-Z 앞 = face)
 	local blood = d.style == "blood"
 	local rock = blood and Mat.Basalt or Mat.Rock
 	-- 입구를 감싸는 바위 둔덕 → 굴 파기 → 바닥
-	T:FillBall((cf * CFrame.new(0, 7, 8)).Position, 15, rock)
-	T:FillBlock(cf * CFrame.new(0, 6, 6), Vector3.new(12, 12, 20), Mat.Air)
-	T:FillBall((cf * CFrame.new(0, 9, 6)).Position, 6.5, Mat.Air)
-	T:FillBlock(cf * CFrame.new(0, -3, 6), Vector3.new(14, 6, 22), blood and Mat.Slate or Mat.Ground)
+	T:FillBall((cf * CFrame.new(0, 8, 13)).Position, 13, rock)
+	-- 입구 앞마당: 벼랑 면(z = 0)을 평평하게 깎아 장식이 묻히지 않게
+	T:FillBlock(cf * CFrame.new(0, 10, -8), Vector3.new(26, 20, 16), Mat.Air)
+	T:FillBlock(cf * CFrame.new(0, 6, 8), Vector3.new(12, 12, 20), Mat.Air)
+	T:FillBall((cf * CFrame.new(0, 9, 7)).Position, 6.5, Mat.Air)
+	T:FillBlock(cf * CFrame.new(0, -3, 3), Vector3.new(24, 6, 34), blood and Mat.Slate or Mat.Ground)
 	local m = Instance.new("Model")
 	m.Name = "Gate"
 	m.Parent = f
@@ -570,7 +581,7 @@ local function buildGate(d, f)
 			lantern(m, cf * CFrame.new(sx * 7.5, 10, -2.6))
 		end
 		P(m, Vector3.new(19, 1.6, 2.6), cf * CFrame.new(0, 13.6, -1) * CFrame.Angles(0, 0, math.rad(4)), DARKRED, Mat.Slate, "GateBeam")
-		sign(m, cf * CFrame.new(0, 11.6, -2.4) * CFrame.Angles(0, math.pi, 0), Vector3.new(9, 2.2, 0.3), "血雲洞天", rgb(30, 18, 20), rgb(235, 70, 70))
+		sign(m, cf * CFrame.new(0, 11.6, -2.4), Vector3.new(9, 2.2, 0.3), "血雲洞天", rgb(30, 18, 20), rgb(235, 70, 70))
 		for k = -2, 2 do
 			P(m, Vector3.new(0.6, 2, 0.05), cf * CFrame.new(k * 2.4, 9.2 - math.abs(k) * 0.3, -1.6), TALISMAN, Mat.SmoothPlastic, "Talisman").CanCollide = false
 		end
@@ -583,13 +594,13 @@ local function buildGate(d, f)
 			P(m, Vector3.new(1.4, 12, 1.4), cf * CFrame.new(sx * 5.6, 6, -0.5), DEAD, Mat.Wood, "Support")
 			local t = P(m, Vector3.new(0.6, 0.6, 0.6), cf * CFrame.new(sx * 5.6, 9, -1.6), TOX, Mat.Neon, "Torch")
 			fire(t, rgb(150, 255, 90), 3)
-			light(t, rgb(170, 255, 120), 24, 1.6)
+			light(t, rgb(170, 255, 120), 18, 0.9)
 			P(m, Vector3.new(1.6, 1.6, 1.6), cf * CFrame.new(sx * 9, 5.2, -3), BONE, Mat.SmoothPlastic, "Skull", "ball")
 			P(m, Vector3.new(0.5, 5, 0.5), cf * CFrame.new(sx * 9, 2.2, -3), DEAD, Mat.Wood, "TotemPole")
 		end
 		P(m, Vector3.new(13, 1.4, 1.6), cf * CFrame.new(0, 12, -0.5), DEAD, Mat.Wood, "SupportBeam")
-		sign(m, cf * CFrame.new(0, 13.6, -1.4) * CFrame.Angles(0, math.pi, 0), Vector3.new(9, 2.2, 0.3), "毒龍洞", rgb(36, 46, 32), rgb(180, 255, 130))
-		sign(m, cf * CFrame.new(-8, 3, -6) * CFrame.Angles(0, math.pi + 0.3, math.rad(-6)), Vector3.new(4, 2.6, 0.3), "生人勿近", rgb(70, 56, 40), rgb(230, 70, 60))
+		sign(m, cf * CFrame.new(0, 13.6, -1.4), Vector3.new(9, 2.2, 0.3), "毒龍洞", rgb(36, 46, 32), rgb(180, 255, 130))
+		sign(m, cf * CFrame.new(-8, 3, -6) * CFrame.Angles(0, 0.3, math.rad(-6)), Vector3.new(4, 2.6, 0.3), "生人勿近", rgb(70, 56, 40), rgb(230, 70, 60))
 		P(m, Vector3.new(0.5, 4, 0.5), cf * CFrame.new(-8, 1.6, -6.2), DEAD, Mat.Wood, "SignPost")
 		mushrooms(m, cf * CFrame.new(7, 0, -4), VIOLET, 3)
 		bones(m, cf * CFrame.new(3, 0, -6), BONE)
@@ -657,6 +668,11 @@ local function spawnPoints(d)
 end
 
 ---------------------------------------------------------------- 짓기
+-- 판 뒤 실제 바닥 높이 (복셀 4칸 단위라 설계 높이보다 조금 올라온다: 장식이 묻히지 않게 여기에 맞춘다)
+floorAt = function(p)
+	local r = workspace:Raycast(p + Vector3.new(0, 8, 0), Vector3.new(0, -20, 0), terrainOnly)
+	return r and Vector3.new(p.X, r.Position.Y, p.Z) or p
+end
 function B.build(only)
 	local D = require(game.ReplicatedStorage.Dungeons:Clone())
 	local world = workspace:FindFirstChild("World")
@@ -667,6 +683,7 @@ function B.build(only)
 	for _, d in ipairs(D.list) do
 		if not only or only[d.id] then
 			local old = root:FindFirstChild(d.id)
+			local prevGate = old and old:GetAttribute("GatePos")
 			if old then
 				old:Destroy()
 			end
@@ -680,7 +697,7 @@ function B.build(only)
 			m.Parent = f
 			local rng = Random.new(#d.id * 31)
 			for _, n in ipairs(d.nodes) do
-				local c = d.origin + Vector3.new(n.x, 0, n.z)
+				local c = floorAt(d.origin + Vector3.new(n.x, 0, n.z))
 				if d.style == "blood" then
 					bloodRoom(m, d, n, c, rng)
 				else
@@ -688,15 +705,15 @@ function B.build(only)
 				end
 			end
 			local entry = d.nodes[1]
-			local ec = d.origin + Vector3.new(entry.x, 0, entry.z)
+			local ec = floorAt(d.origin + Vector3.new(entry.x, 0, entry.z))
 			marker(m, "DungeonSpawn", CFrame.lookAt(ec + Vector3.new(2, 3, 0), ec + Vector3.new(20, 3, 0)))
 			local shaftColor = d.style == "blood" and rgb(255, 200, 170) or rgb(220, 255, 210)
 			exitShaft(m, CFrame.lookAt(ec + Vector3.new(-entry.r + 5, 0, 0), ec + Vector3.new(0, 0, 0)), shaftColor, "DungeonExit")
 			local bn = d.nodes[#d.nodes]
-			local bc = d.origin + Vector3.new(bn.x, 0, bn.z)
+			local bc = floorAt(d.origin + Vector3.new(bn.x, 0, bn.z))
 			local ea = math.rad(270) -- 옆벽 (안쪽 +X에는 호수·정전이 있다)
 			exitShaft(m, CFrame.lookAt(bc + Vector3.new(math.cos(ea), 0, math.sin(ea)) * (bn.r - 7), bc), shaftColor, "BossExit")
-			local gatePos = buildGate(d, f)
+			local gatePos = buildGate(d, f, prevGate)
 			local sp = spawnPoints(d)
 			table.insert(out, string.format("%s parts %d spawns %d gate (%d,%d,%d)", d.id, #m:GetDescendants(), sp, gatePos.X, gatePos.Y, gatePos.Z))
 		end
