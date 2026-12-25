@@ -1,10 +1,13 @@
 -- 개발용: 장강수로채(長江水路寨) 짓기 (Studio 편집 모드에서 실행)
 --   local F = require(game.ServerStorage._WaterFort)  F.build()
--- 장강 남쪽 기슭(중심 770, 1095). 북쪽(-Z)이 강: 물문 → 잔교 두 줄 → 묶어 둔 수적선 두 척.
--- 목책(120×100) · 망루 다섯 · 취의청(聚義廳) · 수적 숙소 넷 · 그물 건조대 · 모닥불. 가운데 마당(반지름 20)은 채주 자리라 비워 둔다.
+-- 동해 바닷가(중심 1385, 720). 요새 안쪽 좌표(x, z)에서 -z 쪽이 바다(세계 +X, 동쪽)를 바라본다:
+--   세계 위치 = (C.X - z, C.Z + x)
+-- 바다 물문 → 잔교 세 줄 → 묶어 둔 수적선 네 척. 목책(200×150, 안쪽 땅을 평평하게 고른다) · 망루 여덟 ·
+-- 취의청(聚義廳) 2층 · 수적 숙소 여덟 · 창고 · 봉화대 · 그물 건조대 · 모닥불. 가운데 마당(반지름 26)은 채주 자리라 비워 둔다.
 local F = {}
 local Mat = Enum.Material
-local C = Vector3.new(770, 0, 1095)
+local C = Vector3.new(1385, 0, 720)
+local FRAME = CFrame.new(C) * CFrame.Angles(0, -math.pi / 2, 0) -- 안쪽 -Z = 세계 +X (바다)
 
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -43,10 +46,16 @@ local function ground(x, z)
 	local r = workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -500, 0), rp)
 	return r and r.Position.Y or 2, r and r.Material == Mat.Water
 end
--- 중심 기준 (x, z) → 땅 위 CFrame (북쪽 = 강을 바라본다)
+-- 요새 안쪽 (x, z) → 땅 위 CFrame (요새와 같은 방향, -z = 바다)
 local function at(x, z, yOff)
-	local y = ground(C.X + x, C.Z + z)
-	return CFrame.new(C.X + x, y + (yOff or 0), C.Z + z)
+	local w = FRAME:PointToWorldSpace(Vector3.new(x, 0, z))
+	local y = ground(w.X, w.Z)
+	return CFrame.new(w.X, y + (yOff or 0), w.Z) * FRAME.Rotation
+end
+-- 물 위 (잔교·배): 높이를 정해서
+local function atY(x, z, y)
+	local w = FRAME:PointToWorldSpace(Vector3.new(x, 0, z))
+	return CFrame.new(w.X, y, w.Z) * FRAME.Rotation
 end
 
 local function roof(parent, cf, w, d, h, color, mat)
@@ -185,72 +194,87 @@ function F.build()
 	local m = Instance.new("Model")
 	m.Name = "WaterFort"
 	m.Parent = world
+	local W, D = 100, 75 -- 목책 반너비(안쪽 x) · 반깊이(안쪽 z)
 
-	-- 잔교 자리에 떠 있던 배(Boats)는 치운다
-	local boats = world:FindFirstChild("Landscape") and world.Landscape:FindFirstChild("Boats")
+	-- 안쪽 땅 고르기: 높이 2로 평평하게 (목책 바깥 6까지)
+	local T = workspace.Terrain
+	local box = FRAME * CFrame.new(0, 0, 4)
+	T:FillBlock(box * CFrame.new(0, 24, 0), Vector3.new(2 * W + 12, 44, 2 * D + 20), Mat.Air)
+	T:FillBlock(box * CFrame.new(0, -6, 0), Vector3.new(2 * W + 12, 16, 2 * D + 20), Mat.Ground)
+	T:FillBlock(box * CFrame.new(0, 1.5, 0), Vector3.new(2 * W + 12, 1, 2 * D + 20), Mat.Grass)
+	-- 둘레 띠: 바깥 땅으로 낮아지며 이어지게 (뭍 쪽 세 면, 턱이 보이지 않게)
+	for i, pad in ipairs({ 10, 20, 30 }) do
+		local top = 3.6 - i * 0.5
+		T:FillBlock(FRAME * CFrame.new(0, top - 0.5, 4 + pad / 2), Vector3.new(2 * W + 12 + 2 * pad, 1, 2 * D + 20 + pad), Mat.Grass)
+	end
+	-- 물문 앞 모래톱 (물가까지)
+	T:FillBlock(FRAME * CFrame.new(0, -4, -D - 12), Vector3.new(60, 12, 24), Mat.Sand)
+
+	-- 잔교 자리에 떠 있던 배(Boats)와 안쪽 나무는 치운다
 	local removed = 0
+	local function inside(p, pad, zmin)
+		local l = FRAME:PointToObjectSpace(Vector3.new(p.X, 0, p.Z))
+		return math.abs(l.X) < W + pad and l.Z > (zmin or -D - pad) and l.Z < D + pad
+	end
+	local boats = world:FindFirstChild("Landscape") and world.Landscape:FindFirstChild("Boats")
 	for _, b in ipairs(boats and boats:GetChildren() or {}) do
-		local p = b:GetPivot().Position
-		if math.abs(p.X - C.X) < 80 and p.Z > C.Z - 140 and p.Z < C.Z - 30 then
+		if inside(b:GetPivot().Position, 30, -D - 140) then
 			b:Destroy()
 			removed += 1
 		end
 	end
-	-- 안쪽 나무·풀 치우기
-	for _, f in ipairs({ "Nature", "Foliage", "Biomes" }) do
-		local folder = world:FindFirstChild(f, true)
+	for _, folder in ipairs({ workspace:FindFirstChild("Nature"), world.Landscape:FindFirstChild("Biomes"), world.Landscape:FindFirstChild("Roadside") }) do
 		if folder then
 			for _, d in ipairs(folder:GetDescendants()) do
-				if d:IsA("Model") or (d:IsA("BasePart") and d.Parent == folder) then
-					local p = d:IsA("Model") and d:GetPivot().Position or d.Position
-					if math.abs(p.X - C.X) < 66 and math.abs(p.Z - C.Z) < 56 then
-						d:Destroy()
-					end
+				if d:IsA("Model") and d.Parent and inside(d:GetPivot().Position, 8) then
+					d:Destroy()
 				end
 			end
 		end
 	end
 
-	-- 목책: x ±60, z -50 ~ 50. 북쪽 물문(x ±14)은 비운다
+	-- 목책: 바다 쪽(-z) 물문(x ±18)은 비운다
 	local function stakes(x0, z0, x1, z1)
 		local len = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
 		local n = math.floor(len / 2.4)
 		for i = 0, n do
 			local t = i / n
 			local x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
-			local h = 10 + (i % 3) * 1.2
+			local h = 12 + (i % 3) * 1.4
 			local cf = at(x, z)
-			P(m, Vector3.new(1.8, h + 3, 1.8), cf * CFrame.new(0, h / 2 - 1.5, 0), i % 2 == 0 and WOOD or WOOD_D, Mat.Wood, "Stake")
-			P(m, Vector3.new(1.4, 1.4, 1.4), cf * CFrame.new(0, h, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), WOOD_D, Mat.Wood, "StakeTip")
+			P(m, Vector3.new(2, h + 3, 2), cf * CFrame.new(0, h / 2 - 1.5, 0), i % 2 == 0 and WOOD or WOOD_D, Mat.Wood, "Stake")
+			P(m, Vector3.new(1.5, 1.5, 1.5), cf * CFrame.new(0, h, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), WOOD_D, Mat.Wood, "StakeTip")
 		end
-		for _, y in ipairs({ 3, 7.5 }) do
-			local mid = at((x0 + x1) / 2, (z0 + z1) / 2)
-			P(m, Vector3.new(len, 0.6, 0.6), CFrame.lookAt(mid.Position + Vector3.new(0, y, 0), mid.Position + Vector3.new(x1 - x0, y, z1 - z0)) * CFrame.Angles(0, math.rad(90), 0), WOOD_D, Mat.Wood, "Rail")
+		local a, b = at(x0, z0).Position, at(x1, z1).Position
+		for _, y in ipairs({ 3.5, 9 }) do
+			local pa, pb = a + Vector3.new(0, y, 0), b + Vector3.new(0, y, 0)
+			P(m, Vector3.new(0.7, 0.7, len), CFrame.lookAt((pa + pb) / 2, pb), WOOD_D, Mat.Wood, "Rail")
 		end
 	end
-	stakes(-60, -50, -14, -50)
-	stakes(14, -50, 60, -50)
-	stakes(-60, 50, 60, 50)
-	stakes(-60, -50, -60, 50)
-	stakes(60, -50, 60, 50)
+	stakes(-W, -D, -18, -D)
+	stakes(18, -D, W, -D)
+	stakes(-W, D, W, D)
+	stakes(-W, -D, -W, D)
+	stakes(W, -D, W, D)
 
-	-- 물문 + 현판
-	local g = at(0, -50)
+	-- 물문 + 현판 (바다를 바라본다)
+	local g = at(0, -D)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(m, Vector3.new(2.4, 20, 2.4), g * CFrame.new(sx * 13, 9, 0), WOOD_D, Mat.Wood, "GatePost")
-		lantern(m, g * CFrame.new(sx * 13, 14, -1.8))
+		P(m, Vector3.new(3, 24, 3), g * CFrame.new(sx * 17, 11, 0), WOOD_D, Mat.Wood, "GatePost")
+		lantern(m, g * CFrame.new(sx * 17, 17, -2.2))
 	end
-	P(m, Vector3.new(30, 2, 2.6), g * CFrame.new(0, 18.6, 0), WOOD_D, Mat.Wood, "GateBeam")
-	P(m, Vector3.new(30, 1, 2.8), g * CFrame.new(0, 16.4, 0), RED, Mat.Wood, "GateTrim")
-	sign(m, g * CFrame.new(0, 14.4, -1.5) * CFrame.Angles(0, math.pi, 0), Vector3.new(16, 3.6, 0.3), "長江水路寨", rgb(30, 26, 24), rgb(230, 200, 120))
+	P(m, Vector3.new(38, 2.4, 3.2), g * CFrame.new(0, 22.6, 0), WOOD_D, Mat.Wood, "GateBeam")
+	P(m, Vector3.new(38, 1.2, 3.4), g * CFrame.new(0, 20, 0), RED, Mat.Wood, "GateTrim")
+	roof(m, g * CFrame.new(0, 23.8, 0), 42, 7, 3.2, rgb(44, 40, 38))
+	sign(m, g * CFrame.new(0, 17.6, -1.8) * CFrame.Angles(0, math.pi, 0), Vector3.new(20, 4.4, 0.3), "長江水路寨", rgb(30, 26, 24), rgb(230, 200, 120))
 	-- 이름표
-	local anchor = P(m, Vector3.new(1, 1, 1), g * CFrame.new(0, 30, 0), WOOD, Mat.Wood, "LabelAnchor")
+	local anchor = P(m, Vector3.new(1, 1, 1), g * CFrame.new(0, 36, 0), WOOD, Mat.Wood, "LabelAnchor")
 	anchor.Transparency = 1
 	anchor.CanCollide = false
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "RegionLabel"
 	bb.Size = UDim2.new(0, 240, 0, 56)
-	bb.MaxDistance = 320
+	bb.MaxDistance = 360
 	bb.Parent = anchor
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.new(1, 0, 0.6, 0)
@@ -265,81 +289,108 @@ function F.build()
 	local st = t:Clone()
 	st.Size = UDim2.new(1, 0, 0.4, 0)
 	st.Position = UDim2.new(0, 0, 0.6, 0)
-	st.Text = "수적 소굴 · Lv.18~26"
+	st.Text = "동해 수적 소굴 · Lv.18~26"
 	st.TextColor3 = rgb(160, 210, 255)
 	st.Parent = bb
 
-	-- 망루 다섯 (네 모서리 + 물문 옆)
-	for _, p in ipairs({ { -60, -50 }, { 60, -50 }, { -60, 50 }, { 60, 50 } }) do
-		tower(m, at(p[1], p[2]), 16)
+	-- 망루 여덟 (네 모서리 + 긴 변 가운데 + 물문 양옆)
+	for _, p in ipairs({ { -W, -D }, { W, -D }, { -W, D }, { W, D }, { -W, 0 }, { W, 0 } }) do
+		tower(m, at(p[1], p[2]), 18)
 	end
-	tower(m, at(-20, -56), 18)
+	tower(m, at(-28, -D - 4), 20)
+	tower(m, at(28, -D - 4), 20)
 
-	-- 잔교 둘 (물문에서 강으로) + 수적선 + 작은 배
-	local waterY = 0
-	for _, px in ipairs({ -22, 22 }) do
-		local z0, z1 = -48, -104
+	-- 잔교 셋 (물문에서 바다로) + 수적선 넷
+	local function waterAt(x, z)
+		local w = FRAME:PointToWorldSpace(Vector3.new(x, 0, z))
+		local y, wet = ground(w.X, w.Z)
+		return wet and y or nil
+	end
+	local waterY = waterAt(0, -D - 90) or waterAt(0, -D - 60) or 0
+	local z0, z1 = -D + 2, -D - 110
+	for _, px in ipairs({ -40, 0, 40 }) do
 		local mid = (z0 + z1) / 2
-		P(m, Vector3.new(7, 0.8, z0 - z1), CFrame.new(C.X + px, waterY + 1.6, C.Z + mid), rgb(124, 92, 60), Mat.WoodPlanks, "Pier")
-		for z = z0, z1, -8 do
+		P(m, Vector3.new(8, 0.8, z0 - z1), atY(px, mid, waterY + 1.8), rgb(124, 92, 60), Mat.WoodPlanks, "Pier")
+		for z = z0, z1, -9 do
 			for _, sx in ipairs({ -1, 1 }) do
-				P(m, Vector3.new(0.9, 7, 0.9), CFrame.new(C.X + px + sx * 3.2, waterY - 1.5, C.Z + z), WOOD_D, Mat.Wood, "Piling")
+				P(m, Vector3.new(1, 10, 1), atY(px + sx * 3.6, z, waterY - 2.6), WOOD_D, Mat.Wood, "Piling")
 			end
 		end
-		ship(m, CFrame.new(C.X + px + (px < 0 and -12 or 12), waterY - 0.6, C.Z - 82))
+		lantern(m, atY(px + 3.6, z1 + 2, waterY + 5))
+		P(m, Vector3.new(0.5, 4, 0.5), atY(px + 3.6, z1 + 2, waterY + 3), WOOD_D, Mat.Wood, "LampPost")
 	end
-	-- 물가 그물 건조대
-	for i = 0, 2 do
-		local cf = at(-44 + i * 9, -40)
-		P(m, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(-3.5, 3, 0), WOOD_D, Mat.Wood, "NetPole")
-		P(m, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(3.5, 3, 0), WOOD_D, Mat.Wood, "NetPole")
-		local net = P(m, Vector3.new(7, 4.4, 0.1), cf * CFrame.new(0, 3.6, 0), rgb(90, 96, 80), Mat.Fabric, "Net")
+	for _, s in ipairs({ { -54, -92 }, { -26, -100 }, { 26, -96 }, { 54, -88 } }) do
+		ship(m, atY(s[1], s[2] - D + 50, waterY - 0.6))
+	end
+	-- 물가 그물 건조대 · 창고
+	for i = 0, 3 do
+		local cf = at(-86 + i * 10, -D + 12)
+		P(m, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(-4, 3, 0), WOOD_D, Mat.Wood, "NetPole")
+		P(m, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(4, 3, 0), WOOD_D, Mat.Wood, "NetPole")
+		local net = P(m, Vector3.new(8, 4.4, 0.1), cf * CFrame.new(0, 3.6, 0), rgb(90, 96, 80), Mat.Fabric, "Net")
 		net.Transparency = 0.45
 	end
-
-	-- 취의청 (남쪽): 기단 + 본채 + 기둥 + 겹지붕 + 현판 + 깃발
-	local hall = at(0, 32)
-	P(m, Vector3.new(44, 2, 18), hall * CFrame.new(0, 1, 0), rgb(80, 74, 70), Mat.Slate, "HallBase")
-	P(m, Vector3.new(36, 12, 12), hall * CFrame.new(0, 8, 1), rgb(96, 60, 40), Mat.WoodPlanks, "HallBody")
-	for i = -3, 3 do
-		P(m, Vector3.new(1.4, 12, 1.4), hall * CFrame.new(i * 5.6, 8, -5.6), WOOD_D, Mat.Wood, "HallPillar")
-	end
-	P(m, Vector3.new(6, 8, 0.4), hall * CFrame.new(0, 6, -5.1), rgb(40, 28, 22), Mat.Wood, "HallDoor")
-	roof(m, hall * CFrame.new(0, 14, 1), 42, 18, 5, rgb(44, 40, 38))
-	P(m, Vector3.new(22, 4, 8), hall * CFrame.new(0, 19, 1), rgb(96, 60, 40), Mat.WoodPlanks, "HallUpper")
-	roof(m, hall * CFrame.new(0, 21, 1), 28, 12, 4, rgb(44, 40, 38))
-	sign(m, hall * CFrame.new(0, 12.4, -6.3) * CFrame.Angles(0, math.pi, 0), Vector3.new(10, 2.6, 0.3), "聚義廳", rgb(30, 26, 24), rgb(230, 200, 120))
 	for _, sx in ipairs({ -1, 1 }) do
-		lantern(m, hall * CFrame.new(sx * 8, 11, -7))
-		flag(m, hall * CFrame.new(sx * 24, 0, -6), 20, NAVY, "長江")
-	end
-
-	-- 숙소 넷 (동서)
-	for _, sx in ipairs({ -1, 1 }) do
-		for _, z in ipairs({ -10, 22 }) do
-			hut(m, at(sx * 44, z) * CFrame.Angles(0, math.rad(sx * 90), 0), 14, 10)
+		local wh = at(sx * 66, -D + 22)
+		P(m, Vector3.new(26, 10, 14), wh * CFrame.new(0, 5, 0), rgb(110, 80, 54), Mat.WoodPlanks, "Warehouse")
+		roof(m, wh * CFrame.new(0, 10, 0), 28, 16, 4, THATCH, Mat.Fabric)
+		P(m, Vector3.new(6, 7, 0.4), wh * CFrame.new(0, 3.5, 7.1), WOOD_D, Mat.Wood, "WarehouseDoor")
+		for k = 0, 4 do
+			P(m, Vector3.new(3, 3, 3), wh * CFrame.new(-10 + k * 4.6, 1.5, 10), rgb(140, 104, 64), Mat.WoodPlanks, "Crate")
 		end
 	end
 
-	-- 모닥불 둘 + 무기대 + 술통 (가운데 마당은 비운다)
+	-- 취의청 (뭍 쪽): 기단 + 본채 + 기둥 + 겹지붕 + 2층 + 현판 + 깃발
+	local hall = at(0, D - 32)
+	P(m, Vector3.new(60, 2.4, 24), hall * CFrame.new(0, 1.2, 0), rgb(80, 74, 70), Mat.Slate, "HallBase")
+	P(m, Vector3.new(14, 1.2, 6), hall * CFrame.new(0, 0.6, -14), rgb(80, 74, 70), Mat.Slate, "HallStep")
+	P(m, Vector3.new(50, 14, 16), hall * CFrame.new(0, 9.4, 1.5), rgb(96, 60, 40), Mat.WoodPlanks, "HallBody")
+	for i = -4, 4 do
+		P(m, Vector3.new(1.6, 14, 1.6), hall * CFrame.new(i * 5.8, 9.4, -7.4), WOOD_D, Mat.Wood, "HallPillar")
+	end
+	P(m, Vector3.new(8, 10, 0.4), hall * CFrame.new(0, 7.4, -6.5), rgb(40, 28, 22), Mat.Wood, "HallDoor")
+	roof(m, hall * CFrame.new(0, 16.4, 1.5), 58, 24, 6, rgb(44, 40, 38))
+	P(m, Vector3.new(30, 6, 10), hall * CFrame.new(0, 22.4, 1.5), rgb(96, 60, 40), Mat.WoodPlanks, "HallUpper")
+	roof(m, hall * CFrame.new(0, 25.4, 1.5), 36, 15, 5, rgb(44, 40, 38))
+	sign(m, hall * CFrame.new(0, 14.2, -8.4) * CFrame.Angles(0, math.pi, 0), Vector3.new(12, 3, 0.3), "聚義廳", rgb(30, 26, 24), rgb(230, 200, 120))
 	for _, sx in ipairs({ -1, 1 }) do
-		local cf = at(sx * 28, -26)
-		for k = 0, 5 do
-			P(m, Vector3.new(1, 1, 1), cf * CFrame.Angles(0, k / 6 * math.pi * 2, 0) * CFrame.new(1.8, 0.4, 0), rgb(80, 76, 72), Mat.Rock, "FireStone", "ball")
+		lantern(m, hall * CFrame.new(sx * 10, 13, -9))
+		flag(m, hall * CFrame.new(sx * 32, 0, -8), 24, NAVY, "長江")
+	end
+
+	-- 숙소 여덟 (좌우 두 줄)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -30, -6, 18, 42 }) do
+			hut(m, at(sx * 80, z) * CFrame.Angles(0, math.rad(sx * 90), 0), 14, 10)
 		end
-		fire(P(m, Vector3.new(3, 0.6, 0.6), cf * CFrame.new(0, 0.4, 0), WOOD_D, Mat.Wood, "FireLog"), 6)
-		local rack = at(sx * 30, 12)
+	end
+
+	-- 봉화대 (뒤편 모서리)
+	local bc = at(-W + 14, D - 14)
+	P(m, Vector3.new(8, 10, 8), bc * CFrame.new(0, 5, 0), rgb(110, 104, 96), Mat.Cobblestone, "BeaconBase")
+	fire(P(m, Vector3.new(4, 1, 4), bc * CFrame.new(0, 10.5, 0), WOOD_D, Mat.Wood, "BeaconFire"), 9)
+
+	-- 모닥불 넷 + 무기대 + 술통 (가운데 마당은 비운다)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -40, 14 }) do
+			local cf = at(sx * 40, z)
+			for k = 0, 5 do
+				P(m, Vector3.new(1, 1, 1), cf * CFrame.Angles(0, k / 6 * math.pi * 2, 0) * CFrame.new(1.8, 0.4, 0), rgb(80, 76, 72), Mat.Rock, "FireStone", "ball")
+			end
+			fire(P(m, Vector3.new(3, 0.6, 0.6), cf * CFrame.new(0, 0.4, 0), WOOD_D, Mat.Wood, "FireLog"), 6)
+		end
+		local rack = at(sx * 46, -14)
 		P(m, Vector3.new(7, 0.4, 0.4), rack * CFrame.new(0, 4, 0), WOOD_D, Mat.Wood, "RackBar")
 		for k = -1, 1 do
 			P(m, Vector3.new(0.3, 6, 0.3), rack * CFrame.new(k * 2.2, 3, 0) * CFrame.Angles(0, 0, math.rad(6)), WOOD_D, Mat.Wood, "RackSpear")
 			P(m, Vector3.new(0.2, 1.2, 0.6), rack * CFrame.new(k * 2.2 + 0.3, 6.4, 0), rgb(170, 170, 180), Mat.Metal, "RackTip", "wedge")
 		end
-		for k = 0, 2 do
-			local b = at(sx * 36 + k * 2.2 * sx, 40)
+		for k = 0, 3 do
+			local b = at(sx * 40 + k * 2.4 * sx, D - 14)
 			P(m, Vector3.new(2.4, 2.4, 2.4), b * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(90)), rgb(110, 80, 50), Mat.Wood, "WineBarrel", "cyl")
 		end
 	end
-	return string.format("waterfort parts %d, boats removed %d", #m:GetDescendants(), removed)
+	return string.format("waterfort parts %d, boats removed %d, water %.1f", #m:GetDescendants(), removed, waterY)
 end
 
 return F
