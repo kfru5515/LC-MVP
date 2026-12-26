@@ -6,7 +6,7 @@
 --   배경 음악      : 켜기 / 끄기          (Sfx.setBgmMuted, 효과음은 그대로)
 --   피해 숫자      : 켜기 / 끄기          (머리 위에 뜨는 데미지 숫자, CombatFxClient가 LocalPlayer 속성 HideDmgPop을 본다)
 --   자동 물약      : 끄기 / 30% / 50%     (체력이 이만큼 아래로 떨어지면 체력 물약을 저절로 마신다. HUD가 속성 AutoPotion을 본다)
---   초식 외침      : 모두 / 보스만 / 끄기 (스킬을 쓸 때 초식 이름을 외친다. SkillVoice가 속성 SkillVoice를 본다)
+--   기합 소리      : 모두 / 보스만 / 끄기 (스킬을 쓸 때 기합·함성을 낸다. SkillVoice가 속성 SkillVoice를 본다)
 --   자동 마나 물약 : 끄기 / 20% / 40%     (내공(MP)이 이만큼 아래로 떨어지면 마나 물약을 마신다. HUD가 속성 AutoMana를 본다)
 -- 강화 빛은 서버가 캐릭터의 EquipVisuals 폴더 안에 만든다. 여기서는 내 화면에서만 켜고 끄거나 줄인다.
 
@@ -318,7 +318,7 @@ addRow(4, "배경 음악", "bgm", { { true, "켜기" }, { false, "끄기" } })
 addRow(5, "피해 숫자", "damageNumbers", { { true, "켜기" }, { false, "끄기" } })
 addRow(6, "자동 물약", "autoPotion", { { 0, "끄기" }, { 30, "체력 30%" }, { 50, "체력 50%" } })
 addRow(7, "자동 마나 물약", "autoMana", { { 0, "끄기" }, { 20, "MP 20%" }, { 40, "MP 40%" } })
-addRow(8, "초식 외침", "skillVoice", { { "all", "모두" }, { "boss", "보스만" }, { "off", "끄기" } })
+addRow(8, "기합 소리", "skillVoice", { { "all", "모두" }, { "boss", "보스만" }, { "off", "끄기" } })
 
 -- 화면이 낮으면(폰) Roblox 상단 바 아래 남은 높이에 맞춰 창을 줄인다
 do

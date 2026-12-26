@@ -211,8 +211,8 @@ local function playSet(set, model)
 		task.delay(delay, function()
 			if r.Parent then
 				if name == "kiai" then
-					-- 기합: 넷 중 하나, 사람 목소리라 몸집 따라 너무 낮아지지 않게
-					Sfx.play3D("kiai" .. math.random(1, 4), r.Position, pitch * math.clamp(pitchMul, 0.9, 1.1) * (0.95 + math.random() * 0.1), 1.15)
+					-- 기합: 무인마다 정해진 목소리(Sfx.kiai who=모델), 사람 목소리라 몸집 따라 너무 낮아지지 않게
+					Sfx.kiai("mid", r.Position, pitch * math.clamp(pitchMul, 0.9, 1.1), 1.15, model)
 					return
 				end
 				Sfx.play3D(name, r.Position, pitch * pitchMul * (0.96 + math.random() * 0.08), 1.15)
