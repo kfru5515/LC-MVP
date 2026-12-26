@@ -896,7 +896,7 @@ local function nearestRegionName(pos)
 	if hq and WorldMap.byId[hq] then
 		return WorldMap.byId[hq].name .. " 대전"
 	end
-	if WorldConfig.isInSafeZone(pos) then
+	if WorldConfig.isInTown(pos) then
 		return "낙양성"
 	end
 	local best, bd = nil, math.huge

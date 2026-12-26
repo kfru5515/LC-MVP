@@ -74,6 +74,18 @@ table.insert(WorldConfig.npcs, {
 	greeting = "쉿, 목소리 낮추시오. 대상 행렬이 마교 놈들한테 털렸는데 약 보따리는 무사하더군. 천마관 너머로 가려거든 넉넉히 사 가시오.",
 })
 
+-- 무림맹 전초 야영지 (천마신교 총단 정문 밖, tools/_Saewoe S.camp): 천마전 결전을 앞두고 치료·보급
+table.insert(WorldConfig.npcs, {
+	id = "camp_healer", name = "무림맹 의원 진소하", kind = "healer", style = "healer", icon = "💚", roam = 1.5,
+	pos = Vector3.new(-2113.3, 0, -294.7), face = Vector3.new(-2101.7, 0, -295.2), color = Color3.fromRGB(235, 235, 245),
+	greeting = "천마전에 드시기 전에 상처부터 보여 주세요. 좌우호법을 쓰러뜨려도 천마가 깨어나면 그때부터가 진짜 싸움이에요.",
+})
+table.insert(WorldConfig.npcs, {
+	id = "camp_sutler", name = "무림맹 군수 장보", kind = "shop", shop = "camp", style = "peddler", icon = "🎒", roam = 1.5,
+	pos = Vector3.new(-2091.7, 0, -287.4), face = Vector3.new(-2101.7, 0, -295.2), color = Color3.fromRGB(96, 110, 130),
+	greeting = "무림맹 보급소요. 혼자 들어갔다간 호법 손에 뼈도 못 추리니, 동료를 모으고 약을 넉넉히 챙기시오.",
+})
+
 -- 길가 객잔 (tools/_Landscape L.roads가 지은 다섯 곳): 문 앞 주인(객잔 음식·물약)과 수레 옆 잡화 상인.
 -- style = NpcLooks.STYLES 이름 (Npcs 스크립트가 id에 맞는 차림이 없으면 이것을 쓴다)
 for _, npc in ipairs({
@@ -359,9 +371,16 @@ WorldConfig.hq = {
 	},
 }
 
-function WorldConfig.isInSafeZone(position)
+-- 낙양성 성벽 안 (지역 이름·마을 음악용)
+function WorldConfig.isInTown(position)
 	local b = WorldConfig.townBounds
 	return math.abs(position.X - b.center.X) <= b.half and math.abs(position.Z - b.center.Z) <= b.half
+end
+
+-- 안전지대: 낙양성 안 + 천마신교 총단 정문 밖 무림맹 야영지 (공격·피격 없음, 몬스터가 쫓아오지 않는다)
+local CheonmaHall = require(game:GetService("ReplicatedStorage"):WaitForChild("CheonmaHall"))
+function WorldConfig.isInSafeZone(position)
+	return WorldConfig.isInTown(position) or CheonmaHall.inCamp(position)
 end
 
 return WorldConfig

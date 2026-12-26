@@ -148,7 +148,7 @@ task.spawn(function()
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		if root then
-			Sfx.setBgm(WorldConfig.isInSafeZone(root.Position) and "town" or "field")
+			Sfx.setBgm(WorldConfig.isInTown(root.Position) and "town" or "field")
 		else
 			Sfx.setBgm("town") -- 캐릭터 선택 화면
 		end

@@ -164,10 +164,16 @@ WorldMap.regions = {
 		mountain = { at = Vector3.new(-2330, 0, -560), height = 300, radius = 230, snow = true, label = "천산" },
 		level = "Lv.24~30",
 		hunt = {
-			{ at = Vector3.new(-2020, 0, -430), monsters = { "demon_cultist", "demon_cultist", "demon_blade", "demon_elder" } },
-			{ at = Vector3.new(-2260, 0, -60), monsters = { "demon_cultist", "demon_blade", "demon_cultist", "blood_wolf" } },
-			-- 천마관 검문소 (마교 가는 길 한가운데, tools/_Saewoe S.road)
-			{ at = Vector3.new(-2026, 0, -103), monsters = { "demon_cultist", "demon_cultist", "demon_blade", "demon_cultist" } },
+			-- 혈지(血池): 총단 남쪽 핏물 못 (tools/_Saewoe S.outskirts)
+			{ at = Vector3.new(-2036, 0, -451), monsters = { "demon_cultist", "demon_hound", "demon_blade", "demon_elder", "demon_sorcerer" } },
+			-- 외성촌: 총단 북쪽 마교도 마을
+			{ at = Vector3.new(-2254, 0, -43), monsters = { "demon_cultist", "demon_assassin", "demon_cultist", "demon_hound", "blood_wolf" } },
+			-- 연병장: 외성촌 앞 마교 병사 훈련장
+			{ at = Vector3.new(-2150, 0, -31), monsters = { "demon_guard", "demon_blade", "demon_cultist", "demon_guard" } },
+			-- 뇌옥(牢獄): 총단 남쪽 산기슭 감옥
+			{ at = Vector3.new(-2143, 0, -443), monsters = { "demon_jailer", "demon_jailer", "demon_assassin", "demon_elder" } },
+			-- 천마관(天魔關) 요새 (마교 가는 길 한가운데, tools/_Saewoe S.road)
+			{ at = Vector3.new(-2026, 0, -103), monsters = { "demon_cultist", "demon_guard", "demon_blade", "demon_cultist", "demon_assassin" } },
 		},
 	},
 }

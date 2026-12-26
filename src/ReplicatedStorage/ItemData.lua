@@ -523,6 +523,11 @@ local ItemData = {
 			title = "떠돌이 약장수",
 			items = { "potion_hp2", "potion_mp2", "potion_hp", "potion_mp", "scroll_return", "scroll_teleport", "liquor" },
 		},
+		-- 무림맹 전초 야영지 군수 (천마신교 총단 정문 밖): 결전 전 물약·음식
+		camp = {
+			title = "무림맹 보급소",
+			items = { "potion_hp2", "potion_mp2", "potion_hp", "potion_mp", "meat_bun", "noodles", "longjing_tea", "qinggong_pill", "scroll_return", "scroll_teleport" },
+		},
 		inn = {
 			title = "객잔",
 			items = { "meat_bun", "noodles", "liquor", "longjing_tea", "qinggong_pill", "potion_hp", "potion_mp", "potion_hp2", "potion_mp2" },

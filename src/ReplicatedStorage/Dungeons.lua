@@ -88,13 +88,20 @@ function Dungeons.nodePos(d, name)
 	return d.origin + Vector3.new(n.x, 0, n.z)
 end
 
--- 맵 밖 던전 안에 있는지 (좌표로)
+-- 천마전 안 (맵 밖, ReplicatedStorage.CheonmaHall): 던전처럼 InDungeon = "cheonma" (실내 조명·지도 위치)
+local CheonmaHall = require(script.Parent:WaitForChild("CheonmaHall"))
+Dungeons.hall = { id = CheonmaHall.id, name = CheonmaHall.name }
+
+-- 맵 밖 던전 안에 있는지 (좌표로). 천마전 안이면 Dungeons.hall
 function Dungeons.at(pos)
 	for _, d in ipairs(Dungeons.list) do
 		local o = d.origin
 		if pos.X > o.X - 80 and pos.X < o.X + 360 and pos.Z > o.Z - 120 and pos.Z < o.Z + 120 and pos.Y > o.Y - 40 and pos.Y < o.Y + 90 then
 			return d
 		end
+	end
+	if CheonmaHall.at(pos) then
+		return Dungeons.hall
 	end
 	return nil
 end
