@@ -332,4 +332,156 @@ function Sfx.isMuted()
 	return muted
 end
 
+---------------------------------------------------------------------
+-- 외침 (초식 이름을 소리 내어 외친다): AudioTextToSpeech(로블록스 음성 합성)
+--   Sfx.speak(text, part, opts)  : part(머리)에서 나는 소리. opts = { voice = "2", pitch = 1, volume = 1 }
+--   Sfx.preloadSpeech(text, voice): 미리 불러 둔다 (부르는 데 0.4초쯤 걸린다)
+--   불러 둔 것은 다시 쓴다. 처음 외칠 때 0.5초 안에 못 부르면 이번엔 건너뛰고 다음부터 외친다
+--   state: "new" → "queued"(줄 섬) → "loading" → "ok" | "fail"
+---------------------------------------------------------------------
+local speech = {} -- [voice .. "|" .. text] = { tts, state = "new" | "queued" | "loading" | "ok" | "fail" }
+local speechFolder
+local SPEECH_MAX_DIST = 95
+
+local function speechEntry(text, voice)
+	voice = voice or "2"
+	local key = voice .. "|" .. text
+	local e = speech[key]
+	if e then
+		return e
+	end
+	if not speechFolder then
+		speechFolder = Instance.new("Folder")
+		speechFolder.Name = "LocalSpeech"
+		speechFolder.Parent = SoundService
+	end
+	local ok, tts = pcall(Instance.new, "AudioTextToSpeech")
+	if not ok then
+		e = { state = "fail" }
+		speech[key] = e
+		return e
+	end
+	tts.Text = text
+	tts.VoiceId = voice
+	tts.Parent = speechFolder
+	e = { tts = tts, state = "new", key = key }
+	speech[key] = e
+	return e
+end
+
+-- 불러오기 줄: 한꺼번에 많이 부르면 로블록스가 막는다(429). 하나씩 0.35초 간격으로,
+-- 막히면 30초 쉬었다가 다시. 지금 외칠 것(urgent)은 줄 맨 앞으로
+local loadQueue, loaderRunning, pauseUntil = {}, false, 0
+local function runLoader()
+	if loaderRunning then
+		return
+	end
+	loaderRunning = true
+	task.spawn(function()
+		while #loadQueue > 0 do
+			if os.clock() < pauseUntil then
+				task.wait(pauseUntil - os.clock())
+			end
+			local e = table.remove(loadQueue, 1)
+			if e.state == "queued" then
+				e.state = "loading"
+				local okLoad, status = pcall(function()
+					return e.tts:LoadAsync()
+				end)
+				if okLoad and status == Enum.AssetFetchStatus.Success and e.tts.TimeLength > 0 then
+					e.state = "ok"
+				else
+					e.state = "fail"
+					pauseUntil = os.clock() + 30
+					task.delay(30, function() -- 잠깐 막혔을 수 있으니 나중에 다시
+						if speech[e.key] == e then
+							speech[e.key] = nil
+							e.tts:Destroy()
+						end
+					end)
+				end
+				task.wait(0.35)
+			end
+		end
+		loaderRunning = false
+	end)
+end
+local function request(e, urgent)
+	if e.state ~= "new" then
+		if urgent and e.state == "queued" then
+			-- 이미 줄에 있으면 맨 앞으로
+			local i = table.find(loadQueue, e)
+			if i then
+				table.remove(loadQueue, i)
+				table.insert(loadQueue, 1, e)
+			end
+		end
+		return
+	end
+	e.state = "queued"
+	if urgent then
+		table.insert(loadQueue, 1, e)
+	else
+		table.insert(loadQueue, e)
+	end
+	runLoader()
+end
+
+function Sfx.preloadSpeech(text, voice)
+	if started and type(text) == "string" and text ~= "" then
+		request(speechEntry(text, voice), false)
+	end
+end
+
+function Sfx.speak(text, part, opts)
+	if muted or not started or type(text) ~= "string" or text == "" or typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - part.Position).Magnitude > SPEECH_MAX_DIST then
+		return
+	end
+	opts = opts or {}
+	local e = speechEntry(text, opts.voice)
+	request(e, true)
+	local asked = os.clock()
+	task.spawn(function()
+		while (e.state == "loading" or e.state == "queued") and os.clock() - asked < 0.5 do
+			task.wait(0.03)
+		end
+		if e.state ~= "ok" or not part.Parent or muted then
+			return
+		end
+		local tts = e.tts
+		-- 머리에 붙은 스피커: 목소리 높낮이(PitchShifter) → Emitter. 몸이 움직여도 따라간다
+		local att = Instance.new("Attachment")
+		att.Name = "SpeechVoice"
+		att.Parent = part
+		local em = Instance.new("AudioEmitter")
+		em.Parent = att
+		pcall(function()
+			em:SetDistanceAttenuation({ [0] = 1, [20] = 0.8, [55] = 0.35, [SPEECH_MAX_DIST] = 0 })
+		end)
+		local fader = Instance.new("AudioFader")
+		fader.Volume = 1.6 * (opts.volume or 1) * MASTER_SFX
+		fader.Parent = att
+		local src = tts
+		local pitch = opts.pitch or 1
+		if math.abs(pitch - 1) > 0.01 then
+			local sh = Instance.new("AudioPitchShifter")
+			sh.Pitch = pitch
+			sh.Parent = att
+			wire(tts, sh, att)
+			src = sh
+		end
+		wire(src, fader, att)
+		wire(fader, em, att)
+		tts.TimePosition = 0
+		tts:Play()
+		task.delay(tts.TimeLength + 0.4, function()
+			att:Destroy()
+		end)
+	end)
+end
+
 return Sfx

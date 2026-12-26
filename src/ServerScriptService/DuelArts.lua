@@ -446,6 +446,15 @@ function D.tick(model, m, root, def, target, now)
 		end)()
 		arts = def._arts
 	end
+	if not m.shoutList then
+		-- 외칠 초식 이름 목록: 클라이언트가 목소리를 미리 불러 둔다 (SkillVoice)
+		local names = {}
+		for _, a in ipairs(arts) do
+			table.insert(names, a.name)
+		end
+		m.shoutList = true
+		model:SetAttribute("ShoutList", table.concat(names, "|"))
+	end
 	if not m.nextArt then
 		m.nextArt = now + (def.boss and 3.5 or 2.5) + math.random() * 1.5
 		return
