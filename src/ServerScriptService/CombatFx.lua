@@ -115,6 +115,9 @@ function CombatFx.say(model, text, color)
 		old:Destroy()
 	end
 	color = color or Color3.fromRGB(255, 90, 70)
+	-- 외침 신호: 클라이언트(SkillVoice)가 이 글을 목소리로 외친다
+	model:SetAttribute("ShoutText", text)
+	model:SetAttribute("Shout", (model:GetAttribute("Shout") or 0) + 1)
 	local g = Instance.new("BillboardGui")
 	g.Name = "SpeechBubble"
 	g.Size = UDim2.new(0, 260, 0, 54)
