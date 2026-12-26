@@ -400,10 +400,39 @@ local ItemData = {
 			use = { teleport = "luoyang" },
 			icon = "🏯", color = Color3.fromRGB(200, 150, 70), desc = "낙양성으로 귀환 (3초 시전, 맞으면 끊김)",
 		},
-		-- 탈것 (인벤토리에서 누르거나 Z 키: 타기/내리기). 공격·피격 시 내린다 (Mounts)
+		-- 탈것 (인벤토리에서 누르면 그 탈것을 골라 타고, Z 키는 마지막에 고른 탈것으로 타기/내리기). 공격·피격 시 내린다 (Mounts)
+		--   mount = MountLooks.SKINS 이름, speed = 탔을 때 더 붙는 이동 속도
 		mount_horse = {
-			name = "준마 고삐", type = "mount", mount = "horse", price = 2500, level = 5,
-			icon = "🐎", color = Color3.fromRGB(150, 96, 50), desc = "말을 불러 탄다 (Z) · 이동 속도 +16 · 공격하거나 맞으면 내린다",
+			name = "준마 고삐", type = "mount", mount = "horse", speed = 16, price = 2500, level = 5,
+			icon = "🐎", color = Color3.fromRGB(150, 96, 50), desc = "밤색 준마를 불러 탄다 (Z) · 이동 속도 +16 · 공격하거나 맞으면 내린다",
+		},
+		mount_white = {
+			name = "백마 고삐", type = "mount", mount = "white", speed = 16, price = 4000, level = 5,
+			icon = "🐎", color = Color3.fromRGB(232, 230, 224), desc = "흰 말을 불러 탄다 (Z) · 이동 속도 +16",
+		},
+		mount_black = {
+			name = "흑마 고삐", type = "mount", mount = "black", speed = 16, price = 4000, level = 5,
+			icon = "🐎", color = Color3.fromRGB(60, 54, 56), desc = "검은 말을 불러 탄다 (Z) · 이동 속도 +16",
+		},
+		mount_ox = {
+			name = "청우 코뚜레", type = "mount", mount = "ox", speed = 17, price = 6000, level = 10,
+			icon = "🐂", color = Color3.fromRGB(70, 98, 96), desc = "노자가 탔다는 푸른 소를 불러 탄다 (Z) · 이동 속도 +17 · 느긋해 보여도 걸음이 묵직하다",
+		},
+		mount_deer = {
+			name = "백록 굴레", type = "mount", mount = "deer", speed = 18, price = 15000, level = 18,
+			icon = "🦌", color = Color3.fromRGB(236, 230, 216), desc = "신선이 타는 흰 사슴을 불러 탄다 (Z) · 이동 속도 +18",
+		},
+		mount_tiger = {
+			name = "백호 목줄", type = "mount", mount = "tiger", speed = 20, price = 35000, level = 28,
+			icon = "🐅", color = Color3.fromRGB(238, 236, 228), desc = "흰 범을 불러 탄다 (Z) · 이동 속도 +20 · 발소리 없이 달린다",
+		},
+		mount_panther = {
+			name = "흑표 목줄", type = "mount", mount = "panther", speed = 21, price = 60000, level = 38,
+			icon = "🐆", color = Color3.fromRGB(40, 36, 44), desc = "밤그늘 같은 검은 표범을 불러 탄다 (Z) · 이동 속도 +21 · 발소리 없이 달린다",
+		},
+		mount_qilin = {
+			name = "기린 여의주", type = "mount", mount = "qilin", speed = 23, price = 150000, level = 50,
+			icon = "🐉", color = Color3.fromRGB(56, 132, 108), desc = "상서로운 신수 기린을 불러 탄다 (Z) · 이동 속도 +23 · 발굽마다 불꽃이 인다",
 		},
 		scroll_enhance = {
 			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true, target = "weapon",
@@ -460,7 +489,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "scroll_enhance", "scroll_armor", "scroll_accessory" },
+			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin", "scroll_enhance", "scroll_armor", "scroll_accessory" },
 		},
 		smith = {
 			title = "대장간",
@@ -604,6 +633,16 @@ function ItemData.enhanceChance(level)
 		return 1
 	end
 	return math.max(0.2, 1 - (level - cfg.safeLevel + 1) * 0.15)
+end
+
+-- 탈것 이름(MountLooks 스킨) → 탔을 때 더 붙는 이동 속도 (GameServer 이동 속도 계산)
+function ItemData.mountSpeed(skin)
+	for _, def in pairs(ItemData.items) do
+		if def.type == "mount" and def.mount == skin then
+			return def.speed or 16
+		end
+	end
+	return 16
 end
 
 return ItemData
