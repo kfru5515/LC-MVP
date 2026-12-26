@@ -1811,7 +1811,7 @@ P.sw_rain = function(info)
 		lightFlash(info.from, C.gold, r * 2, 4, 0.5)
 	end)
 end
--- 벽력전: 붉은 화살 한 발 → 꽂힌 곳에서 화염 폭발 + 충격파 두 겹 + 연기
+-- 벽력폭전: 붉은 화살 한 발 → 꽂힌 곳에서 화염 폭발 + 충격파 두 겹 + 연기
 P.ar_burst = function(info)
 	local r = info.radius or 10
 	shoot(info, C.fire, function(p)
@@ -1831,7 +1831,7 @@ P.ar_burst = function(info)
 		shake(p, 2.2, 0.3)
 	end, RELEASE)
 end
--- 천라지망: 하늘에 그물 법진 → 화살비 두 번 → 빛그물이 내려앉아 적을 묶는다
+-- 천라전망: 하늘에 그물 법진 → 화살비 두 번 → 빛그물이 내려앉아 적을 묶는다
 P.ar_heaven = function(info)
 	local r = info.radius or 15
 	local g = groundAt(info.to)
@@ -1853,7 +1853,7 @@ P.ar_heaven = function(info)
 		shake(info.to, 1.6, 0.3)
 	end)
 end
--- 화룡진: 불 부적 → 대상 주변을 도는 불의 고리(용) → 솟는 불기둥과 남는 불길
+-- 화룡진부: 불 부적 → 대상 주변을 도는 불의 고리(용) → 솟는 불기둥과 남는 불길
 P.ta_firewall = function(info)
 	local r = info.radius or 10
 	throw(info, "龍", C.fire, function(p)
@@ -1879,7 +1879,7 @@ P.ta_firewall = function(info)
 		end)
 	end, 1.4)
 end
--- 천화낙성: 하늘의 법진 → 불타는 별(유성)이 비스듬히 떨어져 대폭발 → 화염 고리와 불티
+-- 낙성천부: 하늘의 법진 → 불타는 별(유성)이 비스듬히 떨어져 대폭발 → 화염 고리와 불티
 P.ta_meteor = function(info)
 	local r = info.radius or 15
 	local g = groundAt(info.to)
@@ -1907,7 +1907,7 @@ P.ta_meteor = function(info)
 		shake(p, 3.2, 0.45)
 	end, nil, 6)
 end
--- 패왕진각: 발을 구르면 땅이 갈라지며 흙먼지 충격파가 세 겹으로 퍼진다
+-- 진각파창: 발을 구르면 땅이 갈라지며 흙먼지 충격파가 세 겹으로 퍼진다
 P.ma_quake = function(info)
 	local r = info.radius or 13
 	local g = groundAt(info.from)
@@ -1951,7 +1951,7 @@ P.ma_dragon = function(info)
 		hitAll(info, C.white, 0.9)
 	end)
 end
--- 십면매복: 사방 열 곳에서 칼빛 음파가 가운데로 몰려든다 (두 번)
+-- 십면살음: 사방 열 곳에서 칼빛 음파가 가운데로 몰려든다 (두 번)
 P.mu_ambush = function(info)
 	local r = info.radius or 14
 	local g = groundAt(info.from)
@@ -1975,7 +1975,7 @@ P.mu_ambush = function(info)
 		notes(g + Vector3.new(0, 2, 0), C.pink, 6)
 	end)
 end
--- 광릉산: 거문고 줄 일곱 가닥이 대상 위로 뻗어 → 핏빛 음공 법진 → 하늘로 솟는 일곱 기둥과 끊어지는 현
+-- 광릉절음: 거문고 줄 일곱 가닥이 대상 위로 뻗어 → 핏빛 음공 법진 → 하늘로 솟는 일곱 기둥과 끊어지는 현
 P.mu_guangling = function(info)
 	local r = info.radius or 15
 	local g = groundAt(info.to)
