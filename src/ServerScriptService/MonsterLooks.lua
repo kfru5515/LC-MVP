@@ -737,7 +737,28 @@ humanoid = function(K, s, o)
 			K.part("FacePaint", Vector3.new(0.08 * k, 0.4 * k, 0.04 * k), headCF * CFrame.new(sx * 0.24 * k, -0.18 * k, -0.6 * k), o.facepaint, Enum.Material.Neon)
 		end
 	end
-	if o.longHair then
+	if o.longHair and o.flowHair then
+		-- 풍성한 장발 (천마): 허리까지 두 겹으로 흘러내린 뒷머리 + 가슴까지 내려오는 옆머리 + 가운데 가르마 앞머리 + 금 비녀 꽂은 반묶음 상투
+		local hc = o.longHair
+		local hcLight = shade(hc, 1.6)
+		K.part("LongHair", Vector3.new(1.34 * k, 2.3 * k, 0.42 * k), headCF * CFrame.new(0, -0.85 * k, 0.6 * k) * CFrame.Angles(math.rad(7), 0, 0), hc, FAB)
+		K.part("LongHairEnd", Vector3.new(1.18 * k, 1.9 * k, 0.32 * k), headCF * CFrame.new(0, -2.75 * k, 0.86 * k) * CFrame.Angles(math.rad(10), 0, 0), hc, FAB)
+		K.part("LongHairTip", Vector3.new(0.9 * k, 0.6 * k, 0.24 * k), headCF * CFrame.new(0, -3.85 * k, 1.04 * k) * CFrame.Angles(math.rad(12), 0, 0), hc, FAB)
+		for _, sx in ipairs({ -1, 1 }) do
+			-- 뒷머리 가닥 결 (조금 밝은 줄)
+			K.part("HairStrand", Vector3.new(0.08 * k, 3.6 * k, 0.05 * k), headCF * CFrame.new(sx * 0.32 * k, -1.7 * k, 0.86 * k) * CFrame.Angles(math.rad(8), 0, math.rad(sx * -2)), hcLight, FAB)
+			-- 옆머리: 귀 앞에서 가슴까지 (얼굴 옆을 감싼다)
+			K.part("SideLock", Vector3.new(0.26 * k, 1.9 * k, 0.3 * k), headCF * CFrame.new(sx * 0.6 * k, -0.78 * k, -0.22 * k) * CFrame.Angles(math.rad(-4), 0, math.rad(sx * 4)), hc, FAB)
+			K.part("SideLockTip", Vector3.new(0.2 * k, 0.5 * k, 0.24 * k), headCF * CFrame.new(sx * 0.64 * k, -1.92 * k, -0.27 * k), hc, FAB)
+			-- 가운데 가르마에서 양옆으로 흘러내린 앞머리
+			K.part("Bang", Vector3.new(0.5 * k, 0.32 * k, 0.12 * k), headCF * CFrame.new(sx * 0.32 * k, 0.4 * k, -0.62 * k) * CFrame.Angles(0, 0, math.rad(sx * -24)), hc, FAB)
+		end
+		-- 반묶음 상투 + 금 고리 + 비녀 (뿔·관 없이)
+		K.ell("Topknot", Vector3.new(0.5 * k, 0.5 * k, 0.5 * k), headCF * CFrame.new(0, 0.82 * k, 0.12 * k), hc, FAB)
+		K.part("TopknotRing", Vector3.new(0.56 * k, 0.12 * k, 0.56 * k), headCF * CFrame.new(0, 0.66 * k, 0.12 * k), Color3.fromRGB(230, 180, 70), METAL, "cyl")
+		K.part("HairPin", Vector3.new(1.1 * k, 0.07 * k, 0.07 * k), headCF * CFrame.new(0, 0.84 * k, 0.12 * k) * CFrame.Angles(0, math.rad(20), math.rad(8)), Color3.fromRGB(230, 180, 70), METAL)
+		K.ball("HairPinGem", 0.14 * k, headCF * CFrame.new(0.52 * k, 0.92 * k, -0.07 * k), Color3.fromRGB(255, 30, 30), Enum.Material.Neon)
+	elseif o.longHair then
 		-- 등까지 흘러내리는 긴 머리
 		K.part("LongHair", Vector3.new(1.15 * k, 2.2 * k, 0.32 * k), headCF * CFrame.new(0, -0.9 * k, 0.62 * k) * CFrame.Angles(math.rad(8), 0, 0), o.longHair, FAB)
 	end
@@ -1179,8 +1200,8 @@ local LOOKS = {
 		humanoid(K, s, { bulk = 0.9, skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(170, 24, 30), pants = Color3.fromRGB(24, 20, 24), belt = Color3.fromRGB(170, 24, 30), hat = "hood", hatColor = Color3.fromRGB(140, 18, 26), mask = Color3.fromRGB(20, 16, 20), weapon = "spear", eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 14, 16) })
 	end,
 	heavenly_demon = function(K, s, d)
-		-- 천마: 뿔 달린 관 + 흘러내린 긴 머리 + 붉은 얼굴 무늬 + 거대한 검붉은 검 + 등 뒤에 뜬 기검 여섯
-		humanoid(K, s, { bulk = 1.15, skin = Color3.fromRGB(226, 206, 196), cloth = d.color, trim = Color3.fromRGB(230, 180, 70), pants = Color3.fromRGB(18, 12, 16), belt = Color3.fromRGB(230, 180, 70), hat = "crown", hair = Color3.fromRGB(12, 8, 10), longHair = Color3.fromRGB(14, 10, 12), facepaint = Color3.fromRGB(255, 30, 30), weapon = "greatsword", auraBlades = true, shoulder = Color3.fromRGB(120, 16, 24), armor = Color3.fromRGB(40, 14, 20), cape = Color3.fromRGB(150, 12, 22), brow = true, eye = Color3.fromRGB(255, 30, 20), glow = true, boot = Color3.fromRGB(12, 8, 10) })
+		-- 천마: 반묶음 상투(금 비녀) + 허리까지 흘러내린 풍성한 장발·옆머리 + 붉은 얼굴 무늬 + 거대한 검붉은 검 + 등 뒤에 뜬 기검 여섯
+		humanoid(K, s, { bulk = 1.15, skin = Color3.fromRGB(226, 206, 196), cloth = d.color, trim = Color3.fromRGB(230, 180, 70), pants = Color3.fromRGB(18, 12, 16), belt = Color3.fromRGB(230, 180, 70), hat = false, hair = Color3.fromRGB(12, 8, 10), longHair = Color3.fromRGB(14, 10, 12), flowHair = true, facepaint = Color3.fromRGB(255, 30, 30), weapon = "greatsword", auraBlades = true, shoulder = Color3.fromRGB(120, 16, 24), armor = Color3.fromRGB(40, 14, 20), cape = Color3.fromRGB(150, 12, 22), brow = true, eye = Color3.fromRGB(255, 30, 20), glow = true, boot = Color3.fromRGB(12, 8, 10) })
 	end,
 	demon_blade = function(K, s, d)
 		-- 혈마검수: 망사 드리운 삿갓 + 양손에 곧은 검 + 등에 X자 검 두 자루
