@@ -568,7 +568,9 @@ end
 -- 바닥에서 솟는 빛기둥 (원기둥 + 부드러운 빛 Beam + 오르는 입자)
 local function pillar(pos, color, h, r, t)
 	local p = part(Vector3.new(h, r * 0.4, r * 0.4), color, CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-	p.Transparency = 0.45
+	-- 한 프레임에 툭 나타나지 않게 0.06초 동안 차오른다
+	p.Transparency = 1
+	tween(p, 0.06, { Transparency = 0.45 }, Enum.EasingStyle.Linear)
 	tween(p, t * 0.3, { Size = Vector3.new(h, r * 1.4, r * 1.4) }, Enum.EasingStyle.Back)
 	task.delay(t * 0.3, function()
 		tween(p, t * 0.7, { Transparency = 1, Size = Vector3.new(h, r * 0.2, r * 0.2) })
@@ -789,8 +791,9 @@ local function swirl(pos, r, color, t, spin)
 	if not has("wind") then
 		return
 	end
-	local p, img = flatImage(CFrame.new(pos), r, IMG.wind, color, 0.1, 3)
+	local p, img = flatImage(CFrame.new(pos), r, IMG.wind, color, 1, 3)
 	p.Size = Vector3.new(r, 0.1, r)
+	tween(img, 0.06, { ImageTransparency = 0.1 }, Enum.EasingStyle.Linear)
 	tween(p, t, { Size = Vector3.new(r * 2.4, 0.1, r * 2.4), CFrame = p.CFrame * CFrame.Angles(0, math.rad(spin or 300), 0) }, Enum.EasingStyle.Quad)
 	task.delay(t * 0.4, function()
 		tween(img, t * 0.6, { ImageTransparency = 1 })
@@ -835,7 +838,8 @@ end
 -- 반구 보호막
 local function dome(pos, r, color, t)
 	local s = part(Vector3.new(r * 0.5, r * 0.5, r * 0.5), color, CFrame.new(pos), Enum.PartType.Ball, Enum.Material.ForceField)
-	s.Transparency = 0.2
+	s.Transparency = 1
+	tween(s, 0.08, { Transparency = 0.2 }, Enum.EasingStyle.Linear)
 	tween(s, 0.3, { Size = Vector3.new(r * 2, r * 2, r * 2) }, Enum.EasingStyle.Back)
 	task.delay(t * 0.5, function()
 		fadeOut(s, t * 0.5)

@@ -851,7 +851,9 @@ task.spawn(function()
 					end
 				else
 					local burst = (m.burstUntil and now < m.burstUntil) and AGGRO_BURST or 1
-					m.goal, m.speed, m.stopDist = target.pos, speed * burst, def.attackRange * 0.8
+					-- 멈추는 거리: 몸집만큼은 떨어져 선다 (예전엔 늑대 주둥이가 플레이어 몸을 뚫고 들어왔다). 사거리 안쪽은 지킨다
+					local stop = math.clamp(def.size * 0.75 + 1.5, def.attackRange * 0.8, def.attackRange - 0.6)
+					m.goal, m.speed, m.stopDist = target.pos, speed * burst, stop
 				end
 			elseif m.aggro then -- 놓쳤다: 경계를 풀고 돌아간다
 				if def.patterns then

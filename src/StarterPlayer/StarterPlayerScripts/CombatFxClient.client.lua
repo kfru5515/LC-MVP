@@ -91,9 +91,12 @@ local function flash(model)
 	local token = slot.token
 	local h = slot.h
 	h.Adornee = model
-	h.FillTransparency = 0.15
+	-- 하얗게 다 덮지 않고 살짝 밝아지며 테두리가 번쩍 (예전 0.15는 몸 전체가 흰 덩어리로 보였다)
+	h.FillTransparency = 0.72
+	h.OutlineColor = Color3.new(1, 1, 1)
+	h.OutlineTransparency = 0.2
 	h.Enabled = true
-	slot.tween = TweenService:Create(h, FLASH, { FillTransparency = 1 })
+	slot.tween = TweenService:Create(h, FLASH, { FillTransparency = 1, OutlineTransparency = 1 })
 	slot.tween:Play()
 	task.delay(FLASH.Time + 0.02, function()
 		if slot.token == token then
