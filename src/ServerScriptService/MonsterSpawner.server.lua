@@ -229,6 +229,7 @@ local function bossSlam(model, root, def)
 	model:SetAttribute("SkillName", "slam_" .. tostring(model:GetAttribute("MonsterId")))
 	model:SetAttribute("SkillTime", SLAM_WARN)
 	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
+	CombatFx.mob("charge", { pos = center, color = Color3.fromRGB(255, 90, 50), t = SLAM_WARN })
 	-- 안쪽 원이 바깥 원만큼 차오른다
 	local t0 = os.clock()
 	task.spawn(function()
@@ -246,6 +247,7 @@ local function bossSlam(model, root, def)
 			return
 		end
 		model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1)
+		CombatFx.mob("disc", { pos = center, r = radius, color = Color3.fromRGB(255, 170, 100), big = true })
 		-- 충격파 (빠르게 퍼지며 사라진다)
 		local wave = Instance.new("Part")
 		wave.Shape = Enum.PartType.Cylinder

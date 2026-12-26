@@ -450,8 +450,25 @@ function G.build()
 	spot("gate_archer_2", Vector3.new(WX - 4, gateTop + 6, GZ - GATE_W / 2 - 8), Vector3.new(WX - 100, 0, GZ - 60))
 	-- 성벽 순찰 넷: 북·남 성벽 위 (성벽 칸 꼭대기 높이)
 	local patrol = { { north, 9, "gate_guard_5" }, { north, 18, "gate_guard_6" }, { south, 9, "gate_guard_7" }, { south, 18, "gate_guard_8" } }
+	-- 망루 칸은 건너뛴다 (망루 몸통이 성벽보다 높아 그 칸 꼭대기에 세우면 탑 속에 묻혔다)
+	local function inTower(z)
+		for _, d in ipairs(f:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name == "Tower" and math.abs(d.Position.Z - z) < d.Size.Z / 2 + 2 then
+				return true
+			end
+		end
+		return false
+	end
 	for _, pt in ipairs(patrol) do
-		local s = pt[1][math.min(pt[2], #pt[1] - 1)]
+		local list = pt[1]
+		local s
+		for _, k in ipairs({ pt[2], pt[2] - 1, pt[2] + 1, pt[2] - 2, pt[2] + 2 }) do
+			local c = list[math.clamp(k, 1, math.max(1, #list - 1))]
+			if c and not inTower(c.z) then
+				s = c
+				break
+			end
+		end
 		if s then
 			spot(pt[3], Vector3.new(WX - 1, s.top, s.z), Vector3.new(WX - 100, 0, s.z))
 		end

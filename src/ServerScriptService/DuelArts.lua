@@ -206,7 +206,10 @@ local function fillRect(origin, dir, len, w, color, warn, list)
 	}):Play()
 end
 
-local function flashDisc(center, r, color)
+local function flashDisc(center, r, color, noMob)
+	if not noMob then
+		CombatFx.mob("disc", { pos = center, r = r, color = color })
+	end
 	local w = disc(center, 1, color, 0.15, 0.3)
 	TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.4, r * 2.2, r * 2.2),
@@ -216,6 +219,7 @@ local function flashDisc(center, r, color)
 end
 
 local function flashRect(origin, dir, len, w, color)
+	CombatFx.mob("rect", { pos = origin, dir = dir, len = len, w = w, color = color })
 	local cf = CFrame.lookAt(origin, origin + dir)
 	local b = part(Vector3.new(w * 0.6, 1.2, len), cf * CFrame.new(0, 1.2, -len / 2), color, 0.1)
 	TweenService:Create(b, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -334,6 +338,7 @@ local function cast(model, m, root, def, art, target)
 	model:SetAttribute("SkillTime", warn)
 	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+	CombatFx.mob("charge", { pos = base, color = art.color, t = warn })
 
 	task.delay(warn, function()
 		for _, p in ipairs(list) do
@@ -352,7 +357,8 @@ local function cast(model, m, root, def, art, target)
 			end
 		end
 		if art.kind == "donut" then
-			flashDisc(base, art.r2, art.color)
+			flashDisc(base, art.r2, art.color, true)
+			CombatFx.mob("donut", { pos = base, r1 = art.r1, r2 = art.r2, color = art.color })
 			for _, v in ipairs(vs) do
 				local dd = flat(v.root.Position - base).Magnitude
 				tryHit(v, dd > art.r1 - 0.5 and dd <= art.r2 + 1, base)
@@ -366,6 +372,7 @@ local function cast(model, m, root, def, art, target)
 				local hum = model:FindFirstChildOfClass("Humanoid")
 				local add = math.floor(hum.MaxHealth * art.pct)
 				hum.Health = math.min(hum.MaxHealth, hum.Health + add)
+				CombatFx.mob("heal", { pos = base, r = art.r, color = art.color })
 				CombatRules.showDamage(root, "+" .. add, Color3.fromRGB(140, 255, 150))
 			end
 			if art.self then

@@ -11,3 +11,12 @@ remote.OnClientEvent:Connect(function(id, character, info)
 		warn("[SkillFx]", id, err)
 	end
 end)
+
+-- 몬스터·NPC 무공 연출 (서버 CombatFx.mob)
+local mobRemote = ReplicatedStorage:WaitForChild("MobFx")
+mobRemote.OnClientEvent:Connect(function(kind, info)
+	local ok, err = pcall(SkillFx.mob, kind, info)
+	if not ok then
+		warn("[MobFx]", kind, err)
+	end
+end)

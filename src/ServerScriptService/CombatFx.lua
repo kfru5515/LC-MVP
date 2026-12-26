@@ -61,6 +61,25 @@ local function sendHitFx(model, root, color)
 	end
 end
 
+-- 몬스터·NPC 무공 연출: 근처 플레이어 화면에서 SkillFx.mob(kind, info)가 그린다 (charge/disc/donut/rect/heal)
+local mobFxRemote = ReplicatedStorage:FindFirstChild("MobFx")
+if not mobFxRemote then
+	mobFxRemote = Instance.new("RemoteEvent")
+	mobFxRemote.Name = "MobFx"
+	mobFxRemote.Parent = ReplicatedStorage
+end
+function CombatFx.mob(kind, info)
+	if typeof(info) ~= "table" or typeof(info.pos) ~= "Vector3" then
+		return
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local rp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if rp and (rp.Position - info.pos).Magnitude <= MOTION_RADIUS then
+			mobFxRemote:FireClient(p, kind, info)
+		end
+	end
+end
+
 -- 타격 반응. victim = { kind = "monster"|"player", model, root }, fromPos = 때린 쪽 위치
 function CombatFx.hit(victim, fromPos, color)
 	if not victim or not victim.model or not victim.root or not victim.model.Parent then

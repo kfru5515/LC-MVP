@@ -1403,6 +1403,27 @@ if game:GetService("RunService"):IsStudio() then
 		end
 	end
 	bf.Parent = ServerStorage
+	-- 시험용: 캐릭터 직업·레벨을 바로 바꾼다 (Studio에서만). ("job", 플레이어, 직업id, 레벨) — 스킬을 단축창 1~10에 채우고 다시 태어난다
+	local dd = Instance.new("BindableFunction")
+	dd.Name = "DebugData"
+	dd.OnInvoke = function(op, player, a, b)
+		local data = PlayerData.Get(player)
+		if not data then
+			return false
+		end
+		if op == "job" and JobData.jobs[a] then
+			data.job = a
+			data.level = b or data.level
+			data.hotbar = {}
+			for i, sk in ipairs(JobData.jobs[a].skills) do
+				data.hotbar[tostring(i)] = sk.id
+			end
+			player:LoadCharacter()
+			return true
+		end
+		return false
+	end
+	dd.Parent = ServerStorage
 end
 
 handleDeath = function(player, position)
