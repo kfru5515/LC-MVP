@@ -12,6 +12,9 @@
 -- 새 몬스터 외형은 LOOKS 표에 함수를 추가하면 된다. (없으면 네발 짐승 기본형)
 
 local M = {}
+local Faces = require(game:GetService("ReplicatedStorage"):WaitForChild("Faces"))
+-- 지금 만드는 몬스터 (M.build가 정한다): 사람형이 저마다 다른 얼굴·옷차림이 되게 쓴다
+local CURRENT = { id = "", def = {} }
 
 local SM = Enum.Material.SmoothPlastic
 local FAB = Enum.Material.Fabric
@@ -471,8 +474,53 @@ local function sectLook(d, role)
 	return o
 end
 
+-- 같은 종류의 사람형 몬스터(산적·수적·마교도·비무 상대 …)도 한 명 한 명 다르게:
+--   피부색·옷 색 농담·체격을 조금씩, 가끔 두건이나 삿갓, 수염, 안대. 보스는 차림을 그대로 두고 얼굴만 정해 둔다
+local HAIRS = { Color3.fromRGB(20, 16, 14), Color3.fromRGB(46, 32, 24), Color3.fromRGB(30, 24, 20), Color3.fromRGB(120, 116, 112) }
+local BANDS = { Color3.fromRGB(150, 36, 30), Color3.fromRGB(30, 30, 34), Color3.fromRGB(40, 60, 100), Color3.fromRGB(110, 80, 50), Color3.fromRGB(70, 100, 60) }
+local function tint(c, m)
+	return c and Color3.new(math.clamp(c.R * m, 0, 1), math.clamp(c.G * m, 0, 1), math.clamp(c.B * m, 0, 1))
+end
+local function isBoss(id, def)
+	return def.boss or def.regionBoss or id:sub(1, 5) == "boss_" or id == "heavenly_demon"
+end
+local function varyHuman(o, rng, female)
+	o = table.clone(o)
+	o.skin = Faces.skin(rng, o.skin or Color3.fromRGB(222, 182, 146))
+	local m = 0.86 + rng:NextNumber() * 0.28
+	o.cloth = tint(o.cloth, m)
+	o.pants = tint(o.pants, 0.88 + rng:NextNumber() * 0.24)
+	o.bulk = (o.bulk or 1) * (0.93 + rng:NextNumber() * 0.14)
+	if not o.hair and not o.glow then
+		o.hair = HAIRS[rng:NextInteger(1, #HAIRS)]
+	end
+	if o.hat == nil and not o.mask and not o.longHair and not o.bald then
+		local r = rng:NextNumber()
+		if r < 0.3 then
+			o.hat, o.hatColor = "band", BANDS[rng:NextInteger(1, #BANDS)]
+		elseif r < 0.45 then
+			o.hat = "straw"
+		end
+	end
+	if o.beard == nil and not female and not o.mask and rng:NextNumber() < 0.3 then
+		o.beard = o.hair or HAIRS[1]
+	end
+	if not o.eyepatch and not o.glow and rng:NextNumber() < 0.07 then
+		o.eyepatch = true
+	end
+	return o
+end
+
 humanoid = function(K, s, o)
 	local k = s / 5 -- 기준 크기 5에 맞춘 비율
+	-- 저마다 다른 얼굴·차림 (보스는 늘 같은 얼굴, 차림은 그대로)
+	local cid, cdef = CURRENT.id, CURRENT.def
+	local boss = isBoss(cid, cdef)
+	local female = cdef.sect == "emei" or cdef.female
+	local faceRng = boss and Faces.rngFor(cid) or Random.new()
+	if not boss and not o.ape then
+		o = varyHuman(o, faceRng, female)
+	end
 	local bottom = -s / 2
 	local legLen = 1.9 * k
 	local torsoH = 1.9 * k
@@ -561,11 +609,20 @@ humanoid = function(K, s, o)
 		local hm = Instance.new("SpecialMesh")
 		hm.MeshType = Enum.MeshType.Head
 		hm.Parent = head
-		K.eyes(headCF * CFrame.new(0, 0.06 * k, -HZ * 0.92), 0.22 * k, 0.2 * k, o.eye or Color3.fromRGB(70, 44, 30), o.glow)
-		for _, sx in ipairs({ -1, 1 }) do
-			K.part("Brow", Vector3.new(0.3 * k, 0.07 * k, 0.05 * k), headCF * CFrame.new(sx * 0.22 * k, 0.24 * k, -HZ * 0.93) * CFrame.Angles(0, 0, math.rad(sx * 16)), o.hair or BLACK)
+		-- 얼굴 (Faces): 사람마다 다른 눈매·눈썹·코·입·흉터. 예전엔 모두 같은 성난 눈·일자 입이었다
+		--   싸우는 상대라 대개 사납지만, 비무 상대·문파 무사는 반쯤 덤덤한 얼굴. 복면이면 입을 그리지 않는다
+		local duel = cdef.look == "duelist" or cdef.look == "hq_sect"
+		local fierce = not duel or faceRng:NextNumber() < 0.5
+		local face = Faces.pick(faceRng, { fierce = fierce and not female, female = female, old = o.beard ~= nil and o.hair and o.hair.R > 0.7, eye = o.eye, glow = o.glow, force = o.mask and { mouth = "none" } or nil })
+		if face.mouth == "none" then
+			face.mouth = "small"
 		end
-		K.part("MouthLine", Vector3.new(0.3 * k, 0.05 * k, 0.05 * k), headCF * CFrame.new(0, -0.3 * k, -HZ * 0.93), shade(o.skin, 0.45))
+		Faces.draw(function(name, size, cf, color, mat, shape)
+			if o.mask and (name == "Mouth" or name == "Teeth" or name == "Lips" or name == "Nose" or name == "NoseShade" or name == "Mole") then
+				return nil -- 복면 아래
+			end
+			return K.part(name, size, cf, color, mat, shape)
+		end, headCF, 1.2 * k, face, { skin = o.skin, hair = o.hair or BLACK })
 		-- 머리카락: 정수리를 덮는 판 + 뒷머리
 		if not o.bald then -- 소림 무승은 민머리
 			K.part("Hair", Vector3.new(1.26 * k, 0.42 * k, 1.26 * k), headCF * CFrame.new(0, 0.46 * k, 0.03 * k), o.hair or BLACK)
@@ -672,7 +729,7 @@ humanoid = function(K, s, o)
 
 	-- 얼굴·몸 꾸밈
 	if o.eyepatch then
-		K.part("EyePatch", Vector3.new(0.34 * k, 0.3 * k, 0.06 * k), headCF * CFrame.new(-0.22 * k, 0.08 * k, -0.6 * k), BLACK, LEATHER)
+		K.part("EyePatch", Vector3.new(0.38 * k, 0.32 * k, 0.06 * k), headCF * CFrame.new(-0.26 * k, 0.1 * k, -0.68 * k), BLACK, LEATHER) -- 얼굴(Faces) 눈보다 앞에
 		K.part("PatchStrap", Vector3.new(1.3 * k, 0.07 * k, 1.3 * k), headCF * CFrame.new(0, 0.12 * k, 0) * CFrame.Angles(0, 0, math.rad(-14)), BLACK, LEATHER)
 	end
 	if o.facepaint then
@@ -1418,6 +1475,7 @@ function M.build(model, root, id, def)
 	local lookId = LOOKS[id] and id or (def.look or id)
 	local fn = LOOKS[lookId]
 	local K = kit(model, root)
+	CURRENT.id, CURRENT.def = id, def
 	local ok, err = pcall(function()
 		if fn then
 			fn(K, def.size, def)

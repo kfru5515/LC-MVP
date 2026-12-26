@@ -8,6 +8,7 @@
 --   M.STYLES[id] : NPC id(또는 장문인 "master_<문파>")별 차림새
 
 local M = {}
+local Faces = require(script.Parent:WaitForChild("Faces"))
 
 local Mat = Enum.Material
 local FAB, SM, METAL, WOOD, LEATHER = Mat.Fabric, Mat.SmoothPlastic, Mat.Metal, Mat.Wood, Mat.Leather
@@ -381,11 +382,6 @@ function M.build(model, base, st, pose)
 	hm.MeshType = Enum.MeshType.Head
 	hm.Scale = Vector3.new(1, 1, 1)
 	hm.Parent = head
-	local face = Instance.new("Decal")
-	face.Name = "face"
-	face.Face = Enum.NormalId.Front
-	face.Texture = "rbxasset://textures/face.png"
-	face.Parent = head
 	local headStart = #model:GetChildren() -- 여기부터 만든 머리 장식은 마지막에 머리 크기에 맞춰 키운다
 
 	-- 머리카락
@@ -445,13 +441,20 @@ function M.build(model, base, st, pose)
 		end
 	end
 
-	-- 얼굴 표정: 눈썹 (stern 매서운 / kind 순한 / bold 굵은) · 복면(mask, 당가 암기 호위처럼 코 아래를 가림)
-	if st.brows then
-		local tilt = (st.brows == "stern" and 16) or (st.brows == "kind" and -14) or 0
-		local thick = st.brows == "bold" and 0.11 or 0.07
-		for _, sx in ipairs({ -1, 1 }) do
-			P("Brow", Vector3.new(0.24, thick, 0.05), CFrame.new(sx * 0.17, headY + 0.2, -0.53) * CFrame.Angles(0, 0, math.rad(sx * tilt)), st.browColor or hair or BLACK, SM)
+	-- 얼굴: 사람마다 다른 눈·눈썹·코·입 (Faces). 예전엔 모두 로블록스 기본 웃는 얼굴 그림 하나였다.
+	--   같은 NPC는 늘 같은 얼굴 (이름+자리로 정함). 차림새의 brows(stern 매서운 / kind 순한 / bold 굵은)는 눈썹으로 지킨다
+	--   복면(mask)은 코 아래를 가린다
+	do
+		local rng = Faces.rngFor(st.faceSeed or (model.Name .. math.floor(base.X) .. math.floor(base.Z)))
+		local force = st.face and table.clone(st.face) or {}
+		if st.brows and not force.brows then
+			force.brows = (st.brows == "stern" and "angry") or (st.brows == "kind" and "sad") or "thick"
 		end
+		if st.mask then
+			force.mouth = "flat"
+		end
+		local f = Faces.pick(rng, { female = st.female, old = st.old, kind = st.brows == "kind", force = force })
+		Faces.draw(P, CFrame.new(0, headY, 0), 1, f, { skin = skin, hair = hair, brow = st.browColor or (st.old and st.beardColor) or hair })
 	end
 	if st.mask then
 		P("Mask", Vector3.new(0.98, 0.42, 0.08), CFrame.new(0, headY - 0.2, -0.5), st.mask, FAB)
