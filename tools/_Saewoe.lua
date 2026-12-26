@@ -290,12 +290,13 @@ local function sign(parent, cf, size, text, bg, fg)
 	return p
 end
 
-local function nameTag(part, text, sub, offsetY)
+-- maxDist: 이 거리 밖에서는 안 보인다 (총단 둘레처럼 이름표가 몰린 곳은 짧게 해 겹치지 않게)
+local function nameTag(part, text, sub, offsetY, maxDist)
 	local g = Instance.new("BillboardGui")
 	g.Name = "RegionLabel"
 	g.Size = UDim2.new(0, 240, 0, 56)
 	g.StudsOffset = Vector3.new(0, offsetY or 0, 0)
-	g.MaxDistance = 300
+	g.MaxDistance = maxDist or 300
 	g.Parent = part -- StreamingEnabled: 따라갈 파트에 붙여야 원점에 뜨지 않는다
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.new(1, 0, 0.6, 0)
@@ -1253,7 +1254,7 @@ function S.camp()
 	end
 	local tag = P(m, Vector3.new(1, 1, 1), at(0, 20, 0), DARK, Mat.Wood, "RegionTag")
 	tag.Transparency, tag.CanCollide, tag.CanQuery = 1, false, false
-	nameTag(tag, "무림맹 전초 야영지", "안전지대 · 천마전 결전 준비", 0)
+	nameTag(tag, "무림맹 전초 야영지", "안전지대 · 천마전 결전 준비", 0, 150)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.CastShadow = d.Size.Magnitude > 4
@@ -1338,7 +1339,7 @@ function S.outskirts()
 	local function tagAt(c, text, sub)
 		local t = P(m, Vector3.new(1, 1, 1), c * CFrame.new(0, 24, 0), BLACK, Mat.SmoothPlastic, "RegionTag")
 		t.Transparency, t.CanCollide, t.CanQuery = 1, false, false
-		nameTag(t, text, sub, 0)
+		nameTag(t, text, sub, 0, 150)
 	end
 	local function bones(c, n)
 		for _ = 1, n do
