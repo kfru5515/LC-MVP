@@ -493,6 +493,20 @@ local function spawnMonster(spawnPoint)
 			spawnPoint:Destroy()
 			return
 		end
+		if spawnPoint:GetAttribute("Scripted") then
+			-- 천마전 보스 (ServerScriptService.CheonmaHall이 세운다): 보상은 평소처럼, 다시 세우는 것은 CheonmaHall이 한다
+			if spawnPoint:GetAttribute("Raid") then
+				task.spawn(BossPatterns.rewards, def, contrib or {}, model:GetAttribute("LastHitBy"))
+			elseif bossRewards then
+				task.spawn(bossRewards, def, contrib or {}, model:GetAttribute("LastHitBy"), "천마전", spawnPoint.Position)
+			end
+			local ev = ServerStorage:FindFirstChild("ScriptedDied")
+			if ev then
+				ev:Fire(model, id)
+			end
+			spawnPoint:Destroy()
+			return
+		end
 		if spawnPoint:GetAttribute("Summoned") or spawnPoint:GetAttribute("Duel") then
 			-- 보스가 불러낸 부하 · 강호인 비무 상대: 다시 나오지 않는다
 			spawnPoint:Destroy()
@@ -967,8 +981,57 @@ do
 		end
 		return true
 	end
+	-- 천마전 보스 (MonsterData scripted): ServerScriptService.CheonmaHall이 차례에 맞춰 세우고 치운다
+	--   SpawnScripted(id, 위치, raid 여부) -> model : 그 자리 바닥(천장 아래)에 세운다. 쓰러지면 ScriptedDied(model, id)
+	--   DespawnScripted(model) : 보상 없이 치운다 (안이 비어 처음 상태로 돌아갈 때)
+	local scriptedPoints = setmetatable({}, { __mode = "k" })
+	local scriptedDied = ServerStorage:FindFirstChild("ScriptedDied") or Instance.new("BindableEvent")
+	scriptedDied.Name = "ScriptedDied"
+	scriptedDied.Parent = ServerStorage
+	local scriptedSpawn = Instance.new("BindableFunction")
+	scriptedSpawn.Name = "SpawnScripted"
+	scriptedSpawn.Parent = ServerStorage
+	scriptedSpawn.OnInvoke = function(id, pos)
+		local d = MonsterData[id]
+		if not d then
+			return nil
+		end
+		local p = Instance.new("Part")
+		p.Name = "ScriptedPoint"
+		p.Size = Vector3.new(2, 1, 2)
+		p.Position = Vector3.new(pos.X, groundHeightAt(pos + Vector3.new(0, 2, 0), 6) + 1, pos.Z)
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Transparency = 1
+		p:SetAttribute("Monster", id)
+		p:SetAttribute("RayUp", 6)
+		p:SetAttribute("Scripted", true)
+		p:SetAttribute(d.raid and "Raid" or "RegionBoss", true)
+		p.Parent = raidFolder
+		local model = spawnMonster(p)
+		if not model then
+			p:Destroy()
+			return nil
+		end
+		scriptedPoints[model] = p
+		return model
+	end
+	local scriptedDespawn = Instance.new("BindableFunction")
+	scriptedDespawn.Name = "DespawnScripted"
+	scriptedDespawn.Parent = ServerStorage
+	scriptedDespawn.OnInvoke = function(model)
+		if model then
+			active[model] = nil
+			if scriptedPoints[model] then
+				scriptedPoints[model]:Destroy()
+				scriptedPoints[model] = nil
+			end
+			model:Destroy()
+		end
+		return true
+	end
+
 	for id, d in pairs(MonsterData) do
-		if (d.raid or d.regionBoss) and d.lair then
+		if (d.raid or d.regionBoss) and d.lair and not d.scripted then
 			local p = Instance.new("Part")
 			p.Name = d.raid and "RaidPoint" or "RegionBossPoint"
 			p.Size = Vector3.new(2, 1, 2)

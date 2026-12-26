@@ -6,8 +6,9 @@
 --        { id = "아이템id", chance = 확률 } 또는
 --        { weaponTier = 단계, chance = 확률 } = 잡은 플레이어 직업의 해당 단계 무기 (ItemData.jobWeapons)
 
--- 천마신교 총단 담장 안 (tools/_Saewoe S.mogyo: 담장 x -2400~-2162, z -382~-144). 천마·좌우호법이 이 안에서는 끝까지 쫓는다
-local MOGYO_ARENA = { center = Vector3.new(-2281, 0, -263), half = Vector3.new(112, 0, 112) }
+-- 천마전 대전 안 (맵 밖, ReplicatedStorage.CheonmaHall). 천마·좌우호법이 이 안에서는 끝까지 쫓는다
+local CheonmaHall = require(script.Parent:WaitForChild("CheonmaHall"))
+local MOGYO_ARENA = CheonmaHall.arena
 
 local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChance, extra)
 	local d = {
@@ -82,6 +83,35 @@ local MonsterData = {
 		attackCooldown = 1.4,
 		slamRadius = 11,
 		respawn = 150,
+	}),
+	-- 총단과 그 둘레 (tools/_Saewoe S.mogyo / S.outskirts): 총단 담장 안팎·외성촌·연병장·혈지·뇌옥
+	-- 혈마 친위대: 천마를 지키는 중갑 무사. 느리지만 단단하고 큰 도끼로 내려찍는다
+	demon_guard = m("혈마 친위대", 2300, { 3, 10, 11 }, 1000, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
+		aggroRange = 30,
+		attackCooldown = 1.55,
+		atkStyles = "chop,sweep,chop",
+	}),
+	-- 마교 주술사: 보랏빛 마기를 모아 땅을 터뜨린다 (붉은 원 경고 뒤 광역)
+	demon_sorcerer = m("마교 주술사", 1500, { 3, 8, 10 }, 820, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
+		aggroRange = 32,
+		attackCooldown = 1.6,
+		slamRadius = 9,
+	}),
+	-- 혈마견: 마교가 피로 길러 낸 뿔 달린 사냥개. 빠르게 몰려든다
+	demon_hound = m("혈마견", 1000, { 3, 8, 7 }, 560, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
+		aggroRange = 32,
+		attackCooldown = 1.0,
+	}),
+	-- 뇌옥 옥졸: 쇠사슬을 두른 거구, 철퇴
+	demon_jailer = m("뇌옥 옥졸", 2000, { 3, 10, 10 }, 900, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
+		aggroRange = 26,
+		attackCooldown = 1.5,
+	}),
+	-- 암영살수: 검은 복면의 쌍도 자객. 약하지만 빠르고 아프다
+	demon_assassin = m("암영살수", 1150, { 3, 10, 12 }, 700, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
+		aggroRange = 30,
+		attackCooldown = 1.0,
+		atkStyles = "double,thrust,double",
 	}),
 
 	-- 밤에만 나오는 몬스터 (MonsterSpawner가 밤이면 사냥터 둘레에 불러내고, 날이 밝으면 거둔다).
@@ -184,28 +214,33 @@ local MonsterData = {
 		slamRadius = 16,
 	}),
 
-	-- 천마(天魔): 천마신교 총단 안마당에 머무는 토벌 보스. 필드 보스 순번에는 끼지 않는다 (raid).
-	-- 쓰러지면 respawn초 뒤 다시 나온다. 패턴은 ServerScriptService.BossPatterns (체력 60%·25%에서 국면이 바뀐다).
-	-- arena: 이 상자(총단 담장 안) 어디로 달아나도 끝까지 쫓아오고, 담장 밖으로 나가야 싸움을 접는다 (MonsterSpawner)
+	-- 천마(天魔): 천마전 대전 옥좌에 봉인된 토벌 보스. 필드 보스 순번에는 끼지 않는다 (raid).
+	-- scripted: MonsterSpawner가 스스로 세우지 않는다 — ServerScriptService.CheonmaHall이 좌우호법을 다 쓰러뜨린 뒤 강림시킨다.
+	-- 패턴은 ServerScriptService.BossPatterns (체력 60%·25%에서 국면이 바뀐다).
+	-- arena: 대전 안 어디로 달아나도 끝까지 쫓아오고, 전실로 나가야 싸움을 접는다 (MonsterSpawner)
 	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
 		boss = true,
 		atkStyles = "sweep,double,thrust,uppercut,kick", -- 평타를 칠 때마다 돌아가며
 		raid = true,
-		lair = Vector3.new(-2284, 0, -263), -- 총단 안 결전장 가운데 (tools/_Saewoe S.mogyo)
+		scripted = true,
+		lair = CheonmaHall.world(CheonmaHall.descend),
+		mapLair = CheonmaHall.door, -- 지도·의뢰 표시: 총단 천마전 문 앞
 		patterns = true,
 		aggroRange = 40,
 		attackCooldown = 1.5,
 		respawn = 20 * 60,
 		arena = MOGYO_ARENA,
 	}),
-	-- 천마의 좌우 호법: 결전장에서 천마 양옆을 지킨다 (천마는 동쪽 정문을 본다: 왼쪽 = 남, 오른쪽 = 북).
-	-- 지역 보스처럼 늘 그 자리에 있고 쓰러지면 10분 뒤 다시 나온다. 셋 중 하나가 덤비면 나머지도 같은 적을 노린다.
+	-- 천마의 좌우 호법: 천마전 대전 옥좌 앞을 지킨다. 둘 다 쓰러져야 천마가 강림한다 (ServerScriptService.CheonmaHall이 세운다).
+	-- 하나가 덤비면 나머지도 같은 적을 노린다.
 	-- 초식은 DuelArts.ARTS.boss_demon_left/right (좌호법 = 권법, 우호법 = 창술)
 	boss_demon_left = m("좌호법 파천권마", 12500, { 4, 9, 12 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(72, 16, 20), 14, 4, 0.45, {
 		boss = true,
 		regionBoss = true,
 		hideMark = true, -- 지도에는 천마 표시 하나만
-		lair = Vector3.new(-2258, 0, -292),
+		scripted = true,
+		lair = CheonmaHall.world(CheonmaHall.guards.boss_demon_left),
+		mapLair = CheonmaHall.door,
 		lairName = "천마신교 총단",
 		respawn = 10 * 60,
 		band = { 26, 99 },
@@ -219,7 +254,9 @@ local MonsterData = {
 		boss = true,
 		regionBoss = true,
 		hideMark = true,
-		lair = Vector3.new(-2258, 0, -234),
+		scripted = true,
+		lair = CheonmaHall.world(CheonmaHall.guards.boss_demon_right),
+		mapLair = CheonmaHall.door,
 		lairName = "천마신교 총단",
 		respawn = 10 * 60,
 		band = { 26, 99 },

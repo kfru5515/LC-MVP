@@ -1190,6 +1190,26 @@ local LOOKS = {
 		-- 마교 장로: 구부정한 등 + 높은 관 + 하얀 긴 머리·수염 + 해골 지팡이
 		humanoid(K, s, { hunch = 16, skin = Color3.fromRGB(214, 196, 180), cloth = d.color, trim = Color3.fromRGB(220, 170, 60), pants = Color3.fromRGB(30, 16, 28), belt = Color3.fromRGB(220, 170, 60), hat = "elder", hatColor = Color3.fromRGB(20, 14, 20), hair = Color3.fromRGB(236, 236, 240), longHair = Color3.fromRGB(230, 230, 236), beard = Color3.fromRGB(236, 236, 240), weapon = "staff", cape = Color3.fromRGB(20, 10, 18), brow = true, eye = Color3.fromRGB(200, 80, 255), glow = true, boot = Color3.fromRGB(16, 12, 16) })
 	end,
+	demon_guard = function(K, s, d)
+		-- 혈마 친위대: 뿔 장식 투구 + 검붉은 중갑 + 큰 도끼 + 등에 붉은 피풍, 떡 벌어진 체격
+		humanoid(K, s, { bulk = 1.2, skin = Color3.fromRGB(196, 160, 136), cloth = d.color, trim = Color3.fromRGB(200, 150, 60), pants = Color3.fromRGB(26, 16, 18), belt = Color3.fromRGB(200, 150, 60), hat = "helmet", weapon = "greataxe", shoulder = Color3.fromRGB(110, 20, 26), armor = Color3.fromRGB(44, 14, 18), cape = Color3.fromRGB(140, 16, 24), brow = true, eye = Color3.fromRGB(255, 50, 40), glow = true, boot = Color3.fromRGB(16, 10, 12) })
+	end,
+	demon_sorcerer = function(K, s, d)
+		-- 마교 주술사: 보랏빛 두건 + 온몸의 부적 + 지팡이, 마른 체격
+		humanoid(K, s, { bulk = 0.85, skin = Color3.fromRGB(206, 190, 196), cloth = d.color, trim = Color3.fromRGB(190, 80, 255), pants = Color3.fromRGB(30, 16, 36), belt = Color3.fromRGB(190, 80, 255), hat = "hood", hatColor = Color3.fromRGB(70, 24, 90), mask = Color3.fromRGB(26, 12, 30), weapon = "staff", talismans = true, cape = Color3.fromRGB(40, 14, 50), eye = Color3.fromRGB(210, 90, 255), glow = true, boot = Color3.fromRGB(18, 12, 20) })
+	end,
+	demon_jailer = function(K, s, d)
+		-- 뇌옥 옥졸: 맨팔의 거구 + 머리띠 + 몸을 감은 쇠사슬 + 철퇴
+		humanoid(K, s, { bulk = 1.3, skin = Color3.fromRGB(190, 146, 112), cloth = d.color, trim = Color3.fromRGB(110, 30, 26), pants = Color3.fromRGB(40, 32, 28), belt = Color3.fromRGB(110, 30, 26), hat = "band", hatColor = Color3.fromRGB(120, 24, 24), weapon = "club", chains = true, brow = true, eye = Color3.fromRGB(70, 40, 30), boot = Color3.fromRGB(30, 24, 20) })
+	end,
+	demon_assassin = function(K, s, d)
+		-- 암영살수: 검은 두건·복면 + 양손에 휜 칼, 날렵한 체격
+		humanoid(K, s, { bulk = 0.88, skin = Color3.fromRGB(200, 170, 150), cloth = d.color, trim = Color3.fromRGB(150, 20, 30), pants = Color3.fromRGB(18, 16, 22), belt = Color3.fromRGB(150, 20, 30), hat = "hood", hatColor = Color3.fromRGB(20, 18, 24), mask = Color3.fromRGB(14, 12, 16), weapon = "scimitar", weapon2 = "scimitar", eye = Color3.fromRGB(255, 60, 60), glow = true, boot = Color3.fromRGB(12, 10, 14) })
+	end,
+	demon_hound = function(K, s, d)
+		-- 혈마견: 혈랑보다 굵은 몸에 엄니, 붉게 빛나는 눈, 검은 갈기
+		quadruped(K, s, { L = 0.96, H = 0.4, W = 0.38, leg = 0.37, head = 0.38, snout = 0.24, ears = "point", tail = "bushy", color = d.color, belly = Color3.fromRGB(50, 14, 16), ruff = Color3.fromRGB(20, 8, 10), mane = Color3.fromRGB(20, 8, 10), muzzle = Color3.fromRGB(60, 18, 20), fangs = true, tusks = true, brow = true, claws = true, eye = Color3.fromRGB(255, 40, 30), glow = true, tailTip = Color3.fromRGB(16, 6, 8) })
+	end,
 	hq_guard = function(K, s, d)
 		-- 본거지 호법 무사: 술 달린 투구 + 창
 		humanoid(K, s, { bulk = 1.1, skin = Color3.fromRGB(214, 172, 132), cloth = d.color, trim = Color3.fromRGB(212, 170, 70), pants = Color3.fromRGB(34, 30, 30), belt = Color3.fromRGB(200, 160, 60), hat = "helmet", weapon = "spear", shoulder = Color3.fromRGB(150, 150, 160), armor = Color3.fromRGB(110, 112, 122), cape = Color3.fromRGB(70, 20, 18), brow = true, boot = Color3.fromRGB(24, 22, 22) })
@@ -1450,6 +1470,26 @@ local FX = {
 	-- 혈마검수: 몸을 두른 핏빛 살기
 	demon_blade = function(model, s)
 		emitter(model:FindFirstChild("Torso"), { offset = Vector3.new(0, -s * 0.2, 0), color = Color3.fromRGB(190, 20, 24), alpha = 0.74, size0 = s * 0.25, size1 = s * 0.6, rate = 6, light = 0.35, speed = NumberRange.new(0.4, 1), spread = Vector2.new(180, 20), accel = Vector3.new(0, 1, 0) })
+	end,
+	-- 마교 주술사: 손끝에서 피어오르는 보랏빛 마기
+	demon_sorcerer = function(model, s)
+		local torso = model:FindFirstChild("Torso")
+		emitter(torso, { color = Color3.fromRGB(170, 60, 230), alpha = 0.72, size0 = s * 0.25, size1 = s * 0.6, rate = 6, light = 0.5, speed = NumberRange.new(0.4, 1.1), spread = Vector2.new(180, 30), accel = Vector3.new(0, 1.2, 0) })
+		if torso then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(190, 70, 255)
+			l.Range = s * 2
+			l.Brightness = 0.7
+			l.Shadows = false
+			l.Parent = torso
+		end
+	end,
+	-- 혈마 친위대 · 혈마견: 발밑의 핏빛 살기
+	demon_guard = function(model, s)
+		emitter(model:FindFirstChild("Torso"), { offset = Vector3.new(0, -s * 0.35, 0), color = Color3.fromRGB(170, 20, 26), alpha = 0.76, size0 = s * 0.28, size1 = s * 0.6, rate = 5, light = 0.3, speed = NumberRange.new(0.3, 0.8), spread = Vector2.new(180, 10), accel = Vector3.new(0, 0.7, 0) })
+	end,
+	demon_hound = function(model, s)
+		emitter(model:FindFirstChild("Body") or model:FindFirstChild("Torso"), { color = Color3.fromRGB(150, 16, 20), alpha = 0.8, size0 = s * 0.2, size1 = s * 0.45, rate = 4, light = 0.3, speed = NumberRange.new(0.3, 0.7), spread = Vector2.new(180, 20), accel = Vector3.new(0, 0.8, 0) })
 	end,
 	-- 마교 교도: 발밑의 검붉은 살기
 	demon_cultist = function(model, s)

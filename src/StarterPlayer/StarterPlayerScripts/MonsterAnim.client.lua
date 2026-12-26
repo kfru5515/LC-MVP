@@ -784,7 +784,7 @@ end
 -- 처음 노릴 때 내는 소리: 종류마다 제 울음 (예전엔 거대 짐승 포효 하나를 몸집 따라 높여 써서
 -- 산적·늑대가 기괴하게 울었다). 사람은 짧은 기합, 범·곰은 으르렁, 늑대는 짧게 으르렁, 멧돼지는 꿀꿀,
 -- 뱀·벌레는 쉭. 강시·원귀·두꺼비·원숭이는 소리 없이. 한꺼번에 여럿이 달려들어도 0.5초에 하나만
-local HUMAN_ID = { "bandit", "pirate", "cultist", "demon_blade", "demon_elder", "hq_", "duel", "heavenly", "boss_demon", "boss_bloodtao" }
+local HUMAN_ID = { "bandit", "pirate", "cultist", "demon_blade", "demon_elder", "demon_guard", "demon_sorcerer", "demon_jailer", "demon_assassin", "hq_", "duel", "heavenly", "boss_demon", "boss_bloodtao" }
 local lastAggroVoice = 0
 local function aggroKind(id)
 	for _, k in ipairs(HUMAN_ID) do
@@ -796,8 +796,8 @@ local function aggroKind(id)
 		return "growl", 1.0
 	elseif id == "bear" then
 		return "growl", 0.78
-	elseif id:find("wolf", 1, true) or id == "wild_dog" then
-		return "snarl", id == "wild_dog" and 1.15 or 1.0
+	elseif id:find("wolf", 1, true) or id == "wild_dog" or id == "demon_hound" then
+		return "snarl", id == "wild_dog" and 1.15 or (id == "demon_hound" and 0.85 or 1.0)
 	elseif id == "boar" then
 		return "grunt", 0.7
 	elseif id:find("snake", 1, true) or id:find("serpent", 1, true) or id == "scorpion" or id == "poison_spider" or id == "centipede" then
