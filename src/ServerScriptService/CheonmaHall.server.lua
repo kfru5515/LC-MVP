@@ -38,6 +38,7 @@ fxRemote.Parent = remotes
 local hallSpawn = interior:WaitForChild("HallSpawn")
 local hallExit = interior:WaitForChild("HallExit")
 local sealDoor = interior:WaitForChild("SealDoor")
+local sealedOrb = interior:FindFirstChild("SealedOrb") -- 옥좌 위 봉인 구슬: 호법전 동안만 보인다
 local hallDoor = compound:WaitForChild("HallDoor")
 local doorOut = compound:WaitForChild("HallDoorOut")
 local campSpawn = camp and camp:FindFirstChild("CampSpawn")
@@ -135,6 +136,18 @@ local function setSeal(on, untilAt)
 	fxRemote:FireAllClients({ stage = on and "sealed" or "open", pos = sealDoor.Position })
 end
 
+local function setOrb(on)
+	if not sealedOrb then
+		return
+	end
+	sealedOrb.Transparency = on and 0 or 1
+	for _, d in ipairs(sealedOrb:GetDescendants()) do
+		if d:IsA("ParticleEmitter") or d:IsA("PointLight") then
+			d.Enabled = on
+		end
+	end
+end
+
 local function clearHallMonsters()
 	-- 보스가 불러낸 부하까지 대전 안 몬스터를 모두 치운다 (보상 없이)
 	for _, m in ipairs(workspace:GetDescendants()) do
@@ -159,6 +172,7 @@ end
 local function startGuard()
 	state = "guard"
 	setSeal(false)
+	setOrb(true)
 	spawnGuards()
 end
 
@@ -167,6 +181,12 @@ local function startDescend()
 	local pos = H.world(H.descend)
 	fxRemote:FireAllClients({ stage = "descend", pos = pos, throne = H.world(H.throne), dur = H.DESCEND_TIME })
 	notifyInside("【천마전】 두 호법이 쓰러지자 옥좌의 봉인이 갈라진다… 천마가 깨어난다!")
+	task.delay(H.DESCEND_TIME - 1, function()
+		-- 빛기둥이 떨어질 때 봉인 구슬이 깨진다 (클라이언트 연출의 구슬이 그 자리에서 터진다)
+		if state == "descend" then
+			setOrb(false)
+		end
+	end)
 	task.delay(H.DESCEND_TIME, function()
 		if state ~= "descend" then
 			return
