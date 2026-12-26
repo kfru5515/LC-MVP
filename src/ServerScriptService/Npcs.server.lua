@@ -116,7 +116,12 @@ for _, def in ipairs(WorldConfig.npcs) do
 		end)())
 		local py = hit and hit.Position.Y or def.pos.Y
 		local fp = def.face or (def.pos + Vector3.new(0, 0, -1))
-		spawnNpc(def, CFrame.lookAt(Vector3.new(def.pos.X, py, def.pos.Z), Vector3.new(fp.X, py, fp.Z)))
+		local m = spawnNpc(def, CFrame.lookAt(Vector3.new(def.pos.X, py, def.pos.Z), Vector3.new(fp.X, py, fp.Z)))
+		-- 마을 밖 NPC는 제자리 둘레를 천천히 거닌다 (NpcIdle이 내 화면에서 움직인다). 객잔 안 주인은 좁게
+		local roam = def.roam or ((def.style == "inn_host" or def.style == "inn_hostess") and 2.5 or 4.5)
+		if roam > 0 then
+			m:SetAttribute("Roam", roam)
+		end
 		continue
 	end
 	local x, z = center.X + def.offset.X, center.Z + def.offset.Z
