@@ -40,7 +40,7 @@ if isMobile then
 	-- 공격 버튼 바로 위 (Movement의 疾·閃과 겹치지 않게). 모양은 TouchButton 공용
 	local TouchButton = require(ReplicatedStorage:WaitForChild("TouchButton"))
 	local b = TouchButton.new({
-		parent = gui, name = "MountButton", size = 52, glyph = "騎", label = "말", tint = TouchButton.TINT.mount,
+		parent = gui, name = "MountButton", size = 52, glyph = "騎", label = "탈것", tint = TouchButton.TINT.mount,
 		position = UDim2.new(1, -44, 1, -(BAR_HEIGHT + 122)),
 	})
 	b.Activated:Connect(toggle)
@@ -69,7 +69,7 @@ if isMobile then
 		local mounted = char and char:GetAttribute("Mounted") ~= nil
 		b.setVisible(char ~= nil and (hasMount or mounted))
 		b.setActive(mounted)
-		b.setText(nil, mounted and "내리기" or "말")
+		b.setText(nil, mounted and "내리기" or "탈것")
 	end)
 end
 
@@ -187,8 +187,14 @@ local function refresh(char, initial)
 						d.LocalTransparencyModifier = 1
 					end
 				end
-				if root then
-					Sfx.play3D("neigh", root.Position)
+				-- 울음은 탈것마다 (말·기린 = 말 울음, 범 = 으르렁, 소·사슴 = 조용히: MountLooks Body 속성 Call)
+				local body = mount:FindFirstChild("Body")
+				local call = body and body:GetAttribute("Call")
+				if call == nil then
+					call = "neigh"
+				end
+				if root and call ~= "" then
+					Sfx.play3D(call, root.Position)
 				end
 			end
 		end
@@ -385,7 +391,8 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 		end
 		-- 말발굽 소리: 한 걸음(위상 한 바퀴)에 두 번, 뒷다리·앞다리가 땅을 디딜 때
-		if not airborne and amp > 0.35 and speed > 10 then
+		local body = info.mount and info.mount:FindFirstChild("Body")
+		if not airborne and amp > 0.35 and speed > 10 and not (body and body:GetAttribute("Paws")) then
 			local step = math.floor((ph + 1.2) / math.pi)
 			if step ~= info.step then
 				info.step = step

@@ -4,7 +4,9 @@
 --   좌표: 안장 위(탄 사람 엉덩이 자리)가 원점, 앞 = -Z, 땅 = y -SADDLE.
 --   관절(Motor6D): LegFL·LegFR·LegBL·LegBR(어깨·엉덩이), KneeFL·KneeFR·KneeBL·KneeBR(무릎), Neck, Tail → 클라이언트(MountClient)가 달리기 동작을 준다.
 --   Body는 서버(Mounts)가 캐릭터 HumanoidRootPart에 Motor6D "MountRoot"로 붙인다.
--- 스킨(SKINS)은 색만 다르다. 속도는 모두 같다 (외형 상품으로 팔 수 있게 나눠 둠).
+-- 탈것 종류(kind): horse(말: 밤색 준마·백마·흑마) / ox(청우) / deer(백록) / tiger(백호·흑표) / qilin(기린)
+--   모두 같은 뼈대 이름·같은 안장 높이(SADDLE)·같은 등자·고삐 자리라 탄 자세와 달리기 동작(MountClient)을 그대로 쓴다.
+--   빠르기·레벨·값은 ItemData(type "mount")에 있다. 짐승마다 Body 속성 Paws(발굽 소리 대신 조용히), Call(부를 때 울음).
 
 local MountLooks = {}
 
@@ -19,6 +21,12 @@ MountLooks.SKINS = {
 	horse = { name = "밤색 준마", coat = rgb(132, 78, 42), dark = rgb(46, 30, 22), light = rgb(196, 160, 120), saddle = rgb(120, 32, 28), blanket = rgb(40, 60, 110), trim = rgb(214, 170, 70) },
 	white = { name = "백마", coat = rgb(232, 230, 224), dark = rgb(170, 166, 160), light = rgb(250, 246, 240), saddle = rgb(60, 40, 30), blanket = rgb(130, 30, 34), trim = rgb(214, 170, 70) },
 	black = { name = "흑마", coat = rgb(38, 34, 36), dark = rgb(18, 16, 18), light = rgb(90, 80, 76), saddle = rgb(150, 30, 28), blanket = rgb(30, 30, 30), trim = rgb(214, 170, 70) },
+	-- 말이 아닌 탈것: kind로 몸 생김새를 정한다
+	ox = { kind = "ox", name = "청우", coat = rgb(70, 98, 96), dark = rgb(34, 46, 46), light = rgb(150, 168, 156), horn = rgb(226, 214, 186), saddle = rgb(96, 64, 40), blanket = rgb(150, 120, 60), trim = rgb(196, 150, 70) },
+	deer = { kind = "deer", name = "백록", coat = rgb(236, 230, 216), dark = rgb(150, 124, 96), light = rgb(255, 252, 244), horn = rgb(196, 164, 116), saddle = rgb(120, 40, 36), blanket = rgb(70, 120, 110), trim = rgb(214, 180, 90) },
+	tiger = { kind = "tiger", name = "백호", coat = rgb(238, 236, 228), dark = rgb(30, 28, 32), light = rgb(255, 255, 252), eye = rgb(90, 170, 230), stripes = true, saddle = rgb(130, 30, 30), blanket = rgb(40, 40, 56), trim = rgb(214, 170, 70) },
+	panther = { kind = "tiger", name = "흑표", coat = rgb(30, 28, 34), dark = rgb(14, 12, 16), light = rgb(60, 56, 64), eye = rgb(240, 200, 60), saddle = rgb(110, 24, 40), blanket = rgb(70, 20, 40), trim = rgb(190, 160, 90) },
+	qilin = { kind = "qilin", name = "기린", coat = rgb(56, 132, 108), dark = rgb(26, 66, 56), light = rgb(230, 214, 150), horn = rgb(236, 196, 90), flame = rgb(255, 150, 60), saddle = rgb(150, 30, 30), blanket = rgb(200, 150, 50), trim = rgb(240, 200, 90) },
 }
 
 local function part(model, name, size, cf, color, mat)
@@ -60,8 +68,13 @@ local function joint(name, p0, p1, pivot)
 	return m
 end
 
+local buildBeast -- 아래 (말이 아닌 탈것)
+
 function MountLooks.build(skinId)
 	local S = MountLooks.SKINS[skinId] or MountLooks.SKINS.horse
+	if S.kind then
+		return buildBeast(S)
+	end
 	local model = Instance.new("Model")
 	model.Name = "Mount"
 	local CF = CFrame.new
@@ -176,6 +189,264 @@ function MountLooks.build(skinId)
 	dust.LightEmission = 0
 	dust.Parent = dustAt
 
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CastShadow = d == body or d.Name == "Neck" or d.Name:sub(1, 3) == "Leg"
+		end
+	end
+	return model
+end
+
+---------------------------------------------------------------------
+-- 말이 아닌 탈것 (청우·백록·백호/흑표·기린)
+--   뼈대는 말과 같다: Body(PrimaryPart) · Neck · Tail · LegFL/FR/BL/BR · KneeFL/FR/BL/BR
+--   안장 위가 원점, 앞 = -Z, 땅 = y -SADDLE. 등자·고삐 끝 자리도 말과 같다 (탄 자세를 그대로 쓴다)
+---------------------------------------------------------------------
+local SHAPE = {
+	-- body/chest/rump: 몸통 크기, neck: 목 (크기·자리·기울기), head: 머리, leg: 다리 굵기와 자리(앞 z, 뒤 z, 좌우 x)
+	ox = {
+		body = Vector3.new(2.3, 2.5, 5.6), bodyY = -1.4, chest = Vector3.new(2.5, 2.5, 1.2), rump = Vector3.new(2.4, 2.3, 1.1),
+		neck = { Vector3.new(1.6, 1.8, 1.6), CFrame.new(0, -0.9, -3.3) * CFrame.Angles(math.rad(-15), 0, 0) },
+		head = { Vector3.new(1.5, 1.3, 1.9), CFrame.new(0, -0.55, -4.45) * CFrame.Angles(math.rad(10), 0, 0) },
+		legW = 0.95, legZ = { -2.4, 2.55 }, legX = 0.78, upperH = 1.2,
+		tail = { Vector3.new(0.25, 2.0, 0.25), -15 },
+	},
+	deer = {
+		body = Vector3.new(1.7, 1.9, 5.0), bodyY = -1.2, chest = Vector3.new(1.85, 1.8, 0.9), rump = Vector3.new(1.85, 1.8, 0.9),
+		neck = { Vector3.new(0.9, 2.6, 1.0), CFrame.new(0, 0.2, -3.2) * CFrame.Angles(math.rad(-38), 0, 0) },
+		head = { Vector3.new(0.85, 0.85, 1.6), CFrame.new(0, 1.35, -4.15) * CFrame.Angles(math.rad(-14), 0, 0) },
+		legW = 0.45, legZ = { -2.2, 2.35 }, legX = 0.55, upperH = 1.3,
+		tail = { Vector3.new(0.45, 0.7, 0.3), -40 },
+	},
+	tiger = {
+		body = Vector3.new(2.1, 1.9, 5.8), bodyY = -1.3, chest = Vector3.new(2.2, 2.0, 1.0), rump = Vector3.new(2.15, 1.9, 1.0),
+		neck = { Vector3.new(1.5, 1.6, 1.5), CFrame.new(0, -0.75, -3.2) * CFrame.Angles(math.rad(-20), 0, 0) },
+		head = { Vector3.new(1.7, 1.5, 1.6), CFrame.new(0, -0.2, -4.05) },
+		legW = 0.85, legZ = { -2.45, 2.6 }, legX = 0.7, upperH = 1.25,
+		tail = { Vector3.new(0.4, 3.0, 0.4), -55 },
+	},
+	qilin = {
+		body = Vector3.new(1.9, 2.2, 5.4), bodyY = -1.25, chest = Vector3.new(2.1, 2.0, 1.0), rump = Vector3.new(2.1, 2.1, 1.0),
+		neck = { Vector3.new(1.2, 2.7, 1.3), CFrame.new(0, 0.3, -3.15) * CFrame.Angles(math.rad(-35), 0, 0) },
+		head = { Vector3.new(1.15, 1.1, 2.0), CFrame.new(0, 1.55, -4.05) * CFrame.Angles(math.rad(-18), 0, 0) },
+		legW = 0.6, legZ = { -2.35, 2.6 }, legX = 0.66, upperH = 1.25,
+		tail = { Vector3.new(0.5, 2.4, 0.5), -25 },
+	},
+}
+
+function buildBeast(S)
+	local P = SHAPE[S.kind]
+	local model = Instance.new("Model")
+	model.Name = "Mount"
+	local CF = CFrame.new
+	local A = CFrame.Angles
+	local r = math.rad
+	local ground = -MountLooks.SADDLE
+	local kind = S.kind
+	local fur = (kind == "qilin") and Enum.Material.SmoothPlastic or Enum.Material.Fabric
+
+	-- 몸통
+	local body = part(model, "Body", P.body, CF(0, P.bodyY, 0.3), S.coat, fur)
+	model.PrimaryPart = body
+	local halfZ = P.body.Z / 2
+	local chest = part(model, "Chest", P.chest, CF(0, P.bodyY + 0.05, 0.3 - halfZ - P.chest.Z / 2 + 0.25), S.coat, fur)
+	weld(body, chest)
+	local rump = part(model, "Rump", P.rump, CF(0, P.bodyY + 0.1, 0.3 + halfZ + P.rump.Z / 2 - 0.25), S.coat, fur)
+	weld(body, rump)
+	local belly = part(model, "Belly", Vector3.new(P.body.X * 0.8, 0.3, P.body.Z * 0.7), CF(0, P.bodyY - P.body.Y / 2, 0.3), S.light, fur)
+	weld(body, belly)
+
+	-- 안장 (말과 같은 자리)
+	local blanket = part(model, "Blanket", Vector3.new(P.body.X + 0.2, 0.14, 2.6), CF(0, -0.1, 0.35), S.blanket, Enum.Material.Fabric)
+	weld(body, blanket)
+	local seat = part(model, "Saddle", Vector3.new(1.8, 0.4, 1.9), CF(0, 0.08, 0.35), S.saddle, Enum.Material.Fabric)
+	weld(body, seat)
+	local cantle = part(model, "Cantle", Vector3.new(1.6, 0.5, 0.3), CF(0, 0.35, 1.2), S.saddle, Enum.Material.Fabric)
+	weld(body, cantle)
+	local pommel = part(model, "Pommel", Vector3.new(0.6, 0.5, 0.3), CF(0, 0.35, -0.55), S.trim, Enum.Material.Metal)
+	weld(body, pommel)
+	for _, x in ipairs({ -1, 1 }) do
+		local top = Vector3.new(x * 1.0, -0.2, 0.3)
+		local foot = Vector3.new(x * 1.24, -1.25, -0.67)
+		local strap = part(model, "Strap", Vector3.new(0.1, 0.1, (foot - top).Magnitude), CFrame.lookAt((top + foot) / 2, foot), S.dark)
+		weld(body, strap)
+		local stirrup = part(model, "Stirrup", Vector3.new(0.5, 0.14, 0.7), CF(foot.X, foot.Y - 0.05, foot.Z), S.trim, Enum.Material.Metal)
+		weld(body, stirrup)
+		local trim = part(model, "BlanketTrim", Vector3.new(0.1, 0.9, 2.6), CF(x * (P.body.X / 2 + 0.06), -0.55, 0.35), S.trim, Enum.Material.Fabric)
+		weld(body, trim)
+	end
+
+	-- 목·머리
+	local neckCF = P.neck[2]
+	local neckPivot = CF(0, P.bodyY + 0.5, 0.3 - halfZ)
+	local neck = part(model, "Neck", P.neck[1], neckCF, S.coat, fur)
+	local head = part(model, "Head", P.head[1], P.head[2], S.coat, fur)
+	weld(neck, head)
+	local hs = P.head[1]
+	local function onHead(name, size, offset, color, mat)
+		local q = part(model, name, size, head.CFrame * offset, color, mat or fur)
+		weld(neck, q)
+		return q
+	end
+	local eyeColor = S.eye or rgb(20, 16, 14)
+	for _, x in ipairs({ -1, 1 }) do
+		local eye = onHead("Eye", Vector3.new(0.08, 0.18, 0.22), CF(x * (hs.X / 2 + 0.02), hs.Y * 0.18, -hs.Z * 0.12), eyeColor, Enum.Material.SmoothPlastic)
+		if S.eye then
+			eye.Material = Enum.Material.Neon
+		end
+		-- 재갈 고리 (고삐가 여기서 손으로)
+		onHead("Bit", Vector3.new(0.1, 0.25, 0.25), CF(x * (hs.X / 2 - 0.05), -hs.Y * 0.2, -hs.Z * 0.4), S.trim, Enum.Material.Metal)
+	end
+	if kind == "ox" then
+		-- 넓적한 주둥이·코뚜레, 옆으로 뻗었다 위로 휘는 뿔, 어깨 혹
+		onHead("Muzzle", Vector3.new(1.3, 0.85, 0.6), CF(0, -0.3, -hs.Z / 2 - 0.2), S.light)
+		onHead("NoseRing", Vector3.new(0.5, 0.1, 0.1), CF(0, -0.55, -hs.Z / 2 - 0.52), S.trim, Enum.Material.Metal)
+		for _, x in ipairs({ -1, 1 }) do
+			onHead("Horn", Vector3.new(0.9, 0.3, 0.3), CF(x * (hs.X / 2 + 0.35), hs.Y / 2 - 0.05, 0.1) * A(0, 0, r(x * 12)), S.horn, Enum.Material.SmoothPlastic)
+			onHead("HornTip", Vector3.new(0.24, 0.65, 0.24), CF(x * (hs.X / 2 + 0.75), hs.Y / 2 + 0.3, 0.05) * A(0, 0, r(-x * 20)), S.horn, Enum.Material.SmoothPlastic)
+			onHead("Ear", Vector3.new(0.5, 0.2, 0.3), CF(x * (hs.X / 2 + 0.2), hs.Y * 0.15, 0.45), S.coat)
+		end
+		local hump = part(model, "Hump", Vector3.new(1.7, 0.7, 1.4), CF(0, P.bodyY + P.body.Y / 2 + 0.15, -1.85), S.coat, fur)
+		weld(body, hump)
+	elseif kind == "deer" then
+		-- 가는 주둥이, 큰 귀, 가지 친 뿔, 등의 흰 점
+		onHead("Muzzle", Vector3.new(0.65, 0.55, 0.6), CF(0, -0.15, -hs.Z / 2 - 0.15), S.light)
+		onHead("Nose", Vector3.new(0.3, 0.2, 0.1), CF(0, -0.05, -hs.Z / 2 - 0.47), rgb(40, 30, 26), Enum.Material.SmoothPlastic)
+		for _, x in ipairs({ -1, 1 }) do
+			onHead("Ear", Vector3.new(0.55, 0.3, 0.2), CF(x * (hs.X / 2 + 0.2), hs.Y / 2 - 0.05, 0.45) * A(0, 0, r(x * 25)), S.coat)
+			-- 뿔: 줄기 + 가지 셋
+			local base = CF(x * 0.25, hs.Y / 2, 0.3)
+			onHead("Antler", Vector3.new(0.14, 1.4, 0.14), base * A(r(-15), 0, r(-x * 18)) * CF(0, 0.7, 0), S.horn, Enum.Material.SmoothPlastic)
+			onHead("Antler", Vector3.new(0.12, 0.8, 0.12), base * CF(x * 0.35, 1.1, -0.15) * A(r(-40), 0, r(-x * 40)), S.horn, Enum.Material.SmoothPlastic)
+			onHead("Antler", Vector3.new(0.12, 0.9, 0.12), base * CF(x * 0.5, 1.5, 0.2) * A(r(25), 0, r(-x * 35)), S.horn, Enum.Material.SmoothPlastic)
+			onHead("Antler", Vector3.new(0.1, 0.6, 0.1), base * CF(x * 0.2, 1.85, -0.05) * A(r(-10), 0, r(x * 10)), S.horn, Enum.Material.SmoothPlastic)
+		end
+		for i, v in ipairs({ { -0.7, 1.9 }, { 0.65, 2.3 }, { -0.6, -1.6 }, { 0.7, -1.2 }, { -0.75, 0.9 }, { 0.72, 1.4 } }) do
+			local spot = part(model, "Spot", Vector3.new(0.08, 0.32, 0.32), CF(v[1] > 0 and P.body.X / 2 or -P.body.X / 2, P.bodyY + 0.45 - (i % 2) * 0.3, v[2]), S.light, fur)
+			weld(body, spot)
+		end
+	elseif kind == "tiger" then
+		-- 넓은 얼굴, 둥근 귀, 흰 볼털, 줄무늬
+		onHead("Muzzle", Vector3.new(1.1, 0.7, 0.55), CF(0, -0.35, -hs.Z / 2 - 0.2), S.light)
+		onHead("Nose", Vector3.new(0.4, 0.25, 0.12), CF(0, -0.05, -hs.Z / 2 - 0.5), S.stripes and rgb(210, 140, 150) or S.dark, Enum.Material.SmoothPlastic)
+		for _, x in ipairs({ -1, 1 }) do
+			onHead("Ear", Vector3.new(0.45, 0.45, 0.2), CF(x * (hs.X / 2 - 0.2), hs.Y / 2 + 0.15, 0.3), S.coat)
+			onHead("EarIn", Vector3.new(0.25, 0.25, 0.05), CF(x * (hs.X / 2 - 0.2), hs.Y / 2 + 0.12, 0.19), S.dark)
+			onHead("Cheek", Vector3.new(0.35, 0.7, 0.9), CF(x * (hs.X / 2 + 0.1), -0.25, -0.1), S.light)
+		end
+		if S.stripes then
+			for k = 1, 3 do
+				onHead("Stripe", Vector3.new(0.12, 0.06, 0.6), CF((k - 2) * 0.35, hs.Y / 2 + 0.02, -0.1) * A(0, r((k - 2) * 15), 0), S.dark)
+			end
+			for i = 1, 7 do
+				local z = -2.4 + i * 0.72
+				for _, x in ipairs({ -1, 1 }) do
+					local st = part(model, "Stripe", Vector3.new(0.06, 1.3 - (i % 2) * 0.35, 0.22), CF(x * (P.body.X / 2 + 0.01), P.bodyY + 0.2, z) * A(r(x * (12 + (i % 3) * 6)), 0, 0), S.dark, fur)
+					weld(body, st)
+				end
+			end
+		end
+	elseif kind == "qilin" then
+		-- 용 머리 같은 얼굴, 뿔 둘, 불꽃 갈기, 등과 옆구리의 금빛 비늘
+		onHead("Muzzle", Vector3.new(1.0, 0.8, 0.7), CF(0, -0.15, -hs.Z / 2 - 0.25), S.coat)
+		onHead("Whisker", Vector3.new(1.6, 0.08, 0.08), CF(0, -0.35, -hs.Z / 2 - 0.4), S.horn, Enum.Material.Neon)
+		for _, x in ipairs({ -1, 1 }) do
+			onHead("Horn", Vector3.new(0.18, 1.4, 0.18), CF(x * 0.3, hs.Y / 2 + 0.5, 0.45) * A(r(-35), 0, r(-x * 10)), S.horn, Enum.Material.Metal)
+			onHead("HornTip", Vector3.new(0.14, 0.6, 0.14), CF(x * 0.36, hs.Y / 2 + 1.2, 0.95) * A(r(-70), 0, 0), S.horn, Enum.Material.Metal)
+			onHead("Ear", Vector3.new(0.25, 0.5, 0.25), CF(x * 0.45, hs.Y / 2 + 0.1, 0.75), S.coat)
+		end
+		local mane = part(model, "Mane", Vector3.new(0.45, 2.6, 0.5), neck.CFrame * CF(0, 0.1, 0.72), S.flame, Enum.Material.Neon)
+		weld(neck, mane)
+		for i = 1, 6 do
+			local sc = part(model, "Scale", Vector3.new(P.body.X + 0.06, 0.12, 0.45), CF(0, P.bodyY - 0.35 - (i % 2) * 0.25, -2.0 + i * 0.75), S.light, Enum.Material.Metal)
+			weld(body, sc)
+		end
+		local fire = Instance.new("ParticleEmitter")
+		fire.Name = "Aura"
+		fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+		fire.Color = ColorSequence.new(S.flame, S.horn)
+		fire.LightEmission = 0.8
+		fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+		fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		fire.Lifetime = NumberRange.new(0.3, 0.6)
+		fire.Speed = NumberRange.new(1, 2)
+		fire.Rate = 18
+		fire.Parent = mane
+	end
+	-- 고삐
+	for _, x in ipairs({ -1, 1 }) do
+		local a = (head.CFrame * CF(x * (hs.X / 2 - 0.05), -hs.Y * 0.2, -hs.Z * 0.4)).Position
+		local b = Vector3.new(x * 0.46, 0.55, -1.1)
+		local rein = part(model, "Rein", Vector3.new(0.07, 0.07, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), S.dark)
+		weld(neck, rein)
+	end
+	joint("Neck", body, neck, neckPivot)
+
+	-- 꼬리 (호랑이는 길게 휘어 올라간다)
+	local tailPivot = CF(0, P.bodyY + 0.6, 0.3 + halfZ + P.rump.Z - 0.3)
+	local tsz, tang = P.tail[1], P.tail[2]
+	local tail = part(model, "Tail", tsz, tailPivot * A(r(tang), 0, 0) * CF(0, -tsz.Y / 2 + 0.1, 0), kind == "qilin" and S.flame or (kind == "deer" and S.light or S.coat), kind == "qilin" and Enum.Material.Neon or fur)
+	if kind == "tiger" then
+		local tip = part(model, "TailTip", Vector3.new(0.42, 0.7, 0.42), tail.CFrame * CF(0, -tsz.Y / 2, 0), S.stripes and S.dark or S.dark, fur)
+		weld(tail, tip)
+	end
+	joint("Tail", body, tail, tailPivot)
+
+	-- 다리: 넓적다리 →(무릎)→ 정강이 → 발 (호랑이는 넓은 발, 나머지는 발굽)
+	local w = P.legW
+	local pivotY = P.bodyY - 0.9
+	for _, L in ipairs({ { "LegFL", -1, P.legZ[1] }, { "LegFR", 1, P.legZ[1] }, { "LegBL", -1, P.legZ[2] }, { "LegBR", 1, P.legZ[2] } }) do
+		local x, z = L[2] * P.legX, L[3]
+		local upper = part(model, L[1], Vector3.new(w, P.upperH, w + 0.05), CF(x, pivotY - P.upperH / 2 + 0.1, z), S.coat, fur)
+		local kneeY = pivotY - P.upperH + 0.1
+		local footH = kind == "tiger" and 0.4 or 0.26
+		local lowerH = kneeY - (ground + footH)
+		local lower = part(model, "Shin", Vector3.new(w * 0.78, lowerH, w * 0.78), CF(x, kneeY - lowerH / 2, z), S.coat, fur)
+		if kind == "tiger" then
+			local paw = part(model, "Paw", Vector3.new(w + 0.15, footH, w + 0.35), CF(x, ground + footH / 2, z - 0.12), S.light, fur)
+			weld(lower, paw)
+		else
+			local hoof = part(model, "Hoof", Vector3.new(w * 0.85, footH, w * 0.9), CF(x, ground + footH / 2, z - 0.03), kind == "qilin" and S.horn or S.dark, kind == "qilin" and Enum.Material.Metal or Enum.Material.SmoothPlastic)
+			weld(lower, hoof)
+			if kind == "qilin" then
+				-- 발굽에 불꽃 (구름 위를 걷는 듯)
+				local fx = Instance.new("ParticleEmitter")
+				fx.Texture = "rbxasset://textures/particles/fire_main.dds"
+				fx.Color = ColorSequence.new(S.flame)
+				fx.LightEmission = 0.7
+				fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+				fx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+				fx.Lifetime = NumberRange.new(0.25, 0.45)
+				fx.Speed = NumberRange.new(0.5, 1.5)
+				fx.Rate = 10
+				fx.Parent = hoof
+			end
+		end
+		local knee = part(model, "KneeCap", Vector3.new(w * 0.85, 0.3, w * 0.9), CF(x, kneeY, z), S.coat, fur)
+		weld(upper, knee)
+		joint(L[1], body, upper, CF(x, pivotY, z))
+		joint("Knee" .. L[1]:sub(4), upper, lower, CF(x, kneeY, z))
+	end
+
+	-- 발 먼지 (MountClient가 달리는 빠르기에 맞춰 Rate를 바꾼다)
+	local dustAt = Instance.new("Attachment")
+	dustAt.Name = "Dust"
+	dustAt.Position = Vector3.new(0, ground - P.bodyY + 0.2, 0.5)
+	dustAt.Parent = body
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "Dust"
+	dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	dust.Color = ColorSequence.new(rgb(176, 156, 122))
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 2.6) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	dust.Lifetime = NumberRange.new(0.5, 0.9)
+	dust.Speed = NumberRange.new(1, 3)
+	dust.SpreadAngle = Vector2.new(60, 20)
+	dust.Rate = 0
+	dust.Parent = dustAt
+
+	body:SetAttribute("Paws", kind == "tiger") -- 발굽 소리 대신 조용히
+	body:SetAttribute("Call", (kind == "tiger" and "growl1") or (kind == "qilin" and "neigh") or "") -- 부를 때 울음
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.CastShadow = d == body or d.Name == "Neck" or d.Name:sub(1, 3) == "Leg"

@@ -39,14 +39,23 @@ local function parts(player)
 	return nil
 end
 
+-- 탈 탈것: 인벤토리에서 고른 것(data.mountChoice = 아이템 id)이 있으면 그것,
+-- 없으면 가진 것 중 지금 레벨로 탈 수 있는 가장 좋은 것 (없으면 아무거나 하나 → 레벨 안내)
 local function ownedMount(data)
+	local best, any
 	for _, it in ipairs(data.inventory) do
 		local def = ItemData.items[it.id]
 		if def and def.type == "mount" then
-			return def
+			if it.id == data.mountChoice then
+				return def
+			end
+			any = any or def
+			if (data.level or 1) >= (def.level or 1) and (not best or (def.speed or 16) > (best.speed or 16)) then
+				best = def
+			end
 		end
 	end
-	return nil
+	return best or any
 end
 
 -- 땅에서 먼지가 피어오른다 (타고 내릴 때)
@@ -123,7 +132,7 @@ local function mount(player)
 		return
 	end
 	if lastHurt[player] and os.clock() - lastHurt[player] < HURT_LOCK then
-		Api.notify(player, "싸우는 중에는 말을 탈 수 없습니다.")
+		Api.notify(player, "싸우는 중에는 탈것을 부를 수 없습니다.")
 		return
 	end
 	if hum.Sit or hum:GetState() == Enum.HumanoidStateType.Swimming then
@@ -162,13 +171,34 @@ local function mount(player)
 	Api.refreshMove(player)
 end
 
-toggleRemote.OnServerEvent:Connect(function(player)
+-- uid: 인벤토리에서 누른 탈것 아이템 (없으면 Z 키·버튼 = 타기/내리기)
+--   다른 탈것을 타고 있으면 내려서 고른 것으로 갈아탄다
+toggleRemote.OnServerEvent:Connect(function(player, uid)
 	local now = os.clock()
 	if lastToggle[player] and now - lastToggle[player] < TOGGLE_COOLDOWN then
 		return
 	end
 	lastToggle[player] = now
 	local char = player.Character
+	local data = Api.getData(player)
+	if (type(uid) == "number" or type(uid) == "string") and data then
+		for _, it in ipairs(data.inventory) do
+			local def = ItemData.items[it.id]
+			if it.uid == uid and def and def.type == "mount" then
+				local riding = char and char:GetAttribute("Mounted")
+				if riding and riding == def.mount then
+					dismount(player)
+					return
+				end
+				data.mountChoice = it.id
+				if riding then
+					dismount(player)
+				end
+				mount(player)
+				return
+			end
+		end
+	end
 	if char and char:GetAttribute("Mounted") then
 		dismount(player)
 	else
@@ -193,7 +223,7 @@ local function watch(player, char)
 		if h < last - 0.5 then
 			lastHurt[player] = os.clock()
 			if char:GetAttribute("Mounted") and h > 0 then
-				dismount(player, "공격을 받아 말에서 내렸습니다.")
+				dismount(player, "공격을 받아 탈것에서 내렸습니다.")
 			end
 		end
 		last = h

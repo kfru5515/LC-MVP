@@ -781,6 +781,52 @@ local function telegraph(model, duration)
 end
 
 -- 포효: 머리 위 "!" + 발밑 충격파 고리
+-- 처음 노릴 때 내는 소리: 종류마다 제 울음 (예전엔 거대 짐승 포효 하나를 몸집 따라 높여 써서
+-- 산적·늑대가 기괴하게 울었다). 사람은 짧은 기합, 범·곰은 으르렁, 늑대는 짧게 으르렁, 멧돼지는 꿀꿀,
+-- 뱀·벌레는 쉭. 강시·원귀·두꺼비·원숭이는 소리 없이. 한꺼번에 여럿이 달려들어도 0.5초에 하나만
+local HUMAN_ID = { "bandit", "pirate", "cultist", "demon_blade", "demon_elder", "hq_", "duel", "heavenly", "boss_demon", "boss_bloodtao" }
+local lastAggroVoice = 0
+local function aggroKind(id)
+	for _, k in ipairs(HUMAN_ID) do
+		if id:find(k, 1, true) then
+			return "human"
+		end
+	end
+	if id:find("tiger", 1, true) then
+		return "growl", 1.0
+	elseif id == "bear" then
+		return "growl", 0.78
+	elseif id:find("wolf", 1, true) or id == "wild_dog" then
+		return "snarl", id == "wild_dog" and 1.15 or 1.0
+	elseif id == "boar" then
+		return "grunt", 0.7
+	elseif id:find("snake", 1, true) or id:find("serpent", 1, true) or id == "scorpion" or id == "poison_spider" or id == "centipede" then
+		return "hiss", id == "boss_serpent" and 0.85 or 1.15
+	end
+	return nil
+end
+local function aggroVoice(model, r)
+	local now = os.clock()
+	if now - lastAggroVoice < 0.5 then
+		return
+	end
+	local id = model:GetAttribute("MonsterId") or ""
+	local kind, pitch = aggroKind(id)
+	if not kind then
+		return
+	end
+	lastAggroVoice = now
+	-- 큰 놈일수록 조금 낮게 (사람 목소리는 거의 그대로)
+	local sizeMul = math.clamp(5 / math.max(r.Size.Y, 2), 0.85, 1.1)
+	if kind == "human" then
+		Sfx.kiai("short", r.Position, math.clamp(sizeMul, 0.95, 1.05), 0.6, model)
+	elseif kind == "growl" then
+		Sfx.play3D(math.random() < 0.5 and "growl1" or "growl2", r.Position, pitch * sizeMul * (0.96 + math.random() * 0.08), 0.8)
+	else
+		Sfx.play3D(kind, r.Position, pitch * sizeMul * (0.95 + math.random() * 0.1), 0.75)
+	end
+end
+
 local function roarFx(model, root)
 	local size = root.Size.Y
 	local bb = Instance.new("BillboardGui")
@@ -1010,10 +1056,7 @@ local function setup(model)
 			local r = model.PrimaryPart
 			if r and myDistance(r.Position) < ANIM_RANGE then
 				roarFx(model, r)
-				-- 보스·큰 몬스터는 처음 노릴 때 포효 소리 (작은 몬스터까지 울면 사냥터가 시끄럽다)
-				if r.Size.Y >= 4.5 then
-					Sfx.play3D("roar", r.Position, math.clamp(6 / r.Size.Y, 0.8, 1.3) * (0.95 + math.random() * 0.1), 0.7)
-				end
+				aggroVoice(model, r)
 			end
 		end)
 	end
