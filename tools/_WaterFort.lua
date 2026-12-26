@@ -3,6 +3,7 @@
 -- 동해 바닷가(중심 1385, 720). 요새 안쪽 좌표(x, z)에서 -z 쪽이 바다(세계 +X, 동쪽)를 바라본다:
 --   세계 위치 = (C.X - z, C.Z + x)
 -- 바다 물문 → 잔교 세 줄 → 묶어 둔 수적선 네 척. 목책(200×150, 안쪽 땅을 평평하게 고른다) · 망루 여덟 ·
+-- 뭍 쪽 뒷문(F.landGate: 취의청 뒤, 서쪽 들판으로 흙길) — 예전엔 바다 물문뿐이라 뭍에서 들어오기 어려웠다 ·
 -- 취의청(聚義廳) 2층 · 수적 숙소 여덟 · 창고 · 봉화대 · 그물 건조대 · 모닥불. 가운데 마당(반지름 26)은 채주 자리라 비워 둔다.
 local F = {}
 local Mat = Enum.Material
@@ -185,6 +186,60 @@ local function hut(m, cf, w, d)
 	P(m, Vector3.new(1.4, 1.4, 1.4), cf * CFrame.new(w / 2 - 1.2, 0.7, -d / 2 - 1.6), rgb(110, 80, 50), Mat.Wood, "Barrel", "cyl").CFrame = cf * CFrame.new(w / 2 - 1.2, 0.7, -d / 2 - 1.6) * CFrame.Angles(0, 0, math.rad(90))
 end
 
+-- 뭍 쪽 뒷문: 목책 뒤(+z, 세계 서쪽) 가운데 폭 2×LAND_GX를 틔우고 문루를 세운 뒤, 바깥 들판으로 흙길을 낸다.
+--   existing = true 이면 이미 지어진 요새에서 그 자리 말뚝·가로대를 걷어 내고 단다 (F.build를 다시 돌리지 않고 고칠 때)
+F.LAND_GX = 10
+function F.landGate(m, existing)
+	local W, D, GX = 100, 75, F.LAND_GX
+	if existing then
+		for _, d in ipairs(m:GetChildren()) do
+			if d:IsA("BasePart") then
+				local l = FRAME:PointToObjectSpace(d.Position)
+				if (d.Name == "Stake" or d.Name == "StakeTip") and math.abs(l.Z - D) < 2 and math.abs(l.X) < GX + 0.6 then
+					d:Destroy()
+				elseif d.Name == "Rail" and math.abs(l.Z - D) < 2 and d.Size.Z > 150 then
+					-- 뒤쪽 가로대 한 줄을 문 양옆 두 토막으로
+					for _, side in ipairs({ { -W, -GX }, { GX, W } }) do
+						local a, b = at(side[1], D).Position, at(side[2], D).Position
+						local pa, pb = Vector3.new(a.X, d.Position.Y, a.Z), Vector3.new(b.X, d.Position.Y, b.Z)
+						P(m, Vector3.new(0.7, 0.7, (pb - pa).Magnitude), CFrame.lookAt((pa + pb) / 2, pb), WOOD_D, Mat.Wood, "Rail")
+					end
+					d:Destroy()
+				end
+			end
+		end
+		local old = m:FindFirstChild("LandGate")
+		if old then
+			old:Destroy()
+		end
+	end
+	local gm = Instance.new("Model")
+	gm.Name = "LandGate"
+	gm.Parent = m
+	local g = at(0, D)
+	for _, sx in ipairs({ -1, 1 }) do
+		P(gm, Vector3.new(3, 22, 3), g * CFrame.new(sx * (GX + 1.2), 10, 0), WOOD_D, Mat.Wood, "GatePost")
+		P(gm, Vector3.new(4, 2, 4), g * CFrame.new(sx * (GX + 1.2), 0.6, 0), rgb(90, 84, 78), Mat.Cobblestone, "GatePostBase")
+		for _, sz in ipairs({ -1, 1 }) do
+			lantern(gm, g * CFrame.new(sx * (GX + 1.2), 14, sz * 2.2))
+		end
+	end
+	P(gm, Vector3.new(2 * GX + 6, 2.2, 3), g * CFrame.new(0, 20.4, 0), WOOD_D, Mat.Wood, "GateBeam")
+	P(gm, Vector3.new(2 * GX + 6, 1, 3.2), g * CFrame.new(0, 18, 0), RED, Mat.Wood, "GateTrim")
+	roof(gm, g * CFrame.new(0, 21.5, 0), 2 * GX + 10, 6, 3, rgb(44, 40, 38))
+	-- 현판: 바깥(뭍)에서도 안에서도 보이게 두 장
+	sign(gm, g * CFrame.new(0, 15.4, 1.8) * CFrame.Angles(0, math.pi, 0), Vector3.new(14, 3.4, 0.3), "長江水路寨", rgb(30, 26, 24), rgb(230, 200, 120))
+	sign(gm, g * CFrame.new(0, 15.4, -1.8), Vector3.new(10, 3, 0.3), "後門", rgb(30, 26, 24), rgb(230, 200, 120))
+	-- 바깥 흙길: 문에서 서쪽 들판으로 70
+	local T = workspace.Terrain
+	for z = D - 6, D + 72, 6 do
+		local w = FRAME:PointToWorldSpace(Vector3.new(0, 0, z))
+		local y = ground(w.X, w.Z)
+		T:FillBlock(CFrame.new(w.X, y - 0.6, w.Z) * FRAME.Rotation, Vector3.new(12, 1.4, 7), Mat.Ground)
+	end
+	return #gm:GetDescendants()
+end
+
 function F.build()
 	local world = workspace:FindFirstChild("World")
 	local old = world:FindFirstChild("WaterFort")
@@ -253,7 +308,8 @@ function F.build()
 	end
 	stakes(-W, -D, -18, -D)
 	stakes(18, -D, W, -D)
-	stakes(-W, D, W, D)
+	stakes(-W, D, -F.LAND_GX, D)
+	stakes(F.LAND_GX, D, W, D)
 	stakes(-W, -D, -W, D)
 	stakes(W, -D, W, D)
 
@@ -297,6 +353,7 @@ function F.build()
 	for _, p in ipairs({ { -W, -D }, { W, -D }, { -W, D }, { W, D }, { -W, 0 }, { W, 0 } }) do
 		tower(m, at(p[1], p[2]), 18)
 	end
+	F.landGate(m)
 	tower(m, at(-28, -D - 4), 20)
 	tower(m, at(28, -D - 4), 20)
 
