@@ -2246,6 +2246,138 @@ function SkillFx.start()
 	end)
 end
 
+---------------------------------------------------------------------
+-- 몬스터·NPC 무공 연출: 서버(CombatFx.mob)가 MobFx로 (종류, 정보)를 보낸다.
+--   charge {pos, color, t}            기 모으기 — 사방에서 빛줄기가 빨려 들고 광구가 부풀어 오른다
+--   disc   {pos, r, color, big}       원형 폭발 — 충격파 두 겹·빛살·흙먼지·불티, 크면 땅 균열·빛기둥
+--   donut  {pos, r1, r2, color}       고리 폭발 — 안쪽은 비우고 바깥 고리에서 터진다
+--   rect   {pos, dir, len, w, color}  곧은 검기 — 띠를 따라 섬광이 달리고 끝에서 터진다
+--   heal   {pos, r, color}            회복 — 감아 오르는 기운과 빛기둥
+---------------------------------------------------------------------
+local MOB = {}
+MOB.charge = function(o)
+	local c = o.color or C.red
+	local t = math.clamp(o.t or 1, 0.3, 5)
+	local center = o.pos + Vector3.new(0, 2.5, 0)
+	local n = LOW and 4 or 9
+	for i = 1, n do
+		task.delay((i - 1) / n * t * 0.8, function()
+			local a = math.random() * math.pi * 2
+			local from = center + Vector3.new(math.cos(a) * 7, (math.random() - 0.3) * 4, math.sin(a) * 7)
+			streak(from, center, i % 3 == 0 and Color3.new(1, 1, 1) or c, 0.25, 0.25)
+		end)
+	end
+	local ball = part(Vector3.new(0.4, 0.4, 0.4), c, CFrame.new(center), Enum.PartType.Ball)
+	ball.Transparency = 0.25
+	tween(ball, t, { Size = Vector3.new(2.4, 2.4, 2.4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(ball, t)
+	emit(groundAt(o.pos) + Vector3.new(0, 0.3, 0), c, 10, {
+		tex = "glow", size = 0.45, speed = 6, life = 0.8, accel = Vector3.new(0, 14, 0), drag = 1,
+		spread = Vector2.new(40, 40), dir = Enum.NormalId.Top,
+	})
+	ring(groundAt(o.pos), 5, c, math.min(t, 0.8), 0.3)
+end
+MOB.disc = function(o)
+	local c = o.color or C.red
+	local r = o.r or 8
+	local g = o.pos
+	local power = math.clamp(r / 8, 0.7, 2.6)
+	ring(g, r, c, 0.45, 0.6)
+	task.delay(0.08, function()
+		ring(g, r * 1.25, Color3.new(1, 1, 1):Lerp(c, 0.5), 0.5, 0.3)
+	end)
+	burst(g + Vector3.new(0, 1.5, 0), c, power)
+	rays(g, r, c, 8, 0.5, 0.8)
+	smoke(g + Vector3.new(0, 0.6, 0), Color3.fromRGB(120, 100, 80), math.floor(6 + r * 0.6), 2 + r * 0.12)
+	embers(g, c, math.floor(10 + r), 12)
+	if o.big or r >= 12 then
+		crack(g, r * 0.8, 1.8)
+		pillar(g, c, 10 + r * 0.6, 1 + r * 0.06, 0.6)
+		screenFlash(g, c, 0.18)
+	end
+	lightFlash(g + Vector3.new(0, 2, 0), c, r * 2, 3, 0.4)
+	shake(g, math.clamp(r / 10, 0.5, 2), 0.25)
+end
+MOB.donut = function(o)
+	local c = o.color or C.red
+	local r1, r2 = o.r1 or 4, o.r2 or 12
+	local g = o.pos
+	ring(g, r2, c, 0.45, 0.6)
+	ring(g, r1, Color3.new(1, 1, 1), 0.35, 0.3)
+	local n = LOW and 6 or 12
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		local m = (r1 + r2) / 2
+		task.delay(i * 0.012, function()
+			burst(g + d * m + Vector3.new(0, 1, 0), c, 0.6)
+		end)
+		streak(g + d * r1 + Vector3.new(0, 0.8, 0), g + d * r2 + Vector3.new(0, 0.8, 0), c, 0.5, 0.3)
+	end
+	embers(g, c, 14, 10)
+	shake(g, 0.8, 0.2)
+end
+MOB.rect = function(o)
+	local c = o.color or C.red
+	local dir = typeof(o.dir) == "Vector3" and Vector3.new(o.dir.X, 0, o.dir.Z) or Vector3.new(0, 0, -1)
+	if dir.Magnitude < 0.01 then
+		dir = Vector3.new(0, 0, -1)
+	end
+	dir = dir.Unit
+	local len, w = o.len or 20, o.w or 5
+	local a = o.pos + Vector3.new(0, 1.2, 0)
+	local b = a + dir * len
+	streak(a, b, Color3.new(1, 1, 1), w * 0.35, 0.3)
+	streak(a, b, c, w * 0.8, 0.45)
+	local n = LOW and 3 or 6
+	for i = 1, n do
+		task.delay(i * 0.035, function()
+			local p = a:Lerp(b, i / n)
+			sparks(p, c, 6, 34)
+			if i % 2 == 0 then
+				ring(groundAt(p), w * 0.7, c, 0.35, 0.35)
+			end
+		end)
+	end
+	task.delay(n * 0.035, function()
+		burst(b, c, math.clamp(w / 5, 0.7, 1.8))
+		smoke(groundAt(b) + Vector3.new(0, 0.5, 0), Color3.fromRGB(120, 100, 80), 6, 2.4)
+		if len >= 30 then
+			crack(groundAt(b), w, 1.4)
+		end
+	end)
+	lightFlash(a, c, len * 0.6, 3, 0.35)
+	shake(a, 0.7, 0.2)
+end
+MOB.heal = function(o)
+	local c = o.color or C.heal
+	local g = o.pos
+	pillar(g, c, 12, 1.4, 0.8)
+	spiralUp(g, c, 8, 16)
+	ring(g, o.r or 6, c, 0.6, 0.4)
+	emit(g + Vector3.new(0, 1, 0), c, 18, {
+		tex = "glow", size = 0.5, speed = 8, life = 1, accel = Vector3.new(0, 10, 0), drag = 1.5,
+		spread = Vector2.new(60, 60), dir = Enum.NormalId.Top,
+	})
+end
+
+function SkillFx.mob(kind, info)
+	if typeof(info) ~= "table" or typeof(info.pos) ~= "Vector3" then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - info.pos).Magnitude > MAX_DIST then
+		return
+	end
+	if #getFolder():GetChildren() > (LOW and 150 or 400) then
+		return
+	end
+	local f = MOB[kind]
+	if f then
+		f(info)
+	end
+end
+
 -- 테스트용: Studio에서 위치를 직접 주고 연출만 볼 때
 SkillFx._debug = { burst = burst, slash = slash, seal = seal, ring = ring, bolt = bolt, pillar = pillar, crack = crack }
 

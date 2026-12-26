@@ -102,7 +102,10 @@ local function clear(parts)
 end
 
 -- 터지는 충격파 연출
-local function burst(center, radius, color)
+local function burst(center, radius, color, noMob)
+	if not noMob then
+		CombatFx.mob("disc", { pos = center, r = radius, color = color, big = radius >= 17 })
+	end
 	local w = disc(center, 1, color, 0.2, 0.3)
 	TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.4, radius * 2.2, radius * 2.2),
@@ -150,6 +153,10 @@ local function skill(model, name, dur)
 	model:SetAttribute("SkillName", name)
 	model:SetAttribute("SkillTime", dur)
 	model:SetAttribute("Skill", (model:GetAttribute("Skill") or 0) + 1)
+	local root = model.PrimaryPart
+	if root then
+		CombatFx.mob("charge", { pos = root.Position - Vector3.new(0, root.Size.Y / 2, 0), color = RED, t = dur })
+	end
 end
 
 local function strike(model)
@@ -214,7 +221,8 @@ function patterns.pacheon(model, root, def, st, target, delay0)
 				return
 			end
 			strike(model)
-			burst(center, rOut, Color3.fromRGB(190, 60, 255))
+			burst(center, rOut, Color3.fromRGB(190, 60, 255), true)
+			CombatFx.mob("donut", { pos = center, r1 = rIn, r2 = rOut, color = Color3.fromRGB(190, 60, 255) })
 			for _, v in ipairs(victims(root)) do
 				local d = flat(v.root.Position, center)
 				if d > rIn and d <= rOut and math.abs(v.root.Position.Y - center.Y) < 14 then
@@ -256,6 +264,9 @@ function patterns.geomgang(model, root, def, st, target)
 			return
 		end
 		strike(model)
+		for _, cf in ipairs(rects) do
+			CombatFx.mob("rect", { pos = origin, dir = cf.LookVector, len = L, w = W, color = RED })
+		end
 		for _, v in ipairs(victims(root)) do
 			for _, cf in ipairs(rects) do
 				local l = cf:PointToObjectSpace(v.root.Position)

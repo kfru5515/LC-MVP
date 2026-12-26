@@ -82,7 +82,7 @@ table.insert(WorldConfig.npcs, {
 })
 table.insert(WorldConfig.npcs, {
 	id = "camp_sutler", name = "무림맹 군수 장보", kind = "shop", shop = "camp", style = "peddler", icon = "🎒", roam = 1.5,
-	pos = Vector3.new(-2091.7, 0, -287.4), face = Vector3.new(-2101.7, 0, -295.2), color = Color3.fromRGB(96, 110, 130),
+	pos = Vector3.new(-2097.0, 0, -282.0), face = Vector3.new(-2101.7, 0, -295.2), color = Color3.fromRGB(96, 110, 130),
 	greeting = "무림맹 보급소요. 혼자 들어갔다간 호법 손에 뼈도 못 추리니, 동료를 모으고 약을 넉넉히 챙기시오.",
 })
 
