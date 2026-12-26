@@ -385,7 +385,17 @@ local function burst(pos, color, power)
 		tween(img, 0.35, { ImageTransparency = 1 })
 		Debris:AddItem(a, 0.4)
 	end
+	-- 하얀 심 + 색 광구가 터지듯 부풀었다 사라진다 (텍스처가 없어도 보이는 핵심 섬광)
+	local core = part(Vector3.new(0.6, 0.6, 0.6) * power, Color3.new(1, 1, 1):Lerp(color, 0.25), CFrame.new(pos), Enum.PartType.Ball)
+	core.Transparency = 0.05
+	tween(core, 0.16, { Size = Vector3.new(2.6, 2.6, 2.6) * power }, Enum.EasingStyle.Quart)
+	fadeOut(core, 0.2)
+	local shell = part(Vector3.new(1, 1, 1) * power, color, CFrame.new(pos), Enum.PartType.Ball)
+	shell.Transparency = 0.45
+	tween(shell, 0.28, { Size = Vector3.new(5, 5, 5) * power }, Enum.EasingStyle.Quart)
+	fadeOut(shell, 0.3)
 	sparks(pos, color, math.floor(12 * power), 30 + 12 * power)
+	sparks(pos, Color3.new(1, 1, 1), math.floor(6 * power), 45 + 10 * power)
 	lightFlash(pos, color, 10 + 6 * power, 2 + power, 0.25)
 end
 
@@ -1034,8 +1044,19 @@ local function eachTarget(info, fn)
 end
 
 local function hitAll(info, color, power)
+	power = power or 0.8
 	eachTarget(info, function(p)
-		burst(p, color, power or 0.8)
+		burst(p, color, power)
+		-- 타격점: 엇갈린 섬광 두 줄 + 발밑 충격파 + 흩어지는 파편
+		if not LOW then
+			for k = 0, 1 do
+				local a = math.random() * math.pi
+				local d = Vector3.new(math.cos(a), 0.6 - k * 1.2, math.sin(a)).Unit * (2.2 + power * 1.6)
+				streak(p - d, p + d, k == 0 and Color3.new(1, 1, 1) or color, 0.35 * power + 0.15, 0.18)
+			end
+		end
+		ring(groundAt(p), 2.2 + power * 2, color, 0.35, 0.35)
+		emit(p, color, math.floor(8 * power), { tex = "shard", size = 0.5, speed = 26, life = 0.45, drag = 4, accel = Vector3.new(0, -30, 0) })
 	end)
 end
 
@@ -2009,6 +2030,166 @@ P.mu_guangling = function(info)
 end
 
 ---------------------------------------------------------------------
+-- 화려함 층: 모든 스킬에 공통으로 덧입히는 시전·돌진·강화 연출
+--   직업별 대표색 두 가지, 스킬 레벨로 단계(1: Lv.1~7, 2: Lv.8~12, 3: Lv.20)를 나눠 점점 크게 터진다.
+---------------------------------------------------------------------
+local okJob, JobData = pcall(function()
+	return require(script.Parent:WaitForChild("JobData", 5))
+end)
+local SKILL = {}
+if okJob and type(JobData) == "table" and type(JobData.jobs) == "table" then
+	for _, job in pairs(JobData.jobs) do
+		for _, sk in ipairs(job.skills or {}) do
+			SKILL[sk.id] = sk
+		end
+	end
+end
+local JOB_COLOR = {
+	sw = { C.sword, C.gold },
+	ar = { C.wind, C.gold },
+	ta = { C.fire, C.paper },
+	ma = { C.gold, C.red },
+	mu = { C.pink, C.purple },
+}
+
+-- 돌진하는 몸 뒤로 남는 잔상
+local function afterimages(char, a, b, color)
+	if LOW or not char then
+		return
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+	local parts = {}
+	for _, x in ipairs(char:GetDescendants()) do
+		if x:IsA("BasePart") and x ~= hrp and x.Transparency < 0.9 and #parts < 18 then
+			table.insert(parts, x)
+		end
+	end
+	local base = hrp.CFrame
+	for i = 1, 4 do
+		task.delay(i * 0.03, function()
+			local off = a:Lerp(b, i / 5) - base.Position
+			for _, x in ipairs(parts) do
+				if x.Parent then
+					local g = x:Clone()
+					for _, c in ipairs(g:GetChildren()) do
+						if not c:IsA("SpecialMesh") then
+							c:Destroy()
+						end
+					end
+					g.Anchored = true
+					g.CanCollide = false
+					g.CanQuery = false
+					g.CanTouch = false
+					g.CastShadow = false
+					g.Material = Enum.Material.Neon
+					g.Color = color
+					g.Transparency = 0.45 + i * 0.08
+					if g:IsA("MeshPart") then
+						pcall(function()
+							g.TextureID = ""
+						end)
+					end
+					g.CFrame = x.CFrame + off
+					g.Parent = getFolder()
+					fadeOut(g, 0.35)
+				end
+			end
+		end)
+	end
+end
+
+-- 시전자 주위를 감아 오르는 기운 (두 가닥 나선)
+local function spiralUp(pos, color, h, n)
+	n = LOW and math.ceil(n / 2) or n
+	for i = 1, n do
+		task.delay(i * 0.025, function()
+			for k = 0, 1 do
+				local a = i * 0.7 + k * math.pi
+				local y = (i / n) * h
+				local p = pos + Vector3.new(math.cos(a) * 1.8, y, math.sin(a) * 1.8)
+				local b = part(Vector3.new(0.45, 0.45, 0.45), color, CFrame.new(p), Enum.PartType.Ball)
+				tween(b, 0.4, { Size = Vector3.new(0.1, 0.1, 0.1), CFrame = CFrame.new(p + Vector3.new(0, 1.5, 0)) })
+				fadeOut(b, 0.4)
+			end
+		end)
+	end
+end
+
+local function flourish(id, info)
+	local sk = SKILL[id]
+	if not sk then
+		return
+	end
+	local cols = JOB_COLOR[string.sub(id, 1, 2)] or { C.gold, C.white }
+	local c1, c2 = cols[1], cols[2]
+	local lv = sk.level or 1
+	local tier = lv >= 20 and 3 or (lv >= 8 and 2 or 1)
+	local g = groundAt(info.from)
+
+	-- 시전: 발밑 기파 + 솟구치는 불티 + 손끝 섬광
+	ring(g, 3 + tier * 1.5, c1, 0.4, 0.4)
+	emit(g + Vector3.new(0, 0.4, 0), c1, 8 + tier * 6, {
+		tex = "glow", size = 0.5, speed = 12, life = 0.6, accel = Vector3.new(0, 22, 0), drag = 2,
+		spread = Vector2.new(35, 35), dir = Enum.NormalId.Top,
+	})
+	emit(g + Vector3.new(0, 0.3, 0), c2, 6 + tier * 4, { tex = "spark", streak = true, size = 0.7, speed = 30, life = 0.3, spread = Vector2.new(80, 10) })
+	lightFlash(info.from, c1, 12 + tier * 4, 2 + tier, 0.35)
+
+	if sk.rush and info.start and (info.start - info.from).Magnitude > 2 then
+		afterimages(info.caster, info.start, info.from, c1)
+		streak(info.start + Vector3.new(0, 1, 0), info.from + Vector3.new(0, 1, 0), Color3.new(1, 1, 1), 0.5, 0.25)
+		ring(groundAt(info.start), 4, c2, 0.4, 0.5)
+	end
+
+	if sk.kind == "buff" or sk.kind == "heal" then
+		local c = sk.kind == "heal" and C.heal or c1
+		spiralUp(g, c, 6 + tier, 14)
+		pillar(g, c, 8 + tier * 2, 1.2, 0.7)
+		task.delay(0.15, function()
+			ring(g, (sk.radius or 6) * 0.9, c2, 0.6, 0.3)
+		end)
+		return
+	end
+
+	-- 공격: 맞는 자리에 두 겹 충격파, 높은 단계일수록 법진·빛기둥·화면 연출
+	local r = info.radius or sk.radius or 5
+	local tg = sk.selfAoe and g or groundAt(info.to)
+	task.delay(0.12, function()
+		ring(tg, r * 1.05, c1, 0.45, 0.5)
+		task.delay(0.1, function()
+			ring(tg, r * 1.3, c2, 0.5, 0.3)
+		end)
+	end)
+	if tier >= 2 then
+		task.delay(0.05, function()
+			emit(tg + Vector3.new(0, 0.5, 0), c2, 20, {
+				tex = "glow", size = 0.45, speed = 14, life = 1, accel = Vector3.new(0, 12, 0), drag = 1.5,
+				spread = Vector2.new(80, 80), dir = Enum.NormalId.Top,
+			})
+			screenFlash(tg, c1, 0.12)
+			shake(tg, 0.8, 0.2)
+		end)
+	end
+	if tier >= 3 then
+		pillar(g, c1, 16, 1.6, 0.9)
+		task.delay(0.3, function()
+			pillar(tg, Color3.new(1, 1, 1):Lerp(c1, 0.4), 30, 2.4, 1)
+			for i = 1, (LOW and 3 or 6) do
+				local a = i / 6 * math.pi * 2
+				task.delay(i * 0.04, function()
+					streak(tg + Vector3.new(0, 1, 0), tg + Vector3.new(math.cos(a) * r * 1.2, 1, math.sin(a) * r * 1.2), c2, 0.8, 0.35)
+				end)
+			end
+			screenFlash(tg, c1, 0.3)
+			shake(tg, 1.6, 0.35)
+		end)
+	end
+end
+
+---------------------------------------------------------------------
 function SkillFx.play(id, character, info)
 	if typeof(info) ~= "table" or typeof(info.from) ~= "Vector3" then
 		return
@@ -2027,6 +2208,10 @@ function SkillFx.play(id, character, info)
 	local handler = P[id]
 	if handler then
 		handler(info)
+		local ok, err = pcall(flourish, id, info)
+		if not ok then
+			warn("[SkillFx] flourish " .. tostring(id) .. ": " .. tostring(err))
+		end
 	end
 end
 
