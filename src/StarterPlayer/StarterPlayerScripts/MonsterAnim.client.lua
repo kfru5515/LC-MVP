@@ -673,12 +673,55 @@ local function prevMix(s, now)
 	return def, ph, u, fade, el, 1 - E((now - pv.from) / BLEND)
 end
 
--- 몸 전체 움직임 (히트박스 기준). 스킬 중이 아니면 nil
+-- 평타 때 몸 전체: 예비 동안 살짝 뒤로 젖히며 무게를 싣고, 칠 때 앞으로 숙이며 반 걸음 내딛는다
+--   (예전엔 팔다리만 움직이고 몸통은 말뚝처럼 서 있었다). 발밑을 축으로 기울인다. 공격 중이 아니면 nil
+local function attackBody(s, now, size)
+	if s.quad == nil then
+		s.quad = false
+		for _, j in ipairs(s.joints) do
+			if j.quad then
+				s.quad = true
+				break
+			end
+		end
+	end
+	local at = (now - s.attackAt) / ATTACK_TIME
+	local up, hs, env = 0, 0, 0
+	if at >= 0 and at <= 1 then
+		up = smooth(at / 0.45)
+		if at > 0.45 then
+			local d = (at - 0.45) / 0.55
+			hs = smooth(d / 0.3)
+			env = d < 0.3 and 1 or 1 - smooth((d - 0.3) / 0.7)
+		end
+	else
+		local wt = (now - s.windupAt) / s.windupDur
+		if wt >= 0 and wt <= 1.6 then
+			up = smooth(wt)
+		elseif wt > 1.6 and wt <= 2.2 then
+			up = 1 - smooth((wt - 1.6) / 0.6)
+		else
+			return nil
+		end
+	end
+	local back = up * (1 - hs) -- 예비: 젖히기 (치기 시작하면 풀린다)
+	local fwd = hs * env -- 치기: 숙이며 내딛기 → 천천히 제자리
+	if back < 1e-3 and fwd < 1e-3 then
+		return nil
+	end
+	local quad = s.quad
+	local pitch = (quad and 0.15 or 0.09) * back - (quad and 0.1 or 0.14) * fwd
+	local lunge = math.min(size * (quad and 0.22 or 0.14), 1.3) * fwd - math.min(size * 0.04, 0.35) * back
+	local h = size / 2
+	return CFrame.new(0, 0, -lunge) * CFrame.new(0, -h, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.new(0, h, 0)
+end
+
+-- 몸 전체 움직임 (히트박스 기준). 스킬 중이 아니면 평타 몸짓, 그것도 아니면 nil
 local function skillBody(model, root, now)
 	local s = states[model]
 	local sk = s and s.skill
 	if not sk then
-		return nil
+		return s and #s.joints > 0 and attackBody(s, now, root.Size.Y) or nil
 	end
 	local def, ph, u, fade = skillPhase(sk, now)
 	if not def then
@@ -717,12 +760,21 @@ local function telegraph(model, duration)
 		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Parent = model
 	end
+	-- 예전엔 끝에 거의 불투명한 빨강(0.2)으로 덮여 몸 전체가 납작한 빨간 덩어리처럼 보였다.
+	-- 지금은 테두리가 또렷해지고 몸은 붉은 기운이 은은하게 차오른 뒤, 내리칠 때 부드럽게 빠진다
+	local tok = (h:GetAttribute("Tok") or 0) + 1
+	h:SetAttribute("Tok", tok)
 	h.Enabled = true
-	h.FillTransparency = 0.7
-	h.OutlineTransparency = 0.4
-	TweenService:Create(h, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { FillTransparency = 0.2, OutlineTransparency = 0 }):Play()
-	task.delay(duration + 0.12, function()
-		if h.Parent then
+	h.FillTransparency = 0.94
+	h.OutlineTransparency = 0.6
+	TweenService:Create(h, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { FillTransparency = 0.76, OutlineTransparency = 0 }):Play()
+	task.delay(duration, function()
+		if h.Parent and h:GetAttribute("Tok") == tok then
+			TweenService:Create(h, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
+		end
+	end)
+	task.delay(duration + 0.2, function()
+		if h.Parent and h:GetAttribute("Tok") == tok then
 			h.Enabled = false
 		end
 	end)
