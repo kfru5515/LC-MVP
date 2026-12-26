@@ -417,13 +417,8 @@ local ORDER = {
 local INTERVAL = { 5.5, 4.2, 3.2 } -- 패턴 사이 (경고 시간을 뺀 쉬는 틈)
 
 -- MonsterSpawner AI 루프에서 틱마다. target: 지금 노리는 플레이어 스냅샷 (없으면 nil)
-local SHOUT_LIST = "천마군림|천마파천|천마검강|혈우|혈영소환|호신강기가 깨졌다|천마해체대법|광폭" -- 클라이언트가 목소리를 미리 불러 둔다
-
 function P.tick(model, m, root, def, target, now)
 	local hum = model:FindFirstChildOfClass("Humanoid")
-	if not model:GetAttribute("ShoutList") then
-		model:SetAttribute("ShoutList", SHOUT_LIST)
-	end
 	local st = states[model]
 	-- 전멸·도망으로 제자리에 돌아가 체력이 다 찼다: 처음 국면부터 다시
 	--   남아 있던 부하도 치운다 (예전에는 남아서, 다시 도전할 때마다 부하가 4마리씩 쌓였다)

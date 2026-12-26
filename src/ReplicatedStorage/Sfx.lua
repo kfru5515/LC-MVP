@@ -45,6 +45,13 @@ local SOUNDS = {
 	kiai2 = { 9120415788, 0.7, 1.0 },
 	kiai3 = { 9120416464, 0.7, 1.0 },
 	kiai4 = { 9120416959, 0.7, 1.0 },
+	-- 기합 더 (Pro Sound Effects 'Video Game Effects' 격투 목소리). 짧은 것 = 5·6·9·10, 중간 = 1~4·7·8
+	kiai5 = { 9120415873, 0.75, 1.0 },
+	kiai6 = { 9120415958, 0.75, 1.0 },
+	kiai7 = { 9120416355, 0.7, 1.0 },
+	kiai8 = { 9120416707, 0.7, 1.0 },
+	kiai9 = { 9120417141, 0.75, 1.0 },
+	kiai10 = { 9120417632, 0.75, 1.0 },
 	punch = { 9120419283, 0.75, 1.0, 1.0 }, -- 주먹·장법이 꽂히는 둔탁한 소리
 	roar = { 9113980319, 0.75, 1.0, 2.6 }, -- 거대 짐승 포효 (스킬 시작·큰 몬스터가 처음 노릴 때)
 	boom = { 9125484526, 0.9, 1.0, 2.4 }, -- 묵직한 충격음 (내려찍기·폭발이 닿는 순간)
@@ -333,155 +340,67 @@ function Sfx.isMuted()
 end
 
 ---------------------------------------------------------------------
--- 외침 (초식 이름을 소리 내어 외친다): AudioTextToSpeech(로블록스 음성 합성)
---   Sfx.speak(text, part, opts)  : part(머리)에서 나는 소리. opts = { voice = "2", pitch = 1, volume = 1 }
---   Sfx.preloadSpeech(text, voice): 미리 불러 둔다 (부르는 데 0.4초쯤 걸린다)
---   불러 둔 것은 다시 쓴다. 처음 외칠 때 0.5초 안에 못 부르면 이번엔 건너뛰고 다음부터 외친다
---   state: "new" → "queued"(줄 섬) → "loading" → "ok" | "fail"
+-- 기합 (실제 사람 목소리 녹음)
+--   Sfx.kiai(kind, position, pitch, volume, who)
+--     kind = "short"(짧게 끊는 기합) | "mid"(힘을 싣는 기합) | "big"(큰 초식의 함성: 낮게 + 한 겹 더 겹쳐 두껍게)
+--     who  = 누구의 목소리인지 (모델·캐릭터). 사람마다 정해진 기합 몇 개 중에서 고르고(목소리 고유함),
+--            방금 낸 것은 다시 안 낸다. who가 방금(minGap 초 안에) 기합을 냈으면 건너뛴다
 ---------------------------------------------------------------------
-local speech = {} -- [voice .. "|" .. text] = { tts, state = "new" | "queued" | "loading" | "ok" | "fail" }
-local speechFolder
-local SPEECH_MAX_DIST = 95
+local KIAI = {
+	short = { "kiai5", "kiai6", "kiai9", "kiai10" },
+	mid = { "kiai1", "kiai2", "kiai3", "kiai4", "kiai7", "kiai8" },
+}
+local kiaiState = setmetatable({}, { __mode = "k" }) -- [who] = { last = 이름, at = 시각 }
 
-local function speechEntry(text, voice)
-	voice = voice or "2"
-	local key = voice .. "|" .. text
-	local e = speech[key]
-	if e then
-		return e
+local function hashOf(who)
+	local key = typeof(who) == "Instance" and (who:GetAttribute("MonsterId") or who.Name) or tostring(who or "")
+	local h = 7
+	for i = 1, #key do
+		h = (h * 31 + key:byte(i)) % 100003
 	end
-	if not speechFolder then
-		speechFolder = Instance.new("Folder")
-		speechFolder.Name = "LocalSpeech"
-		speechFolder.Parent = SoundService
-	end
-	local ok, tts = pcall(Instance.new, "AudioTextToSpeech")
-	if not ok then
-		e = { state = "fail" }
-		speech[key] = e
-		return e
-	end
-	tts.Text = text
-	tts.VoiceId = voice
-	tts.Parent = speechFolder
-	e = { tts = tts, state = "new", key = key }
-	speech[key] = e
-	return e
+	return h
 end
 
--- 불러오기 줄: 한꺼번에 많이 부르면 로블록스가 막는다(429). 하나씩 0.35초 간격으로,
--- 막히면 30초 쉬었다가 다시. 지금 외칠 것(urgent)은 줄 맨 앞으로
-local loadQueue, loaderRunning, pauseUntil = {}, false, 0
-local function runLoader()
-	if loaderRunning then
-		return
+local function pickKiai(kind, who)
+	local pool = KIAI[kind == "short" and "short" or "mid"]
+	-- 사람마다 그 줄에서 세 개만 쓴다 (늘 같은 사람 목소리처럼)
+	local h = hashOf(who)
+	local own = {}
+	for k = 0, 2 do
+		table.insert(own, pool[(h + k) % #pool + 1])
 	end
-	loaderRunning = true
-	task.spawn(function()
-		while #loadQueue > 0 do
-			if os.clock() < pauseUntil then
-				task.wait(pauseUntil - os.clock())
-			end
-			local e = table.remove(loadQueue, 1)
-			if e.state == "queued" then
-				e.state = "loading"
-				local okLoad, status = pcall(function()
-					return e.tts:LoadAsync()
-				end)
-				if okLoad and status == Enum.AssetFetchStatus.Success and e.tts.TimeLength > 0 then
-					e.state = "ok"
-				else
-					e.state = "fail"
-					pauseUntil = os.clock() + 30
-					task.delay(30, function() -- 잠깐 막혔을 수 있으니 나중에 다시
-						if speech[e.key] == e then
-							speech[e.key] = nil
-							e.tts:Destroy()
-						end
-					end)
-				end
-				task.wait(0.35)
-			end
-		end
-		loaderRunning = false
-	end)
+	local st = who and kiaiState[who]
+	local name = own[math.random(1, #own)]
+	if st and name == st.last then
+		name = own[(table.find(own, name) % #own) + 1]
+	end
+	return name
 end
-local function request(e, urgent)
-	if e.state ~= "new" then
-		if urgent and e.state == "queued" then
-			-- 이미 줄에 있으면 맨 앞으로
-			local i = table.find(loadQueue, e)
-			if i then
-				table.remove(loadQueue, i)
-				table.insert(loadQueue, 1, e)
-			end
-		end
+
+function Sfx.kiai(kind, position, pitch, volume, who, minGap)
+	if muted or not started or typeof(position) ~= "Vector3" then
 		return
 	end
-	e.state = "queued"
-	if urgent then
-		table.insert(loadQueue, 1, e)
+	local now = os.clock()
+	local st = who and kiaiState[who]
+	if st and minGap and now - st.at < minGap then
+		return
+	end
+	pitch = pitch or 1
+	volume = volume or 1
+	local name = pickKiai(kind, who)
+	if who then
+		kiaiState[who] = { last = name, at = now }
+	end
+	if kind == "big" then
+		-- 함성: 조금 낮고 크게 + 같은 기합을 살짝 늦게 한 겹 더 (목소리가 두꺼워진다)
+		Sfx.play3D(name, position, pitch * 0.92, volume * 1.15)
+		task.delay(0.05, function()
+			Sfx.play3D(name, position, pitch * 0.86, volume * 0.55)
+		end)
 	else
-		table.insert(loadQueue, e)
+		Sfx.play3D(name, position, pitch * (0.97 + math.random() * 0.06), volume)
 	end
-	runLoader()
-end
-
-function Sfx.preloadSpeech(text, voice)
-	if started and type(text) == "string" and text ~= "" then
-		request(speechEntry(text, voice), false)
-	end
-end
-
-function Sfx.speak(text, part, opts)
-	if muted or not started or type(text) ~= "string" or text == "" or typeof(part) ~= "Instance" or not part:IsA("BasePart") then
-		return
-	end
-	local cam = workspace.CurrentCamera
-	if cam and (cam.CFrame.Position - part.Position).Magnitude > SPEECH_MAX_DIST then
-		return
-	end
-	opts = opts or {}
-	local e = speechEntry(text, opts.voice)
-	request(e, true)
-	local asked = os.clock()
-	task.spawn(function()
-		while (e.state == "loading" or e.state == "queued") and os.clock() - asked < 0.5 do
-			task.wait(0.03)
-		end
-		if e.state ~= "ok" or not part.Parent or muted then
-			return
-		end
-		local tts = e.tts
-		-- 머리에 붙은 스피커: 목소리 높낮이(PitchShifter) → Emitter. 몸이 움직여도 따라간다
-		local att = Instance.new("Attachment")
-		att.Name = "SpeechVoice"
-		att.Parent = part
-		local em = Instance.new("AudioEmitter")
-		em.Parent = att
-		pcall(function()
-			em:SetDistanceAttenuation({ [0] = 1, [20] = 0.8, [55] = 0.35, [SPEECH_MAX_DIST] = 0 })
-		end)
-		local fader = Instance.new("AudioFader")
-		fader.Volume = 1.6 * (opts.volume or 1) * MASTER_SFX
-		fader.Parent = att
-		local src = tts
-		local pitch = opts.pitch or 1
-		if math.abs(pitch - 1) > 0.01 then
-			local sh = Instance.new("AudioPitchShifter")
-			sh.Pitch = pitch
-			sh.Parent = att
-			wire(tts, sh, att)
-			src = sh
-		end
-		wire(src, fader, att)
-		wire(fader, em, att)
-		tts.TimePosition = 0
-		tts:Play()
-		task.delay(tts.TimeLength + 0.4, function()
-			att:Destroy()
-		end)
-	end)
 end
 
 return Sfx
