@@ -1067,6 +1067,7 @@ local function applyVisuals(player)
 		if grip then
 			-- 3D 무기 모델: Grip 어태치먼트를 손에 맞추고, 날 끝(Grip의 앞쪽)을 hold 방향으로 향하게 한다
 			local model = template:Clone()
+			ItemData.tintModel(model, def)
 			local root = model.PrimaryPart
 			local holder, target
 			if mounted then
@@ -2140,6 +2141,62 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	notify(player, string.format("%s x%d 판매 (+%d 금전)", def.name, amount, unit * amount))
 	pushState(player)
 end)
+
+---------------------------------------------------------------------
+-- 장비 제작 (CraftData): 대장간·갑주점 NPC 앞에서 재료 + 금전으로 만든다. 항상 성공
+---------------------------------------------------------------------
+do
+	local CraftData = require(ReplicatedStorage:WaitForChild("CraftData"))
+	local craftRemote = newRemote("CraftRequest") -- C -> S (npcId, 아이템 id)
+	craftRemote.OnServerEvent:Connect(function(player, npcId, itemId)
+		local data = PlayerData.Get(player)
+		local npc = typeof(npcId) == "string" and npcById[npcId]
+		if not data or not npc or npc.kind ~= "shop" or typeof(itemId) ~= "string" then
+			return
+		end
+		local recipe = CraftData.byId[itemId]
+		if not recipe or recipe.shop ~= npc.shop or not nearNpc(player, npcId) then
+			return
+		end
+		if throttled(player, "craft", 0.5) then
+			return
+		end
+		if not CraftData.canCraft(recipe, data.inventory, data.gold) then
+			notify(player, "재료나 금전이 모자랍니다.")
+			return
+		end
+		-- 재료 소모 (같은 재료가 여러 묶음이어도 앞에서부터)
+		for _, c in ipairs(recipe.cost) do
+			local need = c[2]
+			for i = #data.inventory, 1, -1 do
+				local it = data.inventory[i]
+				if need > 0 and it and it.id == c[1] then
+					local take = math.min(need, it.count or 1)
+					it.count = (it.count or 1) - take
+					need -= take
+					if it.count <= 0 then
+						removeItem(data, it.uid)
+					end
+				end
+			end
+		end
+		data.gold -= recipe.gold
+		local def = ItemData.items[itemId]
+		addItem(data, itemId, 1)
+		notify(player, string.format("⚒ %s 제작 완료! (-%d 금전)", def.name, recipe.gold))
+		-- 2단계부터 주변이 보는 연출, 3단계(천마 일습)는 서버 전체 알림
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and recipe.tier >= 2 then
+			CombatFx.mob("enchant", { pos = root.Position - Vector3.new(0, 2.5, 0), level = 5 + recipe.tier * 2, color = def.color })
+		end
+		if recipe.tier >= 3 then
+			for _, p in ipairs(Players:GetPlayers()) do
+				notify(p, string.format("⚒ %s님이 「%s」을(를) 제작했습니다!", player.DisplayName, def.name))
+			end
+		end
+		pushState(player)
+	end)
+end
 
 local PURIFY_COST = 300
 local STAT_RESET_COST_PER_LEVEL = 100 -- 능력치 초기화 비용 = 레벨 × 100 금전
@@ -3322,7 +3379,9 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 		end
 		local itemDef = dropId and ItemData.items[dropId]
 		if itemDef and math.random() < drop.chance * (E and E.drop or 1) then
-			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255) or Color3.fromRGB(255, 255, 255)
+			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255)
+				or itemDef.type == "material" and (itemDef.rare and Color3.fromRGB(255, 120, 90) or Color3.fromRGB(255, 196, 120))
+				or Color3.fromRGB(255, 255, 255)
 			createGroundDrop(position, "item", (itemDef.icon or "") .. " " .. itemDef.name, color, {
 				ItemId = dropId,
 				Amount = 1,

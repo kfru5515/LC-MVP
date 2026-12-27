@@ -442,6 +442,7 @@ local function makeWeaponIcon(parent, def, size, position)
 	vp.LightColor = Color3.fromRGB(255, 245, 230)
 	vp.LightDirection = Vector3.new(-1, -1, -1)
 	local model = template:Clone()
+	ItemData.tintModel(model, def)
 	-- 날 끝 방향을 축으로 돌려가며 화면에 가장 넓게 보이는 각도를 고른다 (활이 옆으로 누워 안 보이는 것 방지)
 	local parts = {}
 	for _, d in ipairs(model:GetDescendants()) do
@@ -1997,6 +1998,8 @@ local npcGreeting = makeText(npcPanel, "", UDim2.new(1, -20, 0, 36), UDim2.new(0
 })
 local tabBuy = makeButton(npcPanel, "구매", UDim2.new(0, 70, 0, 24), UDim2.new(0, 10, 0, 74))
 local tabSell = makeButton(npcPanel, "판매", UDim2.new(0, 70, 0, 24), UDim2.new(0, 86, 0, 74))
+-- 제작 탭 (대장간·갑주점): HUD는 최상위 지역 변수가 한도(200)라 단추는 이름(CraftTab)으로 찾는다
+makeButton(npcPanel, "⚒ 제작", UDim2.new(0, 80, 0, 24), UDim2.new(0, 162, 0, 74)).Name = "CraftTab"
 local npcList = make("ScrollingFrame", {
 	Position = UDim2.new(0, 8, 0, 104),
 	Size = UDim2.new(1, -16, 1, -138),
@@ -2056,6 +2059,10 @@ local function rebuildNpc()
 	tabBuy.Visible, tabSell.Visible = isShop, isShop
 	tabBuy.BackgroundColor3 = npcTab == "buy" and C.btnOn or C.btn
 	tabSell.BackgroundColor3 = npcTab == "sell" and C.btnOn or C.btn
+	local CraftData = require(ReplicatedStorage:WaitForChild("CraftData"))
+	local craftList = isShop and CraftData.forShop(npc.shop) or {}
+	npcPanel.CraftTab.Visible = #craftList > 0
+	npcPanel.CraftTab.BackgroundColor3 = npcTab == "craft" and C.btnOn or C.btn
 	-- 인사말이 길면(별호 + 인사) 두세 줄이 된다: 높이를 재서 목록을 그만큼 아래로
 	local greetH = game:GetService("TextService"):GetTextSize(npcGreeting.Text, 13, Enum.Font.Gotham, Vector2.new(NPC_W - 22, 1000)).Y + 2
 	npcGreeting.Size = UDim2.new(1, -20, 0, math.max(36, greetH))
@@ -2124,6 +2131,78 @@ local function rebuildNpc()
 				end)
 			end
 		end
+	elseif isShop and npcTab == "craft" then
+		-- 제작: 재료 + 금전 → 장비 (항상 성공). 다른 직업 무기·보조 칸 물건은 숨긴다
+		local inv = lastState.inventory
+		local haveRow = npcRow(44)
+		local parts = {}
+		for _, mid in ipairs(CraftData.materials) do
+			local md = ItemData.items[mid]
+			local n = CraftData.countIn(inv, mid)
+			table.insert(parts, string.format('<font color="%s">%s %s %d</font>', n > 0 and "#E8D9B8" or "#7D7466", md.icon or "", md.name, n))
+		end
+		makeText(haveRow, "보유 재료  " .. table.concat(parts, "  "), UDim2.new(1, -12, 1, -4), UDim2.new(0, 6, 0, 2), {
+			RichText = true, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		local lastTier
+		for _, r in ipairs(craftList) do
+			local def = ItemData.items[r.id]
+			if (def.job and def.job ~= lastState.job) or (def.jobs and not def.jobs[lastState.job]) then
+				continue
+			end
+			if r.tier ~= lastTier then
+				lastTier = r.tier
+				makeText(npcList, "── " .. CraftData.tierNames[r.tier] .. " ──", UDim2.new(1, -6, 0, 20), UDim2.new(0, 0, 0, 0), {
+					TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+				})
+			end
+			local row = npcRow(70)
+			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 4)) then
+				makeText(row, def.icon or "?", UDim2.new(0, 34, 0, 36), UDim2.new(0, 2, 0, 4), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+			local eff = {}
+			if def.small then
+				table.insert(eff, string.format("소형 1~%d · 대형 1~%d · 명중+%d", def.small, def.large or def.small, def.hit or 0))
+			end
+			if def.def then
+				table.insert(eff, "AC-" .. def.def)
+			end
+			local b = def.bonus or {}
+			if b.hp then
+				table.insert(eff, "HP+" .. b.hp)
+			end
+			if b.dmg then
+				table.insert(eff, "피해+" .. b.dmg)
+			end
+			local lowLevel = def.level and lastState.level < def.level
+			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or "") .. '  <font color="#A69274" size="11">' .. table.concat(eff, " ") .. "</font>", UDim2.new(1, -100, 0, 18), UDim2.new(0, 38, 0, 2), {
+				RichText = true, TextSize = 13, Font = Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.AtEnd,
+				TextColor3 = lowLevel and Color3.fromRGB(220, 120, 100) or C.text,
+			})
+			local need = {}
+			for _, c in ipairs(r.cost) do
+				local md = ItemData.items[c[1]]
+				local n = CraftData.countIn(inv, c[1])
+				table.insert(need, string.format('<font color="%s">%s %d/%d</font>', n >= c[2] and "#8FBF7A" or "#D98A7A", md.name, math.min(n, 9999), c[2]))
+			end
+			table.insert(need, string.format('<font color="%s">금전 %d</font>', lastState.gold >= r.gold and "#E8C86A" or "#D98A7A", r.gold))
+			makeText(row, table.concat(need, " · "), UDim2.new(1, -100, 0, 46), UDim2.new(0, 38, 0, 21), {
+				RichText = true, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+			})
+			local ok = CraftData.canCraft(r, inv, lastState.gold)
+			local btn = rowButton(row, "제작", 52, 6)
+			btn.BackgroundColor3 = ok and C.btnOn or C.btn
+			btn.TextTransparency = ok and 0 or 0.45
+			btn.MouseButton1Click:Connect(function()
+				local rem = remotes:FindFirstChild("CraftRequest")
+				if rem and ok then
+					rem:FireServer(npc.id, r.id)
+				end
+			end)
+		end
+		makeText(npcList, "재료는 사냥에서 낮은 확률로, 주로 보물 상자에서 얻습니다. 제작은 항상 성공합니다.", UDim2.new(1, -6, 0, 30), UDim2.new(0, 0, 0, 0), {
+			TextSize = 11, TextWrapped = true, TextColor3 = C.textDim,
+		})
 	elseif isShop then
 		local equipped = {}
 		for _, uid in pairs(lastState.equipment) do
@@ -2370,6 +2449,10 @@ tabBuy.MouseButton1Click:Connect(function()
 end)
 tabSell.MouseButton1Click:Connect(function()
 	npcTab = "sell"
+	rebuildNpc()
+end)
+npcPanel.CraftTab.MouseButton1Click:Connect(function()
+	npcTab = "craft"
 	rebuildNpc()
 end)
 
@@ -2625,6 +2708,11 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
 	elseif def.type == "mount" then
 		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것")
+	elseif def.type == "material" then
+		table.insert(lines, (def.rare and "귀한 " or "") .. "제작 재료 · 대장간·갑주점 「제작」에서 쓴다")
+	end
+	if def.crafted then
+		table.insert(lines, '<font color="#E8C86A">제작 전용 장비</font>')
 	end
 	if def.level then
 		table.insert(lines, "착용 Lv." .. def.level .. " 이상")

@@ -1,7 +1,8 @@
 -- ModuleScript | 위치: ReplicatedStorage > ItemData
 -- 아이템 / 장비 칸 / 강화 규칙 데이터 (밸런싱은 여기서만 수정)
 --
--- type : "weapon"(무기) / "equip"(방어구·장신구) / "scroll"(주문서) / "consumable"(물약·이동 주문서) / "mount"(탈것)
+-- type : "weapon"(무기) / "equip"(방어구·장신구) / "scroll"(주문서) / "consumable"(물약·이동 주문서) / "mount"(탈것) / "material"(제작 재료)
+-- crafted: 제작 전용 장비 (상점에서 팔지 않는다, CraftData). tint: (무기) 3D 모델 색을 이 색 쪽으로 바꾼다
 -- price: 상점 구매 가격 (판매가는 40%). use = { hp = 회복량, mp = 회복량 } (consumable 전용)
 -- slot : 장착 칸 종류. "ring"은 반지 칸 2개, "bracelet"은 팔찌 칸 2개 중 빈 곳에 들어간다.
 -- dice : { 주사위 개수, 주사위 면 수 } (무기 전용)  예) { 1, 6 } = 1d6
@@ -338,6 +339,113 @@ local ItemData = {
 			icon = "🔗", color = Color3.fromRGB(180, 40, 50),
 		},
 
+		-- ===== 제작 전용 장비 (2026-12-27): 마을 대장간·갑주점의 「제작」 탭에서 재료를 모아 만든다 (상점에서 팔지 않는다) =====
+		-- 5단계 무기 (Lv26): 현철과 천잠사. 4단계(벽옥검 등) 모델을 쓰고 tint로 색을 바꾼다
+		xuan_sword = {
+			price = 15000, name = "현철 중검", type = "weapon", slot = "weapon", small = 19, large = 20, hit = 4, job = "swordsman", model = "jade_sword", level = 26,
+			icon = "🗡", color = Color3.fromRGB(78, 84, 106), tint = Color3.fromRGB(70, 78, 104), crafted = true,
+		},
+		silkworm_bow = {
+			price = 15000, name = "천잠 신궁", type = "weapon", slot = "weapon", small = 20, large = 18, hit = 4, job = "archer", model = "phoenix_bow", hold = "bow", level = 26,
+			icon = "🏹", color = Color3.fromRGB(70, 84, 140), tint = Color3.fromRGB(64, 80, 150), crafted = true,
+		},
+		xuan_fan = {
+			price = 15000, name = "현철 묵선", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "taoist", model = "jade_fan", hold = "fan", level = 26,
+			icon = "🪭", color = Color3.fromRGB(60, 66, 90), tint = Color3.fromRGB(56, 62, 92), crafted = true,
+		},
+		xuan_glaive = {
+			price = 15000, name = "현철 대도", type = "weapon", slot = "weapon", small = 18, large = 21, hit = 4, job = "master", model = "dragon_guandao", hold = "up", level = 26,
+			icon = "🔱", color = Color3.fromRGB(70, 78, 104), tint = Color3.fromRGB(66, 74, 102), crafted = true,
+		},
+		silkworm_zither = {
+			price = 15000, name = "천잠 칠현금", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "musician", model = "thunder_zither", hold = "chest", level = 26,
+			icon = "🎵", color = Color3.fromRGB(80, 90, 160), tint = Color3.fromRGB(76, 86, 170), crafted = true,
+		},
+		-- 6단계 무기 (Lv30): 천마의 혈정을 녹여 벼린 마병(魔兵)
+		demon_sword = {
+			price = 40000, name = "천마검", type = "weapon", slot = "weapon", small = 23, large = 24, hit = 5, job = "swordsman", model = "jade_sword", level = 30,
+			icon = "🗡", color = Color3.fromRGB(170, 20, 36), tint = Color3.fromRGB(176, 18, 34), crafted = true,
+		},
+		blood_dragon_bow = {
+			price = 40000, name = "혈룡궁", type = "weapon", slot = "weapon", small = 24, large = 22, hit = 5, job = "archer", model = "phoenix_bow", hold = "bow", level = 30,
+			icon = "🏹", color = Color3.fromRGB(170, 24, 30), tint = Color3.fromRGB(180, 24, 30), crafted = true,
+		},
+		blood_fan = {
+			price = 40000, name = "혈천 마선", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "taoist", model = "jade_fan", hold = "fan", level = 30,
+			icon = "🪭", color = Color3.fromRGB(150, 16, 40), tint = Color3.fromRGB(160, 16, 44), crafted = true,
+		},
+		demon_ji = {
+			price = 40000, name = "천마극", type = "weapon", slot = "weapon", small = 22, large = 25, hit = 5, job = "master", model = "dragon_guandao", hold = "up", level = 30,
+			icon = "🔱", color = Color3.fromRGB(160, 18, 30), tint = Color3.fromRGB(170, 18, 30), crafted = true,
+		},
+		demon_zither = {
+			price = 40000, name = "마음 혈금", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "musician", model = "thunder_zither", hold = "chest", level = 30,
+			icon = "🎵", color = Color3.fromRGB(150, 20, 60), tint = Color3.fromRGB(160, 20, 64), crafted = true,
+		},
+		-- 6단계 방어구·장신구 (Lv30): 천마 혈갑 일습
+		demon_helm = {
+			price = 12000, name = "천마 투구", type = "equip", slot = "helmet", bonus = { hp = 85 }, look = "xuan", def = 10, level = 30,
+			icon = "⛑", color = Color3.fromRGB(110, 18, 30), crafted = true,
+		},
+		demon_armor = {
+			price = 25000, name = "천마 혈갑", type = "equip", slot = "armor", bonus = { hp = 180 }, look = "xuan", def = 19, level = 30,
+			icon = "👕", color = Color3.fromRGB(120, 16, 28), crafted = true,
+		},
+		demon_cloak = {
+			price = 9000, name = "천마 혈풍의", type = "equip", slot = "cloak", bonus = { hp = 55 }, look = "silkworm", def = 6, level = 30,
+			icon = "🧥", color = Color3.fromRGB(100, 12, 24), crafted = true,
+		},
+		demon_shield = {
+			price = 12000, name = "천마 귀순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 85 }, look = "xuan", def = 14, level = 30,
+			icon = "🛡", color = Color3.fromRGB(110, 20, 30), crafted = true,
+		},
+		blood_quiver = {
+			price = 12000, name = "혈룡 화살통", type = "equip", slot = "shield", jobs = { archer = true }, bonus = { hp = 55, dmg = 5 }, look = "quiver", def = 8, level = 30,
+			icon = "🏹", color = Color3.fromRGB(140, 20, 30), crafted = true,
+		},
+		demon_seal = {
+			price = 12000, name = "천마 법인", type = "equip", slot = "shield", jobs = { taoist = true }, bonus = { hp = 55, dmg = 5 }, look = "seal", def = 8, level = 30,
+			icon = "🔯", color = Color3.fromRGB(140, 16, 40), crafted = true,
+		},
+		demon_bells = {
+			price = 12000, name = "혈음 마령", type = "equip", slot = "shield", jobs = { musician = true }, bonus = { hp = 55, dmg = 5 }, look = "bells", def = 8, level = 30,
+			icon = "🔔", color = Color3.fromRGB(150, 20, 50), crafted = true,
+		},
+		demon_belt = {
+			price = 9000, name = "천마 요대", type = "equip", slot = "belt", bonus = { hp = 90 }, look = "silk", def = 5, level = 30,
+			icon = "🎗", color = Color3.fromRGB(120, 20, 32), crafted = true,
+		},
+		demon_boots = {
+			price = 9000, name = "천마화", type = "equip", slot = "boots", bonus = { hp = 62 }, look = "cloud", def = 5, level = 30,
+			icon = "👢", color = Color3.fromRGB(90, 16, 26), crafted = true,
+		},
+		dragon_necklace = {
+			price = 15000, name = "혈룡 목걸이", type = "equip", slot = "necklace", bonus = { hp = 120, dmg = 3 }, look = "chain", level = 30,
+			icon = "📿", color = Color3.fromRGB(200, 30, 40), crafted = true,
+		},
+		demon_ring = {
+			price = 20000, name = "천마 반지", type = "equip", slot = "ring", bonus = { dmg = 5 }, level = 30,
+			icon = "💍", color = Color3.fromRGB(160, 20, 30), crafted = true,
+		},
+		demon_bracelet = {
+			price = 8000, name = "천마 팔찌", type = "equip", slot = "bracelet", bonus = { hp = 38, dmg = 3 }, level = 30,
+			icon = "🔗", color = Color3.fromRGB(150, 20, 32), crafted = true,
+		},
+
+		-- 제작 재료 (몬스터가 낮은 확률로 떨어뜨리고, 주로 보물 상자에서 나온다. 상점에 팔면 price의 40%)
+		--   1단계 사냥터: 짐승 가죽·철광석 / 2단계: 정련 강철·비단실 / 3단계: 현철·옥석 / 4단계(새외·마교): 천잠사·마정석
+		--   귀한 재료: 용린(3·4단계 사냥터·지역 보스), 천마 혈정(마교 사냥터·천마)
+		mat_hide = { name = "짐승 가죽", type = "material", stackable = true, price = 12, tier = 1, icon = "🟫", color = Color3.fromRGB(150, 104, 64), desc = "제작 재료 · 들짐승에게서 얻는다" },
+		mat_ore = { name = "철광석", type = "material", stackable = true, price = 12, tier = 1, icon = "🪨", color = Color3.fromRGB(130, 120, 112), desc = "제작 재료 · 초반 사냥터" },
+		mat_steel = { name = "정련 강철", type = "material", stackable = true, price = 30, tier = 2, icon = "🔩", color = Color3.fromRGB(170, 180, 190), desc = "제작 재료 · Lv10 이후 사냥터" },
+		mat_silk = { name = "비단실", type = "material", stackable = true, price = 30, tier = 2, icon = "🧵", color = Color3.fromRGB(230, 210, 170), desc = "제작 재료 · Lv10 이후 사냥터" },
+		mat_xuan = { name = "현철", type = "material", stackable = true, price = 70, tier = 3, icon = "⬛", color = Color3.fromRGB(70, 76, 100), desc = "제작 재료 · Lv18 이후 사냥터" },
+		mat_jade = { name = "옥석", type = "material", stackable = true, price = 70, tier = 3, icon = "🟩", color = Color3.fromRGB(90, 190, 140), desc = "제작 재료 · Lv18 이후 사냥터" },
+		mat_heaven_silk = { name = "천잠사", type = "material", stackable = true, price = 140, tier = 4, icon = "🪡", color = Color3.fromRGB(200, 220, 255), desc = "제작 재료 · 새외·마교 사냥터" },
+		mat_demon_crystal = { name = "마정석", type = "material", stackable = true, price = 140, tier = 4, icon = "🔻", color = Color3.fromRGB(160, 30, 60), desc = "제작 재료 · 마교 사냥터" },
+		mat_dragon_scale = { name = "용린", type = "material", stackable = true, price = 600, tier = 5, rare = true, icon = "🐉", color = Color3.fromRGB(80, 200, 170), desc = "귀한 제작 재료 · 지역 보스·깊은 사냥터" },
+		mat_cheonma_core = { name = "천마 혈정", type = "material", stackable = true, price = 2000, tier = 5, rare = true, icon = "🩸", color = Color3.fromRGB(200, 10, 30), desc = "귀한 제작 재료 · 천마·마교 깊은 곳" },
+
 		-- 소비 아이템
 		potion_hp = {
 			name = "생기 물약", type = "consumable", stackable = true, use = { hp = 60 }, price = 30,
@@ -494,11 +602,12 @@ local ItemData = {
 		smith = {
 			title = "대장간",
 			items = {
-				"wooden_sword", "iron_sword", "steel_sword", "jade_sword",
-				"bamboo_bow", "horn_bow", "dragon_bow", "phoenix_bow",
-				"paper_fan", "feather_fan", "bagua_fan", "jade_fan",
-				"iron_spear", "guandao", "fangtian_ji", "dragon_guandao",
-				"small_gayageum", "geomungo", "phoenix_zither", "thunder_zither",
+				-- Lv20 이상 무기는 제작 전용 (CraftData)
+				"wooden_sword", "iron_sword", "steel_sword",
+				"bamboo_bow", "horn_bow", "dragon_bow",
+				"paper_fan", "feather_fan", "bagua_fan",
+				"iron_spear", "guandao", "fangtian_ji",
+				"small_gayageum", "geomungo", "phoenix_zither",
 			},
 		},
 		armor = {
@@ -508,14 +617,9 @@ local ItemData = {
 				"leather_boots", "copper_necklace", "copper_ring", "leather_bracelet",
 				"iron_helm", "iron_armor", "padded_cloak", "iron_shield", "silk_belt",
 				"war_boots", "silver_necklace", "silver_ring", "silver_bracelet",
-				"bright_helm", "bright_armor", "crane_cloak", "turtle_shield", "gold_belt",
-				"cloud_boots", "jade_necklace", "gold_ring", "jade_bracelet",
 				"leather_quiver", "gourd", "bamboo_flute",
 				"iron_quiver", "bagua_mirror", "jade_xiao",
-				"phoenix_quiver", "taiji_seal", "gold_bells",
-				"xuan_helm", "xuan_armor", "silkworm_cloak", "xuan_shield", "silkworm_belt",
-				"feiyun_boots", "bloodjade_necklace", "dragon_ring", "bloodjade_bracelet",
-				"dragon_quiver", "heaven_seal", "jade_bells",
+				-- Lv18 이상 방어구·장신구는 제작 전용 (CraftData)
 			},
 		},
 		-- 떠돌이 약장수 (마교 가는 길의 버려진 대상 행렬): 총단 앞에서 물약이 떨어졌을 때
@@ -652,6 +756,23 @@ function ItemData.mountSpeed(skin)
 		end
 	end
 	return 16
+end
+
+-- 무기 3D 모델 색 바꾸기 (같은 모델을 쓰는 상위 무기: def.tint). 빛나는(Neon) 부분은 그 색으로, 나머지는 반쯤 섞는다
+function ItemData.tintModel(model, def)
+	local t = def and def.tint
+	if not t or not model then
+		return
+	end
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if p.Material == Enum.Material.Neon then
+				p.Color = t
+			else
+				p.Color = p.Color:Lerp(t, 0.55)
+			end
+		end
+	end
 end
 
 return ItemData

@@ -16,6 +16,13 @@ for L = 1, 29 do
 	local d = MD[bid]
 	local r = { gold = (d.gold[1] + d.gold[2]) / 2 }
 	for _, x in ipairs(d.drops) do if x.weaponTier then r.weapon = x.chance else r[x.id] = (r[x.id] or 0) + x.chance end end
+	MATH = MATH or {}
+	for _, x in ipairs(d.drops) do if x.material then MATH[x.id] = (MATH[x.id] or 0) + x.chance * kph * CR.expToNext(L) / bk.exp / kph end end
+	if L % 4 == 1 or L == 28 then
+		local t = {}
+		for _, x in ipairs(d.drops) do if x.material then table.insert(t, string.format("%s %.1f", x.id:sub(5), x.chance * kph)) end end
+		print("   재료/h: " .. table.concat(t, ", "))
+	end
 	local hrs = CR.expToNext(L) / bk.exp / kph
 	local sw, sa, sc = (r.scroll_enhance or 0) * kph, (r.scroll_armor or 0) * kph, (r.scroll_accessory or 0) * kph
 	local pot = ((r.potion_hp or 0) + (r.potion_hp2 or 0)) * kph
@@ -25,3 +32,8 @@ for L = 1, 29 do
 	end
 end
 print(string.format("Lv1->29 혼자 %.1f시간: 금전 %.0f · 무기주문서 %.1f · 방어구 %.1f · 장신구 %.1f · 무기 %.1f개 · HP물약 %.0f", tot.hours, tot.gold, tot.sw, tot.sa, tot.sc, tot.wep, tot.pot))
+
+local t = {}
+for id, n in pairs(MATH) do table.insert(t, string.format("%s %.0f", id:sub(5), n)) end
+table.sort(t)
+print("Lv1->29 동안 재료: " .. table.concat(t, ", "))
