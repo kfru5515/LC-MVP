@@ -2063,6 +2063,66 @@ local function rebuildNpc()
 	local craftList = isShop and CraftData.forShop(npc.shop) or {}
 	npcPanel.CraftTab.Visible = #craftList > 0
 	npcPanel.CraftTab.BackgroundColor3 = npcTab == "craft" and C.btnOn or C.btn
+	-- 제작 목록 줄 (대장간·갑주점 제작 탭, 장문인의 문파 신물 제작이 같이 쓴다)
+	local function craftRows(craftList)
+		local inv = lastState.inventory
+		local lastTier
+		for _, r in ipairs(craftList) do
+			local def = ItemData.items[r.id]
+			if (def.job and def.job ~= lastState.job) or (def.jobs and not def.jobs[lastState.job]) then
+				continue
+			end
+			if r.tier ~= lastTier then
+				lastTier = r.tier
+				makeText(npcList, "── " .. CraftData.tierNames[r.tier] .. " ──", UDim2.new(1, -6, 0, 20), UDim2.new(0, 0, 0, 0), {
+					TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
+				})
+			end
+			local row = npcRow(70)
+			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 4)) then
+				makeText(row, def.icon or "?", UDim2.new(0, 34, 0, 36), UDim2.new(0, 2, 0, 4), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+			local eff = {}
+			if def.small then
+				table.insert(eff, string.format("소형 1~%d · 대형 1~%d · 명중+%d", def.small, def.large or def.small, def.hit or 0))
+			end
+			if def.def then
+				table.insert(eff, "AC-" .. def.def)
+			end
+			local b = def.bonus or {}
+			if b.hp then
+				table.insert(eff, "HP+" .. b.hp)
+			end
+			if b.dmg then
+				table.insert(eff, "피해+" .. b.dmg)
+			end
+			local lowLevel = def.level and lastState.level < def.level
+			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or "") .. '  <font color="#A69274" size="11">' .. table.concat(eff, " ") .. "</font>", UDim2.new(1, -100, 0, 18), UDim2.new(0, 38, 0, 2), {
+				RichText = true, TextSize = 13, Font = Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.AtEnd,
+				TextColor3 = lowLevel and Color3.fromRGB(220, 120, 100) or C.text,
+			})
+			local need = {}
+			for _, c in ipairs(r.cost) do
+				local md = ItemData.items[c[1]]
+				local n = CraftData.countIn(inv, c[1])
+				table.insert(need, string.format('<font color="%s">%s %d/%d</font>', n >= c[2] and "#8FBF7A" or "#D98A7A", md.name, math.min(n, 9999), c[2]))
+			end
+			table.insert(need, string.format('<font color="%s">금전 %d</font>', lastState.gold >= r.gold and "#E8C86A" or "#D98A7A", r.gold))
+			makeText(row, table.concat(need, " · "), UDim2.new(1, -100, 0, 46), UDim2.new(0, 38, 0, 21), {
+				RichText = true, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+			})
+			local ok = CraftData.canCraft(r, inv, lastState.gold)
+			local btn = rowButton(row, "제작", 52, 6)
+			btn.BackgroundColor3 = ok and C.btnOn or C.btn
+			btn.TextTransparency = ok and 0 or 0.45
+			btn.MouseButton1Click:Connect(function()
+				local rem = remotes:FindFirstChild("CraftRequest")
+				if rem and ok then
+					rem:FireServer(npc.id, r.id)
+				end
+			end)
+		end
+	end
 	-- 인사말이 길면(별호 + 인사) 두세 줄이 된다: 높이를 재서 목록을 그만큼 아래로
 	local greetH = game:GetService("TextService"):GetTextSize(npcGreeting.Text, 13, Enum.Font.Gotham, Vector2.new(NPC_W - 22, 1000)).Y + 2
 	npcGreeting.Size = UDim2.new(1, -20, 0, math.max(36, greetH))
@@ -2144,62 +2204,7 @@ local function rebuildNpc()
 		makeText(haveRow, "보유 재료  " .. table.concat(parts, "  "), UDim2.new(1, -12, 1, -4), UDim2.new(0, 6, 0, 2), {
 			RichText = true, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
 		})
-		local lastTier
-		for _, r in ipairs(craftList) do
-			local def = ItemData.items[r.id]
-			if (def.job and def.job ~= lastState.job) or (def.jobs and not def.jobs[lastState.job]) then
-				continue
-			end
-			if r.tier ~= lastTier then
-				lastTier = r.tier
-				makeText(npcList, "── " .. CraftData.tierNames[r.tier] .. " ──", UDim2.new(1, -6, 0, 20), UDim2.new(0, 0, 0, 0), {
-					TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center,
-				})
-			end
-			local row = npcRow(70)
-			if not makeWeaponIcon(row, def, UDim2.new(0, 36, 0, 36), UDim2.new(0, 1, 0, 4)) then
-				makeText(row, def.icon or "?", UDim2.new(0, 34, 0, 36), UDim2.new(0, 2, 0, 4), { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center })
-			end
-			local eff = {}
-			if def.small then
-				table.insert(eff, string.format("소형 1~%d · 대형 1~%d · 명중+%d", def.small, def.large or def.small, def.hit or 0))
-			end
-			if def.def then
-				table.insert(eff, "AC-" .. def.def)
-			end
-			local b = def.bonus or {}
-			if b.hp then
-				table.insert(eff, "HP+" .. b.hp)
-			end
-			if b.dmg then
-				table.insert(eff, "피해+" .. b.dmg)
-			end
-			local lowLevel = def.level and lastState.level < def.level
-			makeText(row, def.name .. (def.level and ("  Lv." .. def.level) or "") .. '  <font color="#A69274" size="11">' .. table.concat(eff, " ") .. "</font>", UDim2.new(1, -100, 0, 18), UDim2.new(0, 38, 0, 2), {
-				RichText = true, TextSize = 13, Font = Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.AtEnd,
-				TextColor3 = lowLevel and Color3.fromRGB(220, 120, 100) or C.text,
-			})
-			local need = {}
-			for _, c in ipairs(r.cost) do
-				local md = ItemData.items[c[1]]
-				local n = CraftData.countIn(inv, c[1])
-				table.insert(need, string.format('<font color="%s">%s %d/%d</font>', n >= c[2] and "#8FBF7A" or "#D98A7A", md.name, math.min(n, 9999), c[2]))
-			end
-			table.insert(need, string.format('<font color="%s">금전 %d</font>', lastState.gold >= r.gold and "#E8C86A" or "#D98A7A", r.gold))
-			makeText(row, table.concat(need, " · "), UDim2.new(1, -100, 0, 46), UDim2.new(0, 38, 0, 21), {
-				RichText = true, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-			})
-			local ok = CraftData.canCraft(r, inv, lastState.gold)
-			local btn = rowButton(row, "제작", 52, 6)
-			btn.BackgroundColor3 = ok and C.btnOn or C.btn
-			btn.TextTransparency = ok and 0 or 0.45
-			btn.MouseButton1Click:Connect(function()
-				local rem = remotes:FindFirstChild("CraftRequest")
-				if rem and ok then
-					rem:FireServer(npc.id, r.id)
-				end
-			end)
-		end
+		craftRows(craftList)
 		makeText(npcList, "재료는 사냥에서 낮은 확률로, 주로 보물 상자에서 얻습니다. 제작은 항상 성공합니다.", UDim2.new(1, -6, 0, 30), UDim2.new(0, 0, 0, 0), {
 			TextSize = 11, TextWrapped = true, TextColor3 = C.textDim,
 		})
@@ -2352,6 +2357,17 @@ local function rebuildNpc()
 				r:FireServer(npc.hq, "bless")
 			end
 		end)
+		-- 문파 신물 제작 (이 문파 비전을 전수받은 사람만)
+		local sectList = CraftData.forShop("sect:" .. npc.hq)
+		if #sectList > 0 then
+			if learned[npc.hq] then
+				craftRows(sectList)
+			else
+				makeText(npcList, "── 문파 신물 ──\n" .. (art and art.name or "비전") .. "을(를) 전수받으면 이 문파의 신물 무기·갑옷·투구를 만들 수 있습니다.", UDim2.new(1, -6, 0, 40), UDim2.new(0, 0, 0, 0), {
+					TextSize = 12, TextWrapped = true, TextColor3 = C.gold,
+				})
+			end
+		end
 		makeText(npcList, string.format("점령전: 문파에 속한 무인이 대전의 문파 신물을 %d초 동안 누르고 버티면 본거지를 차지합니다. 버티는 동안 피해를 받으면 실패하고, 점령 뒤 %d분 동안은 빼앗을 수 없습니다.\n\n점령하면: 정문에 문파 깃발 · 영토(정문·사냥터 주변)에서 경험치·금전 +%d%% · 주문서 없이 무료 순간이동 · %d분마다 녹봉 %d 금전(가끔 주문서) · 가호 무료.",
 			HQ.captureHold, math.floor(HQ.protectSeconds / 60), math.floor((HQ.huntBonus or 0.1) * 100 + 0.5), math.floor((HQ.incomeInterval or 600) / 60), HQ.incomeGold or 100), UDim2.new(1, -8, 0, 140), UDim2.new(0, 0, 0, 0), {
 			TextWrapped = true, TextSize = 12, TextColor3 = C.textDim, TextYAlignment = Enum.TextYAlignment.Top,

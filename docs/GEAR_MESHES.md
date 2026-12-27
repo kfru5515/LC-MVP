@@ -14,3 +14,8 @@ Roblox Studio AI 메시 생성(generate_mesh)으로 만든 장비 외형. 메시
 
 맞춤 값은 `ServerScriptService/ArmorLooks.lua` 머리말의 `HELM_MESH / CHEST_FIT / PAD_W / SHIELD_MESH`.
 메시가 없으면(폴더가 빠지면) 예전 파트 외형으로 돌아간다. 투구를 쓰면 아바타 머리카락·모자와 직업 복식의 머리 장식을 숨긴다.
+
+## 문파 신물 (2026-12-27)
+- `ReplicatedStorage.GearMeshes`: `chest_sect_<문파>`, `helm_sect_<문파>` (15문파 × 2)
+- `ReplicatedStorage.WeaponModels`: `sect_<문파>_<직업>` 75개
+- 무기 메시 원본(`w_*`)은 `ServerStorage.GearMeshesRaw`로 옮겼다 (클라이언트에 복제하지 않게). 생성 태그 목록: `tools/sect_tags.txt`

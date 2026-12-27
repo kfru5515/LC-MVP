@@ -39,6 +39,21 @@ local PAD_W = { vest = 1.2, lamellar = 1.35, mingguang = 1.5, xuan = 1.5, demon 
 local SHIELD_MESH = { round = { "shield_round", 2.0 }, kite = { "shield_kite", 2.4 }, turtle = { "shield_turtle", 2.3 }, xuan = { "shield_xuan", 2.5 }, demon = { "shield_demon", 2.7 } } -- (이름, 높이)
 -- 메시로 대신하는 파트 이름 (갑옷의 어깨 부분)
 local PAD_PARTS = { Pauldron = true, ShoulderPad = true }
+-- 문파 신물 갑옷·투구 (look = "sect_<문파>"): 메시 이름은 chest_sect_<문파> / helm_sect_<문파>, 견갑은 문파 색에 맞는 것을 빌려 쓴다
+local SECT_PAD = {
+	sect_shaolin = "pad_ming", sect_wudang = "pad_iron", sect_huashan = "pad_iron", sect_emei = "pad_ming", sect_kunlun = "pad_iron",
+	sect_kongtong = "pad_leather", sect_qingcheng = "pad_leather", sect_diancang = "pad_ming", sect_zhongnan = "pad_xuan",
+	sect_tang = "pad_xuan", sect_namgung = "pad_iron", sect_murong = "pad_iron", sect_peng = "pad_demon", sect_zhuge = "pad_leather",
+}
+for look, pad in pairs(SECT_PAD) do
+	PAD_MESH[look] = pad
+	PAD_W[look] = 1.45
+end
+for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongtong", "qingcheng", "diancang", "zhongnan", "beggars", "tang", "namgung", "murong", "peng", "zhuge" }) do
+	HELM_MESH["sect_" .. sect] = { "helm_sect_" .. sect, w = 1.42, y = -0.35 }
+	CHEST_MESH["sect_" .. sect] = "chest_sect_" .. sect
+	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(1.75, 1.15, 1.4)
+end
 -- 직업 복식(Costumes)의 머리 장식 이름 (투구를 쓰면 치운다)
 local HEAD_COSTUME = { HeadBand = true, BandTail = true, TaoistCap = true, TaoistCapTop = true, Douli = true, DouliTip = true, Crown = true, CrownGem = true, HairPin = true, Topknot = true }
 

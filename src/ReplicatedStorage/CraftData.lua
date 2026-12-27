@@ -113,6 +113,32 @@ for i, e in ipairs(LIST) do
 	CraftData.byId[id] = r
 end
 
+-- 문파 신물 (Lv32, 최상위): 그 문파 장문인에게서 (shop = "sect:<문파 id>"), 비전을 전수받은 사람만
+CraftData.tierNames[4] = "문파 신물 (Lv32)"
+CraftData.SECT_COST = {
+	weapon = { { "@sect", 25 }, { "mat_cheonma_core", 2 }, { "mat_dragon_scale", 6 }, { "mat_demon_crystal", 40 }, { "mat_heaven_silk", 30 } },
+	armor = { { "@sect", 18 }, { "mat_cheonma_core", 1 }, { "mat_dragon_scale", 4 }, { "mat_demon_crystal", 30 }, { "mat_xuan", 30 }, { "mat_heaven_silk", 20 } },
+	helm = { { "@sect", 10 }, { "mat_dragon_scale", 2 }, { "mat_demon_crystal", 15 }, { "mat_xuan", 15 } },
+}
+for _, e in ipairs(ItemData.sects or {}) do
+	local sect = e[1]
+	local function add(id, kind)
+		local def = ItemData.items[id]
+		local cost = {}
+		for _, c in ipairs(CraftData.SECT_COST[kind]) do
+			table.insert(cost, { c[1] == "@sect" and ("mat_sect_" .. sect) or c[1], c[2] })
+		end
+		local r = { id = id, order = #CraftData.recipes + 1, tier = 4, shop = "sect:" .. sect, gold = def.price or 0, cost = cost }
+		table.insert(CraftData.recipes, r)
+		CraftData.byId[id] = r
+	end
+	for _, job in ipairs({ "swordsman", "archer", "taoist", "master", "musician" }) do
+		add("sect_" .. sect .. "_" .. job, "weapon")
+	end
+	add("sect_" .. sect .. "_armor", "armor")
+	add("sect_" .. sect .. "_helm", "helm")
+end
+
 -- 이 NPC 상점(shop 키)에서 만들 수 있는 것
 function CraftData.forShop(shop)
 	local out = {}

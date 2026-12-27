@@ -514,6 +514,18 @@ for _, d in pairs(MonsterData) do
 		end
 	end
 end
+-- 문파 신물 재료: 그 문파 시련 사냥터의 몬스터가 Lv30 이상에게만 아주 낮은 확률로 준다 (minLevel은 GameServer가 본다)
+do
+	local SectArts = require(script.Parent:WaitForChild("SectArts"))
+	for _, a in ipairs(SectArts.list) do
+		for _, mid in ipairs(a.trial.monsters) do
+			local d = MonsterData[mid]
+			if d and d.drops then
+				table.insert(d.drops, { id = "mat_sect_" .. a.sect, chance = 0.0025, material = true, minLevel = 30 })
+			end
+		end
+	end
+end
 -- 천마: 천마 혈정을 반드시 하나 (막타)
 if MonsterData.heavenly_demon then
 	table.insert(MonsterData.heavenly_demon.drops, { id = "mat_cheonma_core", chance = 1, material = true })
