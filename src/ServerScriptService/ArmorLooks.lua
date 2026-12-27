@@ -80,6 +80,30 @@ local CLOTH = {
 }
 -- 갑옷을 입으면 치우는 직업 복식(Costumes)의 몸 파트 (머리 장식은 투구가 따로 치운다)
 local BODY_COSTUME = { Robe = true, Pants = true, Sleeve = true, Collar = true, InnerCollar = true, Sash = true, SashTail = true, RobeSkirt = true, RobeHem = true, Legging = true, Cuff = true, Bracer = true }
+-- 몸에 덧그리는 무늬(Decal) (tools/clothing/overlays.py): *_tint는 아이템 색으로 물들이고 *_fix는 제 색 그대로
+--   벨트·신발·목걸이는 3D 파트 대신 몸 부위 면에 그린다 (R15). 망토는 얇은 천 한 장 + 뒷면 무늬
+local OV = {
+	belt_band_tint = 86950967717144,
+	belt_gold_fix = 123332969629212,
+	belt_leather_fix = 86397328648290,
+	belt_silk_fix = 73941739379315,
+	boot_cloud_fix = 134744960171367,
+	boot_cloudtoe_fix = 81300988879766,
+	boot_foot_tint = 93262587846359,
+	boot_low_fix = 75549621950294,
+	boot_shaft_tint = 131251168540135,
+	boot_war_fix = 121377448994899,
+	cape_crane = 75224267875493,
+	cape_long = 83002392394798,
+	cape_short = 72108955599495,
+	cape_silkworm = 136254946222224,
+	neck_bead_fix = 129505513689829,
+	neck_bead_tint = 93518519620411,
+	neck_bi_fix = 124038333447264,
+	neck_bi_tint = 86559858268472,
+	neck_chain_fix = 88652410459850,
+	neck_chain_tint = 130476640321488,
+}
 -- 직업 복식(Costumes)의 머리 장식 이름 (투구를 쓰면 치운다)
 local HEAD_COSTUME = { HeadBand = true, BandTail = true, TaoistCap = true, TaoistCapTop = true, Douli = true, DouliTip = true, Crown = true, CrownGem = true, HairPin = true, Topknot = true }
 
@@ -107,6 +131,34 @@ function ArmorLooks.apply(ctx, items)
 	local made = {} -- [slot] = { 파트들 } (강화 빛을 붙일 때 쓴다)
 
 	local skip = {} -- [slot] = { 이름 = true }: 메시가 대신하는 파트는 만들지 않는다
+	-- 지난번에 몸 부위에 그린 무늬를 지운다 (EquipVisuals 폴더 밖이라 따로 치운다)
+	local charModel = ctx.torso and ctx.torso.Parent
+	if charModel then
+		for _, d in ipairs(charModel:GetDescendants()) do
+			if d:IsA("Decal") and d.Name == "LCGearDecal" then
+				d:Destroy()
+			end
+		end
+	end
+	-- 몸 부위 면에 무늬 붙이기 (faces: Enum.NormalId 목록)
+	local function decal(body, faces, key, color, z)
+		if not body or not OV[key] then
+			return
+		end
+		for _, face in ipairs(faces) do
+			local d = Instance.new("Decal")
+			d.Name = "LCGearDecal"
+			d.Texture = "rbxassetid://" .. OV[key]
+			d.Face = face
+			d.ZIndex = z or 1
+			if color then
+				d.Color3 = color
+			end
+			d.Parent = body
+		end
+	end
+	local N = Enum.NormalId
+	local SIDES = { N.Front, N.Back, N.Left, N.Right }
 	local function add(slot, body, name, size, cf, color, mat, shape)
 		if not body or (skip[slot] and skip[slot][name]) then
 			return nil
@@ -177,8 +229,9 @@ function ArmorLooks.apply(ctx, items)
 
 	local ts, ws, hs = ctx.ts, ctx.ws, ctx.hs
 	local torso, waist, head = ctx.torso, ctx.waist, ctx.head
-	local front = -(ts.Z / 2 + 0.14) -- 도포 겉면 앞
-	local back = ts.Z / 2 + 0.14
+	-- 몸 겉면 (도포는 옷 이미지라 몸에 바로 붙는다; R6은 도포 파트 두께만큼 띄운다)
+	local front = -(ts.Z / 2 + (ctx.r15 and 0.06 or 0.14))
+	local back = ts.Z / 2 + (ctx.r15 and 0.06 or 0.14)
 
 	---------------------------------------------------------------- 갑옷
 	local it = items.armor
@@ -190,7 +243,7 @@ function ArmorLooks.apply(ctx, items)
 			look = "xuan" -- 몸판은 현철 명광개 모양에 천마 색
 		end
 		-- 어깨는 메시 견갑 (양쪽: 오른쪽은 180도 돌려 붙인다)
-		if padKey and GearMeshes and GearMeshes:FindFirstChild(padKey) and ctx.r15 ~= nil then
+		if padKey and GearMeshes and GearMeshes:FindFirstChild(padKey) and ctx.r15 ~= nil and not CLOTH[it.def.look or "vest"] then
 			skip.armor = PAD_PARTS
 			local aw = (ctx.armW or 1) * (PAD_W[it.def.look] or 1.3) * (CLOTH[it.def.look or "vest"] and 0.72 or 1) -- 옷 이미지일 때는 작은 장식으로
 			for _, sx in ipairs({ -1, 1 }) do
@@ -209,6 +262,11 @@ function ArmorLooks.apply(ctx, items)
 					d:Destroy()
 				end
 			end
+			for _, d in ipairs(char:GetChildren()) do
+				if d:IsA("Shirt") or d:IsA("Pants") then
+					d:Destroy()
+				end
+			end
 			local sh = Instance.new("Shirt")
 			sh.Name = "LCArmorShirt"
 			sh.ShirtTemplate = "rbxassetid://" .. cloth[1]
@@ -217,6 +275,11 @@ function ArmorLooks.apply(ctx, items)
 			pa.Name = "LCArmorPants"
 			pa.PantsTemplate = "rbxassetid://" .. cloth[2]
 			pa.Parent = char
+			-- 강화 빛을 붙일 보이지 않는 점
+			local g = add("armor", torso, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), c)
+			if g then
+				g.Transparency = 1
+			end
 		elseif chestSrc then
 			-- 메시 흉갑: 폭·두께를 몸통에 맞추고(세로는 폭 배율 그대로), 위 끝을 어깨선에 맞춘다
 			local _, bsz = chestSrc:GetBoundingBox()
@@ -315,8 +378,9 @@ function ArmorLooks.apply(ctx, items)
 		-- 메시 투구: 폭을 머리에 맞추고, 아래 끝이 이마·귀 높이에 오게
 		local src = GearMeshes[helmMesh[1]]
 		local _, bsz = src:GetBoundingBox()
-		local k = hs.X * helmMesh.w / bsz.X
-		addMesh("helmet", head, helmMesh[1], "X", hs.X * helmMesh.w, CFrame.new(0, bsz.Y * k / 2 + hs.Y * helmMesh.y, 0))
+		local w = 1 + (helmMesh.w - 1) * 0.55 -- 머리에 붙게: 머리보다 조금만 넓게 (예전 배율의 군더더기를 줄인다)
+		local k = hs.X * w / bsz.X
+		addMesh("helmet", head, helmMesh[1], "X", hs.X * w, CFrame.new(0, bsz.Y * k / 2 + hs.Y * (helmMesh.y - 0.06), 0))
 	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "cap"
@@ -396,7 +460,16 @@ function ArmorLooks.apply(ctx, items)
 
 	---------------------------------------------------------------- 목걸이
 	it = items.necklace
-	if it then
+	if it and ctx.r15 then
+		-- 가슴 앞면에 끈(제 색) + 펜던트(아이템 색)
+		local look = it.def.look or "bead"
+		decal(torso, { N.Front }, "neck_" .. look .. "_fix", nil, 3)
+		decal(torso, { N.Front }, "neck_" .. look .. "_tint", it.def.color, 4)
+		local g = add("necklace", torso, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, ts.Y * 0.2, front), it.def.color)
+		if g then
+			g.Transparency = 1
+		end
+	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "bead"
 		local y = ts.Y / 2 - 0.4
@@ -422,7 +495,29 @@ function ArmorLooks.apply(ctx, items)
 
 	---------------------------------------------------------------- 망토
 	it = items.cloak
-	if it then
+	if it and ctx.r15 then
+		-- 얇은 천 한 장: 어깨 폭만큼, 어깨선에서 늘어뜨리고 등에 살짝 떠 있다. 무늬(단·깃·주름)는 뒷면 그림
+		local c = it.def.color
+		local look = it.def.look or "short"
+		local len = (look == "short") and ts.Y * 1.45 or ts.Y * 2.0
+		local cw = ts.X * 0.8
+		local hinge = CFrame.new(0, ts.Y / 2 - 0.04, back + 0.02) * CFrame.Angles(math.rad(-6), 0, 0)
+		local cape = add("cloak", torso, "Cape", Vector3.new(cw, len, 0.05), hinge * CFrame.new(0, -len / 2, 0), c, FAB)
+		if cape then
+			decal(cape, { N.Back }, "cape_" .. look, nil, 1)
+			-- 양옆 자락: 어깨 끝에서 아래로 갈수록 바깥으로 퍼지고 몸 옆을 살짝 감싼다 (위는 가운데 판 밑에 겹쳐 숨는다)
+			--   → 뒤에서 보면 어깨는 좁고 밑단은 넓은 망토 모양 (단 색 띠까지)
+			local HEM = { short = rgb(76, 56, 36), long = rgb(90, 72, 50), silkworm = GOLD, crane = BLACK }
+			local sw = ts.X * 0.3
+			for _, sx in ipairs({ -1, 1 }) do
+				local side = hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03) * CFrame.Angles(0, math.rad(sx * 14), math.rad(sx * 7)) * CFrame.new(sx * sw / 2, -len * 0.48, 0)
+				add("cloak", torso, "CapeSide", Vector3.new(sw, len * 0.96, 0.05), side, shade(c, 0.92), FAB)
+				add("cloak", torso, "CapeSideHem", Vector3.new(sw, len * 0.06, 0.06), side * CFrame.new(0, -len * 0.45, 0), HEM[look] or shade(c, 0.6), FAB)
+			end
+			-- 어깨에 걸치는 깃 (앞에서 보이는 얇은 띠)
+			add("cloak", torso, "CapeCollar", Vector3.new(ts.X * 0.7, 0.1, ts.Z * 0.55), CFrame.new(0, ts.Y / 2 + 0.03, ts.Z * 0.2), shade(c, 0.75), FAB)
+		end
+	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "short"
 		if look == "short" then
@@ -463,7 +558,16 @@ function ArmorLooks.apply(ctx, items)
 
 	---------------------------------------------------------------- 벨트
 	it = items.belt
-	if it then
+	if it and ctx.r15 then
+		-- 허리(LowerTorso) 네 면에 띠(아이템 색) + 앞면 장식(버클·매듭·금 띠판)
+		local look = it.def.look or "leather"
+		decal(waist, SIDES, "belt_band_tint", it.def.color, 2)
+		decal(waist, { N.Front }, "belt_" .. look .. "_fix", nil, 3)
+		local g = add("belt", waist, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 0, -ws.Z / 2), it.def.color)
+		if g then
+			g.Transparency = 1
+		end
+	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "leather"
 		local y = ctx.r15 and 0 or -ts.Y * 0.36
@@ -492,7 +596,28 @@ function ArmorLooks.apply(ctx, items)
 
 	---------------------------------------------------------------- 신발
 	it = items.boots
-	if it then
+	if it and ctx.r15 then
+		-- 정강이 아래쪽 장화목 + 발 전체를 아이템 색으로, 모양별 장식(끈·쇠 정강이판·구름 테)은 제 색
+		local c = it.def.color
+		local look = it.def.look or "low"
+		for i, foot in ipairs(ctx.feet) do
+			local leg = ctx.legs[i]
+			decal(leg, SIDES, "boot_shaft_tint", c, 2)
+			decal(foot, { N.Front, N.Back, N.Left, N.Right, N.Top }, "boot_foot_tint", c, 2)
+			if look == "war" then
+				decal(leg, { N.Front }, "boot_war_fix", nil, 3)
+			elseif look == "cloud" then
+				decal(leg, SIDES, "boot_cloud_fix", nil, 3)
+				decal(foot, { N.Front }, "boot_cloudtoe_fix", nil, 3)
+			else
+				decal(leg, SIDES, "boot_low_fix", nil, 3)
+			end
+			local g = add("boots", foot, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), c)
+			if g then
+				g.Transparency = 1
+			end
+		end
+	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "low"
 		for i, foot in ipairs(ctx.feet) do
@@ -588,7 +713,8 @@ function ArmorLooks.apply(ctx, items)
 		-- 메시 방패: 왼손 바깥(-X)을 보게 세운다 (메시 앞면 -Z → 손의 -X)
 		local sm = SHIELD_MESH[it.def.look or "round"]
 		local ls = ctx.ls
-		addMesh("shield", ctx.lHand, sm[1], "Y", sm[2], CFrame.new(-(ls.X / 2 + 0.25), ctx.handY, -0.2), CFrame.Angles(0, math.rad(90), 0))
+		-- 아래팔 바깥에 붙는 작은 방패 (예전의 0.6배, 손목보다 위)
+		addMesh("shield", ctx.lHand, sm[1], "Y", sm[2] * 0.6, CFrame.new(-(ls.X / 2 + 0.14), ctx.handY + (ctx.r15 and 0.55 or 0.3), 0), CFrame.Angles(0, math.rad(90), 0))
 	elseif it and ctx.lHand then
 		local c = it.def.color
 		local look = it.def.look or "round"
