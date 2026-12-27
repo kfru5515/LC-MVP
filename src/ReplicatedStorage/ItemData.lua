@@ -662,6 +662,62 @@ local ItemData = {
 	armorMaxReduction = 0.6,
 }
 
+-- ===== 문파 신물 장비 (2026-12-27): 최상위 (Lv32) =====
+-- 문파 15곳마다 직업별 신물 무기 5종 + 문파 갑옷·투구. 그 문파 장문인에게서 제작한다 (CraftData, 비전을 전수받은 사람만).
+--   재료: 그 문파 고유 재료(신물 조각 — 시련 사냥터 몬스터가 Lv30 이상에게만 아주 낮은 확률로 준다) + 최상급 재료
+--   fx: 장착하면 그 문파 비전 효과가 조금 더 붙는다 (SectArts.totals가 더한다). 외형은 AI 3D 메시 (WeaponModels / GearMeshes)
+ItemData.sects = {
+	-- { 문파 id, 문파 이름, 무기 머리말, 재료 이름, fx(무기), fx(갑옷·투구), 색 }
+	{ "shaolin", "소림", "금강", "달마경 조각", { hpPct = 0.06 }, { hpPct = 0.03 }, Color3.fromRGB(214, 160, 60) },
+	{ "wudang", "무당", "진무", "태극 옥패 조각", { reduction = 0.04 }, { reduction = 0.02 }, Color3.fromRGB(80, 110, 170) },
+	{ "huashan", "화산", "매화", "매화 검기 정수", { crit = 0.04 }, { crit = 0.02 }, Color3.fromRGB(230, 140, 170) },
+	{ "emei", "아미", "불광", "불광 사리 조각", { leech = 0.02 }, { leech = 0.01 }, Color3.fromRGB(236, 220, 170) },
+	{ "kunlun", "곤륜", "옥허", "옥허 현주 조각", { speed = 1, reduction = 0.02 }, { reduction = 0.02 }, Color3.fromRGB(180, 220, 240) },
+	{ "kongtong", "공동", "칠상", "칠상 권비 조각", { dmg = 3, hit = 0.02 }, { dmg = 1 }, Color3.fromRGB(130, 100, 70) },
+	{ "qingcheng", "청성", "송풍", "청성 보정 향재", { crit = 0.02, speed = 1 }, { crit = 0.01 }, Color3.fromRGB(80, 150, 90) },
+	{ "diancang", "점창", "사일", "사일 금편", { hit = 0.04, crit = 0.02 }, { hit = 0.02 }, Color3.fromRGB(240, 170, 50) },
+	{ "zhongnan", "종남", "중양", "중양 비급 잔편", { expPct = 0.05 }, { expPct = 0.03 }, Color3.fromRGB(60, 60, 70) },
+	{ "beggars", "개방", "타구", "타구봉 마디", { goldPct = 0.08 }, { goldPct = 0.04 }, Color3.fromRGB(110, 140, 70) },
+	{ "tang", "당가", "만천", "만천 독침 정수", { poison = 0.08 }, { poison = 0.03 }, Color3.fromRGB(110, 50, 140) },
+	{ "namgung", "남궁", "창궁", "창궁 검편", { dmg = 2, hit = 0.03 }, { hit = 0.02 }, Color3.fromRGB(90, 160, 220) },
+	{ "murong", "모용", "환시", "수경 파편", { dmg = 1, reduction = 0.02, hit = 0.01 }, { reduction = 0.02 }, Color3.fromRGB(110, 190, 190) },
+	{ "peng", "팽가", "오호", "오호 도편", { dmg = 4 }, { dmg = 2 }, Color3.fromRGB(150, 40, 30) },
+	{ "zhuge", "제갈", "팔진", "팔진도 잔편", { reduction = 0.02, expPct = 0.03 }, { expPct = 0.02 }, Color3.fromRGB(150, 110, 60) },
+}
+do
+	local JOB = {
+		-- 직업: 무기 꼴 이름, 작은·큰 몸집 주사위, 드는 방향, 아이콘
+		swordsman = { "검", 27, 28, nil, "🗡" },
+		archer = { "궁", 28, 26, "bow", "🏹" },
+		taoist = { "선", 27, 27, "fan", "🪭" },
+		master = { "창", 26, 29, "up", "🔱" },
+		musician = { "금", 27, 27, "chest", "🎵" },
+	}
+	for _, e in ipairs(ItemData.sects) do
+		local sect, sname, motif, matName, wfx, afx, col = e[1], e[2], e[3], e[4], e[5], e[6], e[7]
+		for job, j in pairs(JOB) do
+			local id = "sect_" .. sect .. "_" .. job
+			ItemData.items[id] = {
+				price = 80000, name = motif .. j[1], type = "weapon", slot = "weapon", small = j[2], large = j[3], hit = 6, job = job,
+				model = id, hold = j[4], level = 32, icon = j[5], color = col, crafted = true, sect = sect, fx = wfx,
+				desc = sname .. "의 신물 · 비전 효과가 더해진다",
+			}
+		end
+		ItemData.items["sect_" .. sect .. "_armor"] = {
+			price = 50000, name = sname .. " " .. motif .. "갑", type = "equip", slot = "armor", bonus = { hp = 210 }, look = "sect_" .. sect,
+			def = 22, level = 32, icon = "👕", color = col, crafted = true, sect = sect, fx = afx, desc = sname .. "의 문파 갑옷",
+		}
+		ItemData.items["sect_" .. sect .. "_helm"] = {
+			price = 24000, name = sname .. " " .. motif .. "관", type = "equip", slot = "helmet", bonus = { hp = 100 }, look = "sect_" .. sect,
+			def = 12, level = 32, icon = "⛑", color = col, crafted = true, sect = sect, fx = afx, desc = sname .. "의 문파 투구",
+		}
+		ItemData.items["mat_sect_" .. sect] = {
+			name = matName, type = "material", stackable = true, price = 3000, tier = 6, rare = true, icon = "🔶", color = col, sect = sect,
+			desc = sname .. " 신물 재료 · " .. sname .. " 시련 사냥터에서 Lv30 이상만 얻는다",
+		}
+	end
+end
+
 -- 이 아이템을 강화하는 주문서 종류: "weapon" / "armor" / nil(강화 불가)
 function ItemData.enhanceTarget(def)
 	if not def then

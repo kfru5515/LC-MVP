@@ -1622,6 +1622,18 @@ if game:GetService("RunService"):IsStudio() then
 			end
 			pushState(player)
 			return it and it.uid
+		elseif op == "gold" and type(a) == "number" then
+			-- ("gold", 플레이어, 금전)
+			data.gold += a
+			pushState(player)
+			return true
+		elseif op == "learn" and type(a) == "string" then
+			-- ("learn", 플레이어, 문파 id): 비전 전수 (문파 신물 제작 시험)
+			data.arts = type(data.arts) == "table" and data.arts or {}
+			data.arts.learned = type(data.arts.learned) == "table" and data.arts.learned or {}
+			data.arts.learned[a] = true
+			pushState(player)
+			return true
 		elseif op == "stats" and type(a) == "table" then
 			-- ("stats", 플레이어, { str = 30, ... })
 			for k, v in pairs(a) do
@@ -2152,11 +2164,17 @@ do
 	craftRemote.OnServerEvent:Connect(function(player, npcId, itemId)
 		local data = PlayerData.Get(player)
 		local npc = typeof(npcId) == "string" and npcById[npcId]
-		if not data or not npc or npc.kind ~= "shop" or typeof(itemId) ~= "string" then
+		if not data or not npc or (npc.kind ~= "shop" and npc.kind ~= "master") or typeof(itemId) ~= "string" then
 			return
 		end
 		local recipe = CraftData.byId[itemId]
-		if not recipe or recipe.shop ~= npc.shop or not nearNpc(player, npcId) then
+		local shopKey = npc.kind == "master" and ("sect:" .. tostring(npc.hq)) or npc.shop
+		if not recipe or recipe.shop ~= shopKey or not nearNpc(player, npcId) then
+			return
+		end
+		-- 문파 신물: 그 문파 비전을 전수받은 사람만
+		if npc.kind == "master" and not (type(data.arts) == "table" and type(data.arts.learned) == "table" and data.arts.learned[npc.hq]) then
+			notify(player, "이 문파의 비전을 전수받아야 신물을 만들 수 있습니다.")
 			return
 		end
 		if throttled(player, "craft", 0.5) then
@@ -3379,7 +3397,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 			dropId = list and list[drop.weaponTier]
 		end
 		local itemDef = dropId and ItemData.items[dropId]
-		if itemDef and math.random() < drop.chance * (E and E.drop or 1) then
+		if itemDef and (not drop.minLevel or (data and data.level >= drop.minLevel)) and math.random() < drop.chance * (E and E.drop or 1) then
 			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255)
 				or itemDef.type == "material" and (itemDef.rare and Color3.fromRGB(255, 120, 90) or Color3.fromRGB(255, 196, 120))
 				or Color3.fromRGB(255, 255, 255)

@@ -70,6 +70,27 @@ function SectArts.totals(data)
 			end
 		end
 	end
+	-- 장착한 문파 신물 장비의 fx (ItemData: 문파 신물 무기·갑옷·투구)
+	if data and type(data.inventory) == "table" then
+		local ItemData = require(script.Parent:WaitForChild("ItemData"))
+		local worn = {}
+		if data.equippedUid then
+			worn[data.equippedUid] = true
+		end
+		for _, uid in pairs(type(data.equipment) == "table" and data.equipment or {}) do
+			worn[uid] = true
+		end
+		for _, it in ipairs(data.inventory) do
+			local def = worn[it.uid] and ItemData.items[it.id]
+			if def and def.fx then
+				for k, v in pairs(def.fx) do
+					if t[k] then
+						t[k] += v
+					end
+				end
+			end
+		end
+	end
 	return t
 end
 
