@@ -1047,6 +1047,7 @@ local function applyVisuals(player)
 		hs = hs,
 		ls = ls,
 		handY = handY,
+		armW = (character:FindFirstChild(r15 and "LeftUpperArm" or "Left Arm") or torso).Size.X * (character:FindFirstChild(r15 and "LeftUpperArm" or "Left Arm") and 1 or 0.5),
 	}, worn)
 	local c
 
