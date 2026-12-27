@@ -420,6 +420,85 @@ LOOKS = {
 }
 
 
+
+# ---------------- 직업 도포 (갑옷 없을 때) ----------------
+def robe_shirt(L):
+    p = Painter()
+    robe, trim, inner, sash = L["robe"], L["trim"], L["inner"], L["sash"]
+    for k in T:
+        x, y, w, h = T[k]
+        p.grad_rect(x, y, w, h, shade(robe, 1.06), shade(robe, 0.86))
+        # 천 주름 결
+        for i in range(int(w / 16)):
+            p.line(x + 8 + i * 16, y, x + 8 + i * 16, y + h, shade(robe, 0.93), 1, 0.6)
+    for key in ("t_front", "t_back", "t_right", "t_left"):
+        x, y, w, h = p.clip(key)
+        p.grad_rect(x, y + h - 24, w, 18, shade(sash, 1.15), shade(sash, 0.75))
+        p.unclip()
+    # 앞: 교령 (오른쪽 섶이 왼쪽 위로 겹친다) + 속깃
+    x, y, w, h = p.clip("t_front")
+    c = p.c
+    c.move_to(x + w * 0.3, y); c.line_to(x + w * 0.5, y + 26); c.line_to(x + w * 0.7, y); c.close_path()
+    c.set_source_rgb(*inner); c.fill()
+    p.c.set_line_cap(cairo.LINE_CAP_BUTT)
+    p.line(x + w * 0.28, y, x + w * 0.78, y + h - 24, trim, 10)
+    p.line(x + w * 0.72, y, x + w * 0.5, y + 30, trim, 10)
+    p.line(x + w * 0.28, y, x + w * 0.78, y + h - 24, shade(trim, 1.35), 1.5)
+    # 허리띠 매듭
+    p.rect(x + w * 0.62, y + h - 26, 14, 22, shade(sash, 0.7))
+    p.unclip()
+    # 뒤: 목깃
+    x, y, w, h = p.clip("t_back")
+    p.rect(x + w * 0.25, y, w * 0.5, 8, trim)
+    p.unclip()
+    # 소매 끝 + (궁수) 완대
+    for side in ("ra", "la"):
+        for face in ("in", "back", "out", "front"):
+            x, y, w, h = p.clip(f"{side}_{face}")
+            p.grad_rect(x, y + h - 20, w, 20, shade(trim, 1.15), shade(trim, 0.8))
+            if L.get("bracer"):
+                p.grad_rect(x, y + h - 52, w, 30, shade(L["bracer"], 1.15), shade(L["bracer"], 0.75))
+                for k in range(3):
+                    p.line(x, y + h - 46 + k * 9, x + w, y + h - 46 + k * 9, shade(L["bracer"], 0.55), 1)
+            p.unclip()
+    return p
+
+
+def robe_pants(L):
+    p = Painter()
+    robe, trim, pants_c, inner = L["robe"], L["trim"], L["pants"], L["inner"]
+    for k in T:
+        x, y, w, h = T[k]
+        p.grad_rect(x, y, w, h, shade(pants_c, 1.05), shade(pants_c, 0.85))
+    for key in ("t_front", "t_back", "t_right", "t_left"):
+        x, y, w, h = p.clip(key)
+        p.grad_rect(x, y, w, h, shade(robe, 1.05), shade(robe, 0.9))
+        p.grad_rect(x, y + h - 30, w, 14, shade(L["sash"], 1.1), shade(L["sash"], 0.7))
+        p.unclip()
+    for side in ("ra", "la"):
+        for face in ("in", "back", "out", "front"):
+            x, y, w, h = p.clip(f"{side}_{face}")
+            # 도포 자락 (넓적다리 위쪽) + 단
+            if face != "in":
+                p.grad_rect(x, y, w, h * 0.5, shade(robe, 1.05), shade(robe, 0.85))
+                p.rect(x, y + h * 0.5 - 8, w, 8, trim)
+            # 각반
+            p.grad_rect(x, y + h * 0.74, w, h * 0.2, shade(inner, 1.0), shade(inner, 0.8))
+            for k in range(3):
+                p.line(x, y + h * 0.76 + k * 8, x + w, y + h * 0.8 + k * 8, shade(inner, 0.6), 1)
+            p.unclip()
+    return p
+
+
+JOBS = {
+    "job_swordsman": dict(robe="#e2e6ee", trim="#305696", inner="#fafafa", sash="#283c6e", pants="#3c4250"),
+    "job_archer": dict(robe="#60764a", trim="#785432", inner="#e6dcc4", sash="#6e4828", pants="#463e32", bracer="#6e4828"),
+    "job_taoist": dict(robe="#d6ba68", trim="#1e1e22", inner="#f4f0e4", sash="#1e1e22", pants="#28282c"),
+    "job_musician": dict(robe="#ceaad2", trim="#6e3c82", inner="#faf4f8", sash="#965096", pants="#5a4664"),
+    "job_master": dict(robe="#7e1c1e", trim="#d6aa46", inner="#f6eedc", sash="#d6aa46", pants="#2e1e1e"),
+}
+
+
 def preview(names):
     """미리보기: 앞 몸통 + 양팔 앞 + 다리 앞을 사람 모양으로"""
     from PIL import Image
@@ -447,5 +526,9 @@ if __name__ == "__main__":
         L = {k: (rgb(v) if isinstance(v, str) and v.startswith("#") else v) for k, v in L.items()}
         shirt(L).save(os.path.join(OUT, name + "_shirt.png"))
         pants(L).save(os.path.join(OUT, name + "_pants.png"))
-    preview(list(LOOKS.keys()))
+    for name, L in JOBS.items():
+        L = {k: rgb(v) for k, v in L.items()}
+        robe_shirt(L).save(os.path.join(OUT, name + "_shirt.png"))
+        robe_pants(L).save(os.path.join(OUT, name + "_pants.png"))
+    preview(list(JOBS.keys()) + list(LOOKS.keys())[:5])
     print("ok", len(LOOKS))
