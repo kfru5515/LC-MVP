@@ -133,6 +133,8 @@ end
 local function hurt(st, v, pct, center, color)
 	local reduction = v.char:GetAttribute("DamageReduction") or 0
 	local damage = v.hum.MaxHealth * pct * st.mult * (1 - reduction * 0.5)
+	-- 리니지 AC 방어: 맞을 때마다 0~(10-AC)/직업 계수를 뺀다 (최대 체력 비율 피해라 AC 영향은 작다)
+	damage -= CombatRules.acDefense(v.char:GetAttribute("AC") or 10, v.char:GetAttribute("ACDiv") or 3)
 	damage = math.max(1, math.floor(damage))
 	v.hum:TakeDamage(damage)
 	CombatRules.showDamage(v.root, tostring(damage), color or RED)
@@ -500,12 +502,19 @@ function P.rewards(def, contrib, killerId)
 			local exp = math.floor(def.exp * (0.5 + share))
 			local gold = math.floor(goldAvg * (0.4 + share))
 			data.gold += gold
-			local n = i == 1 and 4 or (i <= 3 and 2 or 1)
-			Api.addItem(data, "scroll_enhance", n)
-			Api.addItem(data, "scroll_armor", n)
-			Api.addItem(data, "scroll_accessory", n)
-			Api.notify(player, string.format("【천마 토벌】 기여도 %d%% (%d위) — 경험치 %d · 금전 %d · 강화 주문서 각 %d장",
-				math.floor(share * 100 + 0.5), i, exp, gold, n))
+			-- 주문서는 귀하다 (리니지식): 1위 무기 2·방어구 1·장신구 1, 2~3위 무기 1, 나머지는 없음
+			local got = {}
+			local function give(id, k, label)
+				if k > 0 then
+					Api.addItem(data, id, k)
+					table.insert(got, label .. " " .. k .. "장")
+				end
+			end
+			give("scroll_enhance", i == 1 and 2 or (i <= 3 and 1 or 0), "무기 주문서")
+			give("scroll_armor", i == 1 and 1 or 0, "방어구 주문서")
+			give("scroll_accessory", i == 1 and 1 or 0, "장신구 주문서")
+			Api.notify(player, string.format("【천마 토벌】 기여도 %d%% (%d위) — 경험치 %d · 금전 %d%s",
+				math.floor(share * 100 + 0.5), i, exp, gold, #got > 0 and (" · " .. table.concat(got, " · ")) or ""))
 			if Api.addRecord then
 				Api.addRecord(player, data, "bosses", 1)
 			end

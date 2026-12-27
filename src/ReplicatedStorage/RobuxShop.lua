@@ -3,8 +3,8 @@
 -- id는 Creator Hub(또는 Open Cloud)에서 만든 게임패스·개발자 상품 번호. 0이면 아직 없는 상품이라 상점에 「준비 중」으로 보이고 살 수 없다.
 -- 가격(price)은 화면 표시용 기본값이고, 실제 가격은 Roblox에 등록된 값을 ShopUI가 불러와 덮어쓴다.
 --
--- 원칙: 확률형(뽑기) 상품은 두지 않는다. 사서 바로 무엇을 받는지 정해져 있다.
---       PK·본거지 점령전이 있으므로 강화 주문서처럼 승패에 바로 닿는 물건은 팔지 않는다 (금전·시간 절약·외형 위주).
+-- 원칙 (2026-12-27 바꿈): 리니지식. 강화 주문서는 상점(금전)에서 팔지 않고, 사냥(30분에 한 장쯤)·의뢰와
+--       확률 상품 「보물 상자」(주문서 각 1%)에서만 나온다. 확률 상품은 구매 전에 상점 창에 확률을 모두 보여 준다 (Roblox 확률형 상품 규정).
 
 local RobuxShop = {}
 
@@ -56,7 +56,42 @@ RobuxShop.products = {
 	{ key = "exp120", id = 0, price = 79, icon = "丹", name = "수련 단약 (2시간)", desc = "2시간 동안 처치 경험치 2배", grant = { expBoost = 120 * 60 } },
 	{ key = "potions", id = 0, price = 25, icon = "藥", name = "물약 꾸러미", desc = "생기 물약 x30 · 마나 물약 x20", grant = { items = { { "potion_hp", 30 }, { "potion_mp", 20 } } } },
 	{ key = "travel", id = 0, price = 49, icon = "移", name = "순간이동 주문서 10장", desc = "순간이동 주문서 x10", grant = { items = { { "scroll_teleport", 10 } } } },
+	-- 확률 상품: 열면 아래 표(RobuxShop.boxes.treasure)에서 하나가 나온다. 확률은 상점 창에 그대로 보인다
+	{ key = "box", id = 0, price = 39, icon = "寶", name = "보물 상자", desc = "열면 아래 중 하나 (강화 주문서 각 1%)", grant = { box = "treasure" } },
+	{ key = "box10", id = 0, price = 349, icon = "寶", name = "보물 상자 10개", desc = "보물 상자 10번 열기 (1개보다 약 10% 이득)", grant = { box = "treasure", times = 10 } },
 }
+
+-- 확률 상품 내용물. chance 합은 1. 상점 창이 이 표를 그대로 보여 준다
+RobuxShop.boxes = {
+	treasure = {
+		name = "보물 상자",
+		{ chance = 0.01, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+		{ chance = 0.01, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
+		{ chance = 0.01, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장", rare = true },
+		{ chance = 0.07, expBoost = 30 * 60, label = "수련 단약 (30분 경험치 2배)" },
+		{ chance = 0.15, gold = 3000, label = "금전 3,000" },
+		{ chance = 0.15, items = { { "scroll_teleport", 3 } }, label = "순간이동 주문서 3장" },
+		{ chance = 0.25, items = { { "potion_hp2", 8 } }, label = "상급 생기 물약 8개" },
+		{ chance = 0.2, items = { { "potion_mp2", 8 } }, label = "상급 마나 물약 8개" },
+		{ chance = 0.15, items = { { "potion_hp", 20 } }, label = "생기 물약 20개" },
+	},
+}
+-- 상자 열기 (서버): 결과 한 줄
+function RobuxShop.rollBox(key)
+	local box = RobuxShop.boxes[key]
+	if not box then
+		return nil
+	end
+	local r = math.random()
+	local acc = 0
+	for _, e in ipairs(box) do
+		acc += e.chance
+		if r <= acc then
+			return e
+		end
+	end
+	return box[#box]
+end
 
 function RobuxShop.productById(id)
 	for _, p in ipairs(RobuxShop.products) do

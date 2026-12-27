@@ -47,89 +47,89 @@ local ItemData = {
 		-- 무기 (직업별 3단계: 1단계 1d4 / 2단계 1d6 / 3단계 2d4)
 		-- 검사
 		wooden_sword = {
-			price = 50, name = "목검", type = "weapon", slot = "weapon", dice = { 1, 4 }, job = "swordsman", model = "wooden_sword",
+			price = 50, name = "목검", type = "weapon", slot = "weapon", dice = { 1, 4 }, small = 6, large = 5, hit = 0, job = "swordsman", model = "wooden_sword",
 			icon = "🗡", color = Color3.fromRGB(140, 100, 60),
 		},
 		iron_sword = {
-			price = 400, name = "철검", type = "weapon", slot = "weapon", dice = { 1, 6 }, job = "swordsman", model = "iron_sword",
+			price = 400, name = "철검", type = "weapon", slot = "weapon", dice = { 1, 6 }, small = 8, large = 9, hit = 1, job = "swordsman", model = "iron_sword",
 			icon = "⚔", color = Color3.fromRGB(170, 175, 185),
 		},
 		steel_sword = {
-			price = 1500, name = "청강검", type = "weapon", slot = "weapon", dice = { 2, 4 }, job = "swordsman", model = "steel_sword",
+			price = 1500, name = "청강검", type = "weapon", slot = "weapon", dice = { 2, 4 }, small = 11, large = 12, hit = 2, job = "swordsman", model = "steel_sword",
 			icon = "🔪", color = Color3.fromRGB(120, 170, 230),
 		},
 		-- 궁사
 		bamboo_bow = {
-			price = 50, name = "죽궁", type = "weapon", slot = "weapon", dice = { 1, 4 }, job = "archer", model = "bamboo_bow", hold = "bow",
+			price = 50, name = "죽궁", type = "weapon", slot = "weapon", dice = { 1, 4 }, small = 7, large = 3, hit = 0, job = "archer", model = "bamboo_bow", hold = "bow",
 			icon = "🏹", color = Color3.fromRGB(170, 160, 90),
 		},
 		horn_bow = {
-			price = 400, name = "각궁", type = "weapon", slot = "weapon", dice = { 1, 6 }, job = "archer", model = "horn_bow", hold = "bow",
+			price = 400, name = "각궁", type = "weapon", slot = "weapon", dice = { 1, 6 }, small = 9, large = 7, hit = 1, job = "archer", model = "horn_bow", hold = "bow",
 			icon = "🏹", color = Color3.fromRGB(120, 80, 50),
 		},
 		dragon_bow = {
-			price = 1500, name = "흑룡궁", type = "weapon", slot = "weapon", dice = { 2, 4 }, job = "archer", model = "dragon_bow", hold = "bow",
+			price = 1500, name = "흑룡궁", type = "weapon", slot = "weapon", dice = { 2, 4 }, small = 12, large = 10, hit = 2, job = "archer", model = "dragon_bow", hold = "bow",
 			icon = "🏹", color = Color3.fromRGB(40, 40, 50),
 		},
 		-- 도사 (부채)
 		paper_fan = {
-			price = 50, name = "종이 부채", type = "weapon", slot = "weapon", dice = { 1, 4 }, job = "taoist", model = "paper_fan", hold = "fan",
+			price = 50, name = "종이 부채", type = "weapon", slot = "weapon", dice = { 1, 4 }, small = 6, large = 4, hit = 0, job = "taoist", model = "paper_fan", hold = "fan",
 			icon = "🪭", color = Color3.fromRGB(236, 222, 196),
 		},
 		feather_fan = {
-			price = 400, name = "백우선", type = "weapon", slot = "weapon", dice = { 1, 6 }, job = "taoist", model = "feather_fan", hold = "fan",
+			price = 400, name = "백우선", type = "weapon", slot = "weapon", dice = { 1, 6 }, small = 8, large = 8, hit = 1, job = "taoist", model = "feather_fan", hold = "fan",
 			icon = "🪶", color = Color3.fromRGB(235, 240, 235),
 		},
 		bagua_fan = {
-			price = 1500, name = "팔괘 철선", type = "weapon", slot = "weapon", dice = { 2, 4 }, job = "taoist", model = "bagua_fan", hold = "fan",
+			price = 1500, name = "팔괘 철선", type = "weapon", slot = "weapon", dice = { 2, 4 }, small = 11, large = 11, hit = 2, job = "taoist", model = "bagua_fan", hold = "fan",
 			icon = "☯", color = Color3.fromRGB(230, 190, 80),
 		},
 		-- 문주
 		iron_spear = {
-			price = 50, name = "철창", type = "weapon", slot = "weapon", dice = { 1, 4 }, job = "master", model = "iron_spear", hold = "up",
+			price = 50, name = "철창", type = "weapon", slot = "weapon", dice = { 1, 4 }, small = 5, large = 6, hit = 0, job = "master", model = "iron_spear", hold = "up",
 			icon = "🔱", color = Color3.fromRGB(150, 150, 160),
 		},
 		guandao = {
-			price = 400, name = "언월도", type = "weapon", slot = "weapon", dice = { 1, 6 }, job = "master", model = "guandao", hold = "up",
+			price = 400, name = "언월도", type = "weapon", slot = "weapon", dice = { 1, 6 }, small = 7, large = 10, hit = 1, job = "master", model = "guandao", hold = "up",
 			icon = "🌙", color = Color3.fromRGB(190, 195, 205),
 		},
 		fangtian_ji = {
-			price = 1500, name = "방천화극", type = "weapon", slot = "weapon", dice = { 2, 4 }, job = "master", model = "fangtian_ji", hold = "up",
+			price = 1500, name = "방천화극", type = "weapon", slot = "weapon", dice = { 2, 4 }, small = 10, large = 13, hit = 2, job = "master", model = "fangtian_ji", hold = "up",
 			icon = "🔱", color = Color3.fromRGB(230, 190, 80),
 		},
 		-- 악사 (현악기: 가슴 앞에 띄워 든다)
 		small_gayageum = {
-			price = 50, name = "소가야금", type = "weapon", slot = "weapon", dice = { 1, 4 }, job = "musician", model = "small_gayageum", hold = "chest",
+			price = 50, name = "소가야금", type = "weapon", slot = "weapon", dice = { 1, 4 }, small = 6, large = 4, hit = 0, job = "musician", model = "small_gayageum", hold = "chest",
 			icon = "🎵", color = Color3.fromRGB(200, 150, 100),
 		},
 		geomungo = {
-			price = 400, name = "거문고", type = "weapon", slot = "weapon", dice = { 1, 6 }, job = "musician", model = "geomungo", hold = "chest",
+			price = 400, name = "거문고", type = "weapon", slot = "weapon", dice = { 1, 6 }, small = 8, large = 8, hit = 1, job = "musician", model = "geomungo", hold = "chest",
 			icon = "🎶", color = Color3.fromRGB(120, 84, 60),
 		},
 		phoenix_zither = {
-			price = 1500, name = "봉황 칠현금", type = "weapon", slot = "weapon", dice = { 2, 4 }, job = "musician", model = "phoenix_zither", hold = "chest",
+			price = 1500, name = "봉황 칠현금", type = "weapon", slot = "weapon", dice = { 2, 4 }, small = 11, large = 11, hit = 2, job = "musician", model = "phoenix_zither", hold = "chest",
 			icon = "🎼", color = Color3.fromRGB(176, 52, 44),
 		},
 
 		-- 4단계 (Lv20, 2d6): 비취와 금으로 장식한 명품
 		jade_sword = {
-			price = 6000, name = "벽옥검", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "swordsman", model = "jade_sword", level = 20,
+			price = 6000, name = "벽옥검", type = "weapon", slot = "weapon", dice = { 2, 6 }, small = 15, large = 16, hit = 3, job = "swordsman", model = "jade_sword", level = 20,
 			icon = "🗡", color = Color3.fromRGB(90, 200, 150),
 		},
 		phoenix_bow = {
-			price = 6000, name = "봉명궁", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "archer", model = "phoenix_bow", hold = "bow", level = 20,
+			price = 6000, name = "봉명궁", type = "weapon", slot = "weapon", dice = { 2, 6 }, small = 16, large = 14, hit = 3, job = "archer", model = "phoenix_bow", hold = "bow", level = 20,
 			icon = "🏹", color = Color3.fromRGB(230, 120, 60),
 		},
 		jade_fan = {
-			price = 6000, name = "현천 옥선", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "taoist", model = "jade_fan", hold = "fan", level = 20,
+			price = 6000, name = "현천 옥선", type = "weapon", slot = "weapon", dice = { 2, 6 }, small = 15, large = 15, hit = 3, job = "taoist", model = "jade_fan", hold = "fan", level = 20,
 			icon = "🪭", color = Color3.fromRGB(120, 210, 190),
 		},
 		dragon_guandao = {
-			price = 6000, name = "청룡언월도", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "master", model = "dragon_guandao", hold = "up", level = 20,
+			price = 6000, name = "청룡언월도", type = "weapon", slot = "weapon", dice = { 2, 6 }, small = 14, large = 17, hit = 3, job = "master", model = "dragon_guandao", hold = "up", level = 20,
 			icon = "🔱", color = Color3.fromRGB(70, 170, 120),
 		},
 		thunder_zither = {
-			price = 6000, name = "천뢰금", type = "weapon", slot = "weapon", dice = { 2, 6 }, job = "musician", model = "thunder_zither", hold = "chest", level = 20,
+			price = 6000, name = "천뢰금", type = "weapon", slot = "weapon", dice = { 2, 6 }, small = 15, large = 15, hit = 3, job = "musician", model = "thunder_zither", hold = "chest", level = 20,
 			icon = "🎵", color = Color3.fromRGB(150, 130, 230),
 		},
 
@@ -489,7 +489,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin", "scroll_enhance", "scroll_armor", "scroll_accessory" },
+			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin" }, -- 강화 주문서는 팔지 않는다 (사냥·의뢰·보물 상자에서만)
 		},
 		smith = {
 			title = "대장간",
@@ -536,8 +536,10 @@ local ItemData = {
 	},
 
 	enhance = {
-		safeLevel = 6, -- 이 강화 수치 미만까지는 실패해도 안전
-		maxLevel = 10,
+		safeLevel = 6, -- +6까지는 반드시 성공 (리니지 안전 인챈트). 그 위에서 실패하면 아이템이 사라진다
+		maxLevel = 11,
+		-- 현재 수치에서 +1 할 때 성공 확률 (+6→+7, +7→+8, +8→+9 25% · +9→+10 10% · +10→+11 5%)
+		chance = { [6] = 0.25, [7] = 0.25, [8] = 0.25, [9] = 0.10, [10] = 0.05 },
 		damagePerLevel = 1, -- (무기) 강화 1당 추가 데미지. 스킬 피해에도 더해진다
 		-- 방어구 강화: 강화 1당 방어력·최대 HP 증가 (갑옷은 두 배)
 		armorSlots = { helmet = true, armor = true, cloak = true, shield = true, belt = true, boots = true },
@@ -605,8 +607,10 @@ ItemData.weaponGlow = {
 	{ from = 3, name = "은빛", color = Color3.fromRGB(225, 232, 245) },
 	{ from = 5, name = "청광", color = Color3.fromRGB(110, 180, 255) },
 	{ from = 7, name = "자염", color = Color3.fromRGB(185, 110, 255) },
-	{ from = 9, name = "적염", color = Color3.fromRGB(255, 96, 60) },
+	{ from = 8, name = "적염", color = Color3.fromRGB(255, 96, 60) },
+	{ from = 9, name = "뇌광", color = Color3.fromRGB(150, 220, 255) },
 	{ from = 10, name = "금강투기", color = Color3.fromRGB(255, 205, 90) },
+	{ from = 11, name = "천마혈광", color = Color3.fromRGB(255, 40, 70) },
 }
 function ItemData.weaponGlowTier(level)
 	local tier = 0
@@ -637,7 +641,7 @@ function ItemData.enhanceChance(level)
 	if level < cfg.safeLevel then
 		return 1
 	end
-	return math.max(0.2, 1 - (level - cfg.safeLevel + 1) * 0.15)
+	return cfg.chance[level] or 0
 end
 
 -- 탈것 이름(MountLooks 스킨) → 탔을 때 더 붙는 이동 속도 (GameServer 이동 속도 계산)

@@ -24,15 +24,16 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		attackRange = size / 2 + 3,
 		attackCooldown = 1.5,
 		respawn = 10 + math.floor(hp / 40),
+		-- 드롭 (2026-12-27 리니지식으로 크게 줄임). 강화 주문서는 혼자 사냥 30분에 한 장쯤:
+		--   단계가 높을수록 한 마리가 오래 걸리므로 확률을 높인다 (시간당 약 2장). 상점에서는 주문서를 팔지 않는다.
+		--   예전 값(4.5~9%)은 Lv1~29 동안 무기 주문서 120장이 넘게 나와 강화가 값어치가 없었다
 		drops = {
-			{ weaponTier = tier, chance = tierChance },
-			-- 주문서는 귀하게 (1단계: 무기 4.5% · 방어구 3% · 장신구 2%). 예전 값(16%·11%·7%)은
-			-- 들개 다섯 마리에 주문서 두 장이 나와 강화가 너무 쉽고, 팔면 사냥 금전의 열 배가 넘었다
-			{ id = "scroll_enhance", chance = 0.03 + tier * 0.015 },
-			{ id = "scroll_armor", chance = 0.02 + tier * 0.01 },
-			{ id = "scroll_accessory", chance = 0.01 + tier * 0.01 },
-			{ id = tier >= 3 and "potion_hp2" or "potion_hp", chance = 0.12 }, -- 3단계 사냥터부터 상급 물약
-			{ id = tier >= 3 and "potion_mp2" or "potion_mp", chance = 0.06 },
+			{ weaponTier = tier, chance = tierChance * 0.2 },
+			{ id = "scroll_enhance", chance = ({ 0.004, 0.006, 0.008, 0.014 })[tier] or 0.008 },
+			{ id = "scroll_armor", chance = ({ 0.005, 0.007, 0.01, 0.017 })[tier] or 0.01 },
+			{ id = "scroll_accessory", chance = ({ 0.0025, 0.0035, 0.005, 0.008 })[tier] or 0.005 },
+			{ id = tier >= 3 and "potion_hp2" or "potion_hp", chance = 0.04 }, -- 3단계 사냥터부터 상급 물약
+			{ id = tier >= 3 and "potion_mp2" or "potion_mp", chance = 0.02 },
 		},
 	}
 	for k, v in pairs(extra or {}) do
@@ -44,7 +45,8 @@ end
 -- 밸런스 기준 (2026-12-27, 오프라인 시뮬레이션: 사냥터 레벨대 가운데, 장비 한 단계 늦은 중앙값 직업, 혼자 한 마리씩)
 --   처치 시간: 초반 2~5초 · 중반 5~8초 · 마교 13~30초(단단한 것은 길게)
 --   처치 한 번에 잃는 HP: 첫 사냥터(들개·산적·멧돼지) 3~8% · Lv10~15 약 18% · Lv16~22 약 25% · 마교 40~50% (장비를 갖추면 그 60% 정도)
---   한 대에 HP를 크게 빼지 않게: Lv5까지 20대 · Lv12까지 16대 · 그 뒤 12대 이상 맞아야 쓰러진다
+--   2026-12-27 리니지 전투(명중 d20·AC)로 바꾸며 고정 피해를 다시 맞춤: 몬스터는 레벨로 명중을 굴리고, 맞으면 AC 방어만큼 덜 아프다
+--   그래서 방어구(AC)를 갖추면 처치당 잃는 HP가 장비가 늦을 때의 절반쯤이 된다
 --   전투 중에는 체력이 저절로 차지 않는다 (StarterCharacterScripts.Health: 5초 동안 맞지 않으면 초당 3%, 마을은 8%)
 --   레벨업 시간: Lv10 약 30분 · Lv20 약 2.3시간 · Lv28 약 6시간 (혼자 한 마리씩. 여럿 몰아 잡거나 파티면 더 빠르다)
 local MonsterData = {
@@ -52,39 +54,39 @@ local MonsterData = {
 	--                   이름        HP   공격          경험치 금전        크기  색                                 속도 무기단계 확률
 	-- 처음 사냥하는 세 몬스터는 체력을 낮게 (궁사 1레벨 기준 들개 6~8대, 첫 사냥이 지루하지 않게)
 	-- 들개는 첫 의뢰 대상: 무리 전체가 한꺼번에 달려들어 1레벨이 죽지 않게 감지 거리를 줄이고 공격을 조금 느리게
-	wild_dog = m("들개", 26, { 1, 4, 4 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05, { aggroRange = 14, attackCooldown = 1.8, noElite = true }),
-	bandit = m("산적", 52, { 1, 6, 6 }, 30, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
-	boar = m("멧돼지", 88, { 1, 6, 6 }, 45, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
-	wolf = m("늑대", 110, { 1, 8, 7 }, 75, { 18, 34 }, 3.6, Color3.fromRGB(125, 125, 130), 14, 2, 0.04),
-	monkey = m("원숭이", 130, { 1, 8, 9 }, 75, { 18, 32 }, 3, Color3.fromRGB(165, 125, 82), 15, 2, 0.04),
-	snake = m("독사", 120, { 1, 10, 12 }, 70, { 16, 30 }, 3, Color3.fromRGB(78, 140, 62), 10, 2, 0.04),
-	bandit_chief = m("산적 두목", 200, { 2, 10, 9 }, 210, { 40, 80 }, 5.6, Color3.fromRGB(72, 50, 50), 11, 2, 0.06),
-	scorpion = m("독전갈", 180, { 2, 12, 16 }, 225, { 40, 75 }, 4, Color3.fromRGB(175, 122, 60), 12, 2, 0.05),
-	bear = m("곰", 240, { 2, 12, 10 }, 255, { 45, 90 }, 6, Color3.fromRGB(62, 46, 36), 10, 3, 0.02),
-	mounted_bandit = m("마적", 270, { 2, 12, 9 }, 350, { 60, 120 }, 5.6, Color3.fromRGB(102, 70, 50), 13, 3, 0.03),
+	wild_dog = m("들개", 26, { 1, 4, 7 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05, { aggroRange = 14, attackCooldown = 1.8, noElite = true }),
+	bandit = m("산적", 52, { 1, 6, 10 }, 30, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
+	boar = m("멧돼지", 88, { 1, 6, 9 }, 45, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
+	wolf = m("늑대", 110, { 1, 8, 10 }, 75, { 18, 34 }, 3.6, Color3.fromRGB(125, 125, 130), 14, 2, 0.04),
+	monkey = m("원숭이", 130, { 1, 8, 19 }, 75, { 18, 32 }, 3, Color3.fromRGB(165, 125, 82), 15, 2, 0.04),
+	snake = m("독사", 120, { 1, 10, 23 }, 70, { 16, 30 }, 3, Color3.fromRGB(78, 140, 62), 10, 2, 0.04),
+	bandit_chief = m("산적 두목", 200, { 2, 10, 18 }, 210, { 40, 80 }, 5.6, Color3.fromRGB(72, 50, 50), 11, 2, 0.06),
+	scorpion = m("독전갈", 180, { 2, 12, 14 }, 225, { 40, 75 }, 4, Color3.fromRGB(175, 122, 60), 12, 2, 0.05),
+	bear = m("곰", 240, { 2, 12, 13 }, 255, { 45, 90 }, 6, Color3.fromRGB(62, 46, 36), 10, 3, 0.02),
+	mounted_bandit = m("마적", 270, { 2, 12, 10 }, 350, { 60, 120 }, 5.6, Color3.fromRGB(102, 70, 50), 13, 3, 0.03),
 	jiangshi = m("강시", 260, { 2, 12, 25 }, 305, { 50, 100 }, 5, Color3.fromRGB(92, 112, 122), 9, 3, 0.03),
-	tiger = m("호랑이", 310, { 2, 12, 28 }, 385, { 70, 140 }, 6, Color3.fromRGB(232, 142, 40), 14, 3, 0.04),
+	tiger = m("호랑이", 310, { 2, 12, 35 }, 385, { 70, 140 }, 6, Color3.fromRGB(232, 142, 40), 14, 3, 0.04),
 	-- 지역 특색 몬스터: 사천당가의 독충, 강남 물길의 수적
-	poison_toad = m("독두꺼비", 180, { 2, 10, 8 }, 235, { 40, 80 }, 3.6, Color3.fromRGB(96, 110, 54), 9, 2, 0.05),
-	poison_spider = m("독거미", 210, { 2, 12, 29 }, 270, { 45, 85 }, 4, Color3.fromRGB(48, 34, 56), 14, 3, 0.03),
-	centipede = m("왕지네", 250, { 2, 12, 27 }, 330, { 50, 95 }, 5, Color3.fromRGB(70, 34, 26), 13, 3, 0.03),
-	river_pirate = m("수적", 300, { 2, 12, 29 }, 375, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
+	poison_toad = m("독두꺼비", 180, { 2, 10, 10 }, 235, { 40, 80 }, 3.6, Color3.fromRGB(96, 110, 54), 9, 2, 0.05),
+	poison_spider = m("독거미", 210, { 2, 12, 32 }, 270, { 45, 85 }, 4, Color3.fromRGB(48, 34, 56), 14, 3, 0.03),
+	centipede = m("왕지네", 250, { 2, 12, 29 }, 330, { 50, 95 }, 5, Color3.fromRGB(70, 34, 26), 13, 3, 0.03),
+	river_pirate = m("수적", 300, { 2, 12, 26 }, 375, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
 
 	-- 새외 (진마관 서쪽): 서역 사막과 천마신교. 4단계 무기가 떨어진다.
-	sand_bandit = m("서역 마적", 360, { 2, 12, 22 }, 450, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
-	blood_wolf = m("혈랑", 380, { 2, 12, 28 }, 480, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
+	sand_bandit = m("서역 마적", 360, { 2, 12, 20 }, 450, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
+	blood_wolf = m("혈랑", 380, { 2, 12, 30 }, 480, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
 	-- 천마신교: 새외 끝의 최상위 사냥터. 서역 사막보다 한 단계 위로, 무리 지어 몰아친다.
-	demon_cultist = m("마교 교도", 580, { 3, 12, 32 }, 830, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
+	demon_cultist = m("마교 교도", 580, { 3, 12, 38 }, 830, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
 		aggroRange = 28,
 		attackCooldown = 1.3,
 	}),
 	-- 혈마검수: 교도보다 빠르고 날카로운 칼잡이
-	demon_blade = m("혈마검수", 840, { 3, 10, 16 }, 1150, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
+	demon_blade = m("혈마검수", 840, { 3, 10, 22 }, 1150, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
 		aggroRange = 30,
 		attackCooldown = 1.15,
 	}),
 	-- 장로: 마기로 땅을 내려찍는다 (붉은 원 경고 뒤 광역)
-	demon_elder = m("마교 장로", 2880, { 4, 8, 12 }, 3200, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
+	demon_elder = m("마교 장로", 2880, { 4, 8, 8 }, 3200, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
 		aggroRange = 34,
 		attackCooldown = 1.4,
 		slamRadius = 11,
@@ -92,29 +94,29 @@ local MonsterData = {
 	}),
 	-- 총단과 그 둘레 (tools/_Saewoe S.mogyo / S.outskirts): 총단 담장 안팎·외성촌·연병장·혈지·뇌옥
 	-- 혈마 친위대: 천마를 지키는 중갑 무사. 느리지만 단단하고 큰 도끼로 내려찍는다
-	demon_guard = m("혈마 친위대", 1380, { 3, 10, 16 }, 1600, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
+	demon_guard = m("혈마 친위대", 1380, { 3, 10, 22 }, 1600, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
 		aggroRange = 30,
 		attackCooldown = 1.55,
 		atkStyles = "chop,sweep,chop",
 	}),
 	-- 마교 주술사: 보랏빛 마기를 모아 땅을 터뜨린다 (붉은 원 경고 뒤 광역)
-	demon_sorcerer = m("마교 주술사", 900, { 3, 12, 22 }, 1310, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
+	demon_sorcerer = m("마교 주술사", 900, { 3, 12, 28 }, 1310, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
 		aggroRange = 32,
 		attackCooldown = 1.6,
 		slamRadius = 9,
 	}),
 	-- 혈마견: 마교가 피로 길러 낸 뿔 달린 사냥개. 빠르게 몰려든다
-	demon_hound = m("혈마견", 600, { 3, 12, 19 }, 895, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
+	demon_hound = m("혈마견", 600, { 3, 12, 25 }, 895, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
 		aggroRange = 32,
 		attackCooldown = 1.0,
 	}),
 	-- 뇌옥 옥졸: 쇠사슬을 두른 거구, 철퇴
-	demon_jailer = m("뇌옥 옥졸", 1200, { 3, 12, 14 }, 1440, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
+	demon_jailer = m("뇌옥 옥졸", 1200, { 3, 12, 20 }, 1440, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
 		aggroRange = 26,
 		attackCooldown = 1.5,
 	}),
 	-- 암영살수: 검은 복면의 쌍도 자객. 약하지만 빠르고 아프다
-	demon_assassin = m("암영살수", 690, { 3, 12, 22 }, 1120, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
+	demon_assassin = m("암영살수", 690, { 3, 12, 28 }, 1120, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
 		aggroRange = 30,
 		attackCooldown = 1.0,
 		atkStyles = "double,thrust,double",
@@ -122,11 +124,11 @@ local MonsterData = {
 
 	-- 밤에만 나오는 몬스터 (MonsterSpawner가 밤이면 사냥터 둘레에 불러내고, 날이 밝으면 거둔다).
 	-- 낮 몬스터보다 경험치·금전이 넉넉하다.
-	night_wolf = m("흑풍랑", 140, { 2, 8, 7 }, 120, { 30, 60 }, 4, Color3.fromRGB(38, 42, 58), 16, 2, 0.05, {
+	night_wolf = m("흑풍랑", 140, { 2, 8, 12 }, 120, { 30, 60 }, 4, Color3.fromRGB(38, 42, 58), 16, 2, 0.05, {
 		aggroRange = 34,
 		night = true,
 	}),
-	wraith = m("원귀", 310, { 2, 12, 23 }, 450, { 70, 130 }, 5, Color3.fromRGB(190, 210, 236), 12, 3, 0.06, {
+	wraith = m("원귀", 310, { 2, 12, 30 }, 450, { 70, 130 }, 5, Color3.fromRGB(190, 210, 236), 12, 3, 0.06, {
 		aggroRange = 30,
 		hover = 1.4, -- 땅에서 떠서 천천히 오르내린다 (MonsterSpawner)
 		night = true,
@@ -134,7 +136,7 @@ local MonsterData = {
 
 	-- 본거지 대전의 호법 무사 (점령전 방어 NPC). 신물 둘레에 서 있고, 점령 문파원은 공격하지 않는다.
 	-- 모두 쓰러뜨려야 신물을 차지해 점령할 수 있다. 쓰러지면 respawn초 뒤 다시 선다.
-	hq_guard = m("호법 무사", 540, { 2, 12, 15 }, 670, { 90, 170 }, 5.4, Color3.fromRGB(120, 34, 30), 13, 3, 0.06, {
+	hq_guard = m("호법 무사", 540, { 2, 12, 24 }, 670, { 90, 170 }, 5.4, Color3.fromRGB(120, 34, 30), 13, 3, 0.06, {
 		aggroRange = 30,
 		respawn = 300,
 	}),
@@ -459,21 +461,45 @@ do
 	end
 end
 
--- 보스는 주문서가 잘 떨어진다
+-- 보스: 주문서가 비교적 잘 떨어진다 (막타 한 명), 무기 드롭은 줄이지 않는다
 for _, d in pairs(MonsterData) do
 	if d.boss then
 		for _, drop in ipairs(d.drops) do
-			if drop.id == "scroll_enhance" then
-				drop.chance = 0.8
+			if drop.weaponTier then
+				drop.chance = math.min(1, drop.chance * 5) -- m()에서 줄인 것을 되돌린다
+			elseif drop.id == "scroll_enhance" then
+				drop.chance = 0.25
 			elseif drop.id == "scroll_armor" then
-				drop.chance = 0.6
+				drop.chance = 0.2
 			elseif drop.id == "scroll_accessory" then
-				drop.chance = 0.45
+				drop.chance = 0.1
 			elseif drop.id == "potion_hp" or drop.id == "potion_hp2" then
 				drop.chance = 1
 			end
 		end
 	end
+end
+
+-- 리니지 전투 수치 (CombatRules): 큰 몸집(무기 대형 주사위)·보스 레벨(명중·AC 계산)
+--   일반 몬스터의 레벨은 MonsterSpawner가 사냥터 권장 레벨로 정하고, AC는 CombatRules.monsterAc(레벨)
+local LARGE = { bear = true, tiger = true, mounted_bandit = true, jiangshi = true, centipede = true,
+	demon_guard = true, demon_jailer = true, demon_elder = true }
+for id, d in pairs(MonsterData) do
+	if LARGE[id] or d.boss then
+		d.large = true
+	end
+	if not d.level then
+		if type(d.band) == "table" then
+			d.level = math.floor((d.band[1] + math.min(d.band[2], 30)) / 2)
+		elseif d.artLevel then
+			d.level = d.artLevel
+		elseif d.showLevel then
+			d.level = d.showLevel
+		end
+	end
+end
+if MonsterData.heavenly_demon then
+	MonsterData.heavenly_demon.level = 32
 end
 
 return MonsterData

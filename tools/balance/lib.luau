@@ -70,36 +70,66 @@ local function player(job, L, gmode, policy)
 	local g = gear(job, L, gmode)
 	local maxHp = math.floor(math.floor(CR.maxHp(L, s.con) * jd.hpMult) + g.hp)
 	local maxMp = math.floor(CR.maxMp(L, s.int, s.wis) * jd.mpMult)
-	local flat = CR.damageBonus(s[jd.damageStat]) + g.dmg + g.enh
-	local avg = (g.dice[1] * (g.dice[2] + 1) / 2 + flat) * jd.dmgMult
-	local hit = CR.hitChance(s.dex)
-	local crit = CR.critChance(s.dex)
-	local critF = 1 + crit * (CR.CRIT_MULT - 1)
-	local basicDps = math.max(1, avg) * hit * critF / 0.8
-	-- 스킬: 단일 대상 기준 (광역은 1명만 친다고 봄)
-	local mpRate = CR.mpRegen(s.wis) / 3
-	local sk = {}
+	local ds = jd.damageStat
+	local statDmg = ds == "dex" and CR.dexDmg(s.dex) or CR.strDmg(s[ds])
+	local w = I[ID.jobWeapons[job][g.wt]]
+	local flat = statDmg + g.dmg + g.enh
+	local H = L + (ds == "dex" and 0 or CR.statHit(s[ds])) + CR.dexHit(s.dex) + (w.hit or 0) + math.floor(g.enh / 2)
+	local p = { maxHp = maxHp, maxMp = maxMp, flat = flat, small = w.small, large = w.large, H = H, mult = jd.dmgMult,
+		ac = 10 - g.def - CR.dexAc(s.dex), div = CR.AC_DIV[job] or 3, s = s, wt = g.wt, def = g.def, job = job, L = L, statDmg = statDmg, enh = g.enh }
+	-- 스킬 (단일 대상, 무기 무공은 작은 몸집 주사위)
+	p.skills = {}
 	for _, x in ipairs(jd.skills) do
 		if x.kind == "attack" and x.level <= L and ((x.mult or 0) > 0 or x.power) then
 			local d
-			if x.power then d = (x.power[1] * (x.power[2] + 1) / 2 + x.power[3] + CR.damageBonus(s[jd.damageStat]) + g.enh) * jd.dmgMult
-			else d = (g.dice[1] * (g.dice[2] + 1) / 2 + flat) * (x.mult or 1) * jd.dmgMult end
-			d *= (x.hits or 1) * critF
+			if x.power then d = (x.power[1] * (x.power[2] + 1) / 2 + x.power[3] + statDmg + g.enh) * jd.dmgMult
+			else d = ((w.small + 1) / 2 + flat) * (x.mult or 1) * jd.dmgMult end
+			d *= (x.hits or 1)
 			if x.dot then d += x.dot[1] * x.dot[2] end
-			table.insert(sk, { id = x.id, dmg = d, cd = x.cooldown, mp = x.mp })
+			table.insert(p.skills, { id = x.id, dmg = d, cd = x.cooldown, mp = x.mp })
 		end
 	end
-	-- 지속: 스킬 dps = 쿨마다 쓰되 MP가 모자라면 MP당 효율 좋은 것부터
-	table.sort(sk, function(a, b) return a.dmg / a.mp > b.dmg / b.mp end)
-	local mpLeft, skillDps, castRate = mpRate, 0, 0
-	for _, x in ipairs(sk) do
-		local rate = 1 / x.cd
-		local use = math.min(rate, mpLeft / x.mp)
+	table.sort(p.skills, function(a, b) return a.dmg / a.mp > b.dmg / b.mp end)
+	p.mpRate = CR.mpRegen(s.wis) / 3
+	-- 호환용 (예전 모델): 몬스터 AC 8 기준
+	p.red = 0
+	return p
+end
+-- 몬스터 id의 레벨·AC·몸집
+local function monLevel(id)
+	local d = MD[id]
+	local lo = 99
+	for _, b in ipairs(monLv[id] or {}) do lo = math.min(lo, b[1]) end
+	if lo == 99 then lo = d.level or 1 end
+	return lo
+end
+local function dpsVs(p, id)
+	local d = MD[id]
+	local lvl = monLevel(id)
+	local ac = d.ac or CR.monsterAc(lvl)
+	local die = d.large and p.large or p.small
+	local hit = CR.pcHitChance(p.H, ac)
+	local basic = math.max(1, ((die + 1) / 2 + p.flat) * p.mult) * hit / 0.8
+	local mpLeft, skillDps, castRate = p.mpRate, 0, 0
+	for _, x in ipairs(p.skills) do
+		local use = math.min(1 / x.cd, mpLeft / x.mp)
 		if use > 0 then skillDps += use * x.dmg castRate += use mpLeft -= use * x.mp end
 	end
-	local dps = basicDps * math.max(0, 1 - castRate * 1.0) + skillDps
-	local red = math.min(0.8, ID.armorReduction(g.def))
-	return { maxHp = maxHp, maxMp = maxMp, avg = avg, dps = dps, basicDps = basicDps, red = red, def = g.def, wt = g.wt, s = s }
+	return basic * math.max(0, 1 - castRate) + skillDps, hit
+end
+-- 몬스터가 초당 주는 피해 (명중 · AC 방어 · 공격 주기)
+local function takenVs(p, id, attackOverride)
+	local d = MD[id]
+	local a = attackOverride or d.attack
+	local lvl = monLevel(id)
+	local ph = CR.monsterHitChance(lvl, p.ac)
+	local m = math.floor(math.max(0, 10 - p.ac) / p.div)
+	-- E[max(0, raw - U(0..m))] 를 주사위 평균으로 근사
+	local raw = a[1] * (a[2] + 1) / 2 + a[3]
+	local e = 0
+	for k = 0, m do e += math.max(0, raw - k) end
+	e /= (m + 1)
+	return ph * e / d.attackCooldown, ph, e
 end
 local function mon(id)
 	local d = MD[id]
@@ -108,4 +138,4 @@ local function mon(id)
 	return { hp = d.hp, hitAvg = hitAvg, dps = hitAvg / d.attackCooldown, exp = d.exp, gold = (d.gold[1] + d.gold[2]) / 2, name = d.name }
 end
 
-local LIB = { player = player, mon = mon, monLv = monLv, MD = MD, CR = CR, QD = QD, J = J }
+local LIB = { player = player, mon = mon, monLv = monLv, MD = MD, CR = CR, QD = QD, J = J, dpsVs = dpsVs, takenVs = takenVs, monLevel = monLevel }

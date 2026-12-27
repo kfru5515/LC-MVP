@@ -309,6 +309,11 @@ local function defenseOf(data)
 	return total
 end
 
+-- AC = 10 - 방어구 방어력 - 덱스 AC
+local function acOf(data)
+	return 10 - defenseOf(data) - CombatRules.dexAc(data.stats.dex or 10)
+end
+
 ---------------------------------------------------------------------
 -- 직업 기반 수치
 ---------------------------------------------------------------------
@@ -377,10 +382,13 @@ local function applyBuffEffects(player)
 			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint + (mounted and ItemData.mountSpeed(skin) or 0)
 		end
 	end
-	-- 받는 피해 감소 = 버프 감소와 방어구 감소를 곱으로 합친다 (최대 80%)
+	-- 받는 피해: 방어구는 AC(명중을 피하고 맞을 때마다 피해를 조금 막는다), 버프는 비율로 줄인다
 	local data = PlayerData.Get(player)
-	local armorRed = data and ItemData.armorReduction(defenseOf(data)) or 0
-	char:SetAttribute("DamageReduction", math.min(0.8, 1 - (1 - totals.reduction) * (1 - armorRed)))
+	char:SetAttribute("DamageReduction", math.min(0.8, totals.reduction))
+	if data then
+		char:SetAttribute("AC", acOf(data))
+		char:SetAttribute("ACDiv", CombatRules.AC_DIV[data.job] or 3)
+	end
 end
 
 -- 공격·스킬 모션이 끝날 때까지 이동·점프를 막는다 (key: Motions 모션 이름, speed: 재생 속도)
@@ -579,6 +587,15 @@ local function shadeColor(c, k)
 	return Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
 end
 
+local FX_IMG = (function()
+	local ok, t = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("FxTextures"))
+	end)
+	return ok and type(t) == "table" and t or {}
+end)()
+for _, k in ipairs({ "bolt", "spark", "flame", "seal", "glow" }) do
+	FX_IMG[k] = FX_IMG[k] or ""
+end
 local function addWeaponGlow(model, level, mounted, torso, folder)
 	local tier, glow = ItemData.weaponGlowTier(level)
 	if tier == 0 then
@@ -627,7 +644,7 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 	s.Color = ColorSequence.new(shadeColor(c, 1.2), c)
 	s.LightEmission = 0.6
 	s.LightInfluence = 0.3
-	s.Rate = ({ 2, 4, 5, 6, 8 })[tier]
+	s.Rate = ({ 2, 4, 6, 8, 12, 16, 22 })[tier]
 	s.Lifetime = NumberRange.new(0.35, 0.7)
 	s.Speed = NumberRange.new(0.2, 0.6)
 	s.SpreadAngle = Vector2.new(180, 180)
@@ -664,13 +681,13 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 		f.Color = ColorSequence.new(shadeColor(c, 1.3), shadeColor(c, 0.6))
 		f.LightEmission = 0.55
 		f.LightInfluence = 0.3
-		f.Rate = tier >= 4 and 12 or 7
+		f.Rate = ({ 0, 0, 8, 14, 18, 22, 30 })[tier]
 		f.Lifetime = NumberRange.new(0.25, 0.5)
 		f.Speed = NumberRange.new(0.5, 1.5)
-		f.Acceleration = Vector3.new(0, tier >= 4 and 6 or 4, 0)
+		f.Acceleration = Vector3.new(0, tier >= 4 and 7 or 4, 0)
 		f.RotSpeed = NumberRange.new(-90, 90)
 		f.Rotation = NumberRange.new(0, 360)
-		local sz = tier >= 4 and 0.45 or 0.32
+		local sz = ({ 0, 0, 0.34, 0.48, 0.55, 0.6, 0.75 })[tier]
 		f.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, sz), NumberSequenceKeypoint.new(1, 0) })
 		f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
 		f.Parent = main
@@ -696,7 +713,7 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 		t.Color = ColorSequence.new(shadeColor(c, 1.2), c)
 		t.LightEmission = 0.5
 		t.LightInfluence = 0.3
-		t.Lifetime = 0.15
+		t.Lifetime = tier >= 6 and 0.3 or (tier >= 4 and 0.22 or 0.15)
 		t.MinLength = 0.15
 		t.FaceCamera = false
 		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
@@ -704,8 +721,60 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 		t.Parent = main
 	end
 
+	-- +9: 날을 타고 흐르는 번개 (두 점 사이를 빠르게 깜빡이는 Beam)
+	if tier >= 5 then
+		local ax = main.Size
+		local long = math.max(ax.X, ax.Y, ax.Z)
+		local dir = (long == ax.X and Vector3.xAxis) or (long == ax.Y and Vector3.yAxis) or Vector3.zAxis
+		for k = 0, (tier >= 7 and 2 or 1) do
+			local b0 = Instance.new("Attachment")
+			b0.Name = "BoltA" .. k
+			b0.Position = -dir * (long * 0.45)
+			b0.Parent = main
+			local b1 = Instance.new("Attachment")
+			b1.Name = "BoltB" .. k
+			b1.Position = dir * (long * 0.48)
+			b1.Parent = main
+			local bm = Instance.new("Beam")
+			bm.Name = "EnhanceBolt"
+			bm.Attachment0 = b0
+			bm.Attachment1 = b1
+			bm.Texture = FX_IMG.bolt ~= "" and FX_IMG.bolt or SPARK_TEX
+			bm.TextureMode = Enum.TextureMode.Stretch
+			bm.TextureSpeed = 4 + k * 2
+			bm.LightEmission = 1
+			bm.LightInfluence = 0
+			bm.Brightness = 3
+			bm.Color = ColorSequence.new(Color3.new(1, 1, 1), c)
+			bm.Width0 = 0.35 + k * 0.1
+			bm.Width1 = 0.2
+			bm.CurveSize0 = (k % 2 == 0 and 1 or -1) * 0.6
+			bm.CurveSize1 = (k % 2 == 0 and -1 or 1) * 0.5
+			bm.FaceCamera = true
+			bm.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.3) })
+			bm.Parent = main
+		end
+		local zap = Instance.new("ParticleEmitter")
+		zap.Name = "EnhanceZap"
+		zap.Texture = FX_IMG.spark ~= "" and FX_IMG.spark or SPARK_TEX
+		zap.Shape = Enum.ParticleEmitterShape.Box
+		zap.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		zap.Color = ColorSequence.new(Color3.new(1, 1, 1), c)
+		zap.LightEmission = 1
+		zap.LightInfluence = 0
+		zap.Orientation = Enum.ParticleOrientation.VelocityParallel
+		zap.Rate = tier >= 6 and 18 or 10
+		zap.Lifetime = NumberRange.new(0.12, 0.22)
+		zap.Speed = NumberRange.new(6, 12)
+		zap.SpreadAngle = Vector2.new(180, 180)
+		zap.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		zap.Parent = main
+		light.Range = 6 + tier
+		light.Brightness = 0.6 + tier * 0.15
+	end
+
 	-- +10: 몸 주위로 피어오르는 황금 투기 (몸통을 감싸는 보이지 않는 원통에서, EquipVisuals 폴더 안)
-	if tier >= 5 and torso and folder then
+	if tier >= 6 and torso and folder then
 		local body = Instance.new("Part")
 		body.Name = "EnhanceBodyAura"
 		body.Shape = Enum.PartType.Cylinder
@@ -731,13 +800,115 @@ local function addWeaponGlow(model, level, mounted, torso, folder)
 		o.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), c)
 		o.LightEmission = 0.5
 		o.LightInfluence = 0.3
-		o.Rate = 14
-		o.Lifetime = NumberRange.new(0.7, 1.1)
-		o.Speed = NumberRange.new(0.3, 0.7)
-		o.Acceleration = Vector3.new(0, 4, 0)
-		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
-		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+		o.Rate = tier >= 7 and 40 or 24
+		o.Lifetime = NumberRange.new(0.8, 1.3)
+		o.Speed = NumberRange.new(0.4, 1)
+		o.Acceleration = Vector3.new(0, 6, 0)
+		o.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.36), NumberSequenceKeypoint.new(1, 0) })
+		o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
 		o.Parent = body
+		-- 몸을 감싸고 타오르는 기운 (불꽃 이미지)
+		local fl = Instance.new("ParticleEmitter")
+		fl.Name = "EnhanceBodyFlame"
+		fl.Texture = FX_IMG.flame ~= "" and FX_IMG.flame or FIRE_TEX
+		fl.Shape = Enum.ParticleEmitterShape.Cylinder
+		fl.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		fl.Color = ColorSequence.new(Color3.new(1, 1, 1):Lerp(c, 0.3), c)
+		fl.LightEmission = 0.8
+		fl.LightInfluence = 0
+		fl.Rate = tier >= 7 and 26 or 14
+		fl.Lifetime = NumberRange.new(0.5, 0.8)
+		fl.Speed = NumberRange.new(0.5, 1.2)
+		fl.Acceleration = Vector3.new(0, 9, 0)
+		fl.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.1) })
+		fl.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		fl.Parent = body
+		local bl = Instance.new("PointLight")
+		bl.Name = "EnhanceBodyLight"
+		bl.Color = c
+		bl.Range = tier >= 7 and 16 or 11
+		bl.Brightness = tier >= 7 and 2.2 or 1.4
+		bl.Shadows = false
+		bl.Parent = body
+	end
+
+	-- +11: 발밑에 도는 붉은 법진 + 하늘로 솟는 핏빛 기둥 (EquipVisuals 폴더 안, 몸을 따라다닌다)
+	if tier >= 7 and torso and folder then
+		local hrp = torso.Parent and torso.Parent:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local disc = Instance.new("Part")
+			disc.Name = "EnhanceSigil"
+			disc.Size = Vector3.new(9, 0.05, 9)
+			disc.CFrame = hrp.CFrame * CFrame.new(0, -2.9, 0)
+			disc.Transparency = 1
+			disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.Massless, disc.CastShadow = false, false, false, true, false
+			disc.Parent = folder
+			local dw = Instance.new("WeldConstraint")
+			dw.Part0 = hrp
+			dw.Part1 = disc
+			dw.Parent = disc
+			for _, face in ipairs({ Enum.NormalId.Top }) do
+				local g = Instance.new("SurfaceGui")
+				g.Face = face
+				g.LightInfluence = 0
+				g.Brightness = 3
+				g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				g.PixelsPerStud = 24
+				g.Parent = disc
+				local img = Instance.new("ImageLabel")
+				img.Name = "Sigil"
+				img.BackgroundTransparency = 1
+				img.AnchorPoint = Vector2.new(0.5, 0.5)
+				img.Position = UDim2.fromScale(0.5, 0.5)
+				img.Size = UDim2.fromScale(1, 1)
+				img.Image = FX_IMG.seal ~= "" and FX_IMG.seal or ""
+				img.ImageColor3 = c
+				img.ImageTransparency = 0.15
+				img.Parent = g
+				-- 천천히 돈다 (서버에서 돌리면 모든 사람이 같이 본다)
+				task.spawn(function()
+					while img.Parent and disc.Parent do
+						img.Rotation = (img.Rotation + 1.2) % 360
+						task.wait(0.05)
+					end
+				end)
+			end
+			local pa = Instance.new("Attachment")
+			pa.Parent = disc
+			local pb = Instance.new("Attachment")
+			pb.Position = Vector3.new(0, 14, 0)
+			pb.Parent = disc
+			local pillar = Instance.new("Beam")
+			pillar.Name = "EnhancePillar"
+			pillar.Attachment0 = pa
+			pillar.Attachment1 = pb
+			pillar.Texture = FX_IMG.glow ~= "" and FX_IMG.glow or SPARK_TEX
+			pillar.TextureMode = Enum.TextureMode.Stretch
+			pillar.LightEmission = 1
+			pillar.LightInfluence = 0
+			pillar.Brightness = 2
+			pillar.FaceCamera = true
+			pillar.Width0 = 5
+			pillar.Width1 = 1.5
+			pillar.Color = ColorSequence.new(c, Color3.new(1, 0.85, 0.85))
+			pillar.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+			pillar.Parent = disc
+			local em = Instance.new("ParticleEmitter")
+			em.Name = "EnhanceEmbers"
+			em.Texture = FX_IMG.glow ~= "" and FX_IMG.glow or SPARK_TEX
+			em.Shape = Enum.ParticleEmitterShape.Disc
+			em.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			em.Color = ColorSequence.new(Color3.new(1, 0.8, 0.7), c)
+			em.LightEmission = 1
+			em.LightInfluence = 0
+			em.Rate = 30
+			em.Lifetime = NumberRange.new(1, 1.6)
+			em.Speed = NumberRange.new(1, 3)
+			em.Acceleration = Vector3.new(0, 5, 0)
+			em.EmissionDirection = Enum.NormalId.Top
+			em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+			em.Parent = disc
+		end
 	end
 end
 
@@ -1006,18 +1177,27 @@ local function weaponEnhance(data)
 	return item and (item.enhance or 0) * ItemData.enhance.damagePerLevel or 0
 end
 
-local function getWeaponRoll(data)
-	local count, sides = 1, 2 -- 맨손
-	local _, dmgBonus = equipBonus(data)
-	local flat = CombatRules.damageBonus(data.stats[damageStatOf(data)]) + dmgBonus
+-- 리니지식 무기 피해: 주사위 하나(작은 몸집 / 큰 몸집), 강화·능력치·장비 피해는 고정으로 더한다 (CombatRules 머리말)
+--   능력치 피해: 궁사는 DEX 표, 나머지는 직업 주 능력치(검객·문주 힘, 도사 지능, 악사 지혜)에 STR 표
+local function statDamageOf(data)
+	local stat = damageStatOf(data)
+	local v = data.stats[stat] or 10
+	return stat == "dex" and CombatRules.dexDmg(v) or CombatRules.strDmg(v)
+end
 
+-- (작은 몸집 주사위, 큰 몸집 주사위, 고정 피해, 무기 명중, 강화)
+local function getWeaponRoll(data)
+	local small, large, hit, enh = 2, 2, 0, 0 -- 맨손
+	local _, dmgBonus = equipBonus(data)
 	local item = findItem(data, data.equippedUid)
 	if item then
 		local def = ItemData.items[item.id]
-		count, sides = def.dice[1], def.dice[2]
-		flat += item.enhance * ItemData.enhance.damagePerLevel
+		small = def.small or (def.dice and def.dice[1] * def.dice[2]) or 4
+		large = def.large or small
+		hit = def.hit or 0
+		enh = (item.enhance or 0) * ItemData.enhance.damagePerLevel
 	end
-	return count, sides, flat
+	return small, large, statDamageOf(data) + dmgBonus + enh, hit, item and item.enhance or 0
 end
 
 local function jobDamageMult(data)
@@ -1025,19 +1205,27 @@ local function jobDamageMult(data)
 	return job and job.dmgMult or 1
 end
 
-local function rollPlayerDamage(player, data)
-	local count, sides, flat = getWeaponRoll(data)
-	local raw = CombatRules.roll(count, sides, flat) + buffTotals(player).dmg
+-- 명중치 = 레벨 + 주 능력치 명중 + 덱스 명중 + 무기 명중 + 강화/2 + 버프 (버프 명중 0.1 = +2)
+local function hitRateOf(player, data)
+	local _, _, _, whit, enh = getWeaponRoll(data)
+	local stat = damageStatOf(data)
+	local rate = data.level + (stat == "dex" and 0 or CombatRules.statHit(data.stats[stat] or 10))
+		+ CombatRules.dexHit(data.stats.dex or 10) + whit + math.floor(enh / 2)
+	if player then
+		rate += math.floor(buffTotals(player).hit * 20 + 0.5)
+	end
+	return rate
+end
+
+local function rollPlayerDamage(player, data, large)
+	local small, big, flat = getWeaponRoll(data)
+	local raw = math.random(1, large and big or small) + flat + buffTotals(player).dmg
 	return math.max(1, math.floor(raw * jobDamageMult(data)))
 end
 
 local function averageDamage(data)
-	local count, sides, flat = getWeaponRoll(data)
-	return math.floor((count * (sides + 1) / 2 + flat) * jobDamageMult(data))
-end
-
-local function hitChanceOf(player, data)
-	return math.min(0.97, CombatRules.hitChance(data.stats.dex) + buffTotals(player).hit)
+	local small, _, flat = getWeaponRoll(data)
+	return math.floor(((small + 1) / 2 + flat) * jobDamageMult(data))
 end
 
 ---------------------------------------------------------------------
@@ -1068,7 +1256,7 @@ local function pushState(player)
 		equipment[s.id] = getSlotUid(data, s.id)
 	end
 
-	local count, sides, flat = getWeaponRoll(data)
+	local wSmall, wLarge, flat, wHit = getWeaponRoll(data)
 	local s = data.stats
 	local bonusHp, bonusDmg = equipBonus(data)
 	local job = jobOf(data)
@@ -1111,10 +1299,14 @@ local function pushState(player)
 		attack = averageDamage(data),
 		damageStat = damageStatOf(data),
 		defense = defenseOf(data),
-		armorReduction = ItemData.armorReduction(defenseOf(data)),
-		damageText = CombatRules.diceText(count, sides, flat),
-		hitChance = hitChanceOf(player, data),
-		critChance = CombatRules.critChance(data.stats.dex) + SectArts.totals(data).crit,
+		ac = acOf(data),
+		acDiv = CombatRules.AC_DIV[data.job] or 3,
+		weaponSmall = wSmall,
+		weaponLarge = wLarge,
+		damageFlat = flat,
+		damageText = string.format("소형 1~%d · 대형 1~%d %+d", wSmall, wLarge, flat),
+		hitRate = hitRateOf(player, data),
+		critChance = SectArts.totals(data).crit,
 		arts = data.arts, -- 문파 비전 (배운 것·장착·시련 진행)
 		wq = data.wq, -- 강호인 부탁 진행 (Wanderers)
 		wqDone = data.wqDone,
@@ -2369,7 +2561,7 @@ local function dealDamage(player, victim, damage, color, canCrit)
 	local art = canCrit and SectArts.totals(PlayerData.Get(player)) or nil
 	if canCrit then
 		local data = PlayerData.Get(player)
-		if data and math.random() < CombatRules.critChance(data.stats.dex) + art.crit then
+		if data and math.random() < art.crit then
 			crit = true
 			damage = math.floor(damage * CombatRules.CRIT_MULT)
 		end
@@ -2547,13 +2739,20 @@ attackRemote.OnServerEvent:Connect(function(player, target)
 
 	local victim = { kind = kind, model = target, hum = tHum, root = tRoot }
 
-	-- 명중 판정 (민첩)
-	if math.random() > hitChanceOf(player, data) then
+	-- 명중 판정 (리니지: d20 + 명중치 대 대상 AC)
+	local hitRate = hitRateOf(player, data)
+	local hit
+	if kind == "monster" then
+		hit = CombatRules.pcHitsMonster(hitRate, target:GetAttribute("AC") or 10)
+	else
+		hit = CombatRules.pcHitsPc(hitRate, target:GetAttribute("AC") or 10)
+	end
+	if not hit then
 		CombatRules.showDamage(tRoot, "MISS", Color3.fromRGB(200, 200, 200))
 		return
 	end
 
-	dealDamage(player, victim, rollPlayerDamage(player, data), nil, true)
+	dealDamage(player, victim, rollPlayerDamage(player, data, target:GetAttribute("Large") == true), nil, true)
 end)
 
 ---------------------------------------------------------------------
@@ -2562,11 +2761,12 @@ end)
 local function skillDamage(player, data, skill)
 	local base
 	if skill.power then
-		-- 술법 피해: 주사위 + 직업 능력치 보너스 + 무기 강화
-		base = CombatRules.roll(skill.power[1], skill.power[2], skill.power[3]) + CombatRules.damageBonus(data.stats[damageStatOf(data)]) + weaponEnhance(data)
+		-- 술법 피해: 주사위 + 직업 능력치 피해(리니지 표) + 무기 강화
+		base = CombatRules.roll(skill.power[1], skill.power[2], skill.power[3]) + statDamageOf(data) + weaponEnhance(data)
 	else
-		local count, sides, flat = getWeaponRoll(data)
-		base = CombatRules.roll(count, sides, flat)
+		-- 무공: 무기 주사위 하나(작은 몸집 기준) + 고정 피해
+		local small, _, flat = getWeaponRoll(data)
+		base = math.random(1, small) + flat
 	end
 	base += buffTotals(player).dmg
 	return math.max(1, math.floor(base * (skill.mult or 1) * jobDamageMult(data)))
@@ -3246,6 +3446,19 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	-- 강화 창이 결과 연출을 하도록 알리고, 주변에도 빛을 뿜는다
 	enhanceResultRemote:FireClient(player, { result = result, id = weapon.id, uid = weapon.uid, from = from, to = weapon.enhance })
 	enhanceFx(player, result)
+	-- 고강화 무기: +7부터 주변 모두가 보는 큰 연출, +9부터 서버 전체 알림 (리니지식)
+	if result == "success" and target == "weapon" and weapon.enhance >= 7 then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local _, glow = ItemData.weaponGlowTier(weapon.enhance)
+		if root then
+			CombatFx.mob("enchant", { pos = root.Position - Vector3.new(0, 2.5, 0), level = weapon.enhance, color = glow and glow.color })
+		end
+		if weapon.enhance >= 9 then
+			for _, p in ipairs(Players:GetPlayers()) do
+				notify(p, string.format("✦ %s님이 +%d %s 강화에 성공했습니다!", player.DisplayName, weapon.enhance, name))
+			end
+		end
+	end
 	-- 최대 HP·받는 피해 감소·외형(무기·방어구·장신구 강화 빛)을 다시 맞춘다 (실패는 바뀐 것이 없다)
 	if result ~= "fail" and target ~= "weapon" then
 		refreshMaxHealth(player, data, false)
