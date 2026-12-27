@@ -52,7 +52,7 @@ end
 for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongtong", "qingcheng", "diancang", "zhongnan", "beggars", "tang", "namgung", "murong", "peng", "zhuge" }) do
 	HELM_MESH["sect_" .. sect] = { "helm_sect_" .. sect, w = 1.42, y = -0.35 }
 	CHEST_MESH["sect_" .. sect] = "chest_sect_" .. sect
-	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(1.75, 1.15, 1.4)
+	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(2.15, 1.24, 1.65)
 end
 -- 직업 복식(Costumes)의 머리 장식 이름 (투구를 쓰면 치운다)
 local HEAD_COSTUME = { HeadBand = true, BandTail = true, TaoistCap = true, TaoistCapTop = true, Douli = true, DouliTip = true, Crown = true, CrownGem = true, HairPin = true, Topknot = true }
