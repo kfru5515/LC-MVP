@@ -831,4 +831,38 @@ function ItemData.tintModel(model, def)
 	end
 end
 
+-- 손에 든 무기 크기 (2026-12-28): 무기 모델은 예전 큰 몸에 맞춰 만들어져 캐릭터 키보다 길었다.
+--   종류별로 캐릭터 키에 대한 길이 비율을 정하고, 모델이 그보다 길면 줄인다 (아이콘·미리보기는 그대로)
+local WEAPON_REACH = { forward = 0.62, up = 1.05, bow = 0.8, chest = 0.7, fan = 0.32 }
+local weaponLen = {}
+local BODY_Y = { "Head", "UpperTorso", "LowerTorso", "RightUpperLeg", "RightLowerLeg", "RightFoot" }
+
+-- 캐릭터 키 (머리~발, 부위 세로 길이의 합. R6·부위 없음은 5)
+function ItemData.bodyHeight(character)
+	local h = 0
+	for _, n in ipairs(BODY_Y) do
+		local p = character:FindFirstChild(n)
+		if not p then
+			return 5
+		end
+		h += p.Size.Y
+	end
+	return h
+end
+
+-- 복제한 무기 모델을 캐릭터에 맞게 줄인다 (template: WeaponModels의 원본, 길이를 한 번만 잰다)
+function ItemData.fitWeapon(model, template, def, character)
+	local len = weaponLen[template]
+	if not len then
+		local _, size = template:GetBoundingBox()
+		len = math.max(size.X, size.Y, size.Z)
+		weaponLen[template] = len
+	end
+	local want = (WEAPON_REACH[def.hold or "forward"] or 0.62) * ItemData.bodyHeight(character)
+	local k = want / len
+	if k < 0.98 then
+		model:ScaleTo(model:GetScale() * k)
+	end
+end
+
 return ItemData
