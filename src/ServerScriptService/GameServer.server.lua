@@ -1069,6 +1069,7 @@ local function applyVisuals(player)
 			-- 3D 무기 모델: Grip 어태치먼트를 손에 맞추고, 날 끝(Grip의 앞쪽)을 hold 방향으로 향하게 한다
 			local model = template:Clone()
 			ItemData.tintModel(model, def)
+			ItemData.fitWeapon(model, template, def, character)
 			local root = model.PrimaryPart
 			local holder, target
 			if mounted then
