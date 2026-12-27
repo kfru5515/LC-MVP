@@ -420,7 +420,7 @@ function refresh()
 		if mode == "armor" then
 			local d0, h0 = ItemData.armorEnhanceBonus(def, lv)
 			local d1, h1 = ItemData.armorEnhanceBonus(def, lv + 1)
-			stepLabel.Text = string.format("+%d → +%d   방어 +%d → +%d · HP +%d → +%d", lv, lv + 1, d0, d1, h0, h1)
+			stepLabel.Text = string.format("+%d → +%d   AC -%d → -%d · HP +%d → +%d", lv, lv + 1, d0, d1, h0, h1)
 		elseif mode == "accessory" then
 			local h0, a0 = ItemData.accessoryEnhanceBonus(def, lv)
 			local h1, a1 = ItemData.accessoryEnhanceBonus(def, lv + 1)
@@ -434,7 +434,7 @@ function refresh()
 			stepLabel.Text = string.format("+%d → +%d   %s", lv, lv + 1, table.concat(parts, " · "))
 		else
 			local per = cfg.damagePerLevel
-			local text = string.format("+%d  →  +%d      추가 피해 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per)
+			local text = string.format("+%d  →  +%d      추가 피해 +%d → +%d · 명중 +%d → +%d", lv, lv + 1, lv * per, (lv + 1) * per, math.floor(lv / 2), math.floor((lv + 1) / 2))
 			-- 이번 강화로 무기 빛이 바뀌면 알려 준다
 			local t0 = ItemData.weaponGlowTier(lv)
 			local t1, g1 = ItemData.weaponGlowTier(lv + 1)
@@ -450,13 +450,13 @@ function refresh()
 			riskLabel.Text = "⚠ 실패하면 " .. noun() .. "가 사라집니다!"
 			riskLabel.TextColor3 = C.red
 		else
-			riskLabel.Text = string.format("+%d까지는 실패해도 %s가 사라지지 않습니다.", cfg.safeLevel, noun())
+			riskLabel.Text = string.format("+%d까지는 반드시 성공합니다. 그 위로는 실패하면 %s가 사라집니다.", cfg.safeLevel, noun())
 			riskLabel.TextColor3 = C.textDim
 		end
 	end
 	if not sc then
 		can = false
-		riskLabel.Text = "주문서가 없습니다. 상인에게서 살 수 있어요."
+		riskLabel.Text = "주문서가 없습니다. 사냥·의뢰·보물 상자에서 얻을 수 있어요."
 		riskLabel.TextColor3 = C.textDim
 	end
 	goBtn.Active, goBtn.AutoButtonColor = can and not busy, can and not busy

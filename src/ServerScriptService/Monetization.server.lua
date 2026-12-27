@@ -106,6 +106,34 @@ local function grant(player, data, product, account)
 			Api.addItem(data, pair[1], pair[2])
 		end
 	end
+	if g.box then
+		-- 확률 상품: 상점 창에 보이는 표(RobuxShop.boxes) 그대로 굴린다
+		local got = {}
+		for _ = 1, g.times or 1 do
+			local e = RobuxShop.rollBox(g.box)
+			if e then
+				if e.gold then
+					data.gold += e.gold
+				end
+				if e.expBoost then
+					local now = os.time()
+					account.expBoostUntil = math.max(account.expBoostUntil or 0, now) + e.expBoost
+					player:SetAttribute("ExpBoostUntil", account.expBoostUntil)
+				end
+				for _, pair in ipairs(e.items or {}) do
+					Api.addItem(data, pair[1], pair[2])
+				end
+				table.insert(got, (e.rare and "★" or "") .. e.label)
+				if e.rare then
+					-- 귀한 것이 나오면 서버 모두에게 알린다
+					for _, p in ipairs(Players:GetPlayers()) do
+						Api.notify(p, string.format("寶 %s님이 보물 상자에서 「%s」을(를) 얻었습니다!", player.DisplayName, e.label))
+					end
+				end
+			end
+		end
+		Api.notify(player, "보물 상자: " .. table.concat(got, ", "))
+	end
 	Api.notify(player, "구매 완료: " .. product.name .. " 지급되었습니다. 감사합니다!")
 	Api.pushState(player)
 end

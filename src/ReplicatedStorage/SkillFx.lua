@@ -2361,6 +2361,35 @@ MOB.heal = function(o)
 	})
 end
 
+-- 고강화 성공 (+7 이상): 하늘로 솟는 빛기둥, 법진, 겹 충격파, 빛살. 단계가 높을수록 크고 길다
+MOB.enchant = function(o)
+	local lv = o.level or 7
+	local c = o.color or C.gold
+	local k = math.clamp(lv - 6, 1, 5) -- +7:1 … +11:5
+	local g = groundAt(o.pos + Vector3.new(0, 2, 0))
+	seal(g, 4 + k * 1.5, c, "強", 1.2 + k * 0.3)
+	pillar(g, c, 14 + k * 8, 1.6 + k * 0.4, 1 + k * 0.25)
+	for i = 0, k do
+		task.delay(i * 0.12, function()
+			ring(g, 5 + i * 3 + k, i % 2 == 0 and c or Color3.new(1, 1, 1), 0.6, 0.6)
+		end)
+	end
+	rays(g, 6 + k * 2, c, 6 + k * 2, 0.7, 1.2)
+	embers(g, c, 20 + k * 10, 14)
+	burst(g + Vector3.new(0, 3, 0), c, 1 + k * 0.4)
+	if k >= 3 then
+		for i = 1, (LOW and 2 or 4) do
+			task.delay(0.1 * i, function()
+				local a = math.random() * math.pi * 2
+				bolt(g + Vector3.new(math.cos(a) * 3, 30, math.sin(a) * 3), g + Vector3.new(0, 1, 0), C.thunder)
+			end)
+		end
+	end
+	lightFlash(g + Vector3.new(0, 4, 0), c, 30 + k * 8, 4, 1)
+	screenFlash(g, c, 0.15 + k * 0.05)
+	shake(g, 0.8 + k * 0.3, 0.4)
+end
+
 function SkillFx.mob(kind, info)
 	if typeof(info) ~= "table" or typeof(info.pos) ~= "Vector3" then
 		return

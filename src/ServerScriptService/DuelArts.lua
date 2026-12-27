@@ -260,8 +260,7 @@ end
 local function hurt(model, def, art, v, center)
 	local dmg = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * art.dmg
 	dmg *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1) -- 약화 스킬 · 정예·레벨 편차
-	dmg *= 1 - (v.char:GetAttribute("DamageReduction") or 0)
-	dmg = math.max(1, math.floor(dmg))
+	dmg = CombatRules.mitigate(v.char, dmg) -- 초식은 피하지 못하고 AC 방어·방어 버프만 (CombatRules)
 	v.hum:TakeDamage(dmg)
 	CombatRules.showDamage(v.root, tostring(dmg), Color3.fromRGB(255, 90, 90))
 	CombatFx.hit({ kind = "player", model = v.char, root = v.root }, center, art.color)

@@ -321,7 +321,27 @@ end
 
 header(20, "상품")
 for i, product in ipairs(RobuxShop.products) do
-	row(20 + i, "product", product)
+	row(20 + i * 2, "product", product)
+	-- 확률 상품: 사기 전에 나올 수 있는 것과 확률을 모두 보여 준다
+	local box = product.grant and product.grant.box and RobuxShop.boxes[product.grant.box]
+	if box and not (product.grant.times and product.grant.times > 1) then
+		local lines = {}
+		for _, e in ipairs(box) do
+			table.insert(lines, string.format("%s %s  %g%%", e.rare and "★" or "·", e.label, math.floor(e.chance * 1000 + 0.5) / 10))
+		end
+		make("TextLabel", {
+			Size = UDim2.new(1, -12, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Text = "확률 공개 (한 번 열 때): \n" .. table.concat(lines, "\n"),
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			TextColor3 = C.textDim,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			LayoutOrder = 21 + i * 2,
+		}, list)
+	end
 end
 
 -- 화면이 낮으면(폰) 남은 높이에 맞춰 창을 줄인다

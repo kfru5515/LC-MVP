@@ -2090,7 +2090,7 @@ local function rebuildNpc()
 			-- 가격 + 효과 한 줄 (무기 피해 주사위 / 방어구 보너스 / 음식 효과)
 			local effect = def.desc
 			if not effect and def.dice then
-				effect = string.format("피해 %dd%d", def.dice[1], def.dice[2])
+				effect = string.format("소형 1~%d · 대형 1~%d%s", def.small or def.dice[1] * def.dice[2], def.large or def.small or def.dice[1] * def.dice[2], (def.hit or 0) > 0 and (" · 명중+" .. def.hit) or "")
 			elseif not effect and (def.bonus or def.def) then
 				-- (방어력만 있고 bonus가 없는 방어구도 효과가 보이게)
 				local parts = {}
@@ -2102,7 +2102,7 @@ local function rebuildNpc()
 					table.insert(parts, "피해+" .. b.dmg)
 				end
 				if def.def then
-					table.insert(parts, "방어+" .. def.def)
+					table.insert(parts, "AC-" .. def.def)
 				end
 				effect = table.concat(parts, " ")
 			end
@@ -2482,12 +2482,12 @@ local function refreshCharPanel()
 		row.plus.Visible = state.statPoints > 0 and value < CombatRules.maxStat
 	end
 	derivedLabel.Text = string.format(
-		"HP %d (장비 +%d)  MP %d  명중 %d%%  치명 %d%%\n공격 %s (평균 %d, 장비 +%d)  방어 %d (-%d%%)\n칭호 %s · %s",
+		"HP %d (장비 +%d)  MP %d  AC %d  명중 +%d%s\n공격 %s (평균 %d)  AC 방어 0~%d\n칭호 %s · %s",
 		state.maxHp, state.bonusHp, state.maxMp,
-		math.floor(state.hitChance * 100 + 0.5),
-		math.floor((state.critChance or 0) * 100 + 0.5),
-		state.damageText, state.attack, state.bonusDmg,
-		state.defense or 0, math.floor((state.armorReduction or 0) * 100 + 0.5),
+		state.ac or 10, state.hitRate or 0,
+		(state.critChance or 0) > 0 and string.format("  치명 %d%%", math.floor(state.critChance * 100 + 0.5)) or "",
+		state.damageText, state.attack,
+		math.floor(math.max(0, 10 - (state.ac or 10)) / (state.acDiv or 3)),
 		state.title and ("〔" .. state.title .. "〕") or "없음", state.titleNext or ""
 	)
 	rebuildEquipment()
@@ -2578,7 +2578,11 @@ local function itemTipText(item, def, equipped)
 	if def.type == "weapon" then
 		local job = def.job and JobData.jobs[def.job]
 		table.insert(lines, string.format("무기 · %s 전용", job and job.name or "공용"))
-		table.insert(lines, string.format("공격 %dd%d%s", def.dice[1], def.dice[2], (item.enhance or 0) > 0 and string.format(" +%d (강화)", item.enhance * ItemData.enhance.damagePerLevel) or ""))
+		local sm = def.small or def.dice[1] * def.dice[2]
+		table.insert(lines, string.format("공격 소형 1~%d · 대형 1~%d%s", sm, def.large or sm, (item.enhance or 0) > 0 and string.format(" +%d (강화)", item.enhance * ItemData.enhance.damagePerLevel) or ""))
+		if (def.hit or 0) > 0 or (item.enhance or 0) >= 2 then
+			table.insert(lines, string.format("명중 +%d", (def.hit or 0) + math.floor((item.enhance or 0) / 2)))
+		end
 		local _, glow = ItemData.weaponGlowTier(item.enhance or 0)
 		if glow then
 			table.insert(lines, "✦ 강화 빛: " .. glow.name)
@@ -2598,7 +2602,7 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, slotLine)
 		local addDef, addHp, addDmg = ItemData.enhanceBonus(def, item.enhance or 0)
 		if def.def or addDef > 0 then
-			table.insert(lines, string.format("방어 %d%s", def.def or 0, addDef > 0 and string.format(" +%d", addDef) or ""))
+			table.insert(lines, string.format("AC -%d%s", def.def or 0, addDef > 0 and string.format(" (강화 -%d)", addDef) or ""))
 		end
 		local b = def.bonus or {}
 		if (b.hp or 0) + addHp > 0 then

@@ -272,8 +272,7 @@ local function bossSlam(model, root, def)
 				if Vector3.new(off.X, 0, off.Z).Magnitude <= radius and math.abs(off.Y) < def.size + 8 then
 					local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3]) * 1.4
 					damage *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1)
-					damage *= 1 - (char:GetAttribute("DamageReduction") or 0)
-					damage = math.max(1, math.floor(damage))
+					damage = CombatRules.mitigate(char, damage) -- 광역기는 피하지 못하고 AC 방어·버프만
 					tHum:TakeDamage(damage)
 					CombatRules.showDamage(tRoot, tostring(damage), Color3.fromRGB(255, 70, 50))
 					CombatFx.hit({ kind = "player", model = char, root = tRoot }, center, Color3.fromRGB(255, 120, 80))
@@ -336,6 +335,11 @@ local function createMonster(id, position, defOverride)
 	label.TextSize = 14
 	local lvBase = monsterLevel[id] or def.showLevel -- 대전 호법 무사는 정해 둔 레벨
 	label.Text = lvBase and string.format("Lv.%d %s", math.max(1, lvBase + (def.lvOff or 0)), def.name) or def.name
+	-- 리니지 전투 수치: 레벨(명중), AC(맞기 어려움), 큰 몸집(무기 대형 주사위)
+	local level = math.max(1, (lvBase or def.level or 1) + (def.lvOff or 0))
+	model:SetAttribute("Level", level)
+	model:SetAttribute("AC", (def.ac or CombatRules.monsterAc(level)) - (def.elite and 2 or 0))
+	model:SetAttribute("Large", def.large == true)
 	if def.elite then
 		model:SetAttribute("Elite", true)
 		label.Text = "【정예】 " .. label.Text
@@ -855,10 +859,21 @@ task.spawn(function()
 								CombatRules.showDamage(tRoot, "회피!", Color3.fromRGB(170, 230, 255))
 								return
 							end
+							-- 리니지 명중 판정: d20 + 몬스터 레벨 대 플레이어 AC
+							if not CombatRules.monsterHitsPc((model:GetAttribute("Level") or 1) + (def.hitup or 0), victimChar:GetAttribute("AC") or 10) then
+								CombatRules.showDamage(tRoot, "MISS", Color3.fromRGB(200, 200, 200))
+								return
+							end
 							local damage = CombatRules.roll(def.attack[1], def.attack[2], def.attack[3])
 							damage *= (model:GetAttribute("DamageMult") or 1) * (def.dmgMult or 1) -- 약화 스킬, 정예
-							damage *= 1 - (victimChar:GetAttribute("DamageReduction") or 0) -- 방어구·방어 버프
-							damage = math.max(1, math.floor(damage))
+							-- AC 방어(0~(10-AC)/직업 계수를 뺀다) → 방어 버프(비율)
+							damage -= CombatRules.acDefense(victimChar:GetAttribute("AC") or 10, victimChar:GetAttribute("ACDiv") or 3)
+							damage *= 1 - (victimChar:GetAttribute("DamageReduction") or 0)
+							damage = math.floor(damage)
+							if damage <= 0 then
+								CombatRules.showDamage(tRoot, "방어", Color3.fromRGB(170, 200, 255))
+								return
+							end
 							tHum:TakeDamage(damage)
 							CombatRules.showDamage(tRoot, tostring(damage), Color3.fromRGB(255, 90, 90))
 							-- 플레이어는 번쩍이며 움찔
@@ -1212,7 +1227,7 @@ task.spawn(function()
 		return true
 	end
 
-	-- 기여도 보상: 피해를 BOSS_SHARE_MIN 이상 준 모두에게 경험치·금전, 1위에게 주문서 세 장.
+	-- 기여도 보상: 피해를 BOSS_SHARE_MIN 이상 준 모두에게 경험치·금전, 1위에게 무기 강화 주문서 한 장.
 	-- label: 알림 머리말 ("필드 보스"/"지역 보스"). near: 있으면 그 근처(400) 사람에게만 토벌 소식을 띄운다
 	bossRewards = function(def, contrib, killerId, label, near)
 		local ranking = {}
@@ -1238,9 +1253,7 @@ task.spawn(function()
 				local extra = ""
 				if i == 1 then
 					Api.addItem(data, "scroll_enhance", 1)
-					Api.addItem(data, "scroll_armor", 1)
-					Api.addItem(data, "scroll_accessory", 1)
-					extra = " + 강화 주문서 3장 (기여 1위)"
+					extra = " + 무기 강화 주문서 1장 (기여 1위)"
 				end
 				Api.notify(player, string.format("【%s】 기여도 %d%% — 경험치 %d · 금전 %d%s", label, math.floor(share * 100 + 0.5), exp, gold, extra))
 				if Api.addRecord then
