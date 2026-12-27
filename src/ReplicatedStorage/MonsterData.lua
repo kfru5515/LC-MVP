@@ -100,17 +100,18 @@ local MonsterData = {
 	sand_bandit = m("서역 마적", 360, { 2, 12, 20 }, 450, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
 	blood_wolf = m("혈랑", 380, { 2, 12, 30 }, 480, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
 	-- 천마신교: 새외 끝의 최상위 사냥터. 서역 사막보다 한 단계 위로, 무리 지어 몰아친다.
-	demon_cultist = m("마교 교도", 580, { 3, 12, 38 }, 830, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
+	-- 2026-12-28 밸런스: Lv26 방어구가 제작 전용이 되어 상점 장비(Lv18 세트)가 보통이 됐다 → 처치당 잃는 HP 40~60% → 30~50%로 공격 고정 피해를 줄임
+	demon_cultist = m("마교 교도", 580, { 3, 12, 27 }, 830, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
 		aggroRange = 28,
 		attackCooldown = 1.3,
 	}),
 	-- 혈마검수: 교도보다 빠르고 날카로운 칼잡이
-	demon_blade = m("혈마검수", 840, { 3, 10, 22 }, 1150, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
+	demon_blade = m("혈마검수", 840, { 3, 10, 16 }, 1150, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
 		aggroRange = 30,
 		attackCooldown = 1.15,
 	}),
 	-- 장로: 마기로 땅을 내려찍는다 (붉은 원 경고 뒤 광역)
-	demon_elder = m("마교 장로", 2880, { 4, 8, 8 }, 3200, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
+	demon_elder = m("마교 장로", 2880, { 4, 8, 5 }, 3200, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
 		aggroRange = 34,
 		attackCooldown = 1.4,
 		slamRadius = 11,
@@ -118,29 +119,29 @@ local MonsterData = {
 	}),
 	-- 총단과 그 둘레 (tools/_Saewoe S.mogyo / S.outskirts): 총단 담장 안팎·외성촌·연병장·혈지·뇌옥
 	-- 혈마 친위대: 천마를 지키는 중갑 무사. 느리지만 단단하고 큰 도끼로 내려찍는다
-	demon_guard = m("혈마 친위대", 1380, { 3, 10, 22 }, 1600, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
+	demon_guard = m("혈마 친위대", 1380, { 3, 10, 15 }, 1600, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
 		aggroRange = 30,
 		attackCooldown = 1.55,
 		atkStyles = "chop,sweep,chop",
 	}),
 	-- 마교 주술사: 보랏빛 마기를 모아 땅을 터뜨린다 (붉은 원 경고 뒤 광역)
-	demon_sorcerer = m("마교 주술사", 900, { 3, 12, 28 }, 1310, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
+	demon_sorcerer = m("마교 주술사", 900, { 3, 12, 20 }, 1310, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
 		aggroRange = 32,
 		attackCooldown = 1.6,
 		slamRadius = 9,
 	}),
 	-- 혈마견: 마교가 피로 길러 낸 뿔 달린 사냥개. 빠르게 몰려든다
-	demon_hound = m("혈마견", 600, { 3, 12, 25 }, 895, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
+	demon_hound = m("혈마견", 600, { 3, 12, 17 }, 895, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
 		aggroRange = 32,
 		attackCooldown = 1.0,
 	}),
 	-- 뇌옥 옥졸: 쇠사슬을 두른 거구, 철퇴
-	demon_jailer = m("뇌옥 옥졸", 1200, { 3, 12, 20 }, 1440, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
+	demon_jailer = m("뇌옥 옥졸", 1200, { 3, 12, 13 }, 1440, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
 		aggroRange = 26,
 		attackCooldown = 1.5,
 	}),
 	-- 암영살수: 검은 복면의 쌍도 자객. 약하지만 빠르고 아프다
-	demon_assassin = m("암영살수", 690, { 3, 12, 28 }, 1120, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
+	demon_assassin = m("암영살수", 690, { 3, 12, 20 }, 1120, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
 		aggroRange = 30,
 		attackCooldown = 1.0,
 		atkStyles = "double,thrust,double",
@@ -521,8 +522,17 @@ do
 		for _, mid in ipairs(a.trial.monsters) do
 			local d = MonsterData[mid]
 			if d and d.drops then
-				table.insert(d.drops, { id = "mat_sect_" .. a.sect, chance = 0.0025, material = true, minLevel = 30 })
+				table.insert(d.drops, { id = "mat_sect_" .. a.sect, chance = 0.0015, material = true, minLevel = 30 })
 			end
+		end
+	end
+	-- 2026-12-28 밸런스: 시련 몬스터는 Lv1~10 짐승·산적이라 Lv30이 신물 한 벌(재료 53개)을 모으려면 약 2만 마리를 잡아야 했다.
+	--   고레벨 사냥터(Lv20~30) 몬스터도 Lv30 이상에게 전수받은 문파 하나의 재료를 0.8%로 준다 → 시간당 약 1.5개, 무기 하나 약 15시간·한 벌 약 35시간
+	for _, mid in ipairs({ "jiangshi", "centipede", "tiger", "river_pirate", "sand_bandit", "blood_wolf",
+		"demon_cultist", "demon_hound", "demon_blade", "demon_sorcerer", "demon_jailer", "demon_guard", "demon_elder", "demon_assassin" }) do
+		local d = MonsterData[mid]
+		if d and d.drops then
+			table.insert(d.drops, { sectMat = true, chance = mid == "demon_elder" and 0.03 or 0.008, material = true, minLevel = 30 })
 		end
 	end
 end

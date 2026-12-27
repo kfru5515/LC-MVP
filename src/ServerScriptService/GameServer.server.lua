@@ -3396,6 +3396,19 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 			-- 잡은 플레이어 직업의 해당 단계 무기
 			local list = data and ItemData.jobWeapons[data.job]
 			dropId = list and list[drop.weaponTier]
+		elseif drop.sectMat then
+			-- 문파 신물 재료: 잡은 플레이어가 비전을 전수받은 문파 가운데 하나 (전수받은 문파가 없으면 안 나온다)
+			local learned = data and type(data.arts) == "table" and data.arts.learned
+			local pool = {}
+			if type(learned) == "table" then
+				for sect, on in pairs(learned) do
+					if on then
+						table.insert(pool, sect)
+					end
+				end
+			end
+			table.sort(pool)
+			dropId = #pool > 0 and ("mat_sect_" .. pool[math.random(#pool)]) or nil
 		end
 		local itemDef = dropId and ItemData.items[dropId]
 		if itemDef and (not drop.minLevel or (data and data.level >= drop.minLevel)) and math.random() < drop.chance * (E and E.drop or 1) then
