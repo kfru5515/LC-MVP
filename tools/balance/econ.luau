@@ -15,12 +15,12 @@ for L = 1, 29 do
 	local kph = 3600 / bk.t
 	local d = MD[bid]
 	local r = { gold = (d.gold[1] + d.gold[2]) / 2 }
-	for _, x in ipairs(d.drops) do if x.weaponTier then r.weapon = x.chance else r[x.id] = (r[x.id] or 0) + x.chance end end
+	for _, x in ipairs(d.drops) do if x.weaponTier then r.weapon = x.chance elseif x.sectMat then r.sectMat = (r.sectMat or 0) + x.chance else r[x.id] = (r[x.id] or 0) + x.chance end end
 	MATH = MATH or {}
-	for _, x in ipairs(d.drops) do if x.material then MATH[x.id] = (MATH[x.id] or 0) + x.chance * kph * CR.expToNext(L) / bk.exp / kph end end
+	for _, x in ipairs(d.drops) do if x.material and x.id then MATH[x.id] = (MATH[x.id] or 0) + x.chance * kph * CR.expToNext(L) / bk.exp / kph end end
 	if L % 4 == 1 or L == 28 then
 		local t = {}
-		for _, x in ipairs(d.drops) do if x.material then table.insert(t, string.format("%s %.1f", x.id:sub(5), x.chance * kph)) end end
+		for _, x in ipairs(d.drops) do if x.material and x.id then table.insert(t, string.format("%s %.1f", x.id:sub(5), x.chance * kph)) end end
 		print("   재료/h: " .. table.concat(t, ", "))
 	end
 	local hrs = CR.expToNext(L) / bk.exp / kph

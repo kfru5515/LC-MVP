@@ -61,7 +61,7 @@ JobData.jobs = {
 		desc = "멀리서 빠르게 쏘는 날렵한 원거리 직업. 민첩이 명중과 공격력을 함께 올린다.",
 		baseStats = { str = 10, dex = 15, con = 10, int = 9, wis = 9 },
 		damageStat = "dex",
-		hpMult = 1.0, mpMult = 0.9, dmgMult = 0.95, attackRange = 28,
+		hpMult = 1.0, mpMult = 0.9, dmgMult = 1.05, attackRange = 28, -- 2026-12-28 밸런스: Lv15 사냥 시험에서 검사의 0.73~0.74배 → 0.95 → 1.05
 		skills = {
 			{ id = "ar_aim", name = "관일신전", icon = "準", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 30, mult = 1.6, desc = "貫日神箭. 해를 꿰뚫을 듯 정확하게 쏜다." },
 			{ id = "ar_rapid", name = "연주삼전", icon = "速", level = 2, mp = 6, cooldown = 6, kind = "attack", range = 28, mult = 0.65, hits = 3, desc = "連珠三箭. 구슬을 꿰듯 화살 3발을 잇달아 쏜다." },
@@ -82,7 +82,7 @@ JobData.jobs = {
 		desc = "부적과 주술을 쓰는 직업. 마법 피해와 약화, 치유를 다룬다. 체력은 낮다.",
 		baseStats = { str = 8, dex = 9, con = 9, int = 14, wis = 13 },
 		damageStat = "int",
-		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.0, attackRange = 22,
+		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.1, attackRange = 22, -- 2026-12-28 밸런스: Lv15 2분 사냥 시험에서 검사의 절반 → 1.0 → 1.1
 		skills = {
 			{ id = "ta_fire", name = "열화신부", icon = "炎", level = 1, mp = 4, cooldown = 3, kind = "attack", range = 22, power = { 2, 6, 2 }, desc = "烈火神符. 불꽃 부적으로 술법 피해를 준다." },
 			{ id = "ta_heal", name = "회춘영부", icon = "癒", level = 1, mp = 6, cooldown = 5, kind = "heal", heal = { 2, 8, 4 }, desc = "回春靈符. 기혈을 돌려 자신의 체력을 회복한다." },
@@ -103,7 +103,7 @@ JobData.jobs = {
 		desc = "공격력은 낮지만 가장 단단하고 아군을 강화하는 지휘관. 문파를 만들 수 있는 유일한 직업.",
 		baseStats = { str = 11, dex = 10, con = 13, int = 9, wis = 10 },
 		damageStat = "str",
-		hpMult = 1.3, mpMult = 1.0, dmgMult = 0.95, attackRange = 8,
+		hpMult = 1.3, mpMult = 1.0, dmgMult = 1.15, attackRange = 8, -- 2026-12-28 밸런스: Lv15 사냥 시험에서 검사의 절반(1.05에서도 0.65배) → 0.95 → 1.15 (HP 1.3배로 여전히 가장 단단하고 가장 느리다)
 		canCreateClan = true,
 		skills = {
 			{ id = "ma_command", name = "천하호령", icon = "令", level = 1, mp = 8, cooldown = 30, kind = "buff", radius = 14, buff = { duration = 30, dmg = 3 }, desc = "天下號令. 창을 치켜들고 호령해 주변 아군의 데미지를 올린다." },
@@ -125,7 +125,7 @@ JobData.jobs = {
 		desc = "악기로 아군을 강화하고 음파로 적을 공격한다. 지혜가 음파의 힘과 MP 회복을 올린다.",
 		baseStats = { str = 8, dex = 11, con = 9, int = 12, wis = 13 },
 		damageStat = "wis",
-		hpMult = 0.9, mpMult = 1.4, dmgMult = 0.95, attackRange = 18,
+		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.0, attackRange = 18, -- 2026-12-28 밸런스: 시뮬레이션은 Lv32까지 검사의 1.65배, 사냥 시험은 0.91배 → 0.95 → 1.0
 		skills = {
 			{ id = "mu_wave", name = "탄현비음", icon = "音", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 18, power = { 2, 5, 2 }, desc = "彈絃飛音. 줄을 튕겨 날카로운 음공을 쏘아 피해를 준다." },
 			{ id = "mu_might", name = "파진군곡", icon = "力", level = 1, mp = 8, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 40, dmg = 3 }, desc = "破陣軍曲. 진을 깨뜨리는 군악으로 주변 아군의 데미지를 올린다." },

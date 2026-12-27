@@ -33,6 +33,7 @@ local function gear(job, L, mode)
 	local si = 1
 	for i, s in ipairs(SETS) do if L >= s.lv then si = i end end
 	if mode == "lag" then si = math.max(1, si - 1) end
+	if mode == "nocraft" then si = math.min(si, 3) end -- Lv26 방어구는 제작 전용 (상점 없음)
 	local def, hp, dmg = 0, 0, 0
 	local ids = table.clone(SETS[si].ids)
 	table.insert(ids, OFF[job][si])
@@ -138,4 +139,4 @@ local function mon(id)
 	return { hp = d.hp, hitAvg = hitAvg, dps = hitAvg / d.attackCooldown, exp = d.exp, gold = (d.gold[1] + d.gold[2]) / 2, name = d.name }
 end
 
-local LIB = { player = player, mon = mon, monLv = monLv, MD = MD, CR = CR, QD = QD, J = J, dpsVs = dpsVs, takenVs = takenVs, monLevel = monLevel }
+local LIB = { ID = ID, player = player, mon = mon, monLv = monLv, MD = MD, CR = CR, QD = QD, J = J, dpsVs = dpsVs, takenVs = takenVs, monLevel = monLevel }

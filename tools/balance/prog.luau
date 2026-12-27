@@ -41,12 +41,12 @@ end
 if not NOPROG then
 	for _, job in ipairs(JOBS) do
 		local total, marks, line = 0, {}, {}
-		for L = 1, 29 do
+		for L = 1, (MAXL or 29) do
 			local need = expTo(L) - (questAt[L] or 0)
 			local id, rate, info = best(job, L)
 			local sec = math.max(0, need) / rate
 			total += sec
-			if L == 10 or L == 15 or L == 20 or L == 25 or L == 28 then table.insert(marks, string.format("Lv%d %.1fh", L, total / 3600)) end
+			if L == 10 or L == 15 or L == 20 or L == 25 or L == 28 or L == 30 or L == 32 then table.insert(marks, string.format("Lv%d %.1fh", L, total / 3600)) end
 			if VERBOSE and (L % 3 == 0) then table.insert(line, string.format("L%d %s ttk%.1f hit%.0f%% hp%.0f%%", L, id, info.ttk, info.hit * 100, info.pct * 100)) end
 		end
 		print(job, table.concat(marks, "  "))
