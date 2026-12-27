@@ -1,0 +1,14 @@
+# 밸런스 시뮬레이터 (오프라인)
+
+ReplicatedStorage의 실제 데이터(MonsterData·JobData·ItemData·WorldMap·QuestData·CombatRules)를 그대로 불러와
+레벨별 처치 시간, 처치당 잃는 HP, 레벨업 시간을 계산한다. Roblox 없이 [Luau CLI](https://github.com/luau-lang/luau/releases)로 돈다.
+
+```
+python3 build.py prog.luau && luau bundle.luau      # 직업별 Lv10·15·20·25·28까지 걸리는 시간 (혼자 한 마리씩)
+python3 build.py tune.luau && luau bundle.luau      # 몬스터별 현재 값과 목표에 맞춘 HP·공격·경험치 제안
+```
+
+- `lib.luau`: 플레이어 모델(능력치 배분·레벨대 장비·스킬 회전·MP)과 몬스터 수치
+- `prog.luau`: 레벨마다 가장 효율 좋은 사냥감을 골라 레벨업 시간을 더한다. 앞에 `GEAR="lag"`(장비 한 단계 늦게), `REGEN_OOC=0.03`, `VERBOSE=true` 같은 값을 붙여 바꿀 수 있다
+- `tune.luau`: 목표(처치 시간·처치당 HP 손실·한 대 피해 상한·레벨당 분)에 맞춰 수치를 제안한다
+- 모델은 단순화되어 있다(광역기·여러 마리 몰이·파티는 빠짐). 실제 플레이 시험과 함께 쓴다

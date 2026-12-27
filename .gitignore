@@ -12,3 +12,4 @@ roblox.toml
 .DS_Store
 Thumbs.db
 desktop.ini
+tools/balance/bundle.luau

@@ -432,7 +432,7 @@ local function spawnMonster(spawnPoint)
 		return
 	end
 	-- 필드 몬스터는 가끔 정예로 나온다 (보스·밤 몬스터·호법 무사 제외)
-	if not def.boss and not def.night and not def.duel and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
+	if not def.boss and not def.night and not def.duel and not def.noElite and not spawnPoint:GetAttribute("HqId") and not spawnPoint:GetAttribute("Night")
 		and not spawnPoint:GetAttribute("Summoned") and math.random() < CombatRules.ELITE.chance then
 		def = eliteDef(id)
 	end

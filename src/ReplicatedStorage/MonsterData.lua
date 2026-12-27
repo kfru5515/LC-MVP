@@ -41,44 +41,50 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 	return d
 end
 
+-- 밸런스 기준 (2026-12-27, 오프라인 시뮬레이션: 사냥터 레벨대 가운데, 장비 한 단계 늦은 중앙값 직업, 혼자 한 마리씩)
+--   처치 시간: 초반 2~5초 · 중반 5~8초 · 마교 13~30초(단단한 것은 길게)
+--   처치 한 번에 잃는 HP: 첫 사냥터(들개·산적·멧돼지) 3~8% · Lv10~15 약 18% · Lv16~22 약 25% · 마교 40~50% (장비를 갖추면 그 60% 정도)
+--   한 대에 HP를 크게 빼지 않게: Lv5까지 20대 · Lv12까지 16대 · 그 뒤 12대 이상 맞아야 쓰러진다
+--   전투 중에는 체력이 저절로 차지 않는다 (StarterCharacterScripts.Health: 5초 동안 맞지 않으면 초당 3%, 마을은 8%)
+--   레벨업 시간: Lv10 약 30분 · Lv20 약 2.3시간 · Lv28 약 6시간 (혼자 한 마리씩. 여럿 몰아 잡거나 파티면 더 빠르다)
 local MonsterData = {
 	-- 무협 필드 몬스터 (WorldMap의 사냥터에 배치). 낙양 근처가 약하고 가장자리로 갈수록 강하다.
 	--                   이름        HP   공격          경험치 금전        크기  색                                 속도 무기단계 확률
 	-- 처음 사냥하는 세 몬스터는 체력을 낮게 (궁사 1레벨 기준 들개 6~8대, 첫 사냥이 지루하지 않게)
 	-- 들개는 첫 의뢰 대상: 무리 전체가 한꺼번에 달려들어 1레벨이 죽지 않게 감지 거리를 줄이고 공격을 조금 느리게
-	wild_dog = m("들개", 26, { 1, 4, 0 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05, { aggroRange = 14, attackCooldown = 1.8 }),
-	bandit = m("산적", 52, { 1, 6, 1 }, 22, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
-	boar = m("멧돼지", 88, { 1, 6, 2 }, 35, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
-	wolf = m("늑대", 140, { 1, 8, 2 }, 48, { 18, 34 }, 3.6, Color3.fromRGB(125, 125, 130), 14, 2, 0.04),
-	monkey = m("원숭이", 130, { 1, 6, 3 }, 46, { 18, 32 }, 3, Color3.fromRGB(165, 125, 82), 15, 2, 0.04),
-	snake = m("독사", 120, { 1, 6, 3 }, 45, { 16, 30 }, 3, Color3.fromRGB(78, 140, 62), 10, 2, 0.04),
-	bandit_chief = m("산적 두목", 300, { 2, 6, 3 }, 130, { 40, 80 }, 5.6, Color3.fromRGB(72, 50, 50), 11, 2, 0.06),
-	scorpion = m("독전갈", 280, { 2, 6, 3 }, 140, { 40, 75 }, 4, Color3.fromRGB(175, 122, 60), 12, 2, 0.05),
-	bear = m("곰", 380, { 2, 8, 2 }, 160, { 45, 90 }, 6, Color3.fromRGB(62, 46, 36), 10, 3, 0.02),
-	mounted_bandit = m("마적", 460, { 2, 8, 5 }, 220, { 60, 120 }, 5.6, Color3.fromRGB(102, 70, 50), 13, 3, 0.03),
-	jiangshi = m("강시", 420, { 2, 8, 3 }, 190, { 50, 100 }, 5, Color3.fromRGB(92, 112, 122), 9, 3, 0.03),
-	tiger = m("호랑이", 520, { 2, 10, 4 }, 240, { 70, 140 }, 6, Color3.fromRGB(232, 142, 40), 14, 3, 0.04),
+	wild_dog = m("들개", 26, { 1, 4, 4 }, 12, { 5, 12 }, 2.6, Color3.fromRGB(150, 110, 70), 12, 1, 0.05, { aggroRange = 14, attackCooldown = 1.8, noElite = true }),
+	bandit = m("산적", 52, { 1, 6, 6 }, 30, { 12, 25 }, 4, Color3.fromRGB(95, 85, 72), 11, 1, 0.05),
+	boar = m("멧돼지", 88, { 1, 6, 6 }, 45, { 15, 30 }, 4.4, Color3.fromRGB(110, 78, 58), 12, 1, 0.06),
+	wolf = m("늑대", 110, { 1, 8, 7 }, 75, { 18, 34 }, 3.6, Color3.fromRGB(125, 125, 130), 14, 2, 0.04),
+	monkey = m("원숭이", 130, { 1, 8, 9 }, 75, { 18, 32 }, 3, Color3.fromRGB(165, 125, 82), 15, 2, 0.04),
+	snake = m("독사", 120, { 1, 10, 12 }, 70, { 16, 30 }, 3, Color3.fromRGB(78, 140, 62), 10, 2, 0.04),
+	bandit_chief = m("산적 두목", 200, { 2, 10, 9 }, 210, { 40, 80 }, 5.6, Color3.fromRGB(72, 50, 50), 11, 2, 0.06),
+	scorpion = m("독전갈", 180, { 2, 12, 16 }, 225, { 40, 75 }, 4, Color3.fromRGB(175, 122, 60), 12, 2, 0.05),
+	bear = m("곰", 240, { 2, 12, 10 }, 255, { 45, 90 }, 6, Color3.fromRGB(62, 46, 36), 10, 3, 0.02),
+	mounted_bandit = m("마적", 270, { 2, 12, 9 }, 350, { 60, 120 }, 5.6, Color3.fromRGB(102, 70, 50), 13, 3, 0.03),
+	jiangshi = m("강시", 260, { 2, 12, 25 }, 305, { 50, 100 }, 5, Color3.fromRGB(92, 112, 122), 9, 3, 0.03),
+	tiger = m("호랑이", 310, { 2, 12, 28 }, 385, { 70, 140 }, 6, Color3.fromRGB(232, 142, 40), 14, 3, 0.04),
 	-- 지역 특색 몬스터: 사천당가의 독충, 강남 물길의 수적
-	poison_toad = m("독두꺼비", 300, { 2, 6, 3 }, 150, { 40, 80 }, 3.6, Color3.fromRGB(96, 110, 54), 9, 2, 0.05),
-	poison_spider = m("독거미", 340, { 2, 6, 4 }, 170, { 45, 85 }, 4, Color3.fromRGB(48, 34, 56), 14, 3, 0.03),
-	centipede = m("왕지네", 430, { 2, 8, 4 }, 205, { 50, 95 }, 5, Color3.fromRGB(70, 34, 26), 13, 3, 0.03),
-	river_pirate = m("수적", 500, { 2, 8, 5 }, 235, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
+	poison_toad = m("독두꺼비", 180, { 2, 10, 8 }, 235, { 40, 80 }, 3.6, Color3.fromRGB(96, 110, 54), 9, 2, 0.05),
+	poison_spider = m("독거미", 210, { 2, 12, 29 }, 270, { 45, 85 }, 4, Color3.fromRGB(48, 34, 56), 14, 3, 0.03),
+	centipede = m("왕지네", 250, { 2, 12, 27 }, 330, { 50, 95 }, 5, Color3.fromRGB(70, 34, 26), 13, 3, 0.03),
+	river_pirate = m("수적", 300, { 2, 12, 29 }, 375, { 65, 130 }, 4.4, Color3.fromRGB(46, 74, 96), 13, 3, 0.03),
 
 	-- 새외 (진마관 서쪽): 서역 사막과 천마신교. 4단계 무기가 떨어진다.
-	sand_bandit = m("서역 마적", 600, { 2, 8, 6 }, 280, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
-	blood_wolf = m("혈랑", 640, { 2, 10, 5 }, 300, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
+	sand_bandit = m("서역 마적", 360, { 2, 12, 22 }, 450, { 80, 150 }, 4.6, Color3.fromRGB(196, 160, 104), 13, 3, 0.03),
+	blood_wolf = m("혈랑", 380, { 2, 12, 28 }, 480, { 80, 160 }, 4, Color3.fromRGB(120, 32, 30), 16, 3, 0.03),
 	-- 천마신교: 새외 끝의 최상위 사냥터. 서역 사막보다 한 단계 위로, 무리 지어 몰아친다.
-	demon_cultist = m("마교 교도", 980, { 3, 8, 8 }, 520, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
+	demon_cultist = m("마교 교도", 580, { 3, 12, 32 }, 830, { 130, 230 }, 4.8, Color3.fromRGB(34, 28, 34), 14, 4, 0.014, {
 		aggroRange = 28,
 		attackCooldown = 1.3,
 	}),
 	-- 혈마검수: 교도보다 빠르고 날카로운 칼잡이
-	demon_blade = m("혈마검수", 1400, { 3, 10, 9 }, 720, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
+	demon_blade = m("혈마검수", 840, { 3, 10, 16 }, 1150, { 170, 300 }, 5.2, Color3.fromRGB(96, 14, 22), 15, 4, 0.02, {
 		aggroRange = 30,
 		attackCooldown = 1.15,
 	}),
 	-- 장로: 마기로 땅을 내려찍는다 (붉은 원 경고 뒤 광역)
-	demon_elder = m("마교 장로", 4800, { 4, 8, 12 }, 2000, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
+	demon_elder = m("마교 장로", 2880, { 4, 8, 12 }, 3200, { 500, 900 }, 6.6, Color3.fromRGB(70, 20, 60), 12, 4, 0.08, {
 		aggroRange = 34,
 		attackCooldown = 1.4,
 		slamRadius = 11,
@@ -86,29 +92,29 @@ local MonsterData = {
 	}),
 	-- 총단과 그 둘레 (tools/_Saewoe S.mogyo / S.outskirts): 총단 담장 안팎·외성촌·연병장·혈지·뇌옥
 	-- 혈마 친위대: 천마를 지키는 중갑 무사. 느리지만 단단하고 큰 도끼로 내려찍는다
-	demon_guard = m("혈마 친위대", 2300, { 3, 10, 11 }, 1000, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
+	demon_guard = m("혈마 친위대", 1380, { 3, 10, 16 }, 1600, { 220, 380 }, 5.8, Color3.fromRGB(60, 14, 18), 12, 4, 0.03, {
 		aggroRange = 30,
 		attackCooldown = 1.55,
 		atkStyles = "chop,sweep,chop",
 	}),
 	-- 마교 주술사: 보랏빛 마기를 모아 땅을 터뜨린다 (붉은 원 경고 뒤 광역)
-	demon_sorcerer = m("마교 주술사", 1500, { 3, 8, 10 }, 820, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
+	demon_sorcerer = m("마교 주술사", 900, { 3, 12, 22 }, 1310, { 180, 320 }, 5, Color3.fromRGB(56, 22, 70), 12, 4, 0.025, {
 		aggroRange = 32,
 		attackCooldown = 1.6,
 		slamRadius = 9,
 	}),
 	-- 혈마견: 마교가 피로 길러 낸 뿔 달린 사냥개. 빠르게 몰려든다
-	demon_hound = m("혈마견", 1000, { 3, 8, 7 }, 560, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
+	demon_hound = m("혈마견", 600, { 3, 12, 19 }, 895, { 120, 210 }, 4.4, Color3.fromRGB(78, 18, 22), 18, 4, 0.012, {
 		aggroRange = 32,
 		attackCooldown = 1.0,
 	}),
 	-- 뇌옥 옥졸: 쇠사슬을 두른 거구, 철퇴
-	demon_jailer = m("뇌옥 옥졸", 2000, { 3, 10, 10 }, 900, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
+	demon_jailer = m("뇌옥 옥졸", 1200, { 3, 12, 14 }, 1440, { 200, 340 }, 6, Color3.fromRGB(70, 52, 44), 11, 4, 0.028, {
 		aggroRange = 26,
 		attackCooldown = 1.5,
 	}),
 	-- 암영살수: 검은 복면의 쌍도 자객. 약하지만 빠르고 아프다
-	demon_assassin = m("암영살수", 1150, { 3, 10, 12 }, 700, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
+	demon_assassin = m("암영살수", 690, { 3, 12, 22 }, 1120, { 160, 300 }, 4.8, Color3.fromRGB(26, 24, 32), 17, 4, 0.022, {
 		aggroRange = 30,
 		attackCooldown = 1.0,
 		atkStyles = "double,thrust,double",
@@ -116,11 +122,11 @@ local MonsterData = {
 
 	-- 밤에만 나오는 몬스터 (MonsterSpawner가 밤이면 사냥터 둘레에 불러내고, 날이 밝으면 거둔다).
 	-- 낮 몬스터보다 경험치·금전이 넉넉하다.
-	night_wolf = m("흑풍랑", 240, { 2, 6, 2 }, 110, { 30, 60 }, 4, Color3.fromRGB(38, 42, 58), 16, 2, 0.05, {
+	night_wolf = m("흑풍랑", 140, { 2, 8, 7 }, 120, { 30, 60 }, 4, Color3.fromRGB(38, 42, 58), 16, 2, 0.05, {
 		aggroRange = 34,
 		night = true,
 	}),
-	wraith = m("원귀", 520, { 2, 8, 4 }, 280, { 70, 130 }, 5, Color3.fromRGB(190, 210, 236), 12, 3, 0.06, {
+	wraith = m("원귀", 310, { 2, 12, 23 }, 450, { 70, 130 }, 5, Color3.fromRGB(190, 210, 236), 12, 3, 0.06, {
 		aggroRange = 30,
 		hover = 1.4, -- 땅에서 떠서 천천히 오르내린다 (MonsterSpawner)
 		night = true,
@@ -128,7 +134,7 @@ local MonsterData = {
 
 	-- 본거지 대전의 호법 무사 (점령전 방어 NPC). 신물 둘레에 서 있고, 점령 문파원은 공격하지 않는다.
 	-- 모두 쓰러뜨려야 신물을 차지해 점령할 수 있다. 쓰러지면 respawn초 뒤 다시 선다.
-	hq_guard = m("호법 무사", 900, { 2, 8, 6 }, 420, { 90, 170 }, 5.4, Color3.fromRGB(120, 34, 30), 13, 3, 0.06, {
+	hq_guard = m("호법 무사", 540, { 2, 12, 15 }, 670, { 90, 170 }, 5.4, Color3.fromRGB(120, 34, 30), 13, 3, 0.06, {
 		aggroRange = 30,
 		respawn = 300,
 	}),
@@ -163,7 +169,7 @@ local MonsterData = {
 		slamRadius = 15,
 	}),
 	-- 장강수로채주 (장강수로채 안마당, tools/_WaterFort)
-	boss_pirate = m("장강수로채주 철갑룡", 9500, { 3, 8, 9 }, 3200, { 800, 1400 }, 8, Color3.fromRGB(34, 58, 84), 11, 3, 0.35, {
+	boss_pirate = m("장강수로채주 철갑룡", 9500, { 3, 8, 21 }, 3200, { 800, 1400 }, 8, Color3.fromRGB(34, 58, 84), 11, 3, 0.35, {
 		boss = true,
 		atkStyles = "thrust,sweep,kick,thrust", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
@@ -176,7 +182,7 @@ local MonsterData = {
 		slamRadius = 15,
 	}),
 	-- 만독사왕 (사천당가 뒷산 아래 지하동굴 던전 독룡동의 가장 깊은 곳 독룡담, ReplicatedStorage.Dungeons): 혈독의 근원이 된 거대 독사
-	boss_serpent = m("만독사왕", 8200, { 3, 8, 8 }, 2900, { 700, 1200 }, 12, Color3.fromRGB(58, 104, 52), 13, 3, 0.35, {
+	boss_serpent = m("만독사왕", 8200, { 3, 8, 20 }, 2900, { 700, 1200 }, 12, Color3.fromRGB(58, 104, 52), 13, 3, 0.35, {
 		boss = true,
 		regionBoss = true,
 		dungeon = "dokryong", -- lair·mapLair는 아래에서 던전 보스 방·바깥 입구로 채운다
@@ -188,7 +194,7 @@ local MonsterData = {
 		slamRadius = 15,
 	}),
 	-- 혈운도인 (곤륜·공동 사이 깊은 협곡 아래 던전 혈운동천의 혈운전): 곤륜에서 파문당하고 마교에 귀순한 도인
-	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 10 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
+	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 43 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
 		boss = true,
 		atkStyles = "thrust,sweep,double,palm", -- 평타를 칠 때마다 돌아가며
 		regionBoss = true,
@@ -200,7 +206,7 @@ local MonsterData = {
 		attackCooldown = 1.5,
 		slamRadius = 16,
 	}),
-	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 10 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
+	boss_jiangshi = m("천년 강시", 13000, { 3, 10, 25 }, 4500, { 1000, 1800 }, 9, Color3.fromRGB(70, 96, 110), 10, 4, 0.25, {
 		look = "jiangshi",
 		boss = true,
 		atkStyles = "palm,double,palm", -- 평타를 칠 때마다 돌아가며
@@ -218,7 +224,7 @@ local MonsterData = {
 	-- scripted: MonsterSpawner가 스스로 세우지 않는다 — ServerScriptService.CheonmaHall이 좌우호법을 다 쓰러뜨린 뒤 강림시킨다.
 	-- 패턴은 ServerScriptService.BossPatterns (체력 60%·25%에서 국면이 바뀐다).
 	-- arena: 대전 안 어디로 달아나도 끝까지 쫓아오고, 전실로 나가야 싸움을 접는다 (MonsterSpawner)
-	heavenly_demon = m("천마", 32000, { 4, 10, 14 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
+	heavenly_demon = m("천마", 32000, { 4, 10, 41 }, 18000, { 4000, 7000 }, 10, Color3.fromRGB(26, 18, 22), 13, 4, 1, {
 		boss = true,
 		atkStyles = "sweep,double,thrust,uppercut,kick", -- 평타를 칠 때마다 돌아가며
 		raid = true,
@@ -234,7 +240,7 @@ local MonsterData = {
 	-- 천마의 좌우 호법: 천마전 대전 옥좌 앞을 지킨다. 둘 다 쓰러져야 천마가 강림한다 (ServerScriptService.CheonmaHall이 세운다).
 	-- 하나가 덤비면 나머지도 같은 적을 노린다.
 	-- 초식은 DuelArts.ARTS.boss_demon_left/right (좌호법 = 권법, 우호법 = 창술)
-	boss_demon_left = m("좌호법 파천권마", 12500, { 4, 9, 12 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(72, 16, 20), 14, 4, 0.45, {
+	boss_demon_left = m("좌호법 파천권마", 12500, { 4, 9, 42 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(72, 16, 20), 14, 4, 0.45, {
 		boss = true,
 		regionBoss = true,
 		hideMark = true, -- 지도에는 천마 표시 하나만
@@ -250,7 +256,7 @@ local MonsterData = {
 		atkStyles = "palm,kick,uppercut,double,palm,kick",
 		arena = MOGYO_ARENA,
 	}),
-	boss_demon_right = m("우호법 혈영창마", 12000, { 4, 10, 12 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(40, 14, 24), 13, 4, 0.45, {
+	boss_demon_right = m("우호법 혈영창마", 12000, { 4, 10, 40 }, 6500, { 1500, 2400 }, 7, Color3.fromRGB(40, 14, 24), 13, 4, 0.45, {
 		boss = true,
 		regionBoss = true,
 		hideMark = true,
@@ -382,7 +388,7 @@ do
 	for _, w in ipairs(Wanderers.list) do
 		local L = math.max(4, w.level)
 		local tier = L < 8 and 1 or (L < 16 and 2 or 3)
-		local d = m(w.name, 140 + L * 42, { 2, 4 + math.floor(L / 4), math.floor(L / 3) }, 40 + L * 16, { L * 8, L * 15 }, 4.4, w.look.robe, 14, tier, 0.12, {
+		local d = m(w.name, 140 + L * 42, { 2, 4 + math.floor(L / 3), math.floor(0.035 * L * L + 0.4 * L) }, 40 + L * 16, { L * 8, L * 15 }, 4.4, w.look.robe, 14, tier, 0.12, {
 			look = "duelist",
 			duel = true,
 			sect = w.sect, -- 문파 무공 (ServerScriptService.DuelArts)
