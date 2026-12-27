@@ -54,6 +54,32 @@ for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongt
 	CHEST_MESH["sect_" .. sect] = "chest_sect_" .. sect
 	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(2.15, 1.24, 1.65)
 end
+-- 갑옷 옷 이미지 (2026-12-27): 갑옷을 입으면 로블록스 셔츠·바지 템플릿으로 몸에 그린다 (tools/clothing/gen.py로 그려 올린 이미지)
+--   몸을 부풀리던 흉갑 메시·직업 도포 파트 대신 쓴다. 투구·견갑·방패는 작은 3D 장식으로 남긴다
+local CLOTH = {
+	vest = { 71672183661633, 71723668278003 },
+	lamellar = { 99344182384962, 104037793484409 },
+	mingguang = { 108328256268217, 111295976824242 },
+	xuan = { 132875920609479, 76091451238897 },
+	demon = { 123755601703228, 75624709843018 },
+	sect_shaolin = { 90089080804394, 123345553032647 },
+	sect_wudang = { 126245683389943, 123680631271853 },
+	sect_huashan = { 111548588309877, 77030076114646 },
+	sect_emei = { 77339705624857, 74261194639679 },
+	sect_kunlun = { 91213702164630, 137485154406789 },
+	sect_kongtong = { 111260684158499, 94869532943675 },
+	sect_qingcheng = { 89713084977782, 76376771389363 },
+	sect_diancang = { 114312253108671, 103170560446004 },
+	sect_zhongnan = { 110654764541932, 75997803665589 },
+	sect_beggars = { 98686560749533, 83173749007888 },
+	sect_tang = { 78616336958373, 80276632113873 },
+	sect_namgung = { 104677346248631, 97064155644424 },
+	sect_murong = { 139364438660623, 91335205982738 },
+	sect_peng = { 75770551463045, 90401728384080 },
+	sect_zhuge = { 101989234342564, 92084370011780 },
+}
+-- 갑옷을 입으면 치우는 직업 복식(Costumes)의 몸 파트 (머리 장식은 투구가 따로 치운다)
+local BODY_COSTUME = { Robe = true, Pants = true, Sleeve = true, Collar = true, InnerCollar = true, Sash = true, SashTail = true, RobeSkirt = true, RobeHem = true, Legging = true, Cuff = true, Bracer = true }
 -- 직업 복식(Costumes)의 머리 장식 이름 (투구를 쓰면 치운다)
 local HEAD_COSTUME = { HeadBand = true, BandTail = true, TaoistCap = true, TaoistCapTop = true, Douli = true, DouliTip = true, Crown = true, CrownGem = true, HairPin = true, Topknot = true }
 
@@ -166,7 +192,7 @@ function ArmorLooks.apply(ctx, items)
 		-- 어깨는 메시 견갑 (양쪽: 오른쪽은 180도 돌려 붙인다)
 		if padKey and GearMeshes and GearMeshes:FindFirstChild(padKey) and ctx.r15 ~= nil then
 			skip.armor = PAD_PARTS
-			local aw = (ctx.armW or 1) * (PAD_W[it.def.look] or 1.3)
+			local aw = (ctx.armW or 1) * (PAD_W[it.def.look] or 1.3) * (CLOTH[it.def.look or "vest"] and 0.72 or 1) -- 옷 이미지일 때는 작은 장식으로
 			for _, sx in ipairs({ -1, 1 }) do
 				addMesh("armor", torso, padKey, "X", aw, CFrame.new(sx * (ts.X / 2 + (ctx.armW or 1) * 0.42), ts.Y / 2 - 0.02, 0),
 					CFrame.Angles(0, sx > 0 and math.pi or 0, math.rad(sx * -12)))
@@ -174,7 +200,24 @@ function ArmorLooks.apply(ctx, items)
 		end
 		local chestKey = CHEST_MESH[it.def.look or "vest"]
 		local chestSrc = chestKey and GearMeshes and GearMeshes:FindFirstChild(chestKey)
-		if chestSrc then
+		local cloth = CLOTH[it.def.look or "vest"]
+		local char = torso and torso.Parent
+		if cloth and char and char:FindFirstChildOfClass("Humanoid") then
+			-- 옷 이미지: 도포 몸 파트를 치우고 셔츠·바지를 입힌다 (Costumes가 매번 아바타 옷을 지우므로 새로 만든다)
+			for _, d in ipairs(folder:GetChildren()) do
+				if BODY_COSTUME[d.Name] then
+					d:Destroy()
+				end
+			end
+			local sh = Instance.new("Shirt")
+			sh.Name = "LCArmorShirt"
+			sh.ShirtTemplate = "rbxassetid://" .. cloth[1]
+			sh.Parent = char
+			local pa = Instance.new("Pants")
+			pa.Name = "LCArmorPants"
+			pa.PantsTemplate = "rbxassetid://" .. cloth[2]
+			pa.Parent = char
+		elseif chestSrc then
 			-- 메시 흉갑: 폭·두께를 몸통에 맞추고(세로는 폭 배율 그대로), 위 끝을 어깨선에 맞춘다
 			local _, bsz = chestSrc:GetBoundingBox()
 			local kx = ts.X * 1.14 / bsz.X
