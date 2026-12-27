@@ -109,6 +109,7 @@ local function weaponIcon(parent, def, size, position)
 		LightDirection = Vector3.new(-1, -1, -1),
 	}, parent)
 	local model = template:Clone()
+	ItemData.tintModel(model, def)
 	model:PivotTo(ICON_POSE * grip.CFrame:Inverse())
 	model.Parent = vp
 	local cf, ext = model:GetBoundingBox()

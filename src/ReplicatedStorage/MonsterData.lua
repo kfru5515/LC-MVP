@@ -10,6 +10,29 @@
 local CheonmaHall = require(script.Parent:WaitForChild("CheonmaHall"))
 local MOGYO_ARENA = CheonmaHall.arena
 
+-- 제작 재료 드롭 (CraftData): 사냥터 단계의 두 재료 + 한 단계 아래 두 재료, 깊은 곳에서는 귀한 재료.
+--   낮은 확률이다 (주로 보물 상자에서 얻는다). 4단계(새외·마교)는 한 마리가 오래 걸려 확률을 두 배로
+local MATS = { { "mat_hide", "mat_ore" }, { "mat_steel", "mat_silk" }, { "mat_xuan", "mat_jade" }, { "mat_heaven_silk", "mat_demon_crystal" } }
+local function addMaterials(drops, tier)
+	local k = tier >= 4 and 2 or 1
+	local own = MATS[tier]
+	if own then
+		table.insert(drops, { id = own[1], chance = 0.015 * k, material = true })
+		table.insert(drops, { id = own[2], chance = 0.012 * k, material = true })
+	end
+	local below = MATS[tier - 1]
+	if below then
+		table.insert(drops, { id = below[1], chance = 0.012 * k, material = true })
+		table.insert(drops, { id = below[2], chance = 0.010 * k, material = true })
+	end
+	if tier >= 3 then
+		table.insert(drops, { id = "mat_dragon_scale", chance = tier >= 4 and 0.002 or 0.0005, material = true })
+	end
+	if tier >= 4 then
+		table.insert(drops, { id = "mat_cheonma_core", chance = 0.0004, material = true })
+	end
+end
+
 local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChance, extra)
 	local d = {
 		name = name,
@@ -36,6 +59,7 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 			{ id = tier >= 3 and "potion_mp2" or "potion_mp", chance = 0.02 },
 		},
 	}
+	addMaterials(d.drops, tier)
 	for k, v in pairs(extra or {}) do
 		d[k] = v
 	end
@@ -475,9 +499,24 @@ for _, d in pairs(MonsterData) do
 				drop.chance = 0.1
 			elseif drop.id == "potion_hp" or drop.id == "potion_hp2" then
 				drop.chance = 1
+			elseif drop.material then
+				-- 보스는 재료가 잘 나온다 (막타 한 명): 보통 재료 40%, 용린 30%, 천마 혈정 10%
+				drop.chance = drop.id == "mat_dragon_scale" and 0.3 or drop.id == "mat_cheonma_core" and 0.1 or 0.4
 			end
 		end
+		-- 지역 보스는 단계가 낮아도 용린을 가끔 준다
+		local hasScale = false
+		for _, drop in ipairs(d.drops) do
+			hasScale = hasScale or drop.id == "mat_dragon_scale"
+		end
+		if not hasScale then
+			table.insert(d.drops, { id = "mat_dragon_scale", chance = 0.1, material = true })
+		end
 	end
+end
+-- 천마: 천마 혈정을 반드시 하나 (막타)
+if MonsterData.heavenly_demon then
+	table.insert(MonsterData.heavenly_demon.drops, { id = "mat_cheonma_core", chance = 1, material = true })
 end
 
 -- 리니지 전투 수치 (CombatRules): 큰 몸집(무기 대형 주사위)·보스 레벨(명중·AC 계산)

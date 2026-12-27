@@ -57,7 +57,7 @@ RobuxShop.products = {
 	{ key = "potions", id = 0, price = 25, icon = "藥", name = "물약 꾸러미", desc = "생기 물약 x30 · 마나 물약 x20", grant = { items = { { "potion_hp", 30 }, { "potion_mp", 20 } } } },
 	{ key = "travel", id = 0, price = 49, icon = "移", name = "순간이동 주문서 10장", desc = "순간이동 주문서 x10", grant = { items = { { "scroll_teleport", 10 } } } },
 	-- 확률 상품: 열면 아래 표(RobuxShop.boxes.treasure)에서 하나가 나온다. 확률은 상점 창에 그대로 보인다
-	{ key = "box", id = 0, price = 39, icon = "寶", name = "보물 상자", desc = "열면 아래 중 하나 (강화 주문서 각 1%)", grant = { box = "treasure" } },
+	{ key = "box", id = 0, price = 39, icon = "寶", name = "보물 상자", desc = "열면 아래 중 하나 (제작 재료 꾸러미 43% · 강화 주문서 각 1%)", grant = { box = "treasure" } },
 	{ key = "box10", id = 0, price = 349, icon = "寶", name = "보물 상자 10개", desc = "보물 상자 10번 열기 (1개보다 약 10% 이득)", grant = { box = "treasure", times = 10 } },
 }
 
@@ -68,12 +68,18 @@ RobuxShop.boxes = {
 		{ chance = 0.01, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
 		{ chance = 0.01, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
 		{ chance = 0.01, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장", rare = true },
-		{ chance = 0.07, expBoost = 30 * 60, label = "수련 단약 (30분 경험치 2배)" },
-		{ chance = 0.15, gold = 3000, label = "금전 3,000" },
-		{ chance = 0.15, items = { { "scroll_teleport", 3 } }, label = "순간이동 주문서 3장" },
-		{ chance = 0.25, items = { { "potion_hp2", 8 } }, label = "상급 생기 물약 8개" },
-		{ chance = 0.2, items = { { "potion_mp2", 8 } }, label = "상급 마나 물약 8개" },
-		{ chance = 0.15, items = { { "potion_hp", 20 } }, label = "생기 물약 20개" },
+		{ chance = 0.005, items = { { "mat_cheonma_core", 1 } }, label = "천마 혈정 1개", rare = true },
+		{ chance = 0.015, items = { { "mat_dragon_scale", 1 } }, label = "용린 1개", rare = true },
+		-- 제작 재료 꾸러미 (CraftData): 사냥으로는 낮은 확률이라 재료는 주로 여기서 모인다
+		{ chance = 0.14, items = { { "mat_hide", 12 }, { "mat_ore", 12 } }, label = "하급 재료 꾸러미 (짐승 가죽·철광석 12개씩)" },
+		{ chance = 0.13, items = { { "mat_steel", 8 }, { "mat_silk", 8 } }, label = "중급 재료 꾸러미 (정련 강철·비단실 8개씩)" },
+		{ chance = 0.1, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
+		{ chance = 0.06, items = { { "mat_heaven_silk", 4 }, { "mat_demon_crystal", 4 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 4개씩)" },
+		{ chance = 0.06, expBoost = 30 * 60, label = "수련 단약 (30분 경험치 2배)" },
+		{ chance = 0.1, gold = 3000, label = "금전 3,000" },
+		{ chance = 0.08, items = { { "scroll_teleport", 3 } }, label = "순간이동 주문서 3장" },
+		{ chance = 0.16, items = { { "potion_hp2", 8 } }, label = "상급 생기 물약 8개" },
+		{ chance = 0.12, items = { { "potion_mp2", 8 } }, label = "상급 마나 물약 8개" },
 	},
 }
 -- 상자 열기 (서버): 결과 한 줄
