@@ -340,55 +340,55 @@ local ItemData = {
 		},
 
 		-- ===== 제작 전용 장비 (2026-12-27): 마을 대장간·갑주점의 「제작」 탭에서 재료를 모아 만든다 (상점에서 팔지 않는다) =====
-		-- 5단계 무기 (Lv26): 현철과 천잠사. 4단계(벽옥검 등) 모델을 쓰고 tint로 색을 바꾼다
+		-- 5단계 무기 (Lv26): 현철과 천잠사. AI 3D 메시 모델 (WeaponModels, 2026-12-27)
 		xuan_sword = {
-			price = 15000, name = "현철 중검", type = "weapon", slot = "weapon", small = 19, large = 20, hit = 4, job = "swordsman", model = "jade_sword", level = 26,
-			icon = "🗡", color = Color3.fromRGB(78, 84, 106), tint = Color3.fromRGB(70, 78, 104), crafted = true,
+			price = 15000, name = "현철 중검", type = "weapon", slot = "weapon", small = 19, large = 20, hit = 4, job = "swordsman", model = "xuan_sword", level = 26,
+			icon = "🗡", color = Color3.fromRGB(78, 84, 106), crafted = true,
 		},
 		silkworm_bow = {
-			price = 15000, name = "천잠 신궁", type = "weapon", slot = "weapon", small = 20, large = 18, hit = 4, job = "archer", model = "phoenix_bow", hold = "bow", level = 26,
-			icon = "🏹", color = Color3.fromRGB(70, 84, 140), tint = Color3.fromRGB(64, 80, 150), crafted = true,
+			price = 15000, name = "천잠 신궁", type = "weapon", slot = "weapon", small = 20, large = 18, hit = 4, job = "archer", model = "silkworm_bow", hold = "bow", level = 26,
+			icon = "🏹", color = Color3.fromRGB(70, 84, 140), crafted = true,
 		},
 		xuan_fan = {
-			price = 15000, name = "현철 묵선", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "taoist", model = "jade_fan", hold = "fan", level = 26,
-			icon = "🪭", color = Color3.fromRGB(60, 66, 90), tint = Color3.fromRGB(56, 62, 92), crafted = true,
+			price = 15000, name = "현철 묵선", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "taoist", model = "xuan_fan", hold = "fan", level = 26,
+			icon = "🪭", color = Color3.fromRGB(60, 66, 90), crafted = true,
 		},
 		xuan_glaive = {
-			price = 15000, name = "현철 대도", type = "weapon", slot = "weapon", small = 18, large = 21, hit = 4, job = "master", model = "dragon_guandao", hold = "up", level = 26,
-			icon = "🔱", color = Color3.fromRGB(70, 78, 104), tint = Color3.fromRGB(66, 74, 102), crafted = true,
+			price = 15000, name = "현철 대도", type = "weapon", slot = "weapon", small = 18, large = 21, hit = 4, job = "master", model = "xuan_glaive", hold = "up", level = 26,
+			icon = "🔱", color = Color3.fromRGB(70, 78, 104), crafted = true,
 		},
 		silkworm_zither = {
-			price = 15000, name = "천잠 칠현금", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "musician", model = "thunder_zither", hold = "chest", level = 26,
-			icon = "🎵", color = Color3.fromRGB(80, 90, 160), tint = Color3.fromRGB(76, 86, 170), crafted = true,
+			price = 15000, name = "천잠 칠현금", type = "weapon", slot = "weapon", small = 19, large = 19, hit = 4, job = "musician", model = "silkworm_zither", hold = "chest", level = 26,
+			icon = "🎵", color = Color3.fromRGB(80, 90, 160), crafted = true,
 		},
 		-- 6단계 무기 (Lv30): 천마의 혈정을 녹여 벼린 마병(魔兵)
 		demon_sword = {
-			price = 40000, name = "천마검", type = "weapon", slot = "weapon", small = 23, large = 24, hit = 5, job = "swordsman", model = "jade_sword", level = 30,
-			icon = "🗡", color = Color3.fromRGB(170, 20, 36), tint = Color3.fromRGB(176, 18, 34), crafted = true,
+			price = 40000, name = "천마검", type = "weapon", slot = "weapon", small = 23, large = 24, hit = 5, job = "swordsman", model = "demon_sword", level = 30,
+			icon = "🗡", color = Color3.fromRGB(170, 20, 36), crafted = true,
 		},
 		blood_dragon_bow = {
-			price = 40000, name = "혈룡궁", type = "weapon", slot = "weapon", small = 24, large = 22, hit = 5, job = "archer", model = "phoenix_bow", hold = "bow", level = 30,
-			icon = "🏹", color = Color3.fromRGB(170, 24, 30), tint = Color3.fromRGB(180, 24, 30), crafted = true,
+			price = 40000, name = "혈룡궁", type = "weapon", slot = "weapon", small = 24, large = 22, hit = 5, job = "archer", model = "blood_dragon_bow", hold = "bow", level = 30,
+			icon = "🏹", color = Color3.fromRGB(170, 24, 30), crafted = true,
 		},
 		blood_fan = {
-			price = 40000, name = "혈천 마선", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "taoist", model = "jade_fan", hold = "fan", level = 30,
-			icon = "🪭", color = Color3.fromRGB(150, 16, 40), tint = Color3.fromRGB(160, 16, 44), crafted = true,
+			price = 40000, name = "혈천 마선", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "taoist", model = "blood_fan", hold = "fan", level = 30,
+			icon = "🪭", color = Color3.fromRGB(150, 16, 40), crafted = true,
 		},
 		demon_ji = {
-			price = 40000, name = "천마극", type = "weapon", slot = "weapon", small = 22, large = 25, hit = 5, job = "master", model = "dragon_guandao", hold = "up", level = 30,
-			icon = "🔱", color = Color3.fromRGB(160, 18, 30), tint = Color3.fromRGB(170, 18, 30), crafted = true,
+			price = 40000, name = "천마극", type = "weapon", slot = "weapon", small = 22, large = 25, hit = 5, job = "master", model = "demon_ji", hold = "up", level = 30,
+			icon = "🔱", color = Color3.fromRGB(160, 18, 30), crafted = true,
 		},
 		demon_zither = {
-			price = 40000, name = "마음 혈금", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "musician", model = "thunder_zither", hold = "chest", level = 30,
-			icon = "🎵", color = Color3.fromRGB(150, 20, 60), tint = Color3.fromRGB(160, 20, 64), crafted = true,
+			price = 40000, name = "마음 혈금", type = "weapon", slot = "weapon", small = 23, large = 23, hit = 5, job = "musician", model = "demon_zither", hold = "chest", level = 30,
+			icon = "🎵", color = Color3.fromRGB(150, 20, 60), crafted = true,
 		},
 		-- 6단계 방어구·장신구 (Lv30): 천마 혈갑 일습
 		demon_helm = {
-			price = 12000, name = "천마 투구", type = "equip", slot = "helmet", bonus = { hp = 85 }, look = "xuan", def = 10, level = 30,
+			price = 12000, name = "천마 투구", type = "equip", slot = "helmet", bonus = { hp = 85 }, look = "demon", def = 10, level = 30,
 			icon = "⛑", color = Color3.fromRGB(110, 18, 30), crafted = true,
 		},
 		demon_armor = {
-			price = 25000, name = "천마 혈갑", type = "equip", slot = "armor", bonus = { hp = 180 }, look = "xuan", def = 19, level = 30,
+			price = 25000, name = "천마 혈갑", type = "equip", slot = "armor", bonus = { hp = 180 }, look = "demon", def = 19, level = 30,
 			icon = "👕", color = Color3.fromRGB(120, 16, 28), crafted = true,
 		},
 		demon_cloak = {
@@ -396,7 +396,7 @@ local ItemData = {
 			icon = "🧥", color = Color3.fromRGB(100, 12, 24), crafted = true,
 		},
 		demon_shield = {
-			price = 12000, name = "천마 귀순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 85 }, look = "xuan", def = 14, level = 30,
+			price = 12000, name = "천마 귀순", type = "equip", slot = "shield", jobs = { swordsman = true, master = true }, bonus = { hp = 85 }, look = "demon", def = 14, level = 30,
 			icon = "🛡", color = Color3.fromRGB(110, 20, 30), crafted = true,
 		},
 		blood_quiver = {

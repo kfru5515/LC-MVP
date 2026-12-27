@@ -13,6 +13,35 @@
 
 local ArmorLooks = {}
 
+-- AI로 만든 3D 메시 (ReplicatedStorage.GearMeshes, 2026-12-27): 투구·견갑·방패는 메시로, 몸판·망토·벨트·신발은 파트로.
+--   메시가 없으면(폴더가 빠졌을 때) 예전처럼 파트로만 만든다
+local GearMeshes = game:GetService("ReplicatedStorage"):FindFirstChild("GearMeshes")
+-- look → 메시 이름 · 맞춤 (w = 몸 부위 폭에 대한 메시 폭 배율, y = 부위 높이에 대한 세로 위치)
+local HELM_MESH = {
+	cap = { "helm_cap", w = 1.42, y = -0.26 },
+	iron = { "helm_iron", w = 1.34, y = -0.55 },
+	crest = { "helm_crest", w = 1.3, y = -0.3 },
+	xuan = { "helm_xuan", w = 1.5, y = -0.45 },
+	demon = { "helm_demon", w = 1.6, y = -0.35 },
+}
+-- 몸판(흉갑): 메시 하나가 몸통을 감싼다 (명광개·천마 혈갑은 허리 아래 갑편까지)
+local CHEST_MESH = { vest = "chest_vest", lamellar = "chest_lamellar", mingguang = "chest_ming", xuan = "chest_xuan", demon = "chest_demon" }
+-- 흉갑 맞춤 배율 (폭, 세로, 두께): 메시마다 실제 몸판이 상자보다 좁아 Studio에서 입혀 보며 맞췄다
+local CHEST_FIT = {
+	chest_vest = Vector3.new(1.35, 1.15, 1.2),
+	chest_lamellar = Vector3.new(1.5, 1.15, 1.2),
+	chest_ming = Vector3.new(1.6, 1.25, 1.35),
+	chest_xuan = Vector3.new(1.6, 1.0, 1.4),
+	chest_demon = Vector3.new(1.85, 1.3, 1.45),
+}
+local PAD_MESH = { vest = "pad_leather", lamellar = "pad_iron", mingguang = "pad_ming", xuan = "pad_xuan", demon = "pad_demon" }
+local PAD_W = { vest = 1.2, lamellar = 1.35, mingguang = 1.5, xuan = 1.5, demon = 1.6 } -- 팔 폭 배율
+local SHIELD_MESH = { round = { "shield_round", 2.0 }, kite = { "shield_kite", 2.4 }, turtle = { "shield_turtle", 2.3 }, xuan = { "shield_xuan", 2.5 }, demon = { "shield_demon", 2.7 } } -- (이름, 높이)
+-- 메시로 대신하는 파트 이름 (갑옷의 어깨 부분)
+local PAD_PARTS = { Pauldron = true, ShoulderPad = true }
+-- 직업 복식(Costumes)의 머리 장식 이름 (투구를 쓰면 치운다)
+local HEAD_COSTUME = { HeadBand = true, BandTail = true, TaoistCap = true, TaoistCapTop = true, Douli = true, DouliTip = true, Crown = true, CrownGem = true, HairPin = true, Topknot = true }
+
 local Mat = Enum.Material
 local METAL, FAB, LEATHER, WOOD, SM, NEON = Mat.Metal, Mat.Fabric, Mat.Leather, Mat.Wood, Mat.SmoothPlastic, Mat.Neon
 local CYL = Enum.PartType.Cylinder
@@ -36,8 +65,9 @@ function ArmorLooks.apply(ctx, items)
 	local folder = ctx.folder
 	local made = {} -- [slot] = { 파트들 } (강화 빛을 붙일 때 쓴다)
 
+	local skip = {} -- [slot] = { 이름 = true }: 메시가 대신하는 파트는 만들지 않는다
 	local function add(slot, body, name, size, cf, color, mat, shape)
-		if not body then
+		if not body or (skip[slot] and skip[slot][name]) then
 			return nil
 		end
 		local p = Instance.new("Part")
@@ -66,6 +96,44 @@ function ArmorLooks.apply(ctx, items)
 		return p
 	end
 
+	-- 메시 붙이기: GearMeshes[key]의 파트들을 한 덩어리로 키워(fitAxis 방향 길이 = fitLen) cf 위치(몸 부위 기준)에 둔다
+	--   rot: 메시 회전 (메시 앞면은 -Z). 반환: 붙인 높이(세로 길이)
+	local function addMesh(slot, body, key, fitAxis, fitLen, cf, rot)
+		local src = GearMeshes and GearMeshes:FindFirstChild(key)
+		if not body or not src then
+			return nil
+		end
+		local bcf, bsz = src:GetBoundingBox()
+		-- fitAxis == "V": fitLen은 축마다 배율 (Vector3, 몸통에 맞춰 늘이고 줄인다)
+		local k = fitAxis == "V" and fitLen or fitLen / math.max(0.05, fitAxis == "Y" and bsz.Y or fitAxis == "Z" and bsz.Z or bsz.X)
+		local place = ctx.F(body) * cf * (rot or CFrame.identity)
+		for _, sp in ipairs(src:GetChildren()) do
+			if sp:IsA("BasePart") then
+				local p = sp:Clone()
+				p.Anchored = false
+				p.Massless = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.Size = sp.Size * k
+				local rel = bcf:ToObjectSpace(sp.CFrame)
+				p.CFrame = place * CFrame.new(rel.Position * k) * (rel - rel.Position)
+				if fitAxis == "V" then
+					p.Size = sp.Size * k -- (메시 파트는 모두 축이 맞춰져 있다: GearMeshes는 회전 없이 저장)
+				end
+				p.Parent = folder
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = body
+				w.Part1 = p
+				w.Parent = p
+				made[slot] = made[slot] or {}
+				table.insert(made[slot], p)
+			end
+		end
+		return bsz * k
+	end
+
 	local ts, ws, hs = ctx.ts, ctx.ws, ctx.hs
 	local torso, waist, head = ctx.torso, ctx.waist, ctx.head
 	local front = -(ts.Z / 2 + 0.14) -- 도포 겉면 앞
@@ -76,7 +144,29 @@ function ArmorLooks.apply(ctx, items)
 	if it then
 		local c = it.def.color
 		local look = it.def.look or "vest"
-		if look == "vest" then
+		local padKey = PAD_MESH[look]
+		if look == "demon" then
+			look = "xuan" -- 몸판은 현철 명광개 모양에 천마 색
+		end
+		-- 어깨는 메시 견갑 (양쪽: 오른쪽은 180도 돌려 붙인다)
+		if padKey and GearMeshes and GearMeshes:FindFirstChild(padKey) and ctx.r15 ~= nil then
+			skip.armor = PAD_PARTS
+			local aw = (ctx.armW or 1) * (PAD_W[it.def.look] or 1.3)
+			for _, sx in ipairs({ -1, 1 }) do
+				addMesh("armor", torso, padKey, "X", aw, CFrame.new(sx * (ts.X / 2 + (ctx.armW or 1) * 0.42), ts.Y / 2 - 0.02, 0),
+					CFrame.Angles(0, sx > 0 and math.pi or 0, math.rad(sx * -12)))
+			end
+		end
+		local chestKey = CHEST_MESH[it.def.look or "vest"]
+		local chestSrc = chestKey and GearMeshes and GearMeshes:FindFirstChild(chestKey)
+		if chestSrc then
+			-- 메시 흉갑: 폭·두께를 몸통에 맞추고(세로는 폭 배율 그대로), 위 끝을 어깨선에 맞춘다
+			local _, bsz = chestSrc:GetBoundingBox()
+			local kx = ts.X * 1.14 / bsz.X
+			local kz = ts.Z * 1.5 / bsz.Z
+			local kv = Vector3.new(kx, kx, kz) * (CHEST_FIT[chestKey] or Vector3.one)
+			addMesh("armor", torso, chestKey, "V", kv, CFrame.new(0, ts.Y / 2 + 0.14 - bsz.Y * kv.Y / 2, 0))
+		elseif look == "vest" then
 			-- 가죽 조끼: 앞뒤 판 + 어깨끈 + 박음질 줄
 			add("armor", torso, "ArmorFront", Vector3.new(ts.X * 0.84, ts.Y * 0.72, 0.12), CFrame.new(0, -ts.Y * 0.06, front), c, LEATHER)
 			add("armor", torso, "ArmorBack", Vector3.new(ts.X * 0.84, ts.Y * 0.72, 0.12), CFrame.new(0, -ts.Y * 0.06, back), c, LEATHER)
@@ -162,9 +252,19 @@ function ArmorLooks.apply(ctx, items)
 
 	---------------------------------------------------------------- 투구
 	it = items.helmet
-	if it then
+	local helmMesh = it and HELM_MESH[it.def.look or "cap"]
+	if it and helmMesh and head and GearMeshes and GearMeshes:FindFirstChild(helmMesh[1]) then
+		-- 메시 투구: 폭을 머리에 맞추고, 아래 끝이 이마·귀 높이에 오게
+		local src = GearMeshes[helmMesh[1]]
+		local _, bsz = src:GetBoundingBox()
+		local k = hs.X * helmMesh.w / bsz.X
+		addMesh("helmet", head, helmMesh[1], "X", hs.X * helmMesh.w, CFrame.new(0, bsz.Y * k / 2 + hs.Y * helmMesh.y, 0))
+	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "cap"
+		if look == "demon" then
+			look = "xuan"
+		end
 		local top = hs.Y / 2
 		if look == "cap" then
 			add("helmet", head, "Cap", Vector3.new(hs.X + 0.14, hs.Y * 0.42, hs.Z + 0.14), CFrame.new(0, top * 0.62, 0), c, LEATHER)
@@ -209,6 +309,30 @@ function ArmorLooks.apply(ctx, items)
 			end
 			add("helmet", head, "PlumeBase", Vector3.new(0.3, 0.2, 0.3), CFrame.new(0, top + 0.28, 0), c, METAL)
 			add("helmet", head, "Plume", Vector3.new(0.28, 0.9, 0.5), CFrame.new(0, top + 0.72, 0.18) * CFrame.Angles(math.rad(-25), 0, 0), RED, FAB)
+		end
+	end
+
+	-- 투구를 쓰면 직업 복식의 머리 장식(Costumes: 머리띠·도관·삿갓·관)도 치운다
+	if items.helmet then
+		for _, d in ipairs(folder:GetChildren()) do
+			if HEAD_COSTUME[d.Name] then
+				d:Destroy()
+			end
+		end
+	end
+	-- 투구를 쓰면 아바타의 머리카락·모자 액세서리를 숨긴다 (투구를 뚫고 나오지 않게). 벗으면 되돌린다
+	local char = head and head.Parent
+	if char then
+		for _, acc in ipairs(char:GetChildren()) do
+			local h = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+			if h and (acc.AccessoryType == Enum.AccessoryType.Hair or acc.AccessoryType == Enum.AccessoryType.Hat
+				or h:FindFirstChild("HairAttachment") or h:FindFirstChild("HatAttachment")
+				or h:FindFirstChild("FaceFrontAttachment") or h:FindFirstChild("FaceCenterAttachment")) then
+				if h:GetAttribute("LCBaseT") == nil then
+					h:SetAttribute("LCBaseT", h.Transparency)
+				end
+				h.Transparency = items.helmet and 1 or h:GetAttribute("LCBaseT")
+			end
 		end
 	end
 
@@ -402,9 +526,17 @@ function ArmorLooks.apply(ctx, items)
 				add("shield", waist, "Bell", Vector3.new(0.34, 0.34, 0.34), CFrame.new(wsz.X / 2 + 0.12, y, dz), c, METAL, BALL)
 			end
 		end
+	elseif it and ctx.lHand and SHIELD_MESH[it.def.look or "round"] and GearMeshes and GearMeshes:FindFirstChild(SHIELD_MESH[it.def.look or "round"][1]) then
+		-- 메시 방패: 왼손 바깥(-X)을 보게 세운다 (메시 앞면 -Z → 손의 -X)
+		local sm = SHIELD_MESH[it.def.look or "round"]
+		local ls = ctx.ls
+		addMesh("shield", ctx.lHand, sm[1], "Y", sm[2], CFrame.new(-(ls.X / 2 + 0.25), ctx.handY, -0.2), CFrame.Angles(0, math.rad(90), 0))
 	elseif it and ctx.lHand then
 		local c = it.def.color
 		local look = it.def.look or "round"
+		if look == "demon" then
+			look = "xuan"
+		end
 		local ls = ctx.ls
 		local at = CFrame.new(-(ls.X / 2 + 0.2), ctx.handY, -0.2)
 		if look == "round" then
