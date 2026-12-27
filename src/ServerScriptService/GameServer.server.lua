@@ -1420,6 +1420,25 @@ if game:GetService("RunService"):IsStudio() then
 			end
 			player:LoadCharacter()
 			return true
+		elseif op == "give" and ItemData.items[a] then
+			-- ("give", 플레이어, 아이템id, 강화) -> uid
+			local it = addItem(data, a, 1)
+			if it and b then
+				it.enhance = b
+			end
+			pushState(player)
+			return it and it.uid
+		elseif op == "stats" and type(a) == "table" then
+			-- ("stats", 플레이어, { str = 30, ... })
+			for k, v in pairs(a) do
+				if data.stats[k] then
+					data.stats[k] = v
+				end
+			end
+			data.statPoints = 0
+			refreshMaxHealth(player, data, true)
+			pushState(player)
+			return true
 		end
 		return false
 	end
