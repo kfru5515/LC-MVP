@@ -8,6 +8,20 @@
 --   본거지 대전 안(LocalPlayer 속성 InHq, 서버 Hq가 붙인다)에서는 실내 조명: 햇빛·주변광·노출을 낮추고 따뜻하게.
 
 local Lighting = game:GetService("Lighting")
+
+-- 빛 번짐(Bloom)을 약하게: 흰 옷·얼굴·바위가 하얗게 날아가지 않게 (2026-12-28. 예전: 세기 0.6 · 크기 30 · 문턱 1.15)
+do
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if bloom then
+		bloom.Intensity = 0.22
+		bloom.Size = 18
+		bloom.Threshold = 1.7
+	end
+	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+	if rays then
+		rays.Intensity = 0.05
+	end
+end
 local RunService = game:GetService("RunService")
 
 local GameClock = require(game:GetService("ReplicatedStorage"):WaitForChild("GameClock")) -- 시각·밤·비 계산 (서버와 같은 식)
@@ -20,9 +34,9 @@ local KEYS = {
 	{ clock = 0, bright = 1.1, amb = c(46, 50, 72), out = c(78, 88, 124), atmo = c(80, 92, 130), decay = c(36, 40, 66), tint = c(196, 212, 255), expo = 0.35, haze = 1.8 },
 	{ clock = 4.8, bright = 1.1, amb = c(46, 50, 72), out = c(78, 88, 124), atmo = c(80, 92, 130), decay = c(36, 40, 66), tint = c(196, 212, 255), expo = 0.35, haze = 1.8 },
 	{ clock = 6.2, bright = 1.8, amb = c(64, 58, 66), out = c(120, 106, 112), atmo = c(236, 190, 168), decay = c(120, 96, 116), tint = c(255, 228, 214), expo = 0.15, haze = 1.6 },
-	{ clock = 9, bright = 2.8, amb = c(72, 68, 64), out = c(134, 128, 118), atmo = c(214, 212, 206), decay = c(128, 128, 144), tint = c(255, 250, 242), expo = 0.02, haze = 1.25 },
-	{ clock = 13, bright = 2.9, amb = c(72, 68, 64), out = c(136, 130, 120), atmo = c(212, 212, 208), decay = c(126, 128, 146), tint = c(255, 252, 246), expo = 0, haze = 1.2 },
-	{ clock = 16.2, bright = 2.6, amb = c(70, 62, 58), out = c(128, 116, 104), atmo = c(222, 208, 190), decay = c(132, 124, 140), tint = c(255, 244, 228), expo = 0.05, haze = 1.35 },
+	{ clock = 9, bright = 2.45, amb = c(72, 68, 64), out = c(134, 128, 118), atmo = c(214, 212, 206), decay = c(128, 128, 144), tint = c(255, 250, 242), expo = 0.02, haze = 1.25 },
+	{ clock = 13, bright = 2.5, amb = c(72, 68, 64), out = c(136, 130, 120), atmo = c(212, 212, 208), decay = c(126, 128, 146), tint = c(255, 252, 246), expo = 0, haze = 1.2 },
+	{ clock = 16.2, bright = 2.3, amb = c(70, 62, 58), out = c(128, 116, 104), atmo = c(222, 208, 190), decay = c(132, 124, 140), tint = c(255, 244, 228), expo = 0.05, haze = 1.35 },
 	{ clock = 18.2, bright = 1.9, amb = c(72, 54, 52), out = c(132, 98, 88), atmo = c(244, 168, 128), decay = c(150, 88, 92), tint = c(255, 214, 190), expo = 0.12, haze = 1.6 },
 	{ clock = 19.6, bright = 1.2, amb = c(52, 50, 70), out = c(86, 88, 120), atmo = c(110, 100, 140), decay = c(52, 44, 76), tint = c(214, 210, 255), expo = 0.3, haze = 1.8 },
 	{ clock = 24, bright = 1.1, amb = c(46, 50, 72), out = c(78, 88, 124), atmo = c(80, 92, 130), decay = c(36, 40, 66), tint = c(196, 212, 255), expo = 0.35, haze = 1.8 },

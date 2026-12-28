@@ -923,47 +923,82 @@ function ArmorLooks.apply(ctx, items)
 		local len = (look == "short") and ts.Y * 1.45 or ts.Y * 2.0
 		local cw = ts.X * 0.8
 		local hinge = CFrame.new(0, ts.Y / 2 - 0.04, back + 0.02) * CFrame.Angles(math.rad(-6), 0, 0)
-		local cape = add("cloak", torso, "Cape", Vector3.new(cw, len, 0.05), hinge * CFrame.new(0, -len / 2, 0), c, FAB)
+		-- 가운데 판은 위아래 세 마디: 마디마다 경첩이 있어 아래로 갈수록 물결치며 펄럭인다 (무늬는 Texture로 이어 붙인다)
+		local SEG = 3
+		local segLen = len / SEG
+		local cape = add("cloak", torso, "Cape", Vector3.new(cw, segLen, 0.05), hinge * CFrame.new(0, -segLen / 2, 0), c, FAB)
 		-- 경첩: 용접 대신 어깨선 Motor6D (CapeClient가 걷기·달리기·떨어짐·바람에 따라 Transform을 바꾼다).
 		--   옆자락은 따로 경첩을 달아 가운데 판과 조금 다르게 흔들린다 (천처럼)
-		local function hingeJoint(part, at, side)
+		local function hingeJoint(part, at, side, seg, parent)
 			local wc = part:FindFirstChildOfClass("WeldConstraint")
 			if wc then
 				wc:Destroy()
 			end
+			local p0 = parent or torso
 			local m = Instance.new("Motor6D")
 			m.Name = "CapeHinge"
-			m.Part0 = torso
+			m.Part0 = p0
 			m.Part1 = part
 			local world = ctx.F(torso) * at
-			m.C0 = torso.CFrame:Inverse() * world
+			m.C0 = p0.CFrame:Inverse() * world
 			m.C1 = part.CFrame:Inverse() * world
 			m:SetAttribute("Side", side)
+			m:SetAttribute("Seg", seg or 1)
 			m:SetAttribute("Len", len)
 			m.Parent = part
 			game:GetService("CollectionService"):AddTag(m, "LCCape")
 		end
+		-- 망토 무늬: 마디마다 전체 그림의 제 몫(위·가운데·아래)만 보이게 Texture를 밀어 붙인다
+		local function capeTex(part, i)
+			local id = OV["cape_" .. look]
+			if not id then
+				return
+			end
+			local t = Instance.new("Texture")
+			t.Name = "LCCapeTex"
+			t.Texture = "rbxassetid://" .. id
+			t.Face = N.Back
+			t.StudsPerTileU = cw
+			t.StudsPerTileV = len
+			t.OffsetStudsV = (i - 1) * segLen
+			t.Parent = part
+		end
 		if cape then
-			hingeJoint(cape, hinge, 0)
-			decal(cape, { N.Back }, "cape_" .. look, nil, 1)
+			hingeJoint(cape, hinge, 0, 1)
+			capeTex(cape, 1)
+			local prev = cape
+			local segs = { cape }
+			for i = 2, SEG do
+				local seg = add("cloak", torso, "CapeSeg", Vector3.new(cw, segLen + 0.02, 0.05), hinge * CFrame.new(0, -segLen * (i - 0.5), 0), c, FAB)
+				if seg then
+					hingeJoint(seg, hinge * CFrame.new(0, -segLen * (i - 1), 0), 0, i, prev)
+					capeTex(seg, i)
+					prev = seg
+					segs[i] = seg
+				end
+			end
 			-- 양옆 자락: 어깨 끝에서 아래로 갈수록 바깥으로 퍼지고 몸 옆을 살짝 감싼다 (위는 가운데 판 밑에 겹쳐 숨는다)
 			--   → 뒤에서 보면 어깨는 좁고 밑단은 넓은 망토 모양 (단 색 띠까지)
 			local HEM = { short = rgb(76, 56, 36), long = rgb(90, 72, 50), silkworm = GOLD, crane = BLACK }
 			local sw = ts.X * 0.3
-			for _, sx in ipairs({ -1, 1 }) do
-				local side = hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03) * CFrame.Angles(0, math.rad(sx * 14), math.rad(sx * 7)) * CFrame.new(sx * sw / 2, -len * 0.48, 0)
-				local sp = add("cloak", torso, "CapeSide", Vector3.new(sw, len * 0.96, 0.05), side, shade(c, 0.92), FAB)
-				local hem = add("cloak", torso, "CapeSideHem", Vector3.new(sw, len * 0.06, 0.06), side * CFrame.new(0, -len * 0.45, 0), HEM[look] or shade(c, 0.6), FAB)
-				if sp then
-					hingeJoint(sp, hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03), sx)
-					if hem then
-						-- 단은 옆자락에 붙인다 (같이 흔들린다)
-						local wc = hem:FindFirstChildOfClass("WeldConstraint")
-						if wc then
-							wc.Part0 = sp
-						end
-					end
+			-- 옆자락도 가운데 판과 같은 세 마디로 나눠 마디마다 같은 높이의 가운데 마디에 붙인다 (한 장의 천처럼 같이 펄럭인다)
+			local sideLen = len * 0.96 / SEG
+			local function stick(part, to)
+				local wc = part and part:FindFirstChildOfClass("WeldConstraint")
+				if wc and to then
+					wc.Part0 = to
 				end
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				local base = hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03) * CFrame.Angles(0, math.rad(sx * 14), math.rad(sx * 7))
+				local last
+				for i = 1, SEG do
+					local sp = add("cloak", torso, "CapeSide", Vector3.new(sw, sideLen + 0.02, 0.05), base * CFrame.new(sx * sw / 2, -sideLen * (i - 0.5), 0), shade(c, 0.92), FAB)
+					stick(sp, segs[i])
+					last = sp
+				end
+				local hem = add("cloak", torso, "CapeSideHem", Vector3.new(sw, len * 0.06, 0.06), base * CFrame.new(sx * sw / 2, -len * 0.93, 0), HEM[look] or shade(c, 0.6), FAB)
+				stick(hem, last)
 			end
 			-- 어깨에 걸치는 깃 (앞에서 보이는 얇은 띠)
 			add("cloak", torso, "CapeCollar", Vector3.new(ts.X * 0.7, 0.1, ts.Z * 0.55), CFrame.new(0, ts.Y / 2 + 0.03, ts.Z * 0.2), shade(c, 0.75), FAB)
