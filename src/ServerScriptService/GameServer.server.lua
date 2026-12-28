@@ -3636,6 +3636,10 @@ end)
 --   /외형 1    (또는 /skin 1)    : 보따리 탈것 외형 변경권 4종(7일)을 1장씩과 준마 고삐(없으면). 1~4를 주면 그 외형을 바로 적용
 --                                  (1 적토마 · 2 옥록 · 3 금호 · 4 청린, 0이면 변경권만)
 --   /보따리 3  (또는 /bundle 3)  : 강호 보따리 3개, 가방의 보따리 개봉 대기 초기화
+--   /최종 9    (또는 /final 9)   : 최종 장비 한 벌을 +9로 착용 (Lv32 미만이면 Lv32로). 문파 신물 무기·갑옷·투구(전수받은 문파, 없으면 소림)
+--                                  + 천마 일습 나머지(망토·보조·허리띠·신발·목걸이·반지 2·팔찌 2). 강화 0~11
+--   /문파 3    (또는 /sect 3)    : 착용한 문파 신물 무기·갑옷·투구를 3번째 문파 것으로 바꾼다 (강화 수치 유지)
+--                                  1 소림 2 무당 3 화산 4 아미 5 곤륜 6 공동 7 청성 8 점창 9 종남 10 개방 11 당가 12 남궁 13 모용 14 팽가 15 제갈
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -3700,6 +3704,70 @@ local function devCommand(player, text)
 		refreshMaxHealth(player, data, true)
 		refreshVisuals(player)
 		notify(player, "[개발] " .. tier .. "단계 무기 +5 · 방어구 한 벌 +3 착용")
+	elseif cmd == "최종" or cmd == "final" or cmd == "문파" or cmd == "sect" then
+		-- 최종 장비: 문파 신물(무기·갑옷·투구) + 천마 일습(3단계 제작) 나머지 칸
+		local final = cmd == "최종" or cmd == "final"
+		if final and data.level < 32 then
+			devCommand(player, "/레벨 32")
+		end
+		local function wear(id, enh, slot)
+			if not ItemData.items[id] then
+				return
+			end
+			local old = getSlotUid(data, slot)
+			local oi = old and findItem(data, old)
+			if oi then
+				removeItem(data, oi.uid) -- 갈아입은 개발용 장비가 가방에 쌓이지 않게
+			end
+			local it = addItem(data, id, 1)
+			it.enhance = enh
+			setSlotUid(data, slot, it.uid)
+		end
+		local sect
+		if final then
+			local learned = type(data.arts) == "table" and type(data.arts.learned) == "table" and data.arts.learned or {}
+			for _, e in ipairs(ItemData.sects) do
+				if learned[e[1]] then
+					sect = e
+					break
+				end
+			end
+			sect = sect or ItemData.sects[1]
+		else
+			sect = ItemData.sects[n]
+			if not sect then
+				notify(player, "[개발] 문파 번호는 1~" .. #ItemData.sects)
+				return true
+			end
+		end
+		-- 문파 신물: /최종은 n, /문파는 지금 착용한 것의 강화 수치를 그대로
+		local function enhOf(slot)
+			local u = getSlotUid(data, slot)
+			local it = u and findItem(data, u)
+			return it and it.enhance or 0
+		end
+		local enh = math.clamp(final and n or 0, 0, ItemData.enhance.maxLevel)
+		wear("sect_" .. sect[1] .. "_" .. data.job, final and enh or enhOf("weapon"), "weapon")
+		wear("sect_" .. sect[1] .. "_armor", final and enh or enhOf("armor"), "armor")
+		wear("sect_" .. sect[1] .. "_helm", final and enh or enhOf("helmet"), "helmet")
+		if final then
+			for _, e in ipairs({ { "demon_cloak", "cloak" }, { "demon_belt", "belt" }, { "demon_boots", "boots" }, { "dragon_necklace", "necklace" },
+				{ "demon_ring", "ring1" }, { "demon_ring", "ring2" }, { "demon_bracelet", "bracelet1" }, { "demon_bracelet", "bracelet2" } }) do
+				wear(e[1], enh, e[2])
+			end
+			for _, id in ipairs({ "demon_shield", "blood_quiver", "demon_seal", "demon_bells" }) do
+				local def = ItemData.items[id]
+				if def and (not def.jobs or def.jobs[data.job]) then
+					wear(id, enh, def.slot)
+					break
+				end
+			end
+		end
+		refreshMaxHealth(player, data, true)
+		refreshVisuals(player)
+		pushState(player)
+		notify(player, final and string.format("[개발] 최종 장비 +%d 착용 (%s 신물 · 천마 일습) · /문파 1~%d 로 문파 바꾸기", enh, sect[2], #ItemData.sects)
+			or string.format("[개발] %s 신물 무기·갑옷·투구로 바꿨습니다", sect[2]))
 	elseif cmd == "주문서" or cmd == "scroll" then
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		addItem(data, "scroll_armor", math.clamp(n, 1, 99))
