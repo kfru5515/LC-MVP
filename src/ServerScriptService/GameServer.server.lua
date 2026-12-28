@@ -1251,6 +1251,8 @@ local function pushState(player)
 			slot = def.slot,
 			enhance = it.enhance or 0,
 			count = it.count,
+			uses = it.uses, -- 보따리: 남은 개봉 횟수
+			nextOpen = it.nextOpen, -- 보따리: 다음에 열 수 있는 시각 (os.time, 클라이언트는 GetServerTimeNow와 비교)
 		})
 	end
 
@@ -1628,6 +1630,14 @@ if game:GetService("RunService"):IsStudio() then
 			data.gold += a
 			pushState(player)
 			return true
+		elseif op == "bundleReady" then
+			-- ("bundleReady", 플레이어): 가방의 보따리를 모두 지금 열 수 있게 (6분 대기 건너뛰기)
+			for _, it in ipairs(data.inventory) do
+				if it.nextOpen then
+					it.nextOpen = 0
+				end
+			end
+			return true
 		elseif op == "learn" and type(a) == "string" then
 			-- ("learn", 플레이어, 문파 id): 비전 전수 (문파 신물 제작 시험)
 			data.arts = type(data.arts) == "table" and data.arts or {}
@@ -1795,9 +1805,19 @@ useItemRemote.OnServerEvent:Connect(function(player, uid)
 		return
 	end
 	local item = findItem(data, uid)
-	if item then
-		useConsumable(player, data, item.id)
+	if not item then
+		return
 	end
+	local def = ItemData.items[item.id]
+	if def and def.type == "bundle" then
+		-- 보따리 열기 (Monetization)
+		local A = require(script.Parent:WaitForChild("ServerApi"))
+		if A.bundleOpen then
+			A.bundleOpen(player, data, item)
+		end
+		return
+	end
+	useConsumable(player, data, item.id)
 end)
 
 ---------------------------------------------------------------------
@@ -2135,6 +2155,10 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	end
 	local def = ItemData.items[item.id]
 	if not def then
+		return
+	end
+	if def.type == "bundle" then
+		notify(player, "보따리는 팔 수 없습니다.")
 		return
 	end
 	-- 강화 주문서는 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)

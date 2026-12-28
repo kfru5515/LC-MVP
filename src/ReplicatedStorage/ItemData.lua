@@ -497,6 +497,19 @@ local ItemData = {
 			use = { buff = { name = "경공", duration = 300, speed = 3 } },
 			icon = "💊", color = Color3.fromRGB(230, 200, 90), desc = "5분 동안 이동 속도 +3",
 		},
+		-- 보따리 (로벅스 확률 상품, RobuxShop.bundles): 누르면 연다. 10번 열 수 있고 한 번 열면 6분 뒤에 다시 (Monetization)
+		bundle_gangho = {
+			name = "강호 보따리", type = "bundle", bundle = "gangho",
+			icon = "👝", color = Color3.fromRGB(176, 120, 70), desc = "10번 열 수 있다 (6분마다) · 10번째에 행운 주머니, 5% 확률로 명문 보따리 3개",
+		},
+		bundle_myeongmun = {
+			name = "명문 보따리", type = "bundle", bundle = "myeongmun",
+			icon = "🎒", color = Color3.fromRGB(80, 150, 210), desc = "10번 열 수 있다 (6분마다) · 10번째에 행운 주머니, 5% 확률로 천하 보따리 3개",
+		},
+		bundle_cheonha = {
+			name = "천하 보따리", type = "bundle", bundle = "cheonha", rare = true,
+			icon = "💰", color = Color3.fromRGB(230, 180, 60), desc = "10번 열 수 있다 (6분마다) · 10번째에 천하 행운 주머니",
+		},
 		-- 이동 주문서 (use.teleport = true: 가 본 지역 중 골라서 / "luoyang": 낙양으로). 3초 시전, 맞으면 끊긴다 (Teleport)
 		scroll_teleport = {
 			name = "순간이동 주문서", type = "consumable", stackable = true, price = 60,

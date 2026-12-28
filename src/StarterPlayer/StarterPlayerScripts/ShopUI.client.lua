@@ -135,7 +135,7 @@ make("TextLabel", {
 	Size = UDim2.new(1, -36, 0, 18),
 	Position = UDim2.new(0, 18, 1, -26),
 	BackgroundTransparency = 1,
-	Text = "상품은 지금 플레이 중인 캐릭터에게 지급됩니다. 확률형 상품은 없습니다. (P 키)",
+	Text = "상품은 지금 플레이 중인 캐릭터에게 지급됩니다. 확률형 상품(보따리)은 확률을 모두 공개합니다. (P 키)",
 	Font = Enum.Font.Gotham,
 	TextSize = 12,
 	TextColor3 = C.textDim,
@@ -322,18 +322,33 @@ end
 header(20, "상품")
 for i, product in ipairs(RobuxShop.products) do
 	row(20 + i * 2, "product", product)
-	-- 확률 상품: 사기 전에 나올 수 있는 것과 확률을 모두 보여 준다
-	local box = product.grant and product.grant.box and RobuxShop.boxes[product.grant.box]
-	if box and not (product.grant.times and product.grant.times > 1) then
-		local lines = {}
-		for _, e in ipairs(box) do
-			table.insert(lines, string.format("%s %s  %g%%", e.rare and "★" or "·", e.label, math.floor(e.chance * 1000 + 0.5) / 10))
+	-- 확률 상품(보따리): 사기 전에 나올 수 있는 것과 확률을 모두 보여 준다 (상위 보따리까지)
+	if product.grant and product.grant.bundle then
+		local function pct(c)
+			return math.floor(c * 10000 + 0.5) / 100
 		end
-		make("TextLabel", {
+		local lines = {}
+		for _, key in ipairs(RobuxShop.bundleOrder) do
+			local B = RobuxShop.bundles[key]
+			table.insert(lines, string.format("<b>【%s】</b> %d번 열기 (한 번 열면 %d분 뒤에 다시) — 한 번 열 때 하나:", B.name, RobuxShop.BUNDLE_USES, RobuxShop.BUNDLE_COOLDOWN // 60))
+			for _, e in ipairs(B.draws) do
+				table.insert(lines, string.format("  %s %s  %g%%", e.rare and "★" or "·", e.label, pct(e.chance)))
+			end
+			if B.lucky then
+				table.insert(lines, string.format("  10번째에 「%s」 확정 — 그 안에서 하나:", B.lucky.name))
+				for _, e in ipairs(B.lucky) do
+					table.insert(lines, string.format("    %s %s  %g%%", e.rare and "★" or "·", e.label, pct(e.chance)))
+				end
+			end
+			if B.upgrade then
+				table.insert(lines, string.format("  10번째에 %g%% 확률로 ★%s %d개 추가", pct(B.upgrade.chance), RobuxShop.bundles[B.upgrade.to].name, B.upgrade.count))
+			end
+		end
+		local oddsLabel = make("TextLabel", {
 			Size = UDim2.new(1, -12, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Text = "확률 공개 (한 번 열 때): \n" .. table.concat(lines, "\n"),
+			RichText = true,
 			Font = Enum.Font.Gotham,
 			TextSize = 12,
 			TextColor3 = C.textDim,
@@ -341,6 +356,18 @@ for i, product in ipairs(RobuxShop.products) do
 			TextWrapped = true,
 			LayoutOrder = 21 + i * 2,
 		}, list)
+		local function refreshOdds()
+			local head
+			if player:GetAttribute("NoPaidRandom") == true then
+				head = '<font color="#E86A5A">이 지역에서는 확률형 상품을 살 수 없습니다.</font>'
+			else
+				head = string.format("이번 주 구매 %d/%d개 (수요일 0시 초기화)", player:GetAttribute("BundleWeek") or 0, product.weekly or 0)
+			end
+			oddsLabel.Text = head .. "\n확률 공개:\n" .. table.concat(lines, "\n")
+		end
+		refreshOdds()
+		player:GetAttributeChangedSignal("BundleWeek"):Connect(refreshOdds)
+		player:GetAttributeChangedSignal("NoPaidRandom"):Connect(refreshOdds)
 	end
 end
 

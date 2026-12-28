@@ -2626,7 +2626,8 @@ local function onSlotClicked(item)
 		return
 	end
 
-	if item.type == "consumable" then
+	if item.type == "consumable" or item.type == "bundle" then
+		-- 보따리도 누르면 연다 (한 번씩, 6분마다)
 		useItemRemote:FireServer(item.uid)
 	elseif item.type == "mount" then
 		-- 탈것: 이 탈것을 골라 타기 (타고 있는 것이면 내리기). Z 키는 마지막에 고른 탈것 (Mounts)
@@ -2724,6 +2725,10 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
 	elseif def.type == "mount" then
 		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것")
+	elseif def.type == "bundle" then
+		local left = math.ceil((item.nextOpen or 0) - workspace:GetServerTimeNow())
+		table.insert(lines, string.format("보따리 · 남은 개봉 %d/10 · 누르면 연다", item.uses or 10))
+		table.insert(lines, left > 0 and string.format('<font color="#E8A060">다음 개봉까지 %d분 %d초</font>', left // 60, left % 60) or '<font color="#82E696">지금 열 수 있음</font>')
 	elseif def.type == "material" then
 		table.insert(lines, (def.rare and "귀한 " or "") .. "제작 재료 · 대장간·갑주점 「제작」에서 쓴다")
 	end
@@ -2803,6 +2808,8 @@ function rebuildInventory()
 		local caption = itemLabel(item)
 		if item.count then
 			caption = caption .. " x" .. item.count
+		elseif item.type == "bundle" then
+			caption = caption .. " " .. (item.uses or 10) .. "/10"
 		end
 
 		local slot = make("TextButton", {

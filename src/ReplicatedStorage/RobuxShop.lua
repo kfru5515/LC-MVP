@@ -3,8 +3,9 @@
 -- id는 Creator Hub(또는 Open Cloud)에서 만든 게임패스·개발자 상품 번호. 0이면 아직 없는 상품이라 상점에 「준비 중」으로 보이고 살 수 없다.
 -- 가격(price)은 화면 표시용 기본값이고, 실제 가격은 Roblox에 등록된 값을 ShopUI가 불러와 덮어쓴다.
 --
--- 원칙 (2026-12-27 바꿈): 리니지식. 강화 주문서는 상점(금전)에서 팔지 않고, 사냥(30분에 한 장쯤)·의뢰와
---       확률 상품 「보물 상자」(주문서 각 1%)에서만 나온다. 확률 상품은 구매 전에 상점 창에 확률을 모두 보여 준다 (Roblox 확률형 상품 규정).
+-- 원칙 (2026-12-28 바꿈): 리니지식. 강화 주문서는 상점(금전)에서 팔지 않고, 사냥(30분에 한 장쯤)·의뢰와
+--       확률 상품 「보따리」(리니지 클래식 큐브식)에서만 나온다. 확률 상품은 구매 전에 상점 창에 확률을 모두 보여 주고,
+--       유료 확률 상품이 막힌 지역(PolicyService)의 플레이어에게는 팔지 않는다 (Roblox 규정).
 
 local RobuxShop = {}
 
@@ -56,47 +57,108 @@ RobuxShop.products = {
 	{ key = "exp120", id = 0, price = 79, icon = "丹", name = "수련 단약 (2시간)", desc = "2시간 동안 처치 경험치 2배", grant = { expBoost = 120 * 60 } },
 	{ key = "potions", id = 0, price = 25, icon = "藥", name = "물약 꾸러미", desc = "생기 물약 x30 · 마나 물약 x20", grant = { items = { { "potion_hp", 30 }, { "potion_mp", 20 } } } },
 	{ key = "travel", id = 0, price = 49, icon = "移", name = "순간이동 주문서 10장", desc = "순간이동 주문서 x10", grant = { items = { { "scroll_teleport", 10 } } } },
-	-- 확률 상품: 열면 아래 표(RobuxShop.boxes.treasure)에서 하나가 나온다. 확률은 상점 창에 그대로 보인다
-	{ key = "box", id = 0, price = 39, icon = "寶", name = "보물 상자", desc = "열면 아래 중 하나 (제작 재료 꾸러미 43% · 강화 주문서 각 1%)", grant = { box = "treasure" } },
-	{ key = "box10", id = 0, price = 349, icon = "寶", name = "보물 상자 10개", desc = "보물 상자 10번 열기 (1개보다 약 10% 이득)", grant = { box = "treasure", times = 10 } },
-}
-
--- 확률 상품 내용물. chance 합은 1. 상점 창이 이 표를 그대로 보여 준다
-RobuxShop.boxes = {
-	treasure = {
-		name = "보물 상자",
-		{ chance = 0.01, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
-		{ chance = 0.01, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
-		{ chance = 0.01, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장", rare = true },
-		{ chance = 0.005, items = { { "mat_cheonma_core", 1 } }, label = "천마 혈정 1개", rare = true },
-		{ chance = 0.015, items = { { "mat_dragon_scale", 1 } }, label = "용린 1개", rare = true },
-		-- 제작 재료 꾸러미 (CraftData): 사냥으로는 낮은 확률이라 재료는 주로 여기서 모인다
-		{ chance = 0.14, items = { { "mat_hide", 12 }, { "mat_ore", 12 } }, label = "하급 재료 꾸러미 (짐승 가죽·철광석 12개씩)" },
-		{ chance = 0.13, items = { { "mat_steel", 8 }, { "mat_silk", 8 } }, label = "중급 재료 꾸러미 (정련 강철·비단실 8개씩)" },
-		{ chance = 0.1, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
-		{ chance = 0.06, items = { { "mat_heaven_silk", 4 }, { "mat_demon_crystal", 4 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 4개씩)" },
-		{ chance = 0.06, expBoost = 30 * 60, label = "수련 단약 (30분 경험치 2배)" },
-		{ chance = 0.1, gold = 3000, label = "금전 3,000" },
-		{ chance = 0.08, items = { { "scroll_teleport", 3 } }, label = "순간이동 주문서 3장" },
-		{ chance = 0.16, items = { { "potion_hp2", 8 } }, label = "상급 생기 물약 8개" },
-		{ chance = 0.12, items = { { "potion_mp2", 8 } }, label = "상급 마나 물약 8개" },
+	-- 확률 상품 「보따리」 (리니지 클래식 큐브식): 10번 열 수 있고 한 번 열면 6분 뒤에 다시 연다.
+	--   10번째에 행운 주머니를 확정으로 주고, 5% 확률로 한 단계 위 보따리 3개를 더 준다 (강호 → 명문 → 천하).
+	--   계정당 주(수요일 0시 한국 시간에 초기화) 10개까지. 확률은 상점 창에 모두 보인다
+	{
+		key = "bundle", id = 0, price = 199, icon = "袋", name = "강호 보따리", weekly = 10, random = true,
+		desc = "10번 열 수 있는 보따리 (6분마다 1번) · 10번째에 행운 주머니 + 5% 확률로 명문 보따리 3개 · 계정당 주 10개",
+		grant = { bundle = "gangho" },
 	},
 }
--- 상자 열기 (서버): 결과 한 줄
-function RobuxShop.rollBox(key)
-	local box = RobuxShop.boxes[key]
-	if not box then
-		return nil
-	end
+
+-- 보따리 (확률 상품). draws: 한 번 열 때 하나 / lucky: 10번째에 확정으로 하나 더 / upgrade: 10번째에 상위 보따리.
+--   항목: items = { {아이템, 개수} }, gold, expBoost(초), sectMat(전수받은 문파의 신물 재료 개수), rare(★, 서버 알림)
+--   chance 합은 1. 상점 창이 이 표를 그대로 보여 준다
+RobuxShop.BUNDLE_USES = 10
+RobuxShop.BUNDLE_COOLDOWN = 6 * 60
+RobuxShop.bundleOrder = { "gangho", "myeongmun", "cheonha" }
+RobuxShop.bundles = {
+	gangho = {
+		item = "bundle_gangho",
+		name = "강호 보따리",
+		draws = {
+			{ chance = 0.15, items = { { "mat_hide", 12 }, { "mat_ore", 12 } }, label = "하급 재료 꾸러미 (짐승 가죽·철광석 12개씩)" },
+			{ chance = 0.10, items = { { "mat_steel", 8 }, { "mat_silk", 8 } }, label = "중급 재료 꾸러미 (정련 강철·비단실 8개씩)" },
+			{ chance = 0.05, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
+			{ chance = 0.20, items = { { "potion_hp", 10 } }, label = "생기 물약 10개" },
+			{ chance = 0.15, items = { { "potion_mp", 10 } }, label = "마나 물약 10개" },
+			{ chance = 0.15, items = { { "scroll_teleport", 5 } }, label = "순간이동 주문서 5장" },
+			{ chance = 0.15, gold = 3000, label = "금전 3,000" },
+			{ chance = 0.05, expBoost = 10 * 60, label = "수련 단약 (10분 경험치 2배)" },
+		},
+		lucky = {
+			name = "강호 행운 주머니",
+			{ chance = 0.85, items = { { "potion_hp2", 10 }, { "potion_mp2", 5 } }, label = "상급 물약 꾸러미 (상급 생기 10·상급 마나 5)" },
+			{ chance = 0.05, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
+			{ chance = 0.05, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
+			{ chance = 0.04, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장", rare = true },
+			{ chance = 0.01, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+		},
+		upgrade = { chance = 0.05, to = "myeongmun", count = 3 },
+	},
+	myeongmun = {
+		item = "bundle_myeongmun",
+		name = "명문 보따리",
+		draws = {
+			{ chance = 0.20, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
+			{ chance = 0.15, items = { { "mat_heaven_silk", 4 }, { "mat_demon_crystal", 4 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 4개씩)" },
+			{ chance = 0.15, items = { { "potion_hp2", 10 } }, label = "상급 생기 물약 10개" },
+			{ chance = 0.10, items = { { "potion_mp2", 10 } }, label = "상급 마나 물약 10개" },
+			{ chance = 0.05, items = { { "scroll_teleport", 5 } }, label = "순간이동 주문서 5장" },
+			{ chance = 0.15, gold = 10000, label = "금전 10,000" },
+			{ chance = 0.10, expBoost = 30 * 60, label = "수련 단약 (30분 경험치 2배)" },
+			{ chance = 0.05, items = { { "mat_dragon_scale", 1 } }, label = "용린 1개", rare = true },
+			{ chance = 0.04, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
+			{ chance = 0.01, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+		},
+		lucky = {
+			name = "명문 행운 주머니",
+			{ chance = 0.80, items = { { "mat_heaven_silk", 6 }, { "mat_demon_crystal", 6 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 6개씩)" },
+			{ chance = 0.10, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장", rare = true },
+			{ chance = 0.07, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장", rare = true },
+			{ chance = 0.03, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+		},
+		upgrade = { chance = 0.05, to = "cheonha", count = 3 },
+	},
+	cheonha = {
+		item = "bundle_cheonha",
+		name = "천하 보따리",
+		draws = {
+			{ chance = 0.25, items = { { "mat_dragon_scale", 2 } }, label = "용린 2개" },
+			{ chance = 0.25, sectMat = 2, label = "문파 신물 재료 2개 (전수받은 문파)" },
+			{ chance = 0.15, items = { { "scroll_armor", 1 } }, label = "방어구 강화 주문서 1장" },
+			{ chance = 0.10, items = { { "mat_cheonma_core", 1 } }, label = "천마 혈정 1개", rare = true },
+			{ chance = 0.10, items = { { "scroll_accessory", 1 } }, label = "장신구 강화 주문서 1장" },
+			{ chance = 0.10, gold = 50000, label = "금전 50,000" },
+			{ chance = 0.05, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+		},
+		lucky = {
+			name = "천하 행운 주머니",
+			{ chance = 0.50, items = { { "scroll_enhance", 1 } }, label = "무기 강화 주문서 1장", rare = true },
+			{ chance = 0.30, items = { { "mat_cheonma_core", 2 } }, label = "천마 혈정 2개", rare = true },
+			{ chance = 0.20, sectMat = 5, label = "문파 신물 재료 5개 (전수받은 문파)", rare = true },
+		},
+	},
+}
+
+-- 표에서 하나 뽑기 (서버)
+function RobuxShop.roll(list)
 	local r = math.random()
 	local acc = 0
-	for _, e in ipairs(box) do
+	for _, e in ipairs(list) do
 		acc += e.chance
 		if r <= acc then
 			return e
 		end
 	end
-	return box[#box]
+	return list[#list]
+end
+
+-- 주간 구매 제한의 주 번호: 수요일 0시(한국 시간)에 바뀐다. 1970-01-01은 목요일
+function RobuxShop.weekId(t)
+	local day = math.floor(((t or os.time()) + 9 * 3600) / 86400)
+	return math.floor((day + 1) / 7)
 end
 
 function RobuxShop.productById(id)
