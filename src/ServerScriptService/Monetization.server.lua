@@ -157,8 +157,8 @@ local function applyEntry(player, data, e)
 			end
 		end
 		if #pool == 0 then
-			for sect in pairs(ItemData.sects or {}) do
-				table.insert(pool, sect)
+			for _, e2 in ipairs(ItemData.sects or {}) do
+				table.insert(pool, e2[1]) -- ItemData.sects는 { 문파 id, ... } 배열
 			end
 		end
 		table.sort(pool)
