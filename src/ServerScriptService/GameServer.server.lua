@@ -1048,6 +1048,12 @@ local function applyVisuals(player)
 		ls = ls,
 		handY = handY,
 		armW = (character:FindFirstChild(r15 and "LeftUpperArm" or "Left Arm") or torso).Size.X * (character:FindFirstChild(r15 and "LeftUpperArm" or "Left Arm") and 1 or 0.5),
+		-- 문파 신물 세트(무기·갑옷·투구)를 다 갖추면 문파 색 기운 (ArmorLooks)
+		sectSet = (function()
+			local sect = SectArts.setOf(data)
+			local mat = sect and ItemData.items["mat_sect_" .. sect]
+			return mat and { sect = sect, color = mat.color } or nil
+		end)(),
 	}, worn)
 	local c
 
@@ -1312,6 +1318,7 @@ local function pushState(player)
 		damageText = string.format("소형 1~%d · 대형 1~%d %+d", wSmall, wLarge, flat),
 		hitRate = hitRateOf(player, data),
 		critChance = SectArts.totals(data).crit,
+		sectPieces = (SectArts.setPieces(data)), -- 문파 신물 입은 부위 수 { [문파] = n } (세트 효과 표시)
 		arts = data.arts, -- 문파 비전 (배운 것·장착·시련 진행)
 		wq = data.wq, -- 강호인 부탁 진행 (Wanderers)
 		wqDone = data.wqDone,
@@ -2455,7 +2462,14 @@ equipRemote.OnServerEvent:Connect(function(player, uid)
 			break
 		end
 	end
+	local setBefore = SectArts.setOf(data)
 	setSlotUid(data, target, uid)
+	-- 문파 신물 세 부위를 다 갖추면 세트 효과(심법) 알림
+	local setAfter = SectArts.setOf(data)
+	if setAfter and setAfter ~= setBefore then
+		local S = SectArts.sets[setAfter]
+		notify(player, string.format("문파 신물 세트 완성! 「%s(%s)」 — %s", S.name, S.han, S.desc))
+	end
 
 	refreshMaxHealth(player, data, false)
 	refreshVisuals(player)

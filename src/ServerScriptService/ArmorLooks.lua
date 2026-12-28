@@ -50,7 +50,7 @@ for look, pad in pairs(SECT_PAD) do
 	PAD_W[look] = 1.45
 end
 for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongtong", "qingcheng", "diancang", "zhongnan", "beggars", "tang", "namgung", "murong", "peng", "zhuge" }) do
-	HELM_MESH["sect_" .. sect] = { "helm_sect_" .. sect, w = 1.42, y = -0.35 }
+	-- 투구는 메시(helm_sect_*)가 머리에 맞지 않아 파트로 새로 만든다 (아래 SECT_HELM, 2026-12-28)
 	CHEST_MESH["sect_" .. sect] = "chest_sect_" .. sect
 	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(2.15, 1.24, 1.65)
 end
@@ -371,10 +371,249 @@ function ArmorLooks.apply(ctx, items)
 		end
 	end
 
+	---------------------------------------------------------------- 문파 신물 관(冠)
+	-- 머리 앞 = -Z, 위 = +Y. 머리카락은 투구를 쓰면 숨기므로(아래) 정수리를 덮는 머리 모양(HairCap)을 함께 붙인다
+	local function buildSectHelm(sect, c)
+		local top = hs.Y / 2
+		local fz = -(hs.Z / 2)
+		local R = math.rad
+		local function H(name, size, cf, color, mat, shape)
+			return add("helmet", head, name, size, cf, color, mat or METAL, shape)
+		end
+		local function hairCap(col)
+			H("HairCap", Vector3.new(hs.X + 0.06, hs.Y * 0.34, hs.Z + 0.06), CFrame.new(0, top * 0.7, 0.02), col or BLACK, SM)
+			H("HairBack", Vector3.new(hs.X + 0.06, hs.Y * 0.55, 0.12), CFrame.new(0, top * 0.3, hs.Z / 2 - 0.02), col or BLACK, SM)
+		end
+		local function band(col, y, mat)
+			H("Band", Vector3.new(hs.X + 0.1, 0.16, hs.Z + 0.1), CFrame.new(0, y or top * 0.42, 0), col, mat)
+		end
+		local function ribbons(col, len)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Ribbon", Vector3.new(0.12, len, 0.04), CFrame.new(sx * hs.X * 0.2, top * 0.35 - len / 2, hs.Z / 2 + 0.1) * CFrame.Angles(R(12), 0, R(sx * 6)), col, FAB)
+			end
+		end
+		local function hood(col)
+			H("Hood", Vector3.new(hs.X + 0.14, hs.Y * 0.42, hs.Z + 0.14), CFrame.new(0, top * 0.66, 0.02), col, FAB)
+			H("HoodBack", Vector3.new(hs.X + 0.14, hs.Y * 1.0, 0.12), CFrame.new(0, -top * 0.05, hs.Z / 2 + 0.07), col, FAB)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("HoodSide", Vector3.new(0.1, hs.Y * 0.85, hs.Z * 0.72), CFrame.new(sx * (hs.X / 2 + 0.06), -top * 0.02, hs.Z * 0.12), col, FAB)
+			end
+		end
+		local function ring(name, center, rad, n, col, thick)
+			for k = 1, n do
+				local a = k / n * math.pi * 2
+				H(name, Vector3.new(2 * math.pi * rad / n + 0.04, thick, thick), center * CFrame.Angles(0, 0, a) * CFrame.new(0, rad, 0), col, NEON)
+			end
+		end
+		local function hat(col, bandCol, d)
+			-- 넓은 삿갓·죽립: 납작한 원판 챙 + 위로 좁아지는 층 + 띠
+			d = d or hs.X * 2.1
+			local flat = CFrame.Angles(0, 0, R(90))
+			H("HatBrim", Vector3.new(0.08, d, d), CFrame.new(0, top + 0.02, 0) * flat, col, FAB, CYL)
+			for k = 1, 3 do
+				local w = d * (0.74 - k * 0.19)
+				H("HatCone", Vector3.new(0.16, w, w), CFrame.new(0, top + 0.02 + k * 0.14, 0) * flat, shade(col, 1 - k * 0.06), FAB, CYL)
+			end
+			H("HatBand", Vector3.new(0.1, d * 0.6, d * 0.6), CFrame.new(0, top + 0.12, 0) * flat, bandCol, FAB, CYL)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("HatStrap", Vector3.new(0.04, hs.Y * 0.9, 0.04), CFrame.new(sx * (hs.X / 2 + 0.03), -top * 0.1, -0.05), shade(col, 0.5), FAB)
+			end
+		end
+
+		if sect == "shaolin" then
+			-- 비로관(毘盧冠): 맨머리 + 금 띠 위로 솟은 다섯 꽃잎 판, 판마다 붉은 보석, 뒤로 늘어진 붉은 끈
+			band(GOLD, top * 0.36)
+			for i = -2, 2 do
+				local h = 0.66 - math.abs(i) * 0.12
+				local cf = CFrame.new(i * 0.25, top * 0.36 + h / 2 + 0.04, fz - 0.04 + math.abs(i) * 0.08) * CFrame.Angles(R(-10), R(i * 18), R(-i * 6))
+				H("CrownPetal", Vector3.new(0.2, h, 0.06), cf, GOLD)
+				H("CrownTip", Vector3.new(0.12, 0.12, 0.06), cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, R(45)), GOLD)
+				H("CrownGem", Vector3.new(0.11, 0.11, 0.04), cf * CFrame.new(0, 0.04, -0.04) * CFrame.Angles(0, 0, R(45)), RED, NEON)
+			end
+			ribbons(rgb(200, 70, 40), 1.0)
+		elseif sect == "wudang" then
+			-- 도관(道冠): 상투 위 푸른 관 + 흰 옥비녀 + 앞면 태극 + 흰 끈
+			hairCap(BLACK)
+			H("Bun", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, top + 0.14, 0.05), BLACK, SM, BALL)
+			H("Guan", Vector3.new(0.34, 0.36, 0.56), CFrame.new(0, top + 0.32, 0.05), c)
+			H("GuanTrim", Vector3.new(0.38, 0.06, 0.6), CFrame.new(0, top + 0.15, 0.05), rgb(236, 236, 230))
+			H("HairPin", Vector3.new(1.1, 0.07, 0.07), CFrame.new(0, top + 0.3, 0.05), rgb(240, 240, 232), Mat.Glass, CYL)
+			local disc = CFrame.new(0, top + 0.32, 0.05 - 0.3) * CFrame.Angles(0, R(90), 0)
+			H("JadeDisc", Vector3.new(0.04, 0.26, 0.26), disc, GOLD, METAL, CYL)
+			H("Jade", Vector3.new(0.05, 0.18, 0.18), disc * CFrame.new(0.01, 0, 0), JADE, NEON, CYL)
+			ribbons(rgb(235, 235, 228), 1.1)
+		elseif sect == "huashan" then
+			-- 매화관: 은 머리띠 + 이마의 매화 한 송이(빛나는 꽃술) + 양옆 매화 가지 + 분홍 끈
+			hairCap(BLACK)
+			H("Bun", Vector3.new(0.42, 0.42, 0.42), CFrame.new(0, top + 0.1, 0.12), BLACK, SM, BALL)
+			band(rgb(214, 214, 224), top * 0.4)
+			local flower = CFrame.new(0, top * 0.55, fz - 0.1)
+			for k = 0, 4 do
+				local a = k / 5 * math.pi * 2 + math.pi / 2
+				H("Petal", Vector3.new(0.17, 0.17, 0.1), flower * CFrame.new(math.cos(a) * 0.15, math.sin(a) * 0.15, 0), rgb(255, 160, 196), SM, BALL)
+			end
+			H("FlowerHeart", Vector3.new(0.1, 0.1, 0.1), flower * CFrame.new(0, 0, -0.04), rgb(255, 220, 100), NEON, BALL)
+			for _, sx in ipairs({ -1, 1 }) do
+				local br = CFrame.new(sx * (hs.X / 2 + 0.05), top * 0.55, 0.05) * CFrame.Angles(R(-20), 0, R(sx * -35))
+				H("Branch", Vector3.new(0.06, 0.62, 0.06), br * CFrame.new(0, 0.28, 0), rgb(90, 50, 40), WOOD)
+				for k = 1, 3 do
+					H("Blossom", Vector3.new(0.13, 0.13, 0.13), br * CFrame.new(sx * 0.06 * (k % 2 == 0 and -1 or 1), 0.12 + k * 0.15, 0), k == 3 and rgb(255, 120, 170) or rgb(255, 180, 210), k == 3 and NEON or SM, BALL)
+				end
+			end
+			ribbons(rgb(230, 140, 170), 0.9)
+		elseif sect == "emei" then
+			-- 금정 연화관: 흰 두건 + 정수리 금빛 연꽃 일곱 잎 + 분홍 보주 + 머리 뒤 빛 고리(불광)
+			hood(rgb(240, 236, 226))
+			local base = CFrame.new(0, top + 0.06, -hs.Z * 0.1)
+			for k = -3, 3 do
+				H("Lotus", Vector3.new(0.18, 0.34, 0.06), base * CFrame.Angles(0, R(k * 25), 0) * CFrame.new(0, 0.12, -0.28) * CFrame.Angles(R(-15), 0, 0), GOLD)
+			end
+			H("LotusGem", Vector3.new(0.16, 0.16, 0.16), base * CFrame.new(0, 0.14, -0.3), rgb(255, 170, 200), NEON, BALL)
+			ring("Halo", CFrame.new(0, top * 0.25, hs.Z / 2 + 0.3), 0.85, 16, rgb(255, 226, 150), 0.08)
+		elseif sect == "kunlun" then
+			-- 옥허관: 은빛 머리 + 얼음 수정 다섯 가닥(가운데가 가장 길다) + 이마 빙옥 + 양옆 구름
+			hairCap(rgb(214, 220, 230))
+			band(rgb(200, 215, 230), top * 0.4)
+			for i = -2, 2 do
+				local h = 0.78 - math.abs(i) * 0.18
+				local sp = H("IceSpike", Vector3.new(0.14, h, 0.14), CFrame.new(i * 0.22, top * 0.4 + h / 2 + 0.06, fz + 0.06) * CFrame.Angles(0, R(45), R(-i * 8)), rgb(170, 225, 255), Mat.Glass)
+				if sp then
+					sp.Transparency = 0.15
+				end
+				H("IceCore", Vector3.new(0.04, h * 0.8, 0.04), CFrame.new(i * 0.22, top * 0.4 + h / 2 + 0.06, fz + 0.06) * CFrame.Angles(0, 0, R(-i * 8)), rgb(200, 240, 255), NEON)
+			end
+			H("IceGem", Vector3.new(0.18, 0.18, 0.06), CFrame.new(0, top * 0.42, fz - 0.1) * CFrame.Angles(0, 0, R(45)), rgb(140, 230, 255), NEON)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Cloud", Vector3.new(0.34, 0.26, 0.3), CFrame.new(sx * (hs.X / 2 + 0.1), top * 0.45, 0.05), rgb(245, 248, 255), SM, BALL)
+				H("Cloud", Vector3.new(0.24, 0.2, 0.22), CFrame.new(sx * (hs.X / 2 + 0.16), top * 0.62, 0.22), rgb(245, 248, 255), SM, BALL)
+			end
+		elseif sect == "kongtong" then
+			-- 권사 머리띠: 갈색 띠 + 쇠 이마판(징 셋) + 뒤 매듭과 길게 휘날리는 두 꼬리 + 작은 상투
+			hairCap(rgb(40, 30, 24))
+			H("Topknot", Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, top + 0.1, 0.1), rgb(40, 30, 24), SM, BALL)
+			H("Headband", Vector3.new(hs.X + 0.1, 0.22, hs.Z + 0.1), CFrame.new(0, top * 0.38, 0), c, FAB)
+			H("BrowPlate", Vector3.new(hs.X * 0.55, 0.26, 0.06), CFrame.new(0, top * 0.38, fz - 0.08), IRON)
+			for k = -1, 1 do
+				H("Stud", Vector3.new(0.08, 0.08, 0.08), CFrame.new(k * 0.18, top * 0.38, fz - 0.12), GOLD, METAL, BALL)
+			end
+			H("Knot", Vector3.new(0.22, 0.22, 0.22), CFrame.new(0, top * 0.38, hs.Z / 2 + 0.1), shade(c, 0.8), FAB, BALL)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("BandTail", Vector3.new(0.14, 1.1, 0.04), CFrame.new(sx * 0.1, top * 0.38 - 0.48, hs.Z / 2 + 0.24) * CFrame.Angles(R(25), 0, R(sx * 12)), c, FAB)
+			end
+		elseif sect == "qingcheng" then
+			-- 송풍 죽립: 대나무 삿갓 + 솔잎빛 띠 + 꼭지 + 솔가지
+			hairCap(BLACK)
+			hat(rgb(196, 170, 110), c)
+			H("HatTip", Vector3.new(0.16, 0.16, 0.16), CFrame.new(0, top + 0.56, 0), c, METAL, BALL)
+			H("Pine", Vector3.new(0.04, 0.55, 0.26), CFrame.new(hs.X * 0.45, top + 0.28, 0) * CFrame.Angles(0, 0, R(-30)), rgb(60, 120, 70), FAB)
+		elseif sect == "diancang" then
+			-- 사일 금관: 금 띠 + 이마 위 태양 원판(빛나는 해) + 위로 퍼지는 아홉 햇살
+			hairCap(BLACK)
+			band(GOLD, top * 0.4)
+			local sun = CFrame.new(0, top * 0.66, fz - 0.08)
+			H("SunDisc", Vector3.new(0.06, 0.38, 0.38), sun * CFrame.Angles(0, R(90), 0), GOLD, METAL, CYL)
+			H("SunCore", Vector3.new(0.07, 0.22, 0.22), sun * CFrame.new(0, 0, -0.02) * CFrame.Angles(0, R(90), 0), rgb(255, 150, 40), NEON, CYL)
+			for k = 0, 8 do
+				local a = R(-80 + k * 20)
+				H("SunRay", Vector3.new(0.06, 0.4, 0.04), sun * CFrame.new(0, 0, 0.02) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.36, 0), k % 2 == 0 and GOLD or rgb(255, 200, 80), k % 2 == 0 and METAL or NEON)
+			end
+		elseif sect == "zhongnan" then
+			-- 중양 도관: 검은 관 + 은빛 초승달 + 은비녀 + 검은 끈
+			hairCap(BLACK)
+			H("Bun", Vector3.new(0.46, 0.46, 0.46), CFrame.new(0, top + 0.12, 0.05), BLACK, SM, BALL)
+			H("Guan", Vector3.new(0.4, 0.5, 0.62), CFrame.new(0, top + 0.32, 0.05), rgb(34, 34, 42))
+			local moon = CFrame.new(0, top + 0.36, 0.05 - 0.33)
+			for k = -2, 2 do
+				H("Moon", Vector3.new(0.06, 0.12, 0.05), moon * CFrame.Angles(0, 0, R(k * 32)) * CFrame.new(0.12, 0, 0) * CFrame.Angles(0, 0, R(0)), rgb(220, 228, 240), NEON)
+			end
+			H("HairPin", Vector3.new(1.1, 0.06, 0.06), CFrame.new(0, top + 0.26, 0.05), rgb(200, 205, 215), METAL, CYL)
+			ribbons(rgb(50, 50, 62), 1.1)
+		elseif sect == "beggars" then
+			-- 개방 삿갓: 낡은 밀짚 삿갓(조금 기울고 기운 자국) + 녹색 띠 + 헝클어진 머리
+			hairCap(rgb(54, 42, 30))
+			hat(rgb(186, 160, 100), c, hs.X * 2.0)
+			H("Patch", Vector3.new(0.3, 0.05, 0.3), CFrame.new(hs.X * 0.6, top + 0.08, -hs.Z * 0.3), rgb(140, 110, 70), FAB)
+			H("Patch", Vector3.new(0.22, 0.05, 0.22), CFrame.new(-hs.X * 0.5, top + 0.08, hs.Z * 0.45), rgb(120, 96, 60), FAB)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Straw", Vector3.new(0.05, 0.3, 0.05), CFrame.new(sx * hs.X * 1.0, top - 0.05, 0.2) * CFrame.Angles(0, 0, R(sx * 60)), rgb(196, 170, 110), FAB)
+			end
+		elseif sect == "tang" then
+			-- 당문 복면: 보라 두건과 복면 + 이마의 독옥(녹색 빛) + 옆머리에 꽂은 독침 둘 + 두 꼬리
+			hood(c)
+			H("Mask", Vector3.new(hs.X + 0.1, hs.Y * 0.34, 0.08), CFrame.new(0, -top * 0.5, fz - 0.04), shade(c, 0.6), FAB)
+			H("PoisonGem", Vector3.new(0.18, 0.18, 0.06), CFrame.new(0, top * 0.42, fz - 0.1) * CFrame.Angles(0, 0, R(45)), rgb(90, 255, 120), NEON)
+			for _, a in ipairs({ -35, 35 }) do
+				H("Needle", Vector3.new(0.04, 0.6, 0.04), CFrame.new(hs.X / 2 + 0.09, top * 0.5, 0.05) * CFrame.Angles(0, 0, R(a)), rgb(210, 215, 225))
+				H("NeedleTip", Vector3.new(0.05, 0.1, 0.05), CFrame.new(hs.X / 2 + 0.09, top * 0.5, 0.05) * CFrame.Angles(0, 0, R(a)) * CFrame.new(0, 0.32, 0), rgb(90, 255, 120), NEON)
+			end
+			ribbons(c, 1.2)
+		elseif sect == "namgung" then
+			-- 창궁 장군 투구: 푸른 쇠 투구 + 은 챙·볼가리개 + 정수리에 세운 검(빛나는 날) + 뒤로 흩날리는 푸른 술
+			H("Dome", Vector3.new(hs.X + 0.16, hs.Y * 0.46, hs.Z + 0.16), CFrame.new(0, top * 0.64, 0), c)
+			H("Brim", Vector3.new(hs.X + 0.3, 0.1, hs.Z + 0.3), CFrame.new(0, top * 0.36, 0), rgb(210, 215, 225))
+			H("DomeTrim", Vector3.new(hs.X + 0.2, 0.08, hs.Z + 0.2), CFrame.new(0, top * 0.5, 0), GOLD)
+			H("Ridge", Vector3.new(0.1, 0.12, hs.Z + 0.2), CFrame.new(0, top * 0.64 + hs.Y * 0.23 + 0.04, 0), GOLD)
+			H("BrowPlate", Vector3.new(hs.X * 0.5, 0.24, 0.06), CFrame.new(0, top * 0.52, fz - 0.1), rgb(210, 215, 225))
+			H("BrowGem", Vector3.new(0.12, 0.12, 0.04), CFrame.new(0, top * 0.52, fz - 0.14) * CFrame.Angles(0, 0, R(45)), rgb(150, 210, 255), NEON)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Cheek", Vector3.new(0.08, hs.Y * 0.5, hs.Z * 0.55), CFrame.new(sx * (hs.X / 2 + 0.09), -top * 0.05, -hs.Z * 0.05), shade(c, 0.85))
+				H("CheekTrim", Vector3.new(0.09, 0.06, hs.Z * 0.56), CFrame.new(sx * (hs.X / 2 + 0.1), -top * 0.05 - hs.Y * 0.25, -hs.Z * 0.05), GOLD)
+			end
+			H("SwordBlade", Vector3.new(0.06, 0.85, 0.14), CFrame.new(0, top + 0.62, -0.05), rgb(225, 232, 240))
+			H("SwordEdge", Vector3.new(0.02, 0.8, 0.16), CFrame.new(0, top + 0.62, -0.05), rgb(150, 210, 255), NEON)
+			H("SwordGuard", Vector3.new(0.42, 0.08, 0.12), CFrame.new(0, top + 0.2, -0.05), GOLD)
+			H("Plume", Vector3.new(0.22, 0.72, 0.4), CFrame.new(0, top * 0.7, hs.Z / 2 + 0.2) * CFrame.Angles(R(35), 0, 0), rgb(60, 120, 200), FAB)
+		elseif sect == "murong" then
+			-- 수경관(水鏡冠): 옥빛 띠 + 이마의 물거울(빛나는 테) + 양옆에 떠 있는 별 + 옥 패물
+			hairCap(BLACK)
+			H("Bun", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, top + 0.1, 0.12), BLACK, SM, BALL)
+			band(rgb(70, 170, 170), top * 0.42)
+			local mirror = CFrame.new(0, top * 0.52, fz - 0.08)
+			local m = H("Mirror", Vector3.new(0.05, 0.36, 0.36), mirror * CFrame.Angles(0, R(90), 0), rgb(220, 235, 240), METAL, CYL)
+			if m then
+				m.Reflectance = 0.5
+			end
+			H("MirrorRim", Vector3.new(0.04, 0.44, 0.44), mirror * CFrame.new(0, 0, 0.02) * CFrame.Angles(0, R(90), 0), rgb(80, 220, 210), NEON, CYL)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Star", Vector3.new(0.14, 0.14, 0.14), CFrame.new(sx * (hs.X / 2 + 0.26), top * 0.75, 0), rgb(180, 255, 250), NEON, BALL)
+				H("Pendant", Vector3.new(0.06, 0.42, 0.06), CFrame.new(sx * (hs.X / 2 + 0.06), top * 0.12, -0.1), rgb(80, 200, 180), Mat.Glass)
+			end
+		elseif sect == "peng" then
+			-- 오호 호두(虎頭) 투구: 검붉은 쇠 투구 + 검은 줄무늬 + 범 귀 + 금 이마판의 빛나는 범 눈 + 송곳니
+			H("Dome", Vector3.new(hs.X + 0.18, hs.Y * 0.5, hs.Z + 0.18), CFrame.new(0, top * 0.62, 0), c)
+			for k = -1, 1 do
+				H("Stripe", Vector3.new(0.08, 0.06, hs.Z * 0.72), CFrame.new(k * 0.28, top * 0.62 + hs.Y * 0.25 + 0.01, 0.02), BLACK)
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Ear", Vector3.new(0.28, 0.28, 0.1), CFrame.new(sx * hs.X * 0.34, top + 0.2, 0.05), c)
+				H("EarIn", Vector3.new(0.14, 0.14, 0.04), CFrame.new(sx * hs.X * 0.34, top + 0.18, -0.01), GOLD)
+				H("TigerEye", Vector3.new(0.13, 0.08, 0.04), CFrame.new(sx * 0.18, top * 0.46, fz - 0.17), rgb(255, 200, 40), NEON)
+				H("Fang", Vector3.new(0.08, 0.2, 0.06), CFrame.new(sx * 0.22, top * 0.22, fz - 0.14), rgb(250, 245, 235), SM)
+			end
+			H("TigerBrow", Vector3.new(hs.X * 0.72, 0.3, 0.08), CFrame.new(0, top * 0.42, fz - 0.12), GOLD)
+			for _, sx in ipairs({ -1, 1 }) do
+				H("Cheek", Vector3.new(0.08, hs.Y * 0.46, hs.Z * 0.5), CFrame.new(sx * (hs.X / 2 + 0.1), -top * 0.05, -hs.Z * 0.08), shade(c, 0.8))
+			end
+		else -- zhuge
+			-- 윤건(綸巾): 뒤로 기운 부드러운 비단 관 + 검은 띠 + 앞면 팔괘판(빛나는 옥) + 검은 끈
+			H("Lunjin", Vector3.new(hs.X + 0.06, hs.Y * 0.6, hs.Z * 0.85), CFrame.new(0, top * 0.8, 0.12) * CFrame.Angles(R(-12), 0, 0), c, FAB)
+			H("LunjinBand", Vector3.new(hs.X + 0.1, 0.14, hs.Z + 0.1), CFrame.new(0, top * 0.4, 0), rgb(40, 40, 50), FAB)
+			local bagua = CFrame.new(0, top * 0.66, fz - 0.04)
+			H("Bagua", Vector3.new(0.3, 0.3, 0.05), bagua * CFrame.Angles(0, 0, R(22.5)), GOLD)
+			H("Bagua", Vector3.new(0.3, 0.3, 0.05), bagua * CFrame.Angles(0, 0, R(67.5)), GOLD)
+			H("BaguaCore", Vector3.new(0.12, 0.12, 0.06), bagua * CFrame.new(0, 0, -0.02), JADE, NEON, BALL)
+			ribbons(rgb(40, 40, 50), 1.0)
+		end
+	end
+
 	---------------------------------------------------------------- 투구
 	it = items.helmet
 	local helmMesh = it and HELM_MESH[it.def.look or "cap"]
-	if it and helmMesh and head and GearMeshes and GearMeshes:FindFirstChild(helmMesh[1]) then
+	local sectLook = it and type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
+	if it and sectLook and head then
+		-- 문파 신물 관(冠): 머리 크기(hs)에 맞춰 파트로 짓는다. 문파마다 그 문파 옷(옷 이미지)과 같은 색·상징
+		buildSectHelm(sectLook, it.def.color)
+	elseif it and helmMesh and head and GearMeshes and GearMeshes:FindFirstChild(helmMesh[1]) then
 		-- 메시 투구: 폭을 머리에 맞추고, 아래 끝이 이마·귀 높이에 오게
 		local src = GearMeshes[helmMesh[1]]
 		local _, bsz = src:GetBoundingBox()
@@ -503,7 +742,27 @@ function ArmorLooks.apply(ctx, items)
 		local cw = ts.X * 0.8
 		local hinge = CFrame.new(0, ts.Y / 2 - 0.04, back + 0.02) * CFrame.Angles(math.rad(-6), 0, 0)
 		local cape = add("cloak", torso, "Cape", Vector3.new(cw, len, 0.05), hinge * CFrame.new(0, -len / 2, 0), c, FAB)
+		-- 경첩: 용접 대신 어깨선 Motor6D (CapeClient가 걷기·달리기·떨어짐·바람에 따라 Transform을 바꾼다).
+		--   옆자락은 따로 경첩을 달아 가운데 판과 조금 다르게 흔들린다 (천처럼)
+		local function hingeJoint(part, at, side)
+			local wc = part:FindFirstChildOfClass("WeldConstraint")
+			if wc then
+				wc:Destroy()
+			end
+			local m = Instance.new("Motor6D")
+			m.Name = "CapeHinge"
+			m.Part0 = torso
+			m.Part1 = part
+			local world = ctx.F(torso) * at
+			m.C0 = torso.CFrame:Inverse() * world
+			m.C1 = part.CFrame:Inverse() * world
+			m:SetAttribute("Side", side)
+			m:SetAttribute("Len", len)
+			m.Parent = part
+			game:GetService("CollectionService"):AddTag(m, "LCCape")
+		end
 		if cape then
+			hingeJoint(cape, hinge, 0)
 			decal(cape, { N.Back }, "cape_" .. look, nil, 1)
 			-- 양옆 자락: 어깨 끝에서 아래로 갈수록 바깥으로 퍼지고 몸 옆을 살짝 감싼다 (위는 가운데 판 밑에 겹쳐 숨는다)
 			--   → 뒤에서 보면 어깨는 좁고 밑단은 넓은 망토 모양 (단 색 띠까지)
@@ -511,8 +770,18 @@ function ArmorLooks.apply(ctx, items)
 			local sw = ts.X * 0.3
 			for _, sx in ipairs({ -1, 1 }) do
 				local side = hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03) * CFrame.Angles(0, math.rad(sx * 14), math.rad(sx * 7)) * CFrame.new(sx * sw / 2, -len * 0.48, 0)
-				add("cloak", torso, "CapeSide", Vector3.new(sw, len * 0.96, 0.05), side, shade(c, 0.92), FAB)
-				add("cloak", torso, "CapeSideHem", Vector3.new(sw, len * 0.06, 0.06), side * CFrame.new(0, -len * 0.45, 0), HEM[look] or shade(c, 0.6), FAB)
+				local sp = add("cloak", torso, "CapeSide", Vector3.new(sw, len * 0.96, 0.05), side, shade(c, 0.92), FAB)
+				local hem = add("cloak", torso, "CapeSideHem", Vector3.new(sw, len * 0.06, 0.06), side * CFrame.new(0, -len * 0.45, 0), HEM[look] or shade(c, 0.6), FAB)
+				if sp then
+					hingeJoint(sp, hinge * CFrame.new(sx * (cw / 2 - 0.22), 0, -0.03), sx)
+					if hem then
+						-- 단은 옆자락에 붙인다 (같이 흔들린다)
+						local wc = hem:FindFirstChildOfClass("WeldConstraint")
+						if wc then
+							wc.Part0 = sp
+						end
+					end
+				end
 			end
 			-- 어깨에 걸치는 깃 (앞에서 보이는 얇은 띠)
 			add("cloak", torso, "CapeCollar", Vector3.new(ts.X * 0.7, 0.1, ts.Z * 0.55), CFrame.new(0, ts.Y / 2 + 0.03, ts.Z * 0.2), shade(c, 0.75), FAB)
@@ -766,6 +1035,47 @@ function ArmorLooks.apply(ctx, items)
 				add("shield", ctx.lHand, "Scute", Vector3.new(0.08, 0.5, 0.5), at * CFrame.new(-0.13, math.cos(a) * 0.62, math.sin(a) * 0.62) * CFrame.Angles(math.rad(45) + a, 0, 0), shade(c, 0.75), WOOD)
 			end
 			add("shield", ctx.lHand, "Scute", Vector3.new(0.1, 0.6, 0.6), at * CFrame.new(-0.14, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), shade(c, 1.15), WOOD)
+		end
+	end
+
+	---------------------------------------------------------------- 문파 신물 세트 기운
+	-- ctx.sectSet = { sect, color }: 신물 셋을 다 입으면 몸 둘레에 문파 색 기운이 피어오르고 은은한 빛이 돈다
+	if ctx.sectSet and torso then
+		local col = ctx.sectSet.color
+		local g = add("set", torso, "SetAura", Vector3.new(ts.X + 0.4, ts.Y + 0.6, ts.Z + 0.4), CFrame.new(0, -ts.Y * 0.2, 0), col)
+		if g then
+			g.Transparency = 1
+			local bright = Color3.new(math.min(1, col.R * 1.4 + 0.25), math.min(1, col.G * 1.4 + 0.25), math.min(1, col.B * 1.4 + 0.25))
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "SetAura"
+			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			e.Color = ColorSequence.new(bright, col)
+			e.LightEmission = 0.8
+			e.Rate = 7
+			e.Lifetime = NumberRange.new(1.0, 1.6)
+			e.Speed = NumberRange.new(0.4, 1.0)
+			e.Acceleration = Vector3.new(0, 1.5, 0)
+			e.SpreadAngle = Vector2.new(30, 30)
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+			e.Parent = g
+			local w = Instance.new("ParticleEmitter")
+			w.Name = "SetWisp"
+			w.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			w.Color = ColorSequence.new(col)
+			w.LightEmission = 0.6
+			w.Rate = 3
+			w.Lifetime = NumberRange.new(1.2, 1.8)
+			w.Speed = NumberRange.new(0.2, 0.5)
+			w.Acceleration = Vector3.new(0, 1, 0)
+			w.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.6) })
+			w.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+			w.Parent = g
+			local l = Instance.new("PointLight")
+			l.Color = col
+			l.Brightness = 0.5
+			l.Range = 6
+			l.Parent = g
 		end
 	end
 
