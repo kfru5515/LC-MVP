@@ -233,6 +233,180 @@ function ArmorLooks.apply(ctx, items)
 	local front = -(ts.Z / 2 + (ctx.r15 and 0.06 or 0.14))
 	local back = ts.Z / 2 + (ctx.r15 and 0.06 or 0.14)
 
+	---------------------------------------------------------------- 문파 신물 의상 장식
+	-- 옷 이미지(문파 갑옷) 위에 문파마다 다른 상징물을 하나둘 단다 (개성: 염주·불진·쌍검·호리병·범가죽 …)
+	local function buildSectOutfit(sect, c)
+		local R = math.rad
+		local char = torso and torso.Parent
+		local function O(name, body, size, cf, color, mat, shape)
+			return add("armor", body, name, size, cf, color, mat or FAB, shape)
+		end
+		local hipL = CFrame.new(-ws.X / 2 - 0.08, -0.05, -0.05)
+		local hipR = CFrame.new(ws.X / 2 + 0.08, -0.05, -0.05)
+		-- 어깨에서 반대쪽 허리로 가로지르는 줄 위의 점 (t: 0 = 왼 어깨, 1 = 오른 옆구리), z = 앞/뒤
+		local function diag(t, z)
+			return CFrame.new(-ts.X * 0.38 + t * ts.X * 0.76, ts.Y * 0.42 - t * ts.Y * 0.88, z)
+		end
+		local function sash(col, z, w)
+			O("Sash", torso, Vector3.new(w or 0.24, ts.Y * 1.25, 0.05), CFrame.new(0, -ts.Y * 0.02, z) * CFrame.Angles(0, 0, R(41)), col)
+		end
+		if sect == "shaolin" then
+			-- 큰 나무 염주를 어깨에 걸쳐 가슴을 가로지른다 + 붉은 술 달린 큰 알
+			for k = 0, 10 do
+				O("Bead", torso, Vector3.new(0.22, 0.22, 0.22), diag(k / 10, front - 0.06), rgb(120, 72, 40), WOOD, BALL)
+			end
+			for k = 0, 10 do
+				O("Bead", torso, Vector3.new(0.2, 0.2, 0.2), diag(k / 10, back + 0.06), rgb(120, 72, 40), WOOD, BALL)
+			end
+			O("BigBead", torso, Vector3.new(0.32, 0.32, 0.32), diag(0.55, front - 0.1), rgb(170, 40, 30), WOOD, BALL)
+			O("Tassel", torso, Vector3.new(0.1, 0.42, 0.06), diag(0.55, front - 0.1) * CFrame.new(0, -0.32, 0), RED)
+		elseif sect == "wudang" then
+			-- 등에 비스듬히 멘 불진(拂塵: 나무 자루 + 흰 말총) + 허리 앞 태극 옥패
+			O("WhiskHandle", torso, Vector3.new(0.09, 1.3, 0.09), CFrame.new(0.15, 0.1, back + 0.06) * CFrame.Angles(0, 0, R(-28)), rgb(110, 70, 40), WOOD)
+			O("WhiskTop", torso, Vector3.new(0.14, 0.14, 0.14), CFrame.new(0.15, 0.1, back + 0.06) * CFrame.Angles(0, 0, R(-28)) * CFrame.new(0, 0.66, 0), GOLD, METAL, BALL)
+			O("WhiskHair", torso, Vector3.new(0.3, 0.8, 0.24), CFrame.new(0.15, 0.1, back + 0.08) * CFrame.Angles(0, 0, R(-28)) * CFrame.new(0, 1.05, 0), rgb(245, 245, 240))
+			local disc = CFrame.new(-0.25, -0.35, -(ws.Z / 2 + 0.08)) * CFrame.Angles(0, R(90), 0)
+			O("TaijiCord", waist, Vector3.new(0.05, 0.36, 0.04), CFrame.new(-0.25, -0.05, -(ws.Z / 2 + 0.06)), RED)
+			O("TaijiPlate", waist, Vector3.new(0.05, 0.36, 0.36), disc, rgb(240, 240, 232), Mat.Glass, CYL)
+			O("TaijiJade", waist, Vector3.new(0.06, 0.16, 0.16), disc * CFrame.new(-0.01, 0, 0), JADE, NEON, CYL)
+		elseif sect == "huashan" then
+			-- 분홍 비단 띠를 어깨에 두르고 매화 세 송이 + 허리 뒤로 늘어진 띠 자락
+			sash(rgb(236, 150, 180), front - 0.04)
+			for _, t in ipairs({ 0.2, 0.5, 0.8 }) do
+				local at = diag(t, front - 0.09)
+				for k = 0, 4 do
+					local a = k / 5 * math.pi * 2
+					O("Petal", torso, Vector3.new(0.12, 0.12, 0.06), at * CFrame.new(math.cos(a) * 0.1, math.sin(a) * 0.1, 0), rgb(255, 190, 215), SM, BALL)
+				end
+				O("FlowerHeart", torso, Vector3.new(0.08, 0.08, 0.06), at * CFrame.new(0, 0, -0.03), rgb(255, 220, 100), NEON, BALL)
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				O("SashTail", waist, Vector3.new(0.16, 1.0, 0.04), CFrame.new(sx * 0.15, -0.5, ws.Z / 2 + 0.08) * CFrame.Angles(R(8), 0, R(sx * 5)), rgb(236, 150, 180))
+			end
+		elseif sect == "emei" then
+			-- 흰 어깨걸이(숄) + 목에 건 흰 옥 염주 (U자)
+			for _, sx in ipairs({ -1, 1 }) do
+				O("Shawl", torso, Vector3.new(ts.X * 0.42, 0.14, ts.Z + 0.24), CFrame.new(sx * ts.X * 0.3, ts.Y / 2 + 0.02, 0) * CFrame.Angles(0, 0, R(sx * -14)), rgb(246, 242, 232))
+				O("ShawlDrape", torso, Vector3.new(ts.X * 0.3, ts.Y * 0.55, 0.06), CFrame.new(sx * ts.X * 0.24, ts.Y * 0.2, front - 0.02), rgb(246, 242, 232))
+			end
+			for k = 0, 8 do
+				local a = R(-70 + k * 17.5)
+				O("JadeBead", torso, Vector3.new(0.13, 0.13, 0.13), CFrame.new(math.sin(a) * ts.X * 0.24, ts.Y * 0.32 - math.cos(a) * ts.Y * 0.3, front - 0.1), rgb(220, 250, 235), Mat.Glass, BALL)
+			end
+			O("LotusBead", torso, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, ts.Y * 0.0, front - 0.12), rgb(255, 180, 205), NEON, BALL)
+		elseif sect == "kunlun" then
+			-- 흰 털 어깨 망토(목둘레 털) + 등에 짧은 흰 털 자락 + 얼음빛 걸쇠
+			O("FurCollar", torso, Vector3.new(ts.X * 0.95, 0.36, ts.Z + 0.36), CFrame.new(0, ts.Y / 2 + 0.06, 0.02), rgb(246, 248, 252))
+			for _, sx in ipairs({ -1, 1 }) do
+				O("FurShoulder", torso, Vector3.new(ts.X * 0.36, 0.3, ts.Z + 0.3), CFrame.new(sx * ts.X * 0.42, ts.Y / 2 - 0.04, 0.02) * CFrame.Angles(0, 0, R(sx * -18)), rgb(240, 244, 250))
+			end
+			O("FurBack", torso, Vector3.new(ts.X * 0.8, ts.Y * 0.6, 0.12), CFrame.new(0, ts.Y * 0.15, back + 0.04), rgb(240, 244, 250))
+			O("IceClasp", torso, Vector3.new(0.22, 0.22, 0.08), CFrame.new(0, ts.Y * 0.38, front - 0.12) * CFrame.Angles(0, 0, R(45)), rgb(150, 225, 255), NEON)
+		elseif sect == "kongtong" then
+			-- 주먹 쓰는 권사: 팔뚝에 감은 붕대 + 허리 매듭과 늘어진 끈
+			for _, nm in ipairs({ "LeftLowerArm", "RightLowerArm" }) do
+				local arm = char and char:FindFirstChild(nm)
+				if arm then
+					local as = arm.Size
+					for k = 0, 3 do
+						O("Wrap", arm, Vector3.new(as.X + 0.06, 0.1, as.Z + 0.06), CFrame.new(0, -as.Y * 0.4 + k * as.Y * 0.22, 0) * CFrame.Angles(0, 0, R((k % 2 == 0 and 6 or -6))), rgb(236, 226, 206))
+					end
+				end
+			end
+			O("Knot", waist, Vector3.new(0.3, 0.26, 0.16), CFrame.new(0.35, 0, -(ws.Z / 2 + 0.07)), c)
+			for _, dx in ipairs({ 0.28, 0.42 }) do
+				O("KnotTail", waist, Vector3.new(0.13, 0.9, 0.04), CFrame.new(dx, -0.55, -(ws.Z / 2 + 0.08)) * CFrame.Angles(0, 0, R(dx * 18)), c)
+			end
+		elseif sect == "qingcheng" then
+			-- 솔잎빛 허리끈 + 옆구리에 찬 죽간(대나무 두루마리)과 대나무 피리
+			O("Scroll", waist, Vector3.new(0.5, 0.18, 0.18), hipR * CFrame.new(0, -0.25, 0) * CFrame.Angles(0, R(90), R(80)), rgb(196, 176, 110), WOOD, CYL)
+			for k = -1, 1 do
+				O("ScrollTie", waist, Vector3.new(0.05, 0.2, 0.2), hipR * CFrame.new(0, -0.25 + k * 0.16, 0) * CFrame.Angles(0, 0, R(0)), rgb(60, 120, 70), FAB, CYL)
+			end
+			O("Flute", torso, Vector3.new(1.2, 0.1, 0.1), CFrame.new(0, 0, back + 0.08) * CFrame.Angles(0, 0, R(30)), rgb(140, 170, 90), WOOD, CYL)
+			O("PineTassel", waist, Vector3.new(0.1, 0.5, 0.05), hipL * CFrame.new(0, -0.3, 0), rgb(60, 120, 70))
+		elseif sect == "diancang" then
+			-- 양 어깨의 금빛 태양 견장(빛나는 해) + 햇살 테
+			for _, sx in ipairs({ -1, 1 }) do
+				local at = CFrame.new(sx * (ts.X / 2 + 0.05), ts.Y / 2 - 0.15, 0) * CFrame.Angles(0, 0, R(sx * -60))
+				O("SunPlate", torso, Vector3.new(0.08, 0.6, 0.6), at * CFrame.Angles(0, 0, R(90)) * CFrame.Angles(0, 0, 0), GOLD, METAL, CYL)
+				O("SunCore", torso, Vector3.new(0.1, 0.3, 0.3), at * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, R(90)), rgb(255, 150, 40), NEON, CYL)
+			end
+			sash(GOLD, front - 0.04, 0.14)
+		elseif sect == "zhongnan" then
+			-- 등에 엇갈려 멘 검집 둘 (검은 칼집, 은 손잡이)
+			for _, sx in ipairs({ -1, 1 }) do
+				local cf = CFrame.new(0, 0, back + 0.12) * CFrame.Angles(0, 0, R(sx * 32))
+				O("Scabbard", torso, Vector3.new(0.16, 2.0, 0.1), cf * CFrame.new(0, -0.15, 0), rgb(30, 30, 38), METAL)
+				O("ScabbardTip", torso, Vector3.new(0.18, 0.14, 0.12), cf * CFrame.new(0, -1.15, 0), rgb(200, 205, 215), METAL)
+				O("Hilt", torso, Vector3.new(0.08, 0.5, 0.08), cf * CFrame.new(0, 1.1, 0), rgb(200, 205, 215), METAL)
+				O("Guard", torso, Vector3.new(0.34, 0.06, 0.12), cf * CFrame.new(0, 0.85, 0), rgb(200, 205, 215), METAL)
+			end
+		elseif sect == "beggars" then
+			-- 허리에 찬 호리병(붉은 끈) + 옷에 덧댄 기운 천 조각들
+			local g = hipR * CFrame.new(0.05, -0.35, 0)
+			O("GourdBottom", waist, Vector3.new(0.46, 0.46, 0.46), g, rgb(196, 150, 70), WOOD, BALL)
+			O("GourdTop", waist, Vector3.new(0.3, 0.3, 0.3), g * CFrame.new(0, 0.34, 0), rgb(196, 150, 70), WOOD, BALL)
+			O("GourdCord", waist, Vector3.new(0.34, 0.06, 0.34), g * CFrame.new(0, 0.22, 0), RED)
+			O("Patch", torso, Vector3.new(0.4, 0.36, 0.04), CFrame.new(-ts.X * 0.22, ts.Y * 0.1, front - 0.02) * CFrame.Angles(0, 0, R(8)), rgb(150, 120, 70))
+			O("Patch", torso, Vector3.new(0.3, 0.3, 0.04), CFrame.new(ts.X * 0.26, -ts.Y * 0.22, front - 0.02) * CFrame.Angles(0, 0, R(-12)), rgb(90, 120, 80))
+			O("Patch", torso, Vector3.new(0.34, 0.3, 0.04), CFrame.new(ts.X * 0.15, ts.Y * 0.2, back + 0.02), rgb(130, 100, 60))
+		elseif sect == "tang" then
+			-- 가슴을 가로지르는 암기 띠(은 비수 여럿) + 허리 독주머니(녹색 빛)
+			sash(rgb(50, 30, 60), front - 0.04, 0.2)
+			for k = 1, 5 do
+				local at = diag(k / 6, front - 0.1)
+				O("Dart", torso, Vector3.new(0.06, 0.34, 0.04), at * CFrame.Angles(0, 0, R(41)), rgb(210, 215, 225), METAL)
+				O("DartTip", torso, Vector3.new(0.05, 0.08, 0.05), at * CFrame.Angles(0, 0, R(41)) * CFrame.new(0, 0.2, 0), rgb(90, 255, 120), NEON)
+			end
+			O("PoisonPouch", waist, Vector3.new(0.34, 0.4, 0.24), hipL * CFrame.new(0, -0.3, 0), shade(c, 0.8), LEATHER)
+			O("PoisonVial", waist, Vector3.new(0.12, 0.2, 0.12), hipL * CFrame.new(0, -0.05, -0.05), rgb(90, 255, 120), NEON)
+		elseif sect == "namgung" then
+			-- 푸른 비단 띠 + 왼가슴의 금빛 검 문장 + 등의 푸른 휘장
+			sash(rgb(60, 110, 190), front - 0.04)
+			local em = CFrame.new(-ts.X * 0.22, ts.Y * 0.18, front - 0.1)
+			O("CrestBlade", torso, Vector3.new(0.07, 0.5, 0.04), em, GOLD, METAL)
+			O("CrestGuard", torso, Vector3.new(0.24, 0.05, 0.04), em * CFrame.new(0, -0.12, 0), GOLD, METAL)
+			O("Banner", torso, Vector3.new(ts.X * 0.5, ts.Y * 0.9, 0.05), CFrame.new(0, -ts.Y * 0.1, back + 0.04), rgb(60, 110, 190))
+			O("BannerTrim", torso, Vector3.new(ts.X * 0.52, 0.08, 0.06), CFrame.new(0, -ts.Y * 0.55, back + 0.05), GOLD)
+		elseif sect == "murong" then
+			-- 허리 옆의 작은 물거울(빛 테) + 옥빛 술 + 어깨의 별 장식
+			local mcf = hipL * CFrame.new(-0.02, -0.25, 0) * CFrame.Angles(0, 0, R(90))
+			local m = O("HipMirror", waist, Vector3.new(0.05, 0.42, 0.42), CFrame.new(-ws.X / 2 - 0.1, -0.25, -0.05), rgb(220, 235, 240), METAL, CYL)
+			if m then
+				m.Reflectance = 0.5
+			end
+			O("HipMirrorRim", waist, Vector3.new(0.04, 0.48, 0.48), CFrame.new(-ws.X / 2 - 0.08, -0.25, -0.05), rgb(80, 220, 210), NEON, CYL)
+			O("MirrorTassel", waist, Vector3.new(0.08, 0.45, 0.06), CFrame.new(-ws.X / 2 - 0.1, -0.72, -0.05), rgb(80, 200, 180))
+			for _, sx in ipairs({ -1, 1 }) do
+				O("ShoulderStar", torso, Vector3.new(0.16, 0.16, 0.16), CFrame.new(sx * ts.X * 0.4, ts.Y / 2 + 0.1, 0), rgb(180, 255, 250), NEON, BALL)
+			end
+			local _ = mcf
+		elseif sect == "peng" then
+			-- 한쪽 어깨에 걸친 범가죽(줄무늬) + 범 얼굴 금 버클
+			local pelt = CFrame.new(-ts.X * 0.12, ts.Y * 0.12, 0) * CFrame.Angles(0, 0, R(30))
+			O("Pelt", torso, Vector3.new(0.6, ts.Y * 1.25, ts.Z + 0.14), pelt, rgb(220, 140, 50))
+			for k = -2, 2 do
+				O("PeltStripe", torso, Vector3.new(0.62, 0.08, ts.Z + 0.16), pelt * CFrame.new(0, k * 0.26, 0) * CFrame.Angles(0, 0, R(k * 8)), rgb(30, 22, 18))
+			end
+			O("TigerBuckle", waist, Vector3.new(0.5, 0.36, 0.06), CFrame.new(0, 0, -(ws.Z / 2 + 0.06)), GOLD, METAL)
+			for _, sx in ipairs({ -1, 1 }) do
+				O("BuckleEye", waist, Vector3.new(0.1, 0.06, 0.04), CFrame.new(sx * 0.1, 0.05, -(ws.Z / 2 + 0.1)), rgb(255, 80, 40), NEON)
+			end
+		else -- zhuge
+			-- 허리 옆에 꽂은 학우선(흰 깃털 부채) + 등의 팔괘 문양
+			local fan = hipR * CFrame.new(0.05, 0.1, 0) * CFrame.Angles(0, R(90), 0)
+			O("FanHandle", waist, Vector3.new(0.08, 0.5, 0.08), fan * CFrame.new(0, -0.1, 0), rgb(110, 70, 40), WOOD)
+			for k = -3, 3 do
+				O("Feather", waist, Vector3.new(0.05, 0.7, 0.14), fan * CFrame.Angles(R(k * 12), 0, 0) * CFrame.new(0, 0.45, 0), rgb(250, 250, 246))
+			end
+			local bg = CFrame.new(0, ts.Y * 0.05, back + 0.04)
+			O("Bagua", torso, Vector3.new(0.6, 0.6, 0.04), bg * CFrame.Angles(0, 0, R(22.5)), GOLD, METAL)
+			O("Bagua", torso, Vector3.new(0.6, 0.6, 0.04), bg * CFrame.Angles(0, 0, R(67.5)), GOLD, METAL)
+			O("BaguaCore", torso, Vector3.new(0.3, 0.3, 0.06), bg * CFrame.new(0, 0, 0.02), rgb(40, 40, 50), METAL, BALL)
+		end
+	end
+
 	---------------------------------------------------------------- 갑옷
 	local it = items.armor
 	if it then
@@ -279,6 +453,11 @@ function ArmorLooks.apply(ctx, items)
 			local g = add("armor", torso, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), c)
 			if g then
 				g.Transparency = 1
+			end
+			-- 문파 신물 갑옷이면 그 문파 상징물
+			local sl = type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
+			if sl and ctx.r15 then
+				buildSectOutfit(sl, c)
 			end
 		elseif chestSrc then
 			-- 메시 흉갑: 폭·두께를 몸통에 맞추고(세로는 폭 배율 그대로), 위 끝을 어깨선에 맞춘다
@@ -703,7 +882,10 @@ function ArmorLooks.apply(ctx, items)
 		-- 가슴 앞면에 끈(제 색) + 펜던트(아이템 색)
 		local look = it.def.look or "bead"
 		decal(torso, { N.Front }, "neck_" .. look .. "_fix", nil, 3)
-		decal(torso, { N.Front }, "neck_" .. look .. "_tint", it.def.color, 4)
+		if look ~= "chain" then
+			-- (사슬 목걸이의 마름모 펜던트는 뺐다: 가슴 한가운데 다이아몬드가 거슬려서, 2026-12-28)
+			decal(torso, { N.Front }, "neck_" .. look .. "_tint", it.def.color, 4)
+		end
 		local g = add("necklace", torso, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, ts.Y * 0.2, front), it.def.color)
 		if g then
 			g.Transparency = 1
@@ -1039,7 +1221,7 @@ function ArmorLooks.apply(ctx, items)
 	end
 
 	---------------------------------------------------------------- 문파 신물 세트 기운
-	-- ctx.sectSet = { sect, color }: 신물 셋을 다 입으면 몸 둘레에 문파 색 기운이 피어오르고 은은한 빛이 돈다
+	-- ctx.sectSet = { sect, color }: 신물 셋을 다 입으면 몸 둘레에 문파 색 기운(반짝이·옅은 연기)이 피어오른다
 	if ctx.sectSet and torso then
 		local col = ctx.sectSet.color
 		local g = add("set", torso, "SetAura", Vector3.new(ts.X + 0.4, ts.Y + 0.6, ts.Z + 0.4), CFrame.new(0, -ts.Y * 0.2, 0), col)
@@ -1071,11 +1253,7 @@ function ArmorLooks.apply(ctx, items)
 			w.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.6) })
 			w.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
 			w.Parent = g
-			local l = Instance.new("PointLight")
-			l.Color = col
-			l.Brightness = 0.5
-			l.Range = 6
-			l.Parent = g
+			-- (빛(PointLight)은 뺐다: 흰 옷이 하얗게 날아가서)
 		end
 	end
 
