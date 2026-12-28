@@ -549,7 +549,8 @@ humanoid = function(K, s, o)
 		K.ell("Torso", Vector3.new(TW, torsoH * 1.08, TD), torso * CFrame.new(0, 0.05 * k, 0), o.cloth, FAB)
 		K.ell("Chest", Vector3.new(TW * 1.02, torsoH * 0.6, TD * 1.04), torso * CFrame.new(0, torsoH * 0.2, -0.02 * k), o.cloth, FAB)
 		K.ell("Waist", Vector3.new(TW * 0.9, torsoH * 0.55, TD * 0.92), torso * CFrame.new(0, -torsoH * 0.3, 0), o.cloth, FAB)
-		K.ell("Shoulders", Vector3.new(2.3 * k * bw, 0.72 * k, TD), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
+		-- 어깨: 몸통보다 조금만 넓게 (2026-12-28 줄임: 예전 2.3배·높이 0.72면 어깨가 떡 벌어져 보였다)
+		K.ell("Shoulders", Vector3.new(TW * 1.05, 0.6 * k, TD), torso * CFrame.new(0, torsoH * 0.38, 0), o.cloth, FAB)
 		-- 교령 (V자 깃): 가슴 곡면을 따라 붙인다
 		for _, sx in ipairs({ -1, 1 }) do
 			K.part("Collar", Vector3.new(0.28 * k, torsoH * 0.82, 0.06 * k), torso * CFrame.new(sx * 0.24 * k, 0.1 * k, front(0.24 * k, -0.02 * k)) * CFrame.Angles(0, sx * math.rad(-12), math.rad(sx * -24)), trim, FAB)
@@ -580,8 +581,9 @@ humanoid = function(K, s, o)
 	end
 	if o.shoulder then
 		for _, sx in ipairs({ -1, 1 }) do
-			local pd = K.ell("Pauldron", Vector3.new(1.0 * k * bw, 0.6 * k, 1.25 * k), torso * CFrame.new(sx * 1.08 * k * bw, torsoH * 0.44, 0) * CFrame.Angles(0, 0, math.rad(sx * -20)), o.shoulder, METAL)
-			K.on(pd, "PauldronRim", Vector3.new(1.04 * k, 0.14 * k, 1.29 * k), CFrame.new(0, -0.18 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "ell")
+			-- 어깨받이: 어깨 관절을 덮을 만큼만 (예전 1.0×0.6×1.25는 머리만큼 컸다)
+			local pd = K.ell("Pauldron", Vector3.new(0.7 * k * (0.6 + bw * 0.4), 0.4 * k, 0.9 * k), torso * CFrame.new(sx * 1.0 * k * bw, torsoH * 0.44, 0) * CFrame.Angles(0, 0, math.rad(sx * -22)), o.shoulder, METAL)
+			K.on(pd, "PauldronRim", Vector3.new(0.74 * k, 0.09 * k, 0.94 * k), CFrame.new(0, -0.12 * k, 0), Color3.fromRGB(200, 160, 70), METAL, "ell")
 		end
 	end
 	if o.cape then
@@ -764,8 +766,8 @@ humanoid = function(K, s, o)
 	end
 	if o.fur then
 		-- 어깨를 덮은 털 망토
-		K.ell("FurMantle", Vector3.new(2.7 * k * bw, 0.9 * k, TD * 1.5), torso * CFrame.new(0, torsoH * 0.42, 0.08 * k), o.fur, FAB)
-		K.part("FurCape", Vector3.new(2.2 * k * bw, 2.4 * k, 0.12 * k), torso * CFrame.new(0, -0.3 * k, TD * 0.58) * CFrame.Angles(math.rad(6), 0, 0), shade(o.fur, 0.85), FAB)
+		K.ell("FurMantle", Vector3.new(TW * 1.2, 0.6 * k, TD * 1.35), torso * CFrame.new(0, torsoH * 0.42, 0.08 * k), o.fur, FAB)
+		K.part("FurCape", Vector3.new(TW * 0.95, 2.4 * k, 0.12 * k), torso * CFrame.new(0, -0.3 * k, TD * 0.58) * CFrame.Angles(math.rad(6), 0, 0), shade(o.fur, 0.85), FAB)
 	end
 	if o.beads then
 		-- 염주: 가슴 앞으로 늘어진 V자 구슬 + 가운데 큰 구슬
@@ -829,8 +831,8 @@ humanoid = function(K, s, o)
 	local upA, lowA = armLen * 0.5, armLen * 0.5
 	local armW = 0.5 * k * bw
 	for i, sx in ipairs({ -1, 1 }) do
-		local shoulder = torso * CFrame.new(sx * 1.12 * k * bw, torsoH * 0.38, 0)
-		K.ell("ShoulderJoint", Vector3.new(0.7 * k, 0.7 * k, 0.7 * k), shoulder, o.cloth, FAB)
+		local shoulder = torso * CFrame.new(sx * 1.04 * k * bw, torsoH * 0.38, 0)
+		K.ell("ShoulderJoint", Vector3.new(0.56 * k, 0.56 * k, 0.56 * k), shoulder, o.cloth, FAB)
 		if o.armsForward then
 			local upper = shoulder * CFrame.Angles(math.rad(90), 0, 0) -- 팔을 앞으로 (-Y가 앞)
 			K.part("Arm", Vector3.new(armW, upA, armW), upper * CFrame.new(0, -upA / 2, 0), o.cloth, FAB, "cyl")
@@ -1147,7 +1149,7 @@ local LOOKS = {
 		local seat = body * CFrame.new(0, H * 0.6 + 0.2 * k, s * 0.02)
 		local torso = seat * CFrame.new(0, 0.95 * k, 0)
 		K.ell("RiderTorso", Vector3.new(1.6 * k, 1.8 * k, 1.0 * k), torso, Color3.fromRGB(80, 60, 44), FAB)
-		K.ell("RiderShoulders", Vector3.new(1.95 * k, 0.6 * k, 1.0 * k), torso * CFrame.new(0, 0.6 * k, 0), Color3.fromRGB(80, 60, 44), FAB)
+		K.ell("RiderShoulders", Vector3.new(1.72 * k, 0.55 * k, 1.0 * k), torso * CFrame.new(0, 0.6 * k, 0), Color3.fromRGB(80, 60, 44), FAB)
 		K.ell("RiderBelt", Vector3.new(1.5 * k, 0.3 * k, 0.98 * k), torso * CFrame.new(0, -0.55 * k, 0), Color3.fromRGB(40, 30, 24), LEATHER)
 		for _, sx in ipairs({ -1, 1 }) do
 			K.part("RiderCollar", Vector3.new(0.26 * k, 1.4 * k, 0.06 * k), torso * CFrame.new(sx * 0.22 * k, 0.1 * k, -0.47 * k) * CFrame.Angles(0, sx * math.rad(-10), math.rad(sx * -24)), Color3.fromRGB(50, 38, 28), FAB)
