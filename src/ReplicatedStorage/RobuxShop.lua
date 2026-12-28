@@ -62,7 +62,7 @@ RobuxShop.products = {
 	--   계정당 주(수요일 0시 한국 시간에 초기화) 10개까지. 확률은 상점 창에 모두 보인다
 	{
 		key = "bundle", id = 0, price = 199, icon = "袋", name = "강호 보따리", weekly = 10, random = true,
-		desc = "10번 열 수 있는 보따리 (6분마다 1번) · 재료·물약·강화부적 · 10번째에 행운 주머니 + 5% 확률로 명문 보따리 3개 · 계정당 주 10개",
+		desc = "10번 열 수 있는 보따리 (6분마다 1번) · 재료·물약·강화부적·탈것 외형 · 10번째에 행운 주머니 + 5% 확률로 명문 보따리 3개 · 계정당 주 10개",
 		grant = { bundle = "gangho" },
 	},
 }
@@ -78,7 +78,10 @@ RobuxShop.bundles = {
 		item = "bundle_gangho",
 		name = "강호 보따리",
 		draws = {
-			{ chance = 0.22, items = { { "mat_hide", 12 }, { "mat_ore", 12 } }, label = "하급 재료 꾸러미 (짐승 가죽·철광석 12개씩)" },
+			{ chance = 0.07, items = { { "mountskin_redhare_3", 1 } }, label = "탈것 외형: 적토마 (3일)" },
+			{ chance = 0.07, items = { { "mountskin_jadedeer_3", 1 } }, label = "탈것 외형: 옥록 (3일)" },
+			{ chance = 0.05, items = { { "mountskin_goldtiger_3", 1 } }, label = "탈것 외형: 금호 (3일)" },
+			{ chance = 0.03, items = { { "mountskin_azureqilin_3", 1 } }, label = "탈것 외형: 청린 (3일)", rare = true },
 			{ chance = 0.20, items = { { "mat_steel", 8 }, { "mat_silk", 8 } }, label = "중급 재료 꾸러미 (정련 강철·비단실 8개씩)" },
 			{ chance = 0.10, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
 			{ chance = 0.03, items = { { "mat_heaven_silk", 3 }, { "mat_demon_crystal", 3 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 3개씩)" },
@@ -89,7 +92,11 @@ RobuxShop.bundles = {
 		},
 		lucky = {
 			name = "강호 행운 주머니",
-			{ chance = 0.85, items = { { "potion_hp2", 20 }, { "potion_mp2", 10 } }, label = "상급 물약 큰 꾸러미 (상급 생기 20·상급 마나 10)" },
+			{ chance = 0.75, items = { { "potion_hp2", 20 }, { "potion_mp2", 10 } }, label = "상급 물약 큰 꾸러미 (상급 생기 20·상급 마나 10)" },
+			{ chance = 0.04, items = { { "mountskin_redhare_7", 1 } }, label = "탈것 외형: 적토마 (7일)", rare = true },
+			{ chance = 0.03, items = { { "mountskin_jadedeer_7", 1 } }, label = "탈것 외형: 옥록 (7일)", rare = true },
+			{ chance = 0.02, items = { { "mountskin_goldtiger_7", 1 } }, label = "탈것 외형: 금호 (7일)", rare = true },
+			{ chance = 0.01, items = { { "mountskin_azureqilin_7", 1 } }, label = "탈것 외형: 청린 (7일)", rare = true },
 			{ chance = 0.05, items = { { "mat_xuan", 6 }, { "mat_jade", 6 } }, label = "상급 재료 꾸러미 (현철·옥석 6개씩)" },
 			{ chance = 0.05, items = { { "scroll_armor", 1 } }, label = "방어구 강화부적 1장", rare = true },
 			{ chance = 0.04, items = { { "scroll_accessory", 1 } }, label = "장신구 강화부적 1장", rare = true },
@@ -113,7 +120,9 @@ RobuxShop.bundles = {
 		},
 		lucky = {
 			name = "명문 행운 주머니",
-			{ chance = 0.80, items = { { "mat_heaven_silk", 6 }, { "mat_demon_crystal", 6 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 6개씩)" },
+			{ chance = 0.72, items = { { "mat_heaven_silk", 6 }, { "mat_demon_crystal", 6 } }, label = "최상급 재료 꾸러미 (천잠사·마정석 6개씩)" },
+			{ chance = 0.05, items = { { "mountskin_goldtiger_30", 1 } }, label = "탈것 외형: 금호 (30일)", rare = true },
+			{ chance = 0.03, items = { { "mountskin_azureqilin_30", 1 } }, label = "탈것 외형: 청린 (30일)", rare = true },
 			{ chance = 0.10, items = { { "scroll_armor", 1 } }, label = "방어구 강화부적 1장", rare = true },
 			{ chance = 0.06, items = { { "scroll_accessory", 1 } }, label = "장신구 강화부적 1장", rare = true },
 			{ chance = 0.03, items = { { "scroll_enhance", 1 } }, label = "무기 강화부적 1장", rare = true },
@@ -141,7 +150,8 @@ RobuxShop.bundles = {
 			{ chance = 0.30, items = { { "scroll_enhance_b", 1 } }, label = "축복받은 무기 강화부적 1장", rare = true },
 			{ chance = 0.20, items = { { "scroll_enhance", 1 } }, label = "무기 강화부적 1장", rare = true },
 			{ chance = 0.30, items = { { "mat_cheonma_core", 2 } }, label = "천마 혈정 2개", rare = true },
-			{ chance = 0.20, sectMat = 5, label = "문파 신물 재료 5개 (전수받은 문파)", rare = true },
+			{ chance = 0.15, sectMat = 5, label = "문파 신물 재료 5개 (전수받은 문파)", rare = true },
+			{ chance = 0.05, items = { { "mountskin_azureqilin_30", 1 } }, label = "탈것 외형: 청린 (30일)", rare = true },
 		},
 	},
 }

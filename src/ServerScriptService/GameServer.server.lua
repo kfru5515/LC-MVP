@@ -379,7 +379,7 @@ local function applyBuffEffects(player)
 			local mounted = skin ~= nil
 			local sprint = (r.sprinting and (r.stamina or STAMINA_MAX) > 0) and (mounted and MOUNT_SPRINT_BONUS or SPRINT_BONUS) or 0
 			-- 탈것마다 빠르기가 다르다 (ItemData speed: 준마 16 … 기린 23)
-			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint + (mounted and ItemData.mountSpeed(skin) or 0)
+			hum.WalkSpeed = BASE_WALKSPEED + totals.speed + sprint + (mounted and (char:GetAttribute("MountSpeed") or ItemData.mountSpeed(skin)) or 0)
 		end
 	end
 	-- 받는 피해: 방어구는 AC(명중을 피하고 맞을 때마다 피해를 조금 막는다), 버프는 비율로 줄인다
@@ -1327,6 +1327,8 @@ local function pushState(player)
 		equipment = equipment,
 		pvp = pvpMode[player] == true,
 		inventory = inventory,
+		mountSkins = data.mountSkins, -- 탈것 외형 변경권: { [외형] = 끝나는 시각 } (Mounts)
+		mountLook = data.mountLook,
 		settings = (PlayerData.Account(player) or {}).settings,
 	})
 end
@@ -1817,6 +1819,14 @@ useItemRemote.OnServerEvent:Connect(function(player, uid)
 		end
 		return
 	end
+	if def and def.type == "mountskin" then
+		-- 탈것 외형 변경권 (Mounts)
+		local A = require(script.Parent:WaitForChild("ServerApi"))
+		if A.useMountSkin then
+			A.useMountSkin(player, data, item)
+		end
+		return
+	end
 	useConsumable(player, data, item.id)
 end)
 
@@ -2157,8 +2167,8 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	if not def then
 		return
 	end
-	if def.type == "bundle" then
-		notify(player, "보따리는 팔 수 없습니다.")
+	if def.type == "bundle" or def.type == "mountskin" then
+		notify(player, def.type == "bundle" and "보따리는 팔 수 없습니다." or "탈것 외형 변경권은 팔 수 없습니다.")
 		return
 	end
 	-- 강화부적은 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)

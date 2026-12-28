@@ -862,6 +862,26 @@ function ItemData.enhanceOutcomes(level, blessed)
 end
 
 -- 탈것 이름(MountLooks 스킨) → 탔을 때 더 붙는 이동 속도 (GameServer 이동 속도 계산)
+-- 탈것 외형 변경권 (기간제, 보따리에서만 나온다): 쓰면 그 날수만큼 타는 탈것의 모습이 바뀐다 (빠르기는 그대로, Mounts)
+--   같은 외형을 또 쓰면 기간이 늘어난다. id: mountskin_<외형>_<날수>
+ItemData.mountSkins = {
+	{ "redhare", "적토마", "🐎" },
+	{ "jadedeer", "옥록", "🦌" },
+	{ "goldtiger", "금호", "🐅" },
+	{ "azureqilin", "청린", "🐉" },
+}
+ItemData.mountSkinName = {}
+for _, e in ipairs(ItemData.mountSkins) do
+	ItemData.mountSkinName[e[1]] = e[2]
+	for _, days in ipairs({ 3, 7, 30 }) do
+		ItemData.items["mountskin_" .. e[1] .. "_" .. days] = {
+			name = string.format("탈것 외형: %s (%d일)", e[2], days), type = "mountskin", stackable = true,
+			skin = e[1], days = days, rare = days >= 7, icon = e[3], color = Color3.fromRGB(200, 170, 230),
+			desc = string.format("쓰면 %d일 동안 타는 탈것이 %s 모습이 된다 (빠르기는 그대로) · 같은 외형은 기간이 늘어난다", days, e[2]),
+		}
+	end
+end
+
 function ItemData.mountSpeed(skin)
 	for _, def in pairs(ItemData.items) do
 		if def.type == "mount" and def.mount == skin then

@@ -6,6 +6,8 @@
 --   타는 동안 무기는 등에 비스듬히 멘다 (GameServer.applyVisuals가 "Mounted" 속성을 본다).
 --   공격·스킬을 쓰거나(GameServer.lockMovement) 맞으면 내린다. 최근 5초 안에 맞았으면 탈 수 없다.
 --   캐릭터 속성 "Mounted" = 스킨 id → 모든 클라이언트(MountClient)가 탄 자세와 말 달리기 동작을 그린다.
+--   외형 변경권(ItemData type "mountskin", 보따리): data.mountSkins = { [외형] = 끝나는 시각(os.time) }, data.mountLook = 마지막에 쓴 외형.
+--   타면 기간이 남은 외형으로 그린다 (빠르기는 탄 탈것 그대로: 캐릭터 속성 "MountSpeed"). 기간이 끝나면 남은 다른 외형, 없으면 원래 모습.
 -- 원격: MountToggle (C→S)
 
 local Players = game:GetService("Players")
@@ -58,6 +60,27 @@ local function ownedMount(data)
 	return best or any
 end
 
+-- 지금 쓸 외형 (기간이 남은 것). 마지막에 쓴 것을 먼저, 끝났으면 가장 오래 남은 것. 끝난 외형은 지운다
+local function activeLook(data)
+	local skins = data.mountSkins
+	if type(skins) ~= "table" then
+		return nil
+	end
+	local now = os.time()
+	local best, bestT
+	for skin, t in pairs(skins) do
+		if type(t) ~= "number" or t <= now or not MountLooks.SKINS[skin] then
+			skins[skin] = nil
+		elseif not bestT or t > bestT then
+			best, bestT = skin, t
+		end
+	end
+	if data.mountLook and skins[data.mountLook] then
+		return data.mountLook
+	end
+	return best
+end
+
 -- 땅에서 먼지가 피어오른다 (타고 내릴 때)
 local function puff(pos)
 	local p = Instance.new("Part")
@@ -98,6 +121,8 @@ local function dismount(player, why)
 		end
 	end
 	char:SetAttribute("Mounted", nil)
+	char:SetAttribute("MountSpeed", nil)
+	char:SetAttribute("MountItem", nil)
 	if Api.refreshVisuals then
 		Api.refreshVisuals(player) -- 등에 멘 무기를 다시 손에
 	end
@@ -147,7 +172,8 @@ local function mount(player)
 	-- R15: 엉덩이(HumanoidRootPart 아래) 높이 = HipHeight / R6: 다리 2스터드가 더해진다
 	hum.HipHeight = r15 and MountLooks.SADDLE or (MountLooks.SADDLE - 2)
 
-	local model = MountLooks.build(def.mount)
+	local look = activeLook(data) or def.mount
+	local model = MountLooks.build(look)
 	local body = model.PrimaryPart
 	-- 안장(원점)을 HumanoidRootPart 바닥(엉덩이)에 맞춘다
 	local saddle = CFrame.new(0, -root.Size.Y / 2, 0.15)
@@ -161,7 +187,9 @@ local function mount(player)
 	j.C1 = bodyOffset:Inverse()
 	j.Parent = root
 	model.Parent = char
-	char:SetAttribute("Mounted", def.mount)
+	char:SetAttribute("Mounted", look)
+	char:SetAttribute("MountSpeed", def.speed or 16) -- 외형이 바뀌어도 빠르기는 탄 탈것 것 (GameServer)
+	char:SetAttribute("MountItem", def.mount)
 	if Api.refreshVisuals then
 		Api.refreshVisuals(player) -- 무기를 등에 멘다 (두 손은 고삐)
 	end
@@ -186,7 +214,7 @@ toggleRemote.OnServerEvent:Connect(function(player, uid)
 			local def = ItemData.items[it.id]
 			if it.uid == uid and def and def.type == "mount" then
 				local riding = char and char:GetAttribute("Mounted")
-				if riding and riding == def.mount then
+				if riding and char:GetAttribute("MountItem") == def.mount then
 					dismount(player)
 					return
 				end
@@ -208,6 +236,34 @@ end)
 
 Api.dismount = function(player, why)
 	dismount(player, why)
+end
+
+-- 외형 변경권 쓰기 (가방에서 누르면 GameServer가 부른다): 한 장 쓰고 그 외형 기간을 늘린다. 타고 있으면 바로 바꿔 탄다
+Api.useMountSkin = function(player, data, item)
+	local def = ItemData.items[item.id]
+	if not (def and def.type == "mountskin" and MountLooks.SKINS[def.skin]) then
+		return false
+	end
+	if type(data.mountSkins) ~= "table" then
+		data.mountSkins = {}
+	end
+	local now = os.time()
+	local from = math.max(tonumber(data.mountSkins[def.skin]) or 0, now)
+	data.mountSkins[def.skin] = from + def.days * 86400
+	data.mountLook = def.skin
+	item.count = (item.count or 1) - 1
+	if item.count <= 0 then
+		Api.removeItem(data, item.uid)
+	end
+	local left = data.mountSkins[def.skin] - now
+	Api.notify(player, string.format("탈것 외형 「%s」 적용! 남은 기간 %d일 %d시간 (빠르기는 그대로)", ItemData.mountSkinName[def.skin] or def.skin, left // 86400, (left % 86400) // 3600))
+	local char = player.Character
+	if char and char:GetAttribute("Mounted") then
+		dismount(player)
+		mount(player)
+	end
+	Api.pushState(player)
+	return true
 end
 
 ---------------------------------------------------------------------
