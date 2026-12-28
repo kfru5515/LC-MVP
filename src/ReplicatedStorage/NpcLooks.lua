@@ -274,13 +274,17 @@ function M.build(model, base, st, pose)
 	-------------------------------------------------- 몸 (로블록스 아바타 비례: 머리 1.2 · 몸통 2×2×1 · 팔다리 1×2×1, K배)
 	local K = 1.15
 	local BW = W -- 몸통 너비 배율 (장사·여인)
-	local legW = K * (st.female and 0.92 or 1)
+	-- 어깨·팔·다리 너비는 플레이어(R15) 비율에 맞춘다 (2026-12-28: 예전 2K 몸통 + 1K 팔은 어깨가 떡 벌어져 보였다)
+	local TWD = 1.75 * K * BW -- 몸통 너비
+	local AW = 0.9 * K -- 팔 굵기
+	local legW = 0.85 * K * (st.female and 0.92 or 1)
+	local LX = 0.45 * K -- 다리 중심 x
 	local hipY, chestY, headY
 	local pantsC = st.pants or shade(robe, 0.55)
 	local bootC = st.boots or BLACK
 	-- 몸통 블록: 겉옷 색. 이름 Torso = NPC 기준(NpcIdle이 방향·높이를 읽는다)
 	local function trunk()
-		local torso = P("Torso", Vector3.new(2 * K * BW, 2 * K, K), CFrame.new(0, hipY + K, 0), robe, FAB)
+		local torso = P("Torso", Vector3.new(TWD, 2 * K, K), CFrame.new(0, hipY + K, 0), robe, FAB)
 		torso.CanCollide = true
 		torso.CanQuery = true
 		-- 교령: 속옷 깃 + V자 겉깃 + 허리띠
@@ -289,7 +293,7 @@ function M.build(model, base, st, pose)
 		for _, sx in ipairs({ -1, 1 }) do
 			P("Collar", Vector3.new(0.26, 1.3, 0.05), CFrame.new(sx * 0.26, hipY + 2 * K - 0.62, front - 0.01) * CFrame.Angles(0, 0, math.rad(sx * -24)), trim, FAB)
 		end
-		P("Sash", Vector3.new(2 * K * BW + 0.08, 0.42, K + 0.08), CFrame.new(0, hipY + 0.3, 0), sash, FAB)
+		P("Sash", Vector3.new(TWD + 0.08, 0.42, K + 0.08), CFrame.new(0, hipY + 0.3, 0), sash, FAB)
 		return torso, front
 	end
 
@@ -302,30 +306,30 @@ function M.build(model, base, st, pose)
 		hipY = 0.75
 		torso, front = trunk()
 		for _, sx in ipairs({ -1, 1 }) do
-			P("Leg", Vector3.new(legW, K, 2 * K), CFrame.new(sx * 0.5 * K, hipY + K / 2, -K * 0.5), pantsC, FAB)
-			P("Shoe", Vector3.new(legW + 0.04, K * 0.9, 0.3), CFrame.new(sx * 0.5 * K, hipY + K / 2, -K * 1.5 - 0.12), bootC, LEATHER)
+			P("Leg", Vector3.new(legW, K, 2 * K), CFrame.new(sx * LX, hipY + K / 2, -K * 0.5), pantsC, FAB)
+			P("Shoe", Vector3.new(legW + 0.04, K * 0.9, 0.3), CFrame.new(sx * LX, hipY + K / 2, -K * 1.5 - 0.12), bootC, LEATHER)
 		end
 		-- 무릎을 덮는 도포 자락
-		P("Lap", Vector3.new(2 * K * BW + 0.2, 0.3, 2 * K + 0.1), CFrame.new(0, hipY + K + 0.12, -K * 0.5), robe, FAB)
-		P("LapHem", Vector3.new(2 * K * BW + 0.24, 0.12, 0.2), CFrame.new(0, hipY + K + 0.12, -K * 1.5 - 0.02), trim, FAB)
+		P("Lap", Vector3.new(TWD + 0.2, 0.3, 2 * K + 0.1), CFrame.new(0, hipY + K + 0.12, -K * 0.5), robe, FAB)
+		P("LapHem", Vector3.new(TWD + 0.24, 0.12, 0.2), CFrame.new(0, hipY + K + 0.12, -K * 1.5 - 0.02), trim, FAB)
 	else
 		hipY = 2 * K
 		-- 다리: 넓적다리(도포에 가림) + 정강이(Ankle) + 신발(Shoe). 마을 사람은 Ankle·Shoe를 움직여 걷는다
 		for _, sx in ipairs({ -1, 1 }) do
-			P("UpperLeg", Vector3.new(legW, K, K), CFrame.new(sx * 0.5 * K, hipY - K / 2, 0), pantsC, FAB)
-			P("Ankle", Vector3.new(legW, K - 0.35, K), CFrame.new(sx * 0.5 * K, 0.35 + (K - 0.35) / 2, 0), pantsC, FAB)
-			P("Shoe", Vector3.new(legW + 0.04, 0.36, K + 0.1), CFrame.new(sx * 0.5 * K, 0.18, -0.05), bootC, LEATHER)
+			P("UpperLeg", Vector3.new(legW, K, K), CFrame.new(sx * LX, hipY - K / 2, 0), pantsC, FAB)
+			P("Ankle", Vector3.new(legW, K - 0.35, K), CFrame.new(sx * LX, 0.35 + (K - 0.35) / 2, 0), pantsC, FAB)
+			P("Shoe", Vector3.new(legW + 0.04, 0.36, K + 0.1), CFrame.new(sx * LX, 0.18, -0.05), bootC, LEATHER)
 		end
 		torso, front = trunk()
 		-- 도포 자락: 허리에서 정강이 중간까지 내려오는 상자 (로블록스 로브처럼)
 		local skirtBot = 0.85
-		P("RobeSkirt", Vector3.new(2 * K * BW + 0.12, hipY - skirtBot, K + 0.14), CFrame.new(0, (hipY + skirtBot) / 2, 0), robe, FAB)
-		P("RobeHem", Vector3.new(2 * K * BW + 0.16, 0.16, K + 0.18), CFrame.new(0, skirtBot + 0.08, 0), trim, FAB)
+		P("RobeSkirt", Vector3.new(TWD + 0.12, hipY - skirtBot, K + 0.14), CFrame.new(0, (hipY + skirtBot) / 2, 0), robe, FAB)
+		P("RobeHem", Vector3.new(TWD + 0.16, 0.16, K + 0.18), CFrame.new(0, skirtBot + 0.08, 0), trim, FAB)
 		P("RobeFront", Vector3.new(0.2, hipY - skirtBot, 0.04), CFrame.new(0.3, (hipY + skirtBot) / 2, -(K + 0.14) / 2 - 0.02), trim, FAB)
 	end
 	chestY = hipY + K -- 가슴 가운데
 	if st.vest then
-		P("Vest", Vector3.new(2 * K * BW + 0.08, 1.7, K + 0.08), CFrame.new(0, chestY + 0.1, 0), st.vest, LEATHER)
+		P("Vest", Vector3.new(TWD + 0.08, 1.7, K + 0.08), CFrame.new(0, chestY + 0.1, 0), st.vest, LEATHER)
 	end
 	if st.apron then
 		P("ApronTop", Vector3.new(1.2, 1.1, 0.06), CFrame.new(0, chestY - 0.1, front - 0.03), st.apron, FAB)
@@ -353,7 +357,7 @@ function M.build(model, base, st, pose)
 	local sleeveC = st.bareArms and skin or robe
 	for i, sx in ipairs({ -1, 1 }) do
 		local holds = st.prop and i == 2 -- 오른손에 소품: 로블록스 도구 든 자세처럼 팔을 앞으로 든다
-		local pivot = CFrame.new(sx * (K * BW + K / 2), shoulderY - K / 2, 0) -- 어깨 관절
+		local pivot = CFrame.new(sx * (TWD / 2 + AW / 2 - 0.08), shoulderY - K / 2, 0) -- 어깨 관절
 		local rot
 		if holds and not sitting then
 			rot = CFrame.Angles(math.rad(80), 0, 0)
@@ -364,13 +368,13 @@ function M.build(model, base, st, pose)
 		end
 		local arm = pivot * rot
 		local sleeveLen = 2 * K - 0.42
-		P("Sleeve", Vector3.new(K, sleeveLen, K), arm * CFrame.new(0, K / 2 - sleeveLen / 2, 0), sleeveC, st.bareArms and SM or FAB)
+		P("Sleeve", Vector3.new(AW, sleeveLen, AW), arm * CFrame.new(0, K / 2 - sleeveLen / 2, 0), sleeveC, st.bareArms and SM or FAB)
 		if not st.bareArms then
-			P("Cuff", Vector3.new(K + 0.08, 0.16, K + 0.08), arm * CFrame.new(0, K / 2 - sleeveLen + 0.08, 0), trim, FAB)
+			P("Cuff", Vector3.new(AW + 0.08, 0.16, AW + 0.08), arm * CFrame.new(0, K / 2 - sleeveLen + 0.08, 0), trim, FAB)
 		else
-			P("Bracer", Vector3.new(K + 0.06, 0.5, K + 0.06), arm * CFrame.new(0, K / 2 - sleeveLen + 0.3, 0), rgb(70, 50, 36), LEATHER)
+			P("Bracer", Vector3.new(AW + 0.06, 0.5, AW + 0.06), arm * CFrame.new(0, K / 2 - sleeveLen + 0.3, 0), rgb(70, 50, 36), LEATHER)
 		end
-		local h = P("Hand", Vector3.new(K - 0.04, 0.42, K - 0.04), arm * CFrame.new(0, K / 2 - sleeveLen - 0.21, 0), st.gloves or skin, SM)
+		local h = P("Hand", Vector3.new(AW - 0.04, 0.42, AW - 0.04), arm * CFrame.new(0, K / 2 - sleeveLen - 0.21, 0), st.gloves or skin, SM)
 		hands[i] = h
 	end
 
