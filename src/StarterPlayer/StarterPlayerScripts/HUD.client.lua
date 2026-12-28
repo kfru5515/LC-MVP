@@ -2749,6 +2749,14 @@ local function itemTipText(item, def, equipped)
 	if def.crafted then
 		table.insert(lines, '<font color="#E8C86A">제작 전용 장비</font>')
 	end
+	-- 문파 신물: 세트 효과 (같은 문파 무기·갑옷·투구 셋)
+	local set = def.sect and require(ReplicatedStorage:WaitForChild("SectArts")).sets[def.sect]
+	if set then
+		local n = lastState and type(lastState.sectPieces) == "table" and lastState.sectPieces[def.sect] or 0
+		local on = n >= 3
+		table.insert(lines, string.format('<font color="%s">세트 (%d/3) 「%s」 %s</font>', on and "#82E696" or "#8C8070", math.min(n, 3), set.name, set.han))
+		table.insert(lines, string.format('<font color="%s">  %s</font>', on and "#B8F0C0" or "#8C8070", set.desc))
+	end
 	if def.level then
 		table.insert(lines, "착용 Lv." .. def.level .. " 이상")
 	end

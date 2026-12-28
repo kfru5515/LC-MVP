@@ -42,6 +42,66 @@ SectArts.list = {
 		lore = "구름을 밟고 오르는 곤륜의 신법.", trial = { monsters = { "tiger", "bear" }, count = 24 } },
 }
 
+-- 문파 신물 세트 효과 (심법): 같은 문파의 신물 무기·갑옷·투구 셋을 모두 입으면 늘 켜지는 패시브.
+--   효과 키는 비전과 같다 (totals가 더한다). 세트를 갖추면 몸에 문파 색 기운이 감돈다 (ArmorLooks)
+SectArts.SET_SLOTS = { "weapon", "armor", "helmet" }
+SectArts.sets = {
+	shaolin = { name = "금강불괴신공", han = "金剛不壞神功", desc = "최대 체력 +12% · 받는 피해 -5%", fx = { hpPct = 0.12, reduction = 0.05 } },
+	wudang = { name = "태극신공", han = "太極神功", desc = "받는 피해 -8% · 준 피해의 2% 체력 회복", fx = { reduction = 0.08, leech = 0.02 } },
+	huashan = { name = "자하신공", han = "紫霞神功", desc = "치명타 +8% · 피해 +2", fx = { crit = 0.08, dmg = 2 } },
+	emei = { name = "아미구양공", han = "峨嵋九陽功", desc = "준 피해의 4% 체력 회복 · 최대 체력 +6%", fx = { leech = 0.04, hpPct = 0.06 } },
+	kunlun = { name = "태허현공", han = "太虛玄功", desc = "이동 +2 · 받는 피해 -5% · 명중 +2%", fx = { speed = 2, reduction = 0.05, hit = 0.02 } },
+	kongtong = { name = "칠상신공", han = "七傷神功", desc = "피해 +5 · 명중 +4%", fx = { dmg = 5, hit = 0.04 } },
+	qingcheng = { name = "송학신공", han = "松鶴神功", desc = "치명타 +5% · 이동 +2", fx = { crit = 0.05, speed = 2 } },
+	diancang = { name = "사일신공", han = "射日神功", desc = "명중 +8% · 치명타 +4%", fx = { hit = 0.08, crit = 0.04 } },
+	zhongnan = { name = "중양신공", han = "重陽神功", desc = "경험치 +10% · 받는 피해 -4%", fx = { expPct = 0.10, reduction = 0.04 } },
+	beggars = { name = "항룡십팔장", han = "降龍十八掌", desc = "피해 +4 · 금전 +10%", fx = { dmg = 4, goldPct = 0.10 } },
+	tang = { name = "만독불침", han = "萬毒不侵", desc = "타격 때 독 확률 +15% · 받는 피해 -3%", fx = { poison = 0.15, reduction = 0.03 } },
+	namgung = { name = "제왕검형", han = "帝王劍形", desc = "피해 +4 · 명중 +5%", fx = { dmg = 4, hit = 0.05 } },
+	murong = { name = "성이신공", han = "星移神功", desc = "피해 +3 · 받는 피해 -5% · 명중 +3%", fx = { dmg = 3, reduction = 0.05, hit = 0.03 } },
+	peng = { name = "혼원벽력공", han = "混元霹靂功", desc = "피해 +7", fx = { dmg = 7 } },
+	zhuge = { name = "와룡심법", han = "臥龍心法", desc = "받는 피해 -5% · 경험치 +6%", fx = { reduction = 0.05, expPct = 0.06 } },
+}
+
+-- 입은 문파 신물 부위 수: { [문파] = 개수 } 와 세 부위를 다 갖춘 문파 (없으면 nil)
+function SectArts.setPieces(data)
+	local counts = {}
+	if not (data and type(data.inventory) == "table") then
+		return counts, nil
+	end
+	local ItemData = require(script.Parent:WaitForChild("ItemData"))
+	local worn = {}
+	if data.equippedUid then
+		worn[data.equippedUid] = "weapon"
+	end
+	for slot, uid in pairs(type(data.equipment) == "table" and data.equipment or {}) do
+		worn[uid] = slot
+	end
+	local seen = {}
+	for _, it in ipairs(data.inventory) do
+		local slot = worn[it.uid]
+		local def = slot and ItemData.items[it.id]
+		if def and def.sect and (slot == "weapon" or slot == "armor" or slot == "helmet") and def.slot == slot then
+			seen[def.sect] = seen[def.sect] or {}
+			if not seen[def.sect][slot] then
+				seen[def.sect][slot] = true
+				counts[def.sect] = (counts[def.sect] or 0) + 1
+			end
+		end
+	end
+	for sect, n in pairs(counts) do
+		if n >= 3 and SectArts.sets[sect] then
+			return counts, sect
+		end
+	end
+	return counts, nil
+end
+
+function SectArts.setOf(data)
+	local _, sect = SectArts.setPieces(data)
+	return sect
+end
+
 SectArts.bySect = {}
 for _, a in ipairs(SectArts.list) do
 	SectArts.bySect[a.sect] = a
@@ -87,6 +147,15 @@ function SectArts.totals(data)
 					if t[k] then
 						t[k] += v
 					end
+				end
+			end
+		end
+		-- 신물 세트 효과 (세 부위를 다 갖추면)
+		local set = SectArts.sets[SectArts.setOf(data) or ""]
+		if set then
+			for k, v in pairs(set.fx) do
+				if t[k] then
+					t[k] += v
 				end
 			end
 		end
