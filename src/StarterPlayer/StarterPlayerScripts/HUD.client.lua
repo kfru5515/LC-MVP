@@ -2724,7 +2724,7 @@ local function itemTipText(item, def, equipped)
 		end
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
 	elseif def.type == "mount" then
-		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것")
+		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것 · V 키: 외형 고르기")
 		-- 기간제 외형이 있으면 남은 기간
 		local skins = lastState and lastState.mountSkins
 		if type(skins) == "table" then
@@ -2732,13 +2732,13 @@ local function itemTipText(item, def, equipped)
 			for skin, t in pairs(skins) do
 				local left = (tonumber(t) or 0) - now
 				if left > 0 then
-					table.insert(lines, string.format('<font color="#C8AAE6">외형 %s%s · %d일 %d시간 남음</font>', ItemData.mountSkinName[skin] or skin, lastState.mountLook == skin and " (적용 중)" or "", left // 86400, (left % 86400) // 3600))
+					table.insert(lines, string.format('<font color="#C8AAE6">외형 %s%s · %d일 %d시간 남음</font>', ItemData.mountSkinName[skin] or skin, (lastState.mountLook == skin and not lastState.mountLookOff) and " (적용 중)" or "", left // 86400, (left % 86400) // 3600))
 				end
 			end
 		end
 	elseif def.type == "mountskin" then
 		table.insert(lines, string.format("탈것 외형 변경권 · 누르면 %d일 동안 탈것이 %s 모습 (빠르기는 그대로)", def.days, ItemData.mountSkinName[def.skin] or def.skin))
-		table.insert(lines, "같은 외형을 또 쓰면 기간이 늘어난다 · 팔 수 없음")
+		table.insert(lines, "같은 외형을 또 쓰면 기간이 늘어난다 · 쓴 외형은 V 키로 골라 탄다 · 팔 수 없음")
 	elseif def.type == "bundle" then
 		local left = math.ceil((item.nextOpen or 0) - workspace:GetServerTimeNow())
 		table.insert(lines, string.format("보따리 · 남은 개봉 %d/10 · 누르면 연다", item.uses or 10))

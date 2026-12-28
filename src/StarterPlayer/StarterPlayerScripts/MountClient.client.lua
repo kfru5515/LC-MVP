@@ -1,6 +1,7 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > MountClient
 -- 탈것 (서버: Mounts)
 --   Z 키 / 모바일 「騎」 버튼 → MountToggle (타기·내리기)
+--   V 키 / 모바일 「外」 버튼 → 외형 고르기 창 (보따리 외형 변경권으로 얻은 외형 / 원래 모습) → MountLook
 --   말 탄 캐릭터(속성 "Mounted")마다: 탄 자세(다리를 벌려 안장에 걸치고 두 손은 고삐)와
 --   말 달리기 동작(네 다리 질주와 무릎 접기, 고개 끄덕임, 꼬리 흔들림, 몸 들썩임, 발굽 먼지)을 그린다. 내 캐릭터뿐 아니라 남의 캐릭터도.
 --   탄 사람 몸통(Root·Waist)은 말 등을 따라 오르내리고 달릴수록 앞으로 숙인다. 물에 들어가면 내린다.
@@ -71,6 +72,184 @@ if isMobile then
 		b.setActive(mounted)
 		b.setText(nil, mounted and "내리기" or "탈것")
 	end)
+end
+
+---------------------------------------------------------------------
+-- 외형 고르기 창 (V 키 / 모바일 「外」): 기간이 남은 보따리 외형과 원래 모습 가운데 고른다 → MountLook (서버 Mounts)
+---------------------------------------------------------------------
+do
+	local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+	local lookRemote = remotes:WaitForChild("MountLook")
+	local state = nil
+
+	local function new(class, props, parent)
+		local o = Instance.new(class)
+		for k, v in pairs(props) do
+			o[k] = v
+		end
+		o.Parent = parent
+		return o
+	end
+
+	local gui = new("ScreenGui", { Name = "MountLookUI", ResetOnSpawn = false, DisplayOrder = 8, IgnoreGuiInset = true }, player:WaitForChild("PlayerGui"))
+	local panel = new("Frame", {
+		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.new(0, 320, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(26, 21, 18), BackgroundTransparency = 0.04, Visible = false,
+	}, gui)
+	new("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
+	new("UIStroke", { Color = GOLD, Thickness = 1.5, Transparency = 0.2 }, panel)
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, panel)
+	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
+	local title = new("TextLabel", {
+		LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "🐎 탈것 외형 고르기",
+	}, panel)
+	local close = new("TextButton", {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 28, 0, 28),
+		BackgroundColor3 = Color3.fromRGB(60, 40, 32), Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Color3.fromRGB(230, 210, 180), Text = "X",
+	}, title)
+	new("UICorner", { CornerRadius = UDim.new(0, 6) }, close)
+	local rows = new("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, panel)
+	new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, rows)
+	local hint = new("TextLabel", {
+		LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextWrapped = true,
+		Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = Color3.fromRGB(176, 160, 140), TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+	}, panel)
+
+	-- 기간이 남은 외형 { id, 이름, 아이콘, 남은 초 } (ItemData.mountSkins 순서)
+	local function activeSkins()
+		local out = {}
+		local skins = state and state.mountSkins
+		if type(skins) ~= "table" then
+			return out
+		end
+		local now = workspace:GetServerTimeNow()
+		for _, e in ipairs(ItemData.mountSkins) do
+			local left = (tonumber(skins[e[1]]) or 0) - now
+			if left > 0 then
+				table.insert(out, { id = e[1], name = e[2], icon = e[3], left = left })
+			end
+		end
+		return out
+	end
+
+	-- 지금 적용되는 외형 (서버 Mounts.activeLook과 같은 규칙)
+	local function currentLook(list)
+		if not state or state.mountLookOff or #list == 0 then
+			return nil
+		end
+		local best, bestLeft
+		for _, e in ipairs(list) do
+			if e.id == state.mountLook then
+				return e.id
+			end
+			if not bestLeft or e.left > bestLeft then
+				best, bestLeft = e.id, e.left
+			end
+		end
+		return best
+	end
+
+	local function row(order, icon, name, sub, selected, id)
+		local b = new("TextButton", {
+			LayoutOrder = order, Size = UDim2.new(1, 0, 0, 42), AutoButtonColor = true, Text = "",
+			BackgroundColor3 = selected and Color3.fromRGB(86, 64, 28) or Color3.fromRGB(44, 36, 31),
+		}, rows)
+		new("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
+		if selected then
+			new("UIStroke", { Color = GOLD, Thickness = 1.5 }, b)
+		end
+		new("TextLabel", {
+			Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(0.6, 0, 1, 0), BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Color3.fromRGB(240, 228, 206), TextXAlignment = Enum.TextXAlignment.Left,
+			Text = icon .. "  " .. name,
+		}, b)
+		new("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0.4, 0, 1, 0), BackgroundTransparency = 1,
+			Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = selected and Color3.fromRGB(255, 220, 130) or Color3.fromRGB(176, 160, 140),
+			Text = selected and ("✓ 적용 중" .. (sub ~= "" and (" · " .. sub) or "")) or sub,
+		}, b)
+		b.Activated:Connect(function()
+			if not selected then
+				lookRemote:FireServer(id)
+			end
+		end)
+	end
+
+	local function rebuild()
+		for _, c in ipairs(rows:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local list = activeSkins()
+		local cur = currentLook(list)
+		row(1, "🐴", "원래 모습", "", cur == nil, "")
+		for i, e in ipairs(list) do
+			local left = math.floor(e.left)
+			local sub = left >= 86400 and string.format("%d일 %d시간", left // 86400, (left % 86400) // 3600) or string.format("%d시간 %d분", left // 3600, (left % 3600) // 60)
+			row(i + 1, e.icon, e.name, sub, cur == e.id, e.id)
+		end
+		hint.Text = #list == 0 and "보따리에서 나오는 「탈것 외형 변경권」을 가방에서 쓰면 여기서 골라 탈 수 있습니다." or "타고 있으면 바로 바뀝니다 · 빠르기는 그대로 · 쓴 외형은 기간 동안 언제든 다시 고를 수 있습니다 (V 키로 닫기)"
+	end
+
+	local function setOpen(v)
+		panel.Visible = v
+		if v then
+			rebuild()
+		end
+	end
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	remotes:WaitForChild("StateUpdate").OnClientEvent:Connect(function(s)
+		if type(s) == "table" and s.inventory then
+			state = s
+			if panel.Visible then
+				rebuild()
+			end
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.V then
+			setOpen(not panel.Visible)
+		elseif input.KeyCode == Enum.KeyCode.Escape and panel.Visible then
+			setOpen(false)
+		end
+	end)
+	-- 창을 열어 둔 동안 남은 시간을 1분마다 새로
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			if panel.Visible then
+				rebuild()
+			end
+		end
+	end)
+
+	if isMobile then
+		-- 「騎」 바로 위. 기간이 남은 외형이 있을 때만 보인다
+		local TouchButton = require(ReplicatedStorage:WaitForChild("TouchButton"))
+		local bg = new("ScreenGui", { Name = "MountLookButton", ResetOnSpawn = false }, player:WaitForChild("PlayerGui"))
+		local b = TouchButton.new({
+			parent = bg, name = "MountLookButton", size = 44, glyph = "外", label = "외형", tint = TouchButton.TINT.mount,
+			position = UDim2.new(1, -48, 1, -(BAR_HEIGHT + 182)),
+		})
+		b.Activated:Connect(function()
+			setOpen(not panel.Visible)
+		end)
+		RunService.Heartbeat:Connect(function()
+			b.setVisible(player.Character ~= nil and #activeSkins() > 0)
+			b.setActive(panel.Visible)
+		end)
+	end
 end
 
 ---------------------------------------------------------------------

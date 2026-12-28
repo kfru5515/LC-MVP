@@ -1329,6 +1329,7 @@ local function pushState(player)
 		inventory = inventory,
 		mountSkins = data.mountSkins, -- 탈것 외형 변경권: { [외형] = 끝나는 시각 } (Mounts)
 		mountLook = data.mountLook,
+		mountLookOff = data.mountLookOff, -- 원래 모습으로 타기 (외형 고르기)
 		settings = (PlayerData.Account(player) or {}).settings,
 	})
 end
@@ -3744,7 +3745,7 @@ local function devCommand(player, text)
 				end
 			end
 		end
-		notify(player, "[개발] 탈것 외형 변경권 4종(7일)" .. (hasHorse and "" or " · 준마 고삐") .. " — 가방에서 변경권을 누르고 Z로 탄다")
+		notify(player, "[개발] 탈것 외형 변경권 4종(7일)" .. (hasHorse and "" or " · 준마 고삐") .. " — 가방에서 변경권을 누르고 Z로 탄다 · V 키로 외형 고르기")
 	elseif cmd == "보따리" or cmd == "bundle" then
 		for _ = 1, math.clamp(n, 1, 20) do
 			addItem(data, "bundle_gangho", 1)
