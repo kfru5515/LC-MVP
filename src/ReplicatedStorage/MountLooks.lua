@@ -27,6 +27,11 @@ MountLooks.SKINS = {
 	tiger = { kind = "tiger", name = "백호", coat = rgb(238, 236, 228), dark = rgb(30, 28, 32), light = rgb(255, 255, 252), eye = rgb(90, 170, 230), stripes = true, saddle = rgb(130, 30, 30), blanket = rgb(40, 40, 56), trim = rgb(214, 170, 70) },
 	panther = { kind = "tiger", name = "흑표", coat = rgb(30, 28, 34), dark = rgb(14, 12, 16), light = rgb(60, 56, 64), eye = rgb(240, 200, 60), saddle = rgb(110, 24, 40), blanket = rgb(70, 20, 40), trim = rgb(190, 160, 90) },
 	qilin = { kind = "qilin", name = "기린", coat = rgb(56, 132, 108), dark = rgb(26, 66, 56), light = rgb(230, 214, 150), horn = rgb(236, 196, 90), flame = rgb(255, 150, 60), saddle = rgb(150, 30, 30), blanket = rgb(200, 150, 50), trim = rgb(240, 200, 90) },
+	-- 보따리 전용 외형 (기간제 「탈것 외형 변경권」, Mounts). 빠르기는 타는 탈것 그대로, 모습만 바뀐다
+	redhare = { name = "적토마", coat = rgb(170, 42, 30), dark = rgb(50, 14, 12), light = rgb(226, 130, 96), saddle = rgb(30, 26, 26), blanket = rgb(40, 30, 30), trim = rgb(220, 170, 60) },
+	jadedeer = { kind = "deer", name = "옥록", coat = rgb(150, 212, 186), dark = rgb(60, 120, 100), light = rgb(236, 252, 244), horn = rgb(240, 236, 210), saddle = rgb(40, 80, 90), blanket = rgb(230, 230, 220), trim = rgb(200, 220, 230) },
+	goldtiger = { kind = "tiger", name = "금호", coat = rgb(222, 164, 58), dark = rgb(40, 26, 20), light = rgb(250, 232, 190), eye = rgb(220, 60, 50), stripes = true, saddle = rgb(30, 26, 30), blanket = rgb(120, 20, 24), trim = rgb(240, 210, 120) },
+	azureqilin = { kind = "qilin", name = "청린", coat = rgb(44, 86, 170), dark = rgb(20, 36, 90), light = rgb(210, 226, 250), horn = rgb(220, 230, 240), flame = rgb(90, 190, 255), saddle = rgb(30, 40, 90), blanket = rgb(230, 236, 250), trim = rgb(200, 220, 255) },
 }
 
 local function part(model, name, size, cf, color, mat)

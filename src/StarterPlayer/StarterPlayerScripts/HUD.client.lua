@@ -2626,8 +2626,8 @@ local function onSlotClicked(item)
 		return
 	end
 
-	if item.type == "consumable" or item.type == "bundle" then
-		-- 보따리도 누르면 연다 (한 번씩, 6분마다)
+	if item.type == "consumable" or item.type == "bundle" or item.type == "mountskin" then
+		-- 보따리도 누르면 연다 (한 번씩, 6분마다) / 탈것 외형 변경권은 누르면 쓴다
 		useItemRemote:FireServer(item.uid)
 	elseif item.type == "mount" then
 		-- 탈것: 이 탈것을 골라 타기 (타고 있는 것이면 내리기). Z 키는 마지막에 고른 탈것 (Mounts)
@@ -2725,6 +2725,20 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
 	elseif def.type == "mount" then
 		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것")
+		-- 기간제 외형이 있으면 남은 기간
+		local skins = lastState and lastState.mountSkins
+		if type(skins) == "table" then
+			local now = workspace:GetServerTimeNow()
+			for skin, t in pairs(skins) do
+				local left = (tonumber(t) or 0) - now
+				if left > 0 then
+					table.insert(lines, string.format('<font color="#C8AAE6">외형 %s%s · %d일 %d시간 남음</font>', ItemData.mountSkinName[skin] or skin, lastState.mountLook == skin and " (적용 중)" or "", left // 86400, (left % 86400) // 3600))
+				end
+			end
+		end
+	elseif def.type == "mountskin" then
+		table.insert(lines, string.format("탈것 외형 변경권 · 누르면 %d일 동안 탈것이 %s 모습 (빠르기는 그대로)", def.days, ItemData.mountSkinName[def.skin] or def.skin))
+		table.insert(lines, "같은 외형을 또 쓰면 기간이 늘어난다 · 팔 수 없음")
 	elseif def.type == "bundle" then
 		local left = math.ceil((item.nextOpen or 0) - workspace:GetServerTimeNow())
 		table.insert(lines, string.format("보따리 · 남은 개봉 %d/10 · 누르면 연다", item.uses or 10))
