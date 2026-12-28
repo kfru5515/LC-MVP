@@ -200,6 +200,8 @@ end
 ---------------------------------------------------------------------
 -- 조립
 ---------------------------------------------------------------------
+M.SCALE = 0.83 -- 다 만든 뒤 몸 전체 배율 (플레이어 키에 맞춤)
+
 function M.build(model, base, st, pose)
 	st = st or {}
 	local skin = st.skin or SKIN
@@ -629,6 +631,21 @@ function M.build(model, base, st, pose)
 		ell("Gourd", Vector3.new(0.7, 0.8, 0.7), CFrame.new(0.6, hipY - 0.2, 0.55), rgb(200, 150, 60), WOOD)
 		ell("GourdTop", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0.6, hipY + 0.35, 0.55), rgb(200, 150, 60), WOOD)
 		cyl("GourdCord", Vector3.new(0.52, 0.08, 0.52), CFrame.new(0.6, hipY + 0.12, 0.55), RED, FAB)
+	end
+
+	-- 몸 전체를 플레이어(R15, 키 약 5) 크기로 줄인다 (2026-12-28: 예전엔 플레이어보다 1.2배 컸다)
+	--   서 있으면 발밑, 앉아 있으면 엉덩이(방석·의자에 닿는 곳)를 기준으로 줄여 바닥·자리에서 뜨지 않게
+	do
+		local S = M.SCALE
+		local pivot = sitting and base * CFrame.new(0, hipY, 0) or base
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local rel = pivot:ToObjectSpace(p.CFrame)
+				p.Size = p.Size * S
+				p.CFrame = pivot * (rel - rel.Position + rel.Position * S)
+			end
+		end
+		model:SetAttribute("NpcScale", S)
 	end
 
 	-- 큰 파트만 그림자

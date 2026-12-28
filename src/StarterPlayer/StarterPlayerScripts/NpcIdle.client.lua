@@ -52,7 +52,7 @@ local function pickStroll(s, model)
 		local blocked = workspace:Raycast(from, dir + dir.Unit * 1.2, rayParams)
 		local ground = workspace:Raycast(to + Vector3.new(0, 4, 0), Vector3.new(0, -9, 0), rayParams)
 		if not blocked and ground and ground.Material ~= Enum.Material.Water then
-			local dy = ground.Position.Y - (home.Y - 1.15) -- 발밑 높이 차 (엉덩이 = 발 + 1.15)
+			local dy = ground.Position.Y - s.footY -- 발밑 높이 차 (서 있으면 다리 길이 = 몸통 높이)
 			if math.abs(dy) < 1.2 then
 				return Vector3.new(target.X, dy, target.Z), goHome
 			end
@@ -112,8 +112,9 @@ local function setup(model)
 	end
 	orig[head] = orig[head] or head.CFrame
 	orig[torso] = orig[torso] or torso.CFrame
-	local neck = orig[head].Position - Vector3.new(0, 0.62, 0)
-	local hipY = orig[torso].Position.Y - 1.15
+	-- (NPC 크기가 바뀌어도 맞도록 파트 크기에서 잰다: 예전 고정값 0.62·1.15)
+	local neck = orig[head].Position - Vector3.new(0, head.Size.Y * 0.45, 0)
+	local hipY = orig[torso].Position.Y - torso.Size.Y / 2
 	local hip = Vector3.new(orig[torso].Position.X, hipY, orig[torso].Position.Z)
 	local roam = model:GetAttribute("Roam")
 	local s = {
@@ -128,6 +129,7 @@ local function setup(model)
 		head = head,
 		neck = neck,
 		hip = hip,
+		footY = hipY - torso.Size.Y,
 		count = #model:GetChildren(),
 		headParts = {},
 		bodyParts = {},
