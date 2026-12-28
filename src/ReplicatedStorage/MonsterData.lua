@@ -47,7 +47,7 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		attackRange = size / 2 + 3,
 		attackCooldown = 1.5,
 		respawn = 10 + math.floor(hp / 40),
-		-- 드롭 (2026-12-27 리니지식으로 크게 줄임). 강화부적는 혼자 사냥 30분에 한 장쯤:
+		-- 드롭 (2026-12-27 리니지식으로 크게 줄임). 강화부적은 혼자 사냥 30분에 한 장쯤:
 		--   단계가 높을수록 한 마리가 오래 걸리므로 확률을 높인다 (시간당 약 2장). 상점에서는 주문서를 팔지 않는다.
 		--   예전 값(4.5~9%)은 Lv1~29 동안 무기 강화부적 120장이 넘게 나와 강화가 값어치가 없었다
 		drops = {

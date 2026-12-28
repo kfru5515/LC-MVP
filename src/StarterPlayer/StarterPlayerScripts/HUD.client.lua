@@ -2621,7 +2621,7 @@ local function onSlotClicked(item)
 	end
 
 	if selectedScroll then
-		addLog("강화부적는 무기에만 사용할 수 있습니다.")
+		addLog("강화부적은 무기에만 사용할 수 있습니다.")
 		selectedScroll = nil
 		return
 	end

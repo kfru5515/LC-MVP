@@ -624,7 +624,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin" }, -- 강화부적는 팔지 않는다 (사냥·의뢰·보물 상자에서만)
+			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin" }, -- 강화부적은 팔지 않는다 (사냥·의뢰·보물 상자에서만)
 		},
 		smith = {
 			title = "대장간",

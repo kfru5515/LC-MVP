@@ -2161,7 +2161,7 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 		notify(player, "보따리는 팔 수 없습니다.")
 		return
 	end
-	-- 강화부적는 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
+	-- 강화부적은 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
 	local unit = math.max(1, math.floor((def.price or 5) * (def.type == "scroll" and 0.1 or 0.4)))
 
 	local amount = 1
