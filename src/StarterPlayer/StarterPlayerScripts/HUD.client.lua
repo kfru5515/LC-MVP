@@ -1,6 +1,6 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > HUD
 -- 캐릭터 선택(5슬롯), 하단 바(HP/MP 구슬, 버튼, 로그, 채팅, 스킬 단축창 8칸), 스킬창(K), NPC 상점/대화,
--- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화 주문서
+-- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화부적
 --
 -- PC  : 몬스터 클릭 = 공격 / 바닥 아이템 클릭 = 줍기 / F1~F8 = 단축창 / X = 타겟 해제
 --       I 인벤토리 / C 캐릭터 / K 스킬창 / Enter 채팅
@@ -2387,7 +2387,7 @@ local function rebuildNpc()
 			local lv = lastState.level or 1
 			local danger = lv + 2 < w.level and "  <font color=\"#FF7050\">(위험)</font>" or ""
 			local r1 = npcRow(44)
-			makeText(r1, string.format("「비무를 청합니다.」\n<font color=\"#A6927A\">예를 갖춘 대련 · 권장 Lv.%d%s · 이기면 주문서 확률, 이 문파 비전 시련 +5</font>", w.level, danger),
+			makeText(r1, string.format("「비무를 청합니다.」\n<font color=\"#A6927A\">예를 갖춘 대련 · 권장 Lv.%d%s · 이기면 강화부적 확률, 이 문파 비전 시련 +5</font>", w.level, danger),
 				UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
 			rowButton(r1, "비무", 64, 8).MouseButton1Click:Connect(function()
 				send("duel")
@@ -2621,12 +2621,13 @@ local function onSlotClicked(item)
 	end
 
 	if selectedScroll then
-		addLog("강화 주문서는 무기에만 사용할 수 있습니다.")
+		addLog("강화부적은 무기에만 사용할 수 있습니다.")
 		selectedScroll = nil
 		return
 	end
 
-	if item.type == "consumable" then
+	if item.type == "consumable" or item.type == "bundle" then
+		-- 보따리도 누르면 연다 (한 번씩, 6분마다)
 		useItemRemote:FireServer(item.uid)
 	elseif item.type == "mount" then
 		-- 탈것: 이 탈것을 골라 타기 (타고 있는 것이면 내리기). Z 키는 마지막에 고른 탈것 (Mounts)
@@ -2724,6 +2725,10 @@ local function itemTipText(item, def, equipped)
 		table.insert(lines, "소모품 · " .. table.concat(parts, " · "))
 	elseif def.type == "mount" then
 		table.insert(lines, "탈것 · 누르면 이 탈것을 타고, Z 키는 마지막에 고른 탈것")
+	elseif def.type == "bundle" then
+		local left = math.ceil((item.nextOpen or 0) - workspace:GetServerTimeNow())
+		table.insert(lines, string.format("보따리 · 남은 개봉 %d/10 · 누르면 연다", item.uses or 10))
+		table.insert(lines, left > 0 and string.format('<font color="#E8A060">다음 개봉까지 %d분 %d초</font>', left // 60, left % 60) or '<font color="#82E696">지금 열 수 있음</font>')
 	elseif def.type == "material" then
 		table.insert(lines, (def.rare and "귀한 " or "") .. "제작 재료 · 대장간·갑주점 「제작」에서 쓴다")
 	end
@@ -2803,6 +2808,8 @@ function rebuildInventory()
 		local caption = itemLabel(item)
 		if item.count then
 			caption = caption .. " x" .. item.count
+		elseif item.type == "bundle" then
+			caption = caption .. " " .. (item.uses or 10) .. "/10"
 		end
 
 		local slot = make("TextButton", {

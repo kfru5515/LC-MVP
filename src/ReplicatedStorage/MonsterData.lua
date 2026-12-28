@@ -47,9 +47,9 @@ local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChan
 		attackRange = size / 2 + 3,
 		attackCooldown = 1.5,
 		respawn = 10 + math.floor(hp / 40),
-		-- 드롭 (2026-12-27 리니지식으로 크게 줄임). 강화 주문서는 혼자 사냥 30분에 한 장쯤:
+		-- 드롭 (2026-12-27 리니지식으로 크게 줄임). 강화부적은 혼자 사냥 30분에 한 장쯤:
 		--   단계가 높을수록 한 마리가 오래 걸리므로 확률을 높인다 (시간당 약 2장). 상점에서는 주문서를 팔지 않는다.
-		--   예전 값(4.5~9%)은 Lv1~29 동안 무기 주문서 120장이 넘게 나와 강화가 값어치가 없었다
+		--   예전 값(4.5~9%)은 Lv1~29 동안 무기 강화부적 120장이 넘게 나와 강화가 값어치가 없었다
 		drops = {
 			{ weaponTier = tier, chance = tierChance * 0.2 },
 			{ id = "scroll_enhance", chance = ({ 0.004, 0.006, 0.008, 0.014 })[tier] or 0.008 },
@@ -169,7 +169,7 @@ local MonsterData = {
 	-- 지역 보스 (regionBoss): 정해진 거처(lair)에 늘 있고, 쓰러지면 respawn초 뒤 다시 나온다. 거처 꾸밈은 tools/_BossLairs.
 	-- lairName = 지도·알림에 쓰는 거처 이름. band = 권장 레벨 (개발 명령 /보스 1이 고를 때도 쓴다).
 	-- 7~9초마다 땅을 내려찍는 광역 공격(붉은 원 경고 뒤 slamRadius 안 전원)을 쓴다.
-	-- 쓰러뜨리면 막타 보상과 별도로, 피해를 2% 이상 준 모두에게 기여도만큼 경험치·금전, 1위에게 강화 주문서 세 장.
+	-- 쓰러뜨리면 막타 보상과 별도로, 피해를 2% 이상 준 모두에게 기여도만큼 경험치·금전, 1위에게 강화부적 세 장.
 	boss_bandit = m("산적왕 흑호", 2600, { 2, 8, 6 }, 900, { 300, 500 }, 7.5, Color3.fromRGB(60, 30, 28), 11, 2, 0.5, {
 		look = "bandit_chief",
 		boss = true,

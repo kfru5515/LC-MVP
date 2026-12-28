@@ -1227,7 +1227,7 @@ task.spawn(function()
 		return true
 	end
 
-	-- 기여도 보상: 피해를 BOSS_SHARE_MIN 이상 준 모두에게 경험치·금전, 1위에게 무기 강화 주문서 한 장.
+	-- 기여도 보상: 피해를 BOSS_SHARE_MIN 이상 준 모두에게 경험치·금전, 1위에게 무기 강화부적 한 장.
 	-- label: 알림 머리말 ("필드 보스"/"지역 보스"). near: 있으면 그 근처(400) 사람에게만 토벌 소식을 띄운다
 	bossRewards = function(def, contrib, killerId, label, near)
 		local ranking = {}
@@ -1253,7 +1253,7 @@ task.spawn(function()
 				local extra = ""
 				if i == 1 then
 					Api.addItem(data, "scroll_enhance", 1)
-					extra = " + 무기 강화 주문서 1장 (기여 1위)"
+					extra = " + 무기 강화부적 1장 (기여 1위)"
 				end
 				Api.notify(player, string.format("【%s】 기여도 %d%% — 경험치 %d · 금전 %d%s", label, math.floor(share * 100 + 0.5), exp, gold, extra))
 				if Api.addRecord then

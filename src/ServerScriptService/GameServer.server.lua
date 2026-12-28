@@ -1,6 +1,6 @@
 -- Script | 위치: ServerScriptService > GameServer
 -- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F8), MP/버프, 전투, 협의(俠義, 예전 라우풀), 마두(풀카오틱) 사망 패널티,
--- 장비 12칸, 바닥 드롭 줍기, 강화 주문서, 문파 창설, 채팅
+-- 장비 12칸, 바닥 드롭 줍기, 강화부적, 문파 창설, 채팅
 -- 모든 중요 판정은 서버에서만 처리한다 (클라이언트는 요청만 보냄)
 
 local Players = game:GetService("Players")
@@ -1251,6 +1251,8 @@ local function pushState(player)
 			slot = def.slot,
 			enhance = it.enhance or 0,
 			count = it.count,
+			uses = it.uses, -- 보따리: 남은 개봉 횟수
+			nextOpen = it.nextOpen, -- 보따리: 다음에 열 수 있는 시각 (os.time, 클라이언트는 GetServerTimeNow와 비교)
 		})
 	end
 
@@ -1628,6 +1630,14 @@ if game:GetService("RunService"):IsStudio() then
 			data.gold += a
 			pushState(player)
 			return true
+		elseif op == "bundleReady" then
+			-- ("bundleReady", 플레이어): 가방의 보따리를 모두 지금 열 수 있게 (6분 대기 건너뛰기)
+			for _, it in ipairs(data.inventory) do
+				if it.nextOpen then
+					it.nextOpen = 0
+				end
+			end
+			return true
 		elseif op == "learn" and type(a) == "string" then
 			-- ("learn", 플레이어, 문파 id): 비전 전수 (문파 신물 제작 시험)
 			data.arts = type(data.arts) == "table" and data.arts or {}
@@ -1795,9 +1805,19 @@ useItemRemote.OnServerEvent:Connect(function(player, uid)
 		return
 	end
 	local item = findItem(data, uid)
-	if item then
-		useConsumable(player, data, item.id)
+	if not item then
+		return
 	end
+	local def = ItemData.items[item.id]
+	if def and def.type == "bundle" then
+		-- 보따리 열기 (Monetization)
+		local A = require(script.Parent:WaitForChild("ServerApi"))
+		if A.bundleOpen then
+			A.bundleOpen(player, data, item)
+		end
+		return
+	end
+	useConsumable(player, data, item.id)
 end)
 
 ---------------------------------------------------------------------
@@ -1940,7 +1960,7 @@ charDeleteRemote.OnServerEvent:Connect(function(player, slot)
 	end
 end)
 
--- 출석 보상: 캐릭터마다 하루(한국 시각 기준) 한 번. 이어서 접속하면 연속 일수가 늘고 보상이 커진다 (7일째 강화 주문서).
+-- 출석 보상: 캐릭터마다 하루(한국 시각 기준) 한 번. 이어서 접속하면 연속 일수가 늘고 보상이 커진다 (7일째 강화부적).
 -- data.daily = { last = "YYYY-MM-DD", streak = n }
 local function giveDailyReward(player, data)
 	local today = os.date("!%Y-%m-%d", os.time() + 9 * 3600)
@@ -1959,11 +1979,11 @@ local function giveDailyReward(player, data)
 		addItem(data, "scroll_enhance", 1)
 		addItem(data, "scroll_armor", 1)
 		addItem(data, "scroll_accessory", 1)
-		extra = " + 무기·방어구·장신구 강화 주문서"
+		extra = " + 무기·방어구·장신구 강화부적"
 	end
 	task.delay(3, function()
 		if player.Parent then
-			notify(player, string.format("출석 %d일째! 금전 %d · 체력 물약 3개%s (7일마다 주문서)", streak, gold, extra))
+			notify(player, string.format("출석 %d일째! 금전 %d · 체력 물약 3개%s (7일마다 강화부적)", streak, gold, extra))
 		end
 	end)
 end
@@ -2137,7 +2157,11 @@ shopSellRemote.OnServerEvent:Connect(function(player, npcId, uid, count)
 	if not def then
 		return
 	end
-	-- 강화 주문서는 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
+	if def.type == "bundle" then
+		notify(player, "보따리는 팔 수 없습니다.")
+		return
+	end
+	-- 강화부적은 사냥에서 얻기 쉬워서 상점에 팔 때 값을 크게 낮춘다 (팔아서 부자가 되는 길을 막는다)
 	local unit = math.max(1, math.floor((def.price or 5) * (def.type == "scroll" and 0.1 or 0.4)))
 
 	local amount = 1
@@ -3410,6 +3434,10 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 			table.sort(pool)
 			dropId = #pool > 0 and ("mat_sect_" .. pool[math.random(#pool)]) or nil
 		end
+		-- 강화부적은 3%가 축복받은 강화부적으로 나온다 (리니지 클래식)
+		if dropId and ItemData.items[dropId .. "_b"] and ItemData.items[dropId].type == "scroll" and math.random() < ItemData.enhance.blessDropChance then
+			dropId ..= "_b"
+		end
 		local itemDef = dropId and ItemData.items[dropId]
 		if itemDef and (not drop.minLevel or (data and data.level >= drop.minLevel)) and math.random() < drop.chance * (E and E.drop or 1) then
 			local color = itemDef.type == "scroll" and Color3.fromRGB(120, 200, 255)
@@ -3436,11 +3464,10 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 end)
 
 ---------------------------------------------------------------------
--- 강화 주문서 사용 (주문서 1장 소모, 무기 1개에 적용)
+-- 강화부적 사용 (주문서 1장 소모, 무기 1개에 적용)
 ---------------------------------------------------------------------
 local lastScroll = {}
 
-local successRate = ItemData.enhanceChance
 
 -- 강화 결과 빛 (주변 사람에게도 보이게 서버에서 잠깐 뿜는다): 성공 = 금빛 불티, 실패 = 잿빛 연기, 소실 = 붉은 파편
 local ENHANCE_FX = {
@@ -3518,12 +3545,27 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 	end
 
 	local name = ItemData.items[weapon.id].name
+	local blessed = ItemData.items[scroll.id].blessed == true
 	local from = weapon.enhance
 	local result
-	if math.random() <= successRate(weapon.enhance) then
-		weapon.enhance += 1
+	-- 결과표에서 하나 (일반: +1 / 축복받은: +1~+3 또는 +1·+2, ItemData.enhanceOutcomes)
+	local outcomes = ItemData.enhanceOutcomes(weapon.enhance, blessed)
+	local r = math.random()
+	local to
+	for _, o in ipairs(outcomes) do
+		if r < o.p then
+			to = o.to
+			break
+		end
+		r -= o.p
+	end
+	if not to and weapon.enhance < cfg.safeLevel and #outcomes > 0 then
+		to = outcomes[#outcomes].to -- 안전 수치 아래는 반드시 성공 (확률 합의 끝자리 오차)
+	end
+	if to then
+		weapon.enhance = to
 		result = "success"
-		notify(player, name .. " +" .. weapon.enhance .. " 강화 성공!")
+		notify(player, string.format("%s +%d 강화 성공!%s", name, to, (to - from > 1) and string.format(" (축복 +%d)", to - from) or ""))
 	elseif weapon.enhance >= cfg.safeLevel then
 		-- 안전 강화 수치 이상에서 실패하면 아이템 소실
 		removeItem(data, weapon.uid)
@@ -3574,7 +3616,7 @@ end)
 --   /금전 5000 (또는 /골드, /gold, /money) : 금전을 5000으로
 --   /강화 9    (또는 /enh 9)     : 장착한 무기를 +9로 (강화 창 시험용)
 --   /장비 4    (또는 /gear 4)    : 직업 4단계 무기 +5와 방어구 한 벌 +3(3단계 이하 Lv18, 4단계 Lv26)을 받아 착용
---   /주문서 10 (또는 /scroll 10) : 강화 주문서 10장
+--   /주문서 10 (또는 /scroll 10) : 강화부적·축복받은 강화부적 10장씩
 --   /이동 5    (또는 /travel 5)  : 순간이동·귀환 주문서 5장씩과 준마 고삐(없으면)
 --   /시간 21   (또는 /time 21)   : 시각을 21시로 고정 (낮·밤 확인용). /시간 99 면 원래대로 흐른다
 --   /날씨 10   (또는 /rain 10)   : 비 세기를 10/10으로 고정 (0이면 맑음). /날씨 99 면 원래대로
@@ -3648,7 +3690,10 @@ local function devCommand(player, text)
 		addItem(data, "scroll_enhance", math.clamp(n, 1, 99))
 		addItem(data, "scroll_armor", math.clamp(n, 1, 99))
 		addItem(data, "scroll_accessory", math.clamp(n, 1, 99))
-		notify(player, "[개발] 무기·방어구·장신구 강화 주문서 +" .. n)
+		addItem(data, "scroll_enhance_b", math.clamp(n, 1, 99))
+		addItem(data, "scroll_armor_b", math.clamp(n, 1, 99))
+		addItem(data, "scroll_accessory_b", math.clamp(n, 1, 99))
+		notify(player, "[개발] 무기·방어구·장신구 강화부적·축복받은 강화부적 +" .. n)
 	elseif cmd == "이동" or cmd == "travel" then
 		addItem(data, "scroll_teleport", math.clamp(n, 1, 99))
 		addItem(data, "scroll_return", math.clamp(n, 1, 99))

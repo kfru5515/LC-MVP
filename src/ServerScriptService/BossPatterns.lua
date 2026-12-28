@@ -510,9 +510,9 @@ function P.rewards(def, contrib, killerId)
 					table.insert(got, label .. " " .. k .. "장")
 				end
 			end
-			give("scroll_enhance", i == 1 and 2 or (i <= 3 and 1 or 0), "무기 주문서")
-			give("scroll_armor", i == 1 and 1 or 0, "방어구 주문서")
-			give("scroll_accessory", i == 1 and 1 or 0, "장신구 주문서")
+			give("scroll_enhance", i == 1 and 2 or (i <= 3 and 1 or 0), "무기 강화부적")
+			give("scroll_armor", i == 1 and 1 or 0, "방어구 강화부적")
+			give("scroll_accessory", i == 1 and 1 or 0, "장신구 강화부적")
 			Api.notify(player, string.format("【천마 토벌】 기여도 %d%% (%d위) — 경험치 %d · 금전 %d%s",
 				math.floor(share * 100 + 0.5), i, exp, gold, #got > 0 and (" · " .. table.concat(got, " · ")) or ""))
 			if Api.addRecord then

@@ -1,7 +1,7 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > EnhanceUI
 -- 강화 창: 인벤토리에서 주문서를 누르면 HUD가 script.Open(BindableEvent)을 불러 연다.
---   무기 강화 주문서면 무기 목록, 방어구 강화 주문서면 방어구(투구·갑옷·망토·보조·벨트·신발),
---   장신구 강화 주문서면 장신구(목걸이·반지·팔찌) 목록을 보여 준다.
+--   무기 강화부적면 무기 목록, 방어구 강화부적면 방어구(투구·갑옷·망토·보조·벨트·신발),
+--   장신구 강화부적면 장신구(목걸이·반지·팔찌) 목록을 보여 준다.
 --   왼쪽: 내 무기 목록 / 가운데: 고른 무기(돌아가는 금테) / 오른쪽 아래: 확률·피해·위험·주문서 수
 --   [강화하기] → 기를 모으는 연출(약 1.1초) → 서버 판정(UseScrollRequest) → 결과 연출(EnhanceResult)
 --   결과: 성공 = 금빛 섬광·불티·광주 / 실패 = 잿빛 연기·흔들림 / 소실 = 붉은 섬광·무기 파편
@@ -249,6 +249,20 @@ local stepLabel = label(info, "", UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10,
 local chanceLabel = label(info, "", UDim2.new(0.5, -10, 0, 20), UDim2.fromOffset(10, 54), { TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
 local scrollLabel = label(info, "", UDim2.new(0.5, -10, 0, 20), UDim2.new(0.5, 0, 0, 54), { TextSize = 13, TextColor3 = C.textDim, TextXAlignment = Enum.TextXAlignment.Right })
 local riskLabel = label(info, "", UDim2.new(1, -20, 0, 36), UDim2.fromOffset(10, 78), { TextSize = 13, TextWrapped = true })
+-- 일반 / 축복받은 강화부적 바꾸기 (둘 다 있을 때 누르면 바뀐다)
+local blessBtn = make("TextButton", {
+	Size = UDim2.fromOffset(150, 22),
+	Position = UDim2.new(1, -158, 0, 6),
+	BackgroundColor3 = C.inner,
+	Text = "",
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextColor3 = C.textDim,
+	AutoButtonColor = true,
+	ZIndex = 3,
+}, info)
+corner(blessBtn, UDim.new(0, 6))
+stroke(blessBtn, C.edgeDim, 1)
 
 local goBtn = make("TextButton", {
 	Size = UDim2.fromOffset(220, 42),
@@ -273,7 +287,8 @@ local selectedUid = nil
 local busy = false
 local spinSpeed = 30 -- 금테 회전 속도 (도/초)
 local waiting = nil -- 서버 결과를 기다리는 동안의 BindableEvent
-local mode = "weapon" -- "weapon"(무기) / "armor"(방어구) / "accessory"(장신구): 연 주문서 종류
+local mode = "weapon" -- "weapon"(무기) / "armor"(방어구) / "accessory"(장신구): 연 강화부적 종류
+local blessed = false -- 축복받은 강화부적으로 강화하는지
 local function noun()
 	return ItemData.enhanceNouns[mode] or "무기"
 end
@@ -289,10 +304,13 @@ local function weapons()
 	end
 	return list
 end
-local function scrollItem()
+local function scrollItem(b)
+	if b == nil then
+		b = blessed
+	end
 	for _, it in ipairs(state and state.inventory or {}) do
 		local def = ItemData.items[it.id]
-		if def and def.type == "scroll" and (def.target or "weapon") == mode and (it.count or 0) > 0 then
+		if def and def.type == "scroll" and (def.target or "weapon") == mode and (def.blessed == true) == b and (it.count or 0) > 0 then
 			return it
 		end
 	end
@@ -389,7 +407,10 @@ function refresh()
 
 	local cfg = ItemData.enhance
 	local sc = scrollItem()
-	scrollLabel.Text = "📜 주문서 x" .. (sc and sc.count or 0)
+	local normal, bless = scrollItem(false), scrollItem(true)
+	scrollLabel.Text = string.format("📜 x%d  ✨ x%d", normal and normal.count or 0, bless and bless.count or 0)
+	blessBtn.Text = blessed and "✨ 축복받은 강화부적" or "📜 일반 강화부적"
+	blessBtn.TextColor3 = blessed and C.gold or C.textDim
 	if not w then
 		if shownIconFor ~= false then
 			iconHolder:ClearAllChildren()
@@ -444,8 +465,15 @@ function refresh()
 			end
 			stepLabel.Text = text
 		end
-		local p = ItemData.enhanceChance(lv)
-		chanceLabel.Text = string.format("성공 확률 %d%%", math.floor(p * 100 + 0.5))
+		-- 성공 확률과 오를 수 있는 수치 (축복받은 강화부적은 +1~+3 또는 +1·+2)
+		local outs = ItemData.enhanceOutcomes(lv, blessed)
+		local p, lo, hi = 0, nil, nil
+		for _, o in ipairs(outs) do
+			p += o.p
+			lo = math.min(lo or o.to, o.to)
+			hi = math.max(hi or o.to, o.to)
+		end
+		chanceLabel.Text = string.format("성공 확률 %d%%%s", math.floor(p * 100 + 0.5), (hi and hi > lo) and string.format(" (+%d~+%d)", lo, hi) or "")
 		chanceLabel.TextColor3 = p >= 0.99 and C.green or (p >= 0.6 and C.yellow or C.red)
 		if lv >= cfg.safeLevel then
 			riskLabel.Text = "⚠ 실패하면 " .. noun() .. "가 사라집니다!"
@@ -457,7 +485,8 @@ function refresh()
 	end
 	if not sc then
 		can = false
-		riskLabel.Text = "주문서가 없습니다. 사냥·의뢰·보물 상자에서 얻을 수 있어요."
+		riskLabel.Text = blessed and "축복받은 강화부적이 없습니다. 보따리·사냥(드물게)에서 얻을 수 있어요."
+			or "강화부적이 없습니다. 사냥·의뢰·보따리에서 얻을 수 있어요."
 		riskLabel.TextColor3 = C.textDim
 	end
 	goBtn.Active, goBtn.AutoButtonColor = can and not busy, can and not busy
@@ -687,14 +716,24 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+blessBtn.Activated:Connect(function()
+	if busy then
+		return
+	end
+	blessed = not blessed
+	Sfx.play2D("click")
+	refresh()
+end)
+
 openEvent.Event:Connect(function(scrollUid, lastState)
 	state = lastState or state
-	-- 누른 주문서 종류에 맞춰 무기 / 방어구 강화 창이 된다
+	-- 누른 강화부적 종류에 맞춰 무기 / 방어구 / 장신구 강화 창이 되고, 축복받은 것이면 축복으로 시작한다
 	local newMode = "weapon"
 	for _, it in ipairs(state and state.inventory or {}) do
 		if it.uid == scrollUid then
 			local def = ItemData.items[it.id]
 			newMode = def and def.target or "weapon"
+			blessed = def and def.blessed == true or false
 		end
 	end
 	if newMode ~= mode then

@@ -125,7 +125,7 @@ local function render()
 	if not view then
 		return
 	end
-	sub.Text = string.format("내 레벨에 맞는 수배가 20분마다 바뀝니다 · 완료 %d건 (5건마다 강화 주문서)", view.done or 0)
+	sub.Text = string.format("내 레벨에 맞는 수배가 20분마다 바뀝니다 · 완료 %d건 (5건마다 강화부적)", view.done or 0)
 	local a = view.active
 	if a then
 		-- 진행 중인 수배 한 장 (방문서 모양)
