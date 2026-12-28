@@ -112,7 +112,7 @@ local function startDuel(player, w, provoked)
 				local extra = {}
 				if math.random() < 0.08 then -- 주문서는 귀하다 (예전 35%)
 					Api.addItem(data, "scroll_enhance", 1)
-					table.insert(extra, "강화 주문서 1장")
+					table.insert(extra, "강화부적 1장")
 				end
 				-- 그 문파 비전 시련 중이면 +5
 				local a = type(data.arts) == "table" and data.arts or nil
@@ -185,7 +185,7 @@ actRemote.OnServerEvent:Connect(function(player, npcId, action)
 		end
 		data.wq = nil
 		data.wqDone[w.id] = os.time()
-		Api.notify(player, string.format("%s: \"%s\"  (경험치 %d · 금전 %d%s)", w.name, w.quest.done, exp, gold, scroll and " · 강화 주문서 1장" or ""))
+		Api.notify(player, string.format("%s: \"%s\"  (경험치 %d · 금전 %d%s)", w.name, w.quest.done, exp, gold, scroll and " · 강화부적 1장" or ""))
 		Api.grantExp(player, data, exp)
 		Api.pushState(player)
 	end

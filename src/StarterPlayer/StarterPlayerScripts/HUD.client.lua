@@ -1,6 +1,6 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > HUD
 -- 캐릭터 선택(5슬롯), 하단 바(HP/MP 구슬, 버튼, 로그, 채팅, 스킬 단축창 8칸), 스킬창(K), NPC 상점/대화,
--- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화 주문서
+-- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화부적
 --
 -- PC  : 몬스터 클릭 = 공격 / 바닥 아이템 클릭 = 줍기 / F1~F8 = 단축창 / X = 타겟 해제
 --       I 인벤토리 / C 캐릭터 / K 스킬창 / Enter 채팅
@@ -2387,7 +2387,7 @@ local function rebuildNpc()
 			local lv = lastState.level or 1
 			local danger = lv + 2 < w.level and "  <font color=\"#FF7050\">(위험)</font>" or ""
 			local r1 = npcRow(44)
-			makeText(r1, string.format("「비무를 청합니다.」\n<font color=\"#A6927A\">예를 갖춘 대련 · 권장 Lv.%d%s · 이기면 주문서 확률, 이 문파 비전 시련 +5</font>", w.level, danger),
+			makeText(r1, string.format("「비무를 청합니다.」\n<font color=\"#A6927A\">예를 갖춘 대련 · 권장 Lv.%d%s · 이기면 강화부적 확률, 이 문파 비전 시련 +5</font>", w.level, danger),
 				UDim2.new(1, -84, 1, 0), UDim2.new(0, 8, 0, 0), { TextSize = 12, TextWrapped = true, RichText = true })
 			rowButton(r1, "비무", 64, 8).MouseButton1Click:Connect(function()
 				send("duel")
@@ -2621,7 +2621,7 @@ local function onSlotClicked(item)
 	end
 
 	if selectedScroll then
-		addLog("강화 주문서는 무기에만 사용할 수 있습니다.")
+		addLog("강화부적는 무기에만 사용할 수 있습니다.")
 		selectedScroll = nil
 		return
 	end

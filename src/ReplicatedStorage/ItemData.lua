@@ -555,17 +555,31 @@ local ItemData = {
 			name = "기린 여의주", type = "mount", mount = "qilin", speed = 23, price = 150000, level = 50,
 			icon = "🐉", color = Color3.fromRGB(56, 132, 108), desc = "상서로운 신수 기린을 불러 탄다 (Z) · 이동 속도 +23 · 발굽마다 불꽃이 인다",
 		},
+		-- 강화부적 (예전 이름 「강화 주문서」. 2026-12-28 바꿈). 축복받은 강화부적은 리니지 클래식 「축복받은 마법 주문서」:
+		--   +6 아래에서는 +1~+3 (+7까지), +6부터는 성공 확률은 같고 성공하면 +1 또는 +2 (ItemData.enhanceOutcomes)
 		scroll_enhance = {
-			price = 800, name = "무기 강화 주문서", type = "scroll", stackable = true, target = "weapon",
-			icon = "📜", color = Color3.fromRGB(70, 110, 170), desc = "무기 강화 (피해 +1/단계)",
+			price = 800, name = "무기 강화부적", type = "scroll", stackable = true, target = "weapon",
+			icon = "📜", color = Color3.fromRGB(70, 110, 170), desc = "무기 강화 +1 (피해 +1/단계)",
 		},
 		scroll_armor = {
-			price = 600, name = "방어구 강화 주문서", type = "scroll", stackable = true, target = "armor",
-			icon = "📜", color = Color3.fromRGB(150, 90, 50), desc = "방어구 강화 (방어·HP 증가)",
+			price = 600, name = "방어구 강화부적", type = "scroll", stackable = true, target = "armor",
+			icon = "📜", color = Color3.fromRGB(150, 90, 50), desc = "방어구 강화 +1 (방어·HP 증가)",
 		},
 		scroll_accessory = {
-			price = 700, name = "장신구 강화 주문서", type = "scroll", stackable = true, target = "accessory",
-			icon = "📜", color = Color3.fromRGB(150, 80, 170), desc = "목걸이·반지·팔찌 강화 (HP·공격 증가)",
+			price = 700, name = "장신구 강화부적", type = "scroll", stackable = true, target = "accessory",
+			icon = "📜", color = Color3.fromRGB(150, 80, 170), desc = "목걸이·반지·팔찌 강화 +1 (HP·공격 증가)",
+		},
+		scroll_enhance_b = {
+			price = 4000, name = "축복받은 무기 강화부적", type = "scroll", stackable = true, target = "weapon", blessed = true, rare = true,
+			icon = "✨", color = Color3.fromRGB(240, 200, 80), desc = "+6 아래에서는 +1~+3 (+7까지) · +6부터는 성공하면 +1 또는 +2",
+		},
+		scroll_armor_b = {
+			price = 3000, name = "축복받은 방어구 강화부적", type = "scroll", stackable = true, target = "armor", blessed = true, rare = true,
+			icon = "✨", color = Color3.fromRGB(240, 200, 80), desc = "+6 아래에서는 +1~+3 (+7까지) · +6부터는 성공하면 +1 또는 +2",
+		},
+		scroll_accessory_b = {
+			price = 3500, name = "축복받은 장신구 강화부적", type = "scroll", stackable = true, target = "accessory", blessed = true, rare = true,
+			icon = "✨", color = Color3.fromRGB(240, 200, 80), desc = "+6 아래에서는 +1~+3 (+7까지) · +6부터는 성공하면 +1 또는 +2",
 		},
 	},
 
@@ -610,7 +624,7 @@ local ItemData = {
 	shops = {
 		general = {
 			title = "잡화상",
-			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin" }, -- 강화 주문서는 팔지 않는다 (사냥·의뢰·보물 상자에서만)
+			items = { "potion_hp", "potion_mp", "potion_hp2", "potion_mp2", "scroll_return", "scroll_teleport", "mount_horse", "mount_white", "mount_black", "mount_ox", "mount_deer", "mount_tiger", "mount_panther", "mount_qilin" }, -- 강화부적는 팔지 않는다 (사냥·의뢰·보물 상자에서만)
 		},
 		smith = {
 			title = "대장간",
@@ -657,6 +671,7 @@ local ItemData = {
 		maxLevel = 11,
 		-- 현재 수치에서 +1 할 때 성공 확률 (+6→+7, +7→+8, +8→+9 25% · +9→+10 10% · +10→+11 5%)
 		chance = { [6] = 0.25, [7] = 0.25, [8] = 0.25, [9] = 0.10, [10] = 0.05 },
+		blessDropChance = 0.03, -- 사냥에서 강화부적이 나올 때 축복받은 것일 확률
 		damagePerLevel = 1, -- (무기) 강화 1당 추가 데미지. 스킬 피해에도 더해진다
 		-- 방어구 강화: 강화 1당 방어력·최대 HP 증가 (갑옷은 두 배)
 		armorSlots = { helmet = true, armor = true, cloak = true, shield = true, belt = true, boots = true },
@@ -815,6 +830,35 @@ function ItemData.enhanceChance(level)
 		return 1
 	end
 	return cfg.chance[level] or 0
+end
+
+-- 강화부적 한 장의 결과표 (서버 판정과 강화 창 표시가 같이 쓴다): { { to = 결과 수치, p = 확률 } ... }, 소실 확률
+--   일반: 성공하면 +1. 축복받은 (리니지 클래식): 안전 수치(+6) 아래에서는 반드시 성공하고 +1~+3 가운데 하나 (안전 수치+1까지),
+--   안전 수치부터는 성공 확률은 일반과 같고 성공하면 +1 또는 +2 반반 (최대 수치까지). 안전 수치부터 실패하면 소실
+function ItemData.enhanceOutcomes(level, blessed)
+	local cfg = ItemData.enhance
+	local out = {}
+	if not blessed then
+		local p = ItemData.enhanceChance(level)
+		table.insert(out, { to = level + 1, p = p })
+		return out, level >= cfg.safeLevel and (1 - p) or 0
+	end
+	if level < cfg.safeLevel then
+		local top = math.min(level + 3, cfg.safeLevel + 1, cfg.maxLevel)
+		local n = top - level
+		for to = level + 1, top do
+			table.insert(out, { to = to, p = 1 / n })
+		end
+		return out, 0
+	end
+	local p = cfg.chance[level] or 0
+	if level + 2 <= cfg.maxLevel then
+		table.insert(out, { to = level + 1, p = p / 2 })
+		table.insert(out, { to = level + 2, p = p / 2 })
+	else
+		table.insert(out, { to = level + 1, p = p })
+	end
+	return out, 1 - p
 end
 
 -- 탈것 이름(MountLooks 스킨) → 탔을 때 더 붙는 이동 속도 (GameServer 이동 속도 계산)

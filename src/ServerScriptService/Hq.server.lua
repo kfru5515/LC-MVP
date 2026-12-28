@@ -15,7 +15,7 @@
 --             / <id>_color (문파 색, 지도·영토 표시용)
 --  점령 표시: 정문 양옆에 문파 색 깃발, 대전 현판·머리 위 점령 글자도 그 색. 점령 순간 정문에서 폭죽,
 --             모든 접속자에게 HqCaptured 알림(큰 배너). 점령 문파원은 그 본거지로 주문서 없이 순간이동(Teleport).
---  녹봉 창고: 녹봉을 받을 때마다 본거지 하나당 15% 확률로 강화 주문서 1장
+--  녹봉 창고: 녹봉을 받을 때마다 본거지 하나당 15% 확률로 강화부적 1장
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -645,12 +645,12 @@ task.spawn(function()
 				local gold = n * (CFG.incomeGold or 100)
 				data.gold += gold
 				Api.notify(player, string.format("旗 [%s] 본거지 %d곳의 녹봉 %d 금전을 받았습니다.", data.clan, n, gold))
-				-- 본거지 창고: 본거지 하나당 15% 확률로 강화 주문서
+				-- 본거지 창고: 본거지 하나당 15% 확률로 강화부적
 				local SCROLLS = { "scroll_enhance", "scroll_armor", "scroll_accessory" }
 				for _ = 1, n do
 					if math.random() < 0.15 then
 						Api.addItem(data, SCROLLS[math.random(#SCROLLS)], 1)
-						Api.notify(player, "旗 본거지 창고에서 주문서를 받았습니다.")
+						Api.notify(player, "旗 본거지 창고에서 강화부적을 받았습니다.")
 					end
 				end
 				Api.pushState(player)
