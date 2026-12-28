@@ -3632,6 +3632,9 @@ end)
 --   /날씨 10   (또는 /rain 10)   : 비 세기를 10/10으로 고정 (0이면 맑음). /날씨 99 면 원래대로
 --   /보스 0    (또는 /boss 0)    : 필드 보스를 지금 부른다 (0: 평소처럼 사냥터에, 1: 내 앞 30스터드에)
 --   /의뢰 12   (또는 /quest 12)  : 12번째 의뢰로 건너뛴다 (주 의뢰 뒤는 반복 강호 의뢰)
+--   /외형 1    (또는 /skin 1)    : 보따리 탈것 외형 변경권 4종(7일)을 1장씩과 준마 고삐(없으면). 1~4를 주면 그 외형을 바로 적용
+--                                  (1 적토마 · 2 옥록 · 3 금호 · 4 청린, 0이면 변경권만)
+--   /보따리 3  (또는 /bundle 3)  : 강호 보따리 3개, 가방의 보따리 개봉 대기 초기화
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local function devCommand(player, text)
 	if not IS_STUDIO then
@@ -3717,6 +3720,41 @@ local function devCommand(player, text)
 			addItem(data, "mount_horse", 1)
 		end
 		notify(player, "[개발] 순간이동·귀환 주문서 +" .. n .. (hasHorse and "" or ", 준마 고삐"))
+	elseif cmd == "외형" or cmd == "skin" then
+		local hasHorse = false
+		for _, it in ipairs(data.inventory) do
+			if (ItemData.items[it.id] or {}).type == "mount" then
+				hasHorse = true
+			end
+		end
+		if not hasHorse then
+			addItem(data, "mount_horse", 1)
+		end
+		for _, e in ipairs(ItemData.mountSkins) do
+			addItem(data, "mountskin_" .. e[1] .. "_7", 1)
+		end
+		local pick = ItemData.mountSkins[n]
+		if pick then
+			-- 고른 외형을 바로 적용 (Mounts.useMountSkin이 변경권 한 장을 쓴다)
+			local A = require(script.Parent:WaitForChild("ServerApi"))
+			for _, it in ipairs(data.inventory) do
+				if it.id == "mountskin_" .. pick[1] .. "_7" then
+					A.useMountSkin(player, data, it)
+					break
+				end
+			end
+		end
+		notify(player, "[개발] 탈것 외형 변경권 4종(7일)" .. (hasHorse and "" or " · 준마 고삐") .. " — 가방에서 변경권을 누르고 Z로 탄다")
+	elseif cmd == "보따리" or cmd == "bundle" then
+		for _ = 1, math.clamp(n, 1, 20) do
+			addItem(data, "bundle_gangho", 1)
+		end
+		for _, it in ipairs(data.inventory) do
+			if it.nextOpen then
+				it.nextOpen = 0
+			end
+		end
+		notify(player, "[개발] 강호 보따리 +" .. math.clamp(n, 1, 20) .. " · 보따리 개봉 대기 초기화")
 	elseif cmd == "시간" or cmd == "time" then
 		-- DayNight(클라이언트)가 이 속성이 있으면 그 시각으로 고정한다
 		workspace:SetAttribute("ClockOverride", n < 24 and n or nil)
