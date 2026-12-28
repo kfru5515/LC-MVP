@@ -1081,7 +1081,8 @@ local function applyVisuals(player)
 			if mounted then
 				-- 말 탄 동안: 등에 비스듬히 멘다 (손잡이는 왼쪽 허리 뒤, 날·끝은 오른쪽 어깨 위로)
 				holder = torso
-				target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + 0.35)
+				local caped = findItem(data, getSlotUid(data, "cloak")) ~= nil
+				target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + (caped and 0.6 or 0.35))
 					* CFrame.lookAt(Vector3.zero, Vector3.new(0.55, 1, 0), Vector3.new(0, 0, 1))
 			elseif def.hold == "chest" and r15 then
 				-- 현악기: 왼손으로 받쳐 든다 (연주 모션에서 왼팔이 들려 악기가 가슴 앞에 온다)
@@ -1157,13 +1158,19 @@ local function applyVisuals(player)
 		addTrinketGlow(add(lHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(-(ls.X / 2 + 0.05), handY, 0), c, ball, Enum.Material.Metal), levelOf("ring2"))
 	end
 
-	c = colorOf("bracelet1")
-	if c then
-		addTrinketGlow(add(rHand, Vector3.new(rs.X + 0.12, 0.22, rs.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf("bracelet1"))
-	end
-	c = colorOf("bracelet2")
-	if c then
-		addTrinketGlow(add(lHand, Vector3.new(ls.X + 0.12, 0.22, ls.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf("bracelet2"))
+	-- 팔찌: R15는 손이 아니라 아래팔 손목 쪽에 얇은 띠 (손에 두르면 손·무기를 뚫는 상자가 된다)
+	for _, b in ipairs({ { "bracelet1", rHand, "RightLowerArm", rs }, { "bracelet2", lHand, "LeftLowerArm", ls } }) do
+		c = colorOf(b[1])
+		if c then
+			local arm = r15 and character:FindFirstChild(b[3])
+			if arm then
+				local as = arm.Size
+				addTrinketGlow(add(arm, Vector3.new(as.X + 0.07, 0.16, as.Z + 0.07), CFrame.new(0, -as.Y / 2 + 0.14, 0), c, nil, Enum.Material.Metal), levelOf(b[1]))
+			else
+				local hs2 = b[4]
+				addTrinketGlow(add(b[2], Vector3.new(hs2.X + 0.12, 0.22, hs2.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf(b[1]))
+			end
+		end
 	end
 end
 
