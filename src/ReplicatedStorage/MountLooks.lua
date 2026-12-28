@@ -28,10 +28,16 @@ MountLooks.SKINS = {
 	panther = { kind = "tiger", name = "흑표", coat = rgb(30, 28, 34), dark = rgb(14, 12, 16), light = rgb(60, 56, 64), eye = rgb(240, 200, 60), saddle = rgb(110, 24, 40), blanket = rgb(70, 20, 40), trim = rgb(190, 160, 90) },
 	qilin = { kind = "qilin", name = "기린", coat = rgb(56, 132, 108), dark = rgb(26, 66, 56), light = rgb(230, 214, 150), horn = rgb(236, 196, 90), flame = rgb(255, 150, 60), saddle = rgb(150, 30, 30), blanket = rgb(200, 150, 50), trim = rgb(240, 200, 90) },
 	-- 보따리 전용 외형 (기간제 「탈것 외형 변경권」, Mounts). 빠르기는 타는 탈것 그대로, 모습만 바뀐다
-	redhare = { name = "적토마", coat = rgb(170, 42, 30), dark = rgb(50, 14, 12), light = rgb(226, 130, 96), saddle = rgb(30, 26, 26), blanket = rgb(40, 30, 30), trim = rgb(220, 170, 60) },
-	jadedeer = { kind = "deer", name = "옥록", coat = rgb(150, 212, 186), dark = rgb(60, 120, 100), light = rgb(236, 252, 244), horn = rgb(240, 236, 210), saddle = rgb(40, 80, 90), blanket = rgb(230, 230, 220), trim = rgb(200, 220, 230) },
-	goldtiger = { kind = "tiger", name = "금호", coat = rgb(222, 164, 58), dark = rgb(40, 26, 20), light = rgb(250, 232, 190), eye = rgb(220, 60, 50), stripes = true, saddle = rgb(30, 26, 30), blanket = rgb(120, 20, 24), trim = rgb(240, 210, 120) },
-	azureqilin = { kind = "qilin", name = "청린", coat = rgb(44, 86, 170), dark = rgb(20, 36, 90), light = rgb(210, 226, 250), horn = rgb(220, 230, 240), flame = rgb(90, 190, 255), saddle = rgb(30, 40, 90), blanket = rgb(230, 236, 250), trim = rgb(200, 220, 255) },
+	--   deluxe: 화려한 장식 (decorate): 갑주(armor)·빛 줄(glow)·빛나는 눈(eye)·갈기/꼬리 빛(mane, glowTail)·뿔 빛(glowHorn)·줄무늬 빛(stripe)
+	--   안장 테두리 빛(trimGlow)·이마 장식(crest)·늘어뜨린 마의(cloth)·등 뒤 법륜(halo)·주변 빛과 반짝이·발자국 잔상(Trail)·테마 입자(fx: ember 불씨 / petal 꽃잎 / spark 번개 / cloud 구름)
+	redhare = { name = "적토마", coat = rgb(170, 42, 30), dark = rgb(50, 14, 12), light = rgb(226, 130, 96), saddle = rgb(30, 26, 26), blanket = rgb(40, 30, 30), trim = rgb(220, 170, 60),
+		deluxe = { glow = rgb(255, 96, 40), glow2 = rgb(255, 210, 90), armor = rgb(212, 160, 60), mane = rgb(255, 80, 30), glowTail = true, eye = rgb(255, 220, 120), trimGlow = rgb(255, 190, 70), crest = true, fx = "ember", cloth = rgb(120, 16, 18) } },
+	jadedeer = { kind = "deer", name = "옥록", coat = rgb(150, 212, 186), dark = rgb(60, 120, 100), light = rgb(236, 252, 244), horn = rgb(240, 236, 210), saddle = rgb(40, 80, 90), blanket = rgb(230, 230, 220), trim = rgb(200, 220, 230),
+		deluxe = { glow = rgb(110, 255, 200), glow2 = rgb(225, 255, 245), armor = rgb(214, 226, 232), glowHorn = true, glowTail = true, eye = rgb(160, 255, 230), trimGlow = rgb(140, 255, 215), fx = "petal", cloth = rgb(236, 246, 240), halo = true } },
+	goldtiger = { kind = "tiger", name = "금호", coat = rgb(222, 164, 58), dark = rgb(40, 26, 20), light = rgb(250, 232, 190), eye = rgb(220, 60, 50), stripes = true, saddle = rgb(30, 26, 30), blanket = rgb(120, 20, 24), trim = rgb(240, 210, 120),
+		deluxe = { glow = rgb(255, 190, 50), glow2 = rgb(255, 245, 200), armor = rgb(58, 42, 36), stripe = rgb(255, 110, 20), eye = rgb(255, 60, 40), trimGlow = rgb(255, 200, 70), crest = true, fx = "spark", cloth = rgb(26, 22, 26) } },
+	azureqilin = { kind = "qilin", name = "청린", coat = rgb(44, 86, 170), dark = rgb(20, 36, 90), light = rgb(210, 226, 250), horn = rgb(220, 230, 240), flame = rgb(90, 190, 255), saddle = rgb(30, 40, 90), blanket = rgb(230, 236, 250), trim = rgb(200, 220, 255),
+		deluxe = { glow = rgb(80, 180, 255), glow2 = rgb(230, 245, 255), armor = rgb(200, 215, 240), glowHorn = true, eye = rgb(200, 240, 255), trimGlow = rgb(120, 200, 255), fx = "cloud", cloth = rgb(24, 40, 100), halo = true } },
 }
 
 local function part(model, name, size, cf, color, mat)
@@ -71,6 +77,203 @@ local function joint(name, p0, p1, pivot)
 	m.C1 = p1.CFrame:Inverse() * pivot
 	m.Parent = p0
 	return m
+end
+
+
+---------------------------------------------------------------------
+-- 화려한 장식 (보따리 전용 외형: SKINS[..].deluxe). 말·짐승 모두 이름 붙은 파트(Body·Chest·Rump·Neck·Head·Hoof·Paw ...)에 덧붙인다
+---------------------------------------------------------------------
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+local function emitter(parent, tex, c1, c2, size, rate, life, speed, light)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "DeluxeFx"
+	e.Texture = tex
+	e.Color = ColorSequence.new(c1, c2 or c1)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(life[1], life[2])
+	e.Speed = NumberRange.new(speed[1], speed[2])
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.LightEmission = light or 1
+	e.Rate = rate
+	e.Parent = parent
+	return e
+end
+
+local function decorate(model, S)
+	local D = S.deluxe
+	if not D then
+		return
+	end
+	local CF = CFrame.new
+	local A = CFrame.Angles
+	local r = math.rad
+	local neon, metal = Enum.Material.Neon, Enum.Material.Metal
+	local body = model.PrimaryPart
+	local chest, rump = model:FindFirstChild("Chest"), model:FindFirstChild("Rump")
+	local neck, head = model:FindFirstChild("Neck"), model:FindFirstChild("Head")
+	local glow, glow2 = D.glow, D.glow2 or D.glow
+	local function on(base, name, size, offset, color, mat)
+		local q = part(model, name, size, base.CFrame * offset, color, mat)
+		q.CastShadow = false
+		weld(base, q)
+		return q
+	end
+
+	-- 갑주: 가슴판(빛나는 보석), 목 가리개, 엉덩이 옆판, 얼굴 가리개 (+ 이마 깃)
+	if D.armor then
+		if chest then
+			local cs = chest.Size
+			on(chest, "Barding", Vector3.new(cs.X + 0.14, cs.Y * 0.72, 0.16), CF(0, -0.1, -cs.Z / 2 - 0.05), D.armor, metal)
+			on(chest, "BardingEdge", Vector3.new(cs.X + 0.18, 0.1, 0.2), CF(0, -0.1 - cs.Y * 0.36, -cs.Z / 2 - 0.06), glow2, neon)
+			on(chest, "BardingGem", Vector3.new(0.42, 0.42, 0.12), CF(0, 0.05, -cs.Z / 2 - 0.16) * A(0, 0, r(45)), glow, neon)
+		end
+		-- 엉덩이 장식판 (금속 + 보석)
+		if rump then
+			local rs = rump.Size
+			on(rump, "Barding", Vector3.new(rs.X * 0.7, 0.12, rs.Z * 0.9), CF(0, rs.Y / 2 + 0.05, 0), D.armor, metal)
+			on(rump, "BardingGem", Vector3.new(0.3, 0.12, 0.3), CF(0, rs.Y / 2 + 0.12, 0) * A(0, r(45), 0), glow, neon)
+		end
+		if neck then
+			local ns = neck.Size
+			on(neck, "Barding", Vector3.new(ns.X + 0.12, ns.Y * 0.6, 0.14), CF(0, 0, -ns.Z / 2 - 0.05), D.armor, metal)
+		end
+		if head then
+			local hs = head.Size
+			on(head, "Chanfron", Vector3.new(hs.X * 0.62, 0.12, hs.Z * 0.72), CF(0, hs.Y / 2 + 0.05, -hs.Z * 0.12), D.armor, metal)
+			on(head, "ChanfronGem", Vector3.new(0.26, 0.1, 0.26), CF(0, hs.Y / 2 + 0.12, -hs.Z * 0.1) * A(0, r(45), 0), glow, neon)
+			if D.crest then
+				on(head, "Crest", Vector3.new(0.1, 0.9, 0.55), CF(0, hs.Y / 2 + 0.5, 0.15) * A(r(-25), 0, 0), glow, neon)
+			end
+		end
+	end
+
+	-- 옆구리 빛 줄
+	local bs = body.Size
+	for _, x in ipairs({ -1, 1 }) do
+		on(body, "GlowLine", Vector3.new(0.06, 0.1, bs.Z * 0.85), CF(x * (bs.X / 2 + 0.03), -bs.Y * 0.32, 0), glow, neon)
+	end
+
+	-- 마의(馬衣): 안장 아래로 늘어뜨린 천, 빛나는 단과 술 (안장 자리 = 원점 기준, 등자보다 바깥)
+	if D.cloth then
+		local half = bs.X / 2 + 0.1
+		for _, x in ipairs({ -1, 1 }) do
+			local c = part(model, "Caparison", Vector3.new(0.08, 1.5, 3.4), CF(x * half, -0.85, 0.45), D.cloth, Enum.Material.Fabric)
+			c.CastShadow = false
+			weld(body, c)
+			local hem = part(model, "CaparisonHem", Vector3.new(0.1, 0.14, 3.44), CF(x * (half + 0.01), -1.6, 0.45), glow, neon)
+			hem.CastShadow = false
+			weld(body, hem)
+			local band = part(model, "CaparisonBand", Vector3.new(0.1, 0.1, 3.44), CF(x * (half + 0.01), -0.2, 0.45), D.armor or glow2, metal)
+			band.CastShadow = false
+			weld(body, band)
+			local emblem = part(model, "CaparisonEmblem", Vector3.new(0.1, 0.5, 0.5), CF(x * (half + 0.02), -0.9, 0.45) * A(r(45), 0, 0), glow2, neon)
+			emblem.CastShadow = false
+			weld(body, emblem)
+			for k = 0, 4 do
+				local t = part(model, "Tassel", Vector3.new(0.12, 0.32, 0.12), CF(x * (half + 0.01), -1.82, -1.05 + k * 0.75), D.armor or glow2, metal)
+				t.CastShadow = false
+				weld(body, t)
+			end
+		end
+	end
+
+	-- 법륜(法輪): 탄 사람 등 뒤에 떠 있는 빛 고리
+	if D.halo then
+		local center = CF(0, 2.3, 1.45)
+		local R, N = 1.25, 16
+		for k = 1, N do
+			local a = (k / N) * math.pi * 2
+			-- 고리는 앞뒤를 바라보는 원 (XY 평면): z축으로 돌려 놓고 바깥으로 R
+			local seg = part(model, "Halo", Vector3.new(2 * math.pi * R / N + 0.06, 0.14, 0.12), center * A(0, 0, a) * CF(0, R, 0), glow2, neon)
+			seg.CastShadow = false
+			weld(body, seg)
+		end
+		for k = 1, 8 do
+			local a = (k / 8) * math.pi * 2
+			local ray = part(model, "HaloRay", Vector3.new(0.06, 0.55, 0.06), center * A(0, 0, a) * CF(0, R + 0.4, 0), glow, neon)
+			ray.CastShadow = false
+			weld(body, ray)
+		end
+		local core = part(model, "HaloCore", Vector3.new(0.3, 0.3, 0.3), center * A(0, 0, r(45)), glow, neon)
+		core.CastShadow = false
+		core.Transparency = 0.2
+		weld(body, core)
+	end
+
+	-- 눈·갈기·꼬리·뿔·줄무늬·안장 테두리를 빛나게
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local n = d.Name
+			if n == "Eye" then
+				d.Color, d.Material = D.eye or glow2, neon
+			elseif (n == "Mane" or n == "Forelock") and D.mane then
+				d.Color, d.Material = D.mane, neon
+			elseif (n == "Tail" or n == "TailTip") and D.glowTail then
+				d.Color, d.Material = D.mane or glow, neon
+			elseif (n == "Antler" or n == "Horn" or n == "HornTip") and D.glowHorn then
+				d.Color, d.Material = glow2, neon
+			elseif n == "Stripe" and D.stripe then
+				d.Color, d.Material = D.stripe, neon
+			elseif (n == "BlanketTrim" or n == "Pommel" or n == "Stirrup") and D.trimGlow then
+				d.Color, d.Material = D.trimGlow, neon
+			end
+		end
+	end
+
+	-- 주변 빛과 반짝이
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Brightness = 2.4
+	light.Range = 14
+	light.Parent = body
+	emitter(body, SPARK, glow, glow2, 0.5, 10, { 0.8, 1.4 }, { 0.4, 1.2 })
+
+	-- 테마 입자
+	if D.fx == "ember" then
+		local e = emitter(body, FIRE, glow, glow2, 0.45, 14, { 0.5, 0.9 }, { 1, 2 })
+		e.Acceleration = Vector3.new(0, 4, 0)
+	elseif D.fx == "petal" then
+		local e = emitter(body, SPARK, rgb(255, 200, 230), glow, 0.35, 8, { 1.6, 2.4 }, { 0.3, 0.8 }, 0.6)
+		e.Acceleration = Vector3.new(0, -1.5, 0)
+		e.RotSpeed = NumberRange.new(-90, 90)
+	elseif D.fx == "spark" then
+		local e = emitter(body, SPARK, glow2, glow, 0.6, 22, { 0.15, 0.35 }, { 4, 7 })
+		e.Name = "DeluxeSpark"
+	elseif D.fx == "cloud" then
+		-- 발밑 구름은 발마다 (아래)
+	end
+
+	-- 발마다: 달리면 빛 잔상(Trail), 테마에 따라 불씨·구름
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name == "Hoof" or d.Name == "Paw") then
+			local a0 = Instance.new("Attachment")
+			a0.Position = Vector3.new(0, -0.05, 0)
+			a0.Parent = d
+			local a1 = Instance.new("Attachment")
+			a1.Position = Vector3.new(0, 0.75, 0)
+			a1.Parent = d
+			local t = Instance.new("Trail")
+			t.Name = "DeluxeTrail"
+			t.Attachment0, t.Attachment1 = a0, a1
+			t.Color = ColorSequence.new(glow, glow2)
+			t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+			t.Lifetime = 0.35
+			t.LightEmission = 1
+			t.FaceCamera = true
+			t.MinLength = 0.05
+			t.Parent = d
+			if D.fx == "ember" then
+				emitter(d, FIRE, glow, glow2, 0.4, 10, { 0.25, 0.45 }, { 0.5, 1.5 })
+			elseif D.fx == "cloud" then
+				local c = emitter(d, SMOKE, glow2, glow, 1.2, 8, { 0.5, 0.8 }, { 0.3, 0.8 }, 0.4)
+				c.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2) })
+			end
+		end
+	end
 end
 
 local buildBeast -- 아래 (말이 아닌 탈것)
@@ -199,6 +402,7 @@ function MountLooks.build(skinId)
 			d.CastShadow = d == body or d.Name == "Neck" or d.Name:sub(1, 3) == "Leg"
 		end
 	end
+	decorate(model, S) -- 보따리 전용 외형이면 화려한 장식
 	return model
 end
 
@@ -457,6 +661,7 @@ function buildBeast(S)
 			d.CastShadow = d == body or d.Name == "Neck" or d.Name:sub(1, 3) == "Leg"
 		end
 	end
+	decorate(model, S) -- 보따리 전용 외형이면 화려한 장식
 	return model
 end
 
