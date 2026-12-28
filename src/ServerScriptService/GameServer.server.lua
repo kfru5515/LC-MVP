@@ -1158,14 +1158,79 @@ local function applyVisuals(player)
 		addTrinketGlow(add(lHand, Vector3.new(0.3, 0.3, 0.3), CFrame.new(-(ls.X / 2 + 0.05), handY, 0), c, ball, Enum.Material.Metal), levelOf("ring2"))
 	end
 
-	-- 팔찌: R15는 손이 아니라 아래팔 손목 쪽에 얇은 띠 (손에 두르면 손·무기를 뚫는 상자가 된다)
-	for _, b in ipairs({ { "bracelet1", rHand, "RightLowerArm", rs }, { "bracelet2", lHand, "LeftLowerArm", ls } }) do
+	-- 팔찌: R15는 손이 아니라 아래팔 손목 쪽 (손에 두르면 손·무기를 뚫는다). 팔찌마다 모양이 다르다 (2026-12-28)
+	--   가죽(끈 매듭·구리 징) · 은(겹 테 + 각인판 + 푸른 돌) · 옥(반투명 옥 + 금 테) · 혈옥(붉은 구슬 꿰미 + 금 걸쇠) · 천마(검붉은 팔목갑 + 붉은 빛 줄 + 가시)
+	local BRACELET_LOOK = { leather_bracelet = "leather", silver_bracelet = "silver", jade_bracelet = "jade", bloodjade_bracelet = "bloodjade", demon_bracelet = "demon" }
+	local function buildBracelet(arm, slot, c, outX)
+		local item = findItem(data, getSlotUid(data, slot))
+		local look = item and BRACELET_LOOK[item.id] or "plain"
+		local as = arm.Size
+		local y = -as.Y / 2 + 0.2
+		local W, D = as.X + 0.06, as.Z + 0.06
+		local M = Enum.Material
+		local GOLDC = Color3.fromRGB(222, 178, 72)
+		local fz = -D / 2 - 0.02 -- 팔 앞면 (손등 쪽)
+		local base
+		if look == "leather" then
+			base = add(arm, Vector3.new(W, 0.26, D), CFrame.new(0, y, 0), c, nil, M.Leather)
+			for _, dy in ipairs({ -0.1, 0.1 }) do
+				add(arm, Vector3.new(W + 0.02, 0.04, D + 0.02), CFrame.new(0, y + dy, 0), Color3.fromRGB(60, 40, 26), nil, M.Leather)
+			end
+			add(arm, Vector3.new(0.14, 0.14, 0.14), CFrame.new(0, y, fz - 0.02), Color3.fromRGB(196, 140, 70), ball, M.Metal)
+			add(arm, Vector3.new(0.06, 0.24, 0.04), CFrame.new(outX * (W / 2 + 0.02), y - 0.14, 0), Color3.fromRGB(60, 40, 26), nil, M.Leather)
+		elseif look == "silver" then
+			base = add(arm, Vector3.new(W, 0.18, D), CFrame.new(0, y, 0), Color3.fromRGB(205, 210, 220), nil, M.Metal)
+			for _, dy in ipairs({ -0.11, 0.11 }) do
+				add(arm, Vector3.new(W + 0.04, 0.05, D + 0.04), CFrame.new(0, y + dy, 0), Color3.fromRGB(236, 238, 246), nil, M.Metal)
+			end
+			add(arm, Vector3.new(0.32, 0.16, 0.05), CFrame.new(0, y, fz - 0.01), Color3.fromRGB(176, 182, 198), nil, M.Metal)
+			add(arm, Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, y, fz - 0.05), Color3.fromRGB(110, 180, 255), ball, M.Glass)
+		elseif look == "jade" then
+			base = add(arm, Vector3.new(W + 0.04, 0.2, D + 0.04), CFrame.new(0, y, 0), c, nil, M.Glass)
+			base.Transparency = 0.12
+			for _, dy in ipairs({ -0.12, 0.12 }) do
+				add(arm, Vector3.new(W + 0.06, 0.035, D + 0.06), CFrame.new(0, y + dy, 0), GOLDC, nil, M.Metal)
+			end
+			add(arm, Vector3.new(0.16, 0.16, 0.05), CFrame.new(0, y, fz - 0.03) * CFrame.Angles(0, 0, math.rad(45)), GOLDC, nil, M.Metal)
+		elseif look == "bloodjade" then
+			-- 붉은 옥 구슬 꿰미: 팔 둘레 네 면에 구슬 셋씩
+			for face = 0, 3 do
+				for k = -1, 1 do
+					local p
+					if face == 0 then
+						p = Vector3.new(k * W * 0.3, y, -D / 2 - 0.02)
+					elseif face == 1 then
+						p = Vector3.new(k * W * 0.3, y, D / 2 + 0.02)
+					elseif face == 2 then
+						p = Vector3.new(-W / 2 - 0.02, y, k * D * 0.3)
+					else
+						p = Vector3.new(W / 2 + 0.02, y, k * D * 0.3)
+					end
+					local bead = add(arm, Vector3.new(0.17, 0.17, 0.17), CFrame.new(p), c, ball, M.Glass)
+					base = base or bead
+				end
+			end
+			add(arm, Vector3.new(0.2, 0.12, 0.08), CFrame.new(0, y, fz - 0.06), GOLDC, nil, M.Metal)
+		elseif look == "demon" then
+			base = add(arm, Vector3.new(W + 0.02, 0.4, D + 0.02), CFrame.new(0, y + 0.05, 0), Color3.fromRGB(38, 22, 26), nil, M.Metal)
+			add(arm, Vector3.new(W + 0.05, 0.05, D + 0.05), CFrame.new(0, y + 0.05, 0), Color3.fromRGB(255, 50, 50), nil, M.Neon)
+			for _, dy in ipairs({ -0.15, 0.25 }) do
+				add(arm, Vector3.new(W + 0.06, 0.05, D + 0.06), CFrame.new(0, y + dy, 0), GOLDC, nil, M.Metal)
+			end
+			for k = -1, 1 do
+				add(arm, Vector3.new(0.12, 0.12, 0.2), CFrame.new(outX * (W / 2 + 0.06), y + 0.05 + k * 0.12, 0) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(180, 30, 36), nil, M.Metal)
+			end
+		else
+			base = add(arm, Vector3.new(W, 0.18, D), CFrame.new(0, y, 0), c, nil, M.Metal)
+		end
+		return base
+	end
+	for _, b in ipairs({ { "bracelet1", rHand, "RightLowerArm", rs, 1 }, { "bracelet2", lHand, "LeftLowerArm", ls, -1 } }) do
 		c = colorOf(b[1])
 		if c then
 			local arm = r15 and character:FindFirstChild(b[3])
 			if arm then
-				local as = arm.Size
-				addTrinketGlow(add(arm, Vector3.new(as.X + 0.07, 0.16, as.Z + 0.07), CFrame.new(0, -as.Y / 2 + 0.14, 0), c, nil, Enum.Material.Metal), levelOf(b[1]))
+				addTrinketGlow(buildBracelet(arm, b[1], c, b[5]), levelOf(b[1]))
 			else
 				local hs2 = b[4]
 				addTrinketGlow(add(b[2], Vector3.new(hs2.X + 0.12, 0.22, hs2.Z + 0.12), CFrame.new(0, wristY, 0), c), levelOf(b[1]))

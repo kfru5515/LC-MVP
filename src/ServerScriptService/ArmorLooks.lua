@@ -924,16 +924,75 @@ function ArmorLooks.apply(ctx, items)
 	---------------------------------------------------------------- 목걸이
 	it = items.necklace
 	if it and ctx.r15 then
-		-- 가슴 앞면에 끈(제 색) + 펜던트(아이템 색)
+		-- 3D 목걸이 (2026-12-28, 예전엔 가슴에 그린 무늬): 어깨 위에서 가슴 가운데로 내려오는 V자 줄 + 펜던트
+		--   bead 구리 구슬 꿰미 · chain 은 사슬 + 둥근 메달(혈룡: 용 이빨 둘 + 붉은 보주) · bi 붉은 끈 + 옥 벽(천마: 검붉은 옥 + 금 테)
+		local c = it.def.color
 		local look = it.def.look or "bead"
-		decal(torso, { N.Front }, "neck_" .. look .. "_fix", nil, 3)
-		if look ~= "chain" then
-			-- (사슬 목걸이의 마름모 펜던트는 뺐다: 가슴 한가운데 다이아몬드가 거슬려서, 2026-12-28)
-			decal(torso, { N.Front }, "neck_" .. look .. "_tint", it.def.color, 4)
+		local lv = it.def.level or 1
+		local fz = front - 0.035
+		local top = Vector3.new(ts.X * 0.2, ts.Y / 2 - 0.02, fz + 0.02)
+		local tip = Vector3.new(0, ts.Y * 0.16, fz)
+		local function along(t, sx)
+			local a = Vector3.new(sx * top.X, top.Y, top.Z)
+			return a:Lerp(tip, t)
 		end
-		local g = add("necklace", torso, "GlowAnchor", Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, ts.Y * 0.2, front), it.def.color)
-		if g then
-			g.Transparency = 1
+		local function cord(col, mat, w)
+			for _, sx in ipairs({ -1, 1 }) do
+				local a, b = along(0, sx), along(0.86, sx)
+				add("necklace", torso, "NeckCord", Vector3.new(w or 0.05, w or 0.05, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), col, mat or FAB)
+			end
+		end
+		local pend = CFrame.new(tip)
+		if look == "bead" then
+			-- 나무·구리 구슬을 줄줄이 꿴 꿰미 + 가운데 큰 구리 구슬
+			for _, sx in ipairs({ -1, 1 }) do
+				for k = 0, 5 do
+					local t = k / 6
+					add("necklace", torso, "Bead", Vector3.new(0.12, 0.12, 0.12), CFrame.new(along(t, sx)), k % 2 == 0 and c or rgb(120, 80, 50), k % 2 == 0 and METAL or WOOD, BALL)
+				end
+			end
+			add("necklace", torso, "BigBead", Vector3.new(0.22, 0.22, 0.22), pend * CFrame.new(0, -0.04, -0.03), c, METAL, BALL)
+			add("necklace", torso, "Tassel", Vector3.new(0.06, 0.28, 0.04), pend * CFrame.new(0, -0.27, -0.02), RED, FAB)
+		elseif look == "chain" then
+			-- 사슬: 고리를 엇갈려 이은 은빛 줄
+			for _, sx in ipairs({ -1, 1 }) do
+				for k = 0, 6 do
+					local t = (k + 0.5) / 7 * 0.88
+					local a, b = along(t - 0.05, sx), along(t + 0.05, sx)
+					add("necklace", torso, "Link", Vector3.new(0.07, k % 2 == 0 and 0.04 or 0.09, (b - a).Magnitude + 0.02), CFrame.lookAt((a + b) / 2, b), lv >= 30 and GOLD or rgb(214, 218, 228), METAL)
+				end
+			end
+			if lv >= 30 then
+				-- 혈룡: 금 고리에 매단 용 이빨 둘 + 붉은 보주
+				for _, sx in ipairs({ -1, 1 }) do
+					add("necklace", torso, "Fang", Vector3.new(0.08, 0.3, 0.07), pend * CFrame.new(sx * 0.1, -0.16, -0.03) * CFrame.Angles(0, 0, math.rad(sx * 14)), rgb(244, 236, 214), SM)
+				end
+				add("necklace", torso, "Orb", Vector3.new(0.2, 0.2, 0.2), pend * CFrame.new(0, -0.08, -0.06), c, NEON, BALL)
+				add("necklace", torso, "OrbCap", Vector3.new(0.14, 0.06, 0.14), pend * CFrame.new(0, 0.04, -0.06), GOLD, METAL)
+			else
+				-- 은: 둥근 메달 + 푸른 돌
+				local disc = pend * CFrame.new(0, -0.1, -0.02) * CFrame.Angles(0, math.rad(90), 0)
+				add("necklace", torso, "Medal", Vector3.new(0.04, 0.3, 0.3), disc, rgb(214, 218, 228), METAL, CYL)
+				add("necklace", torso, "MedalRim", Vector3.new(0.03, 0.34, 0.34), disc * CFrame.new(0.01, 0, 0), rgb(160, 166, 180), METAL, CYL)
+				add("necklace", torso, "MedalGem", Vector3.new(0.05, 0.12, 0.12), disc * CFrame.new(-0.02, 0, 0), rgb(90, 160, 240), Mat.Glass, CYL)
+			end
+		else -- bi: 옥 벽 (가운데 구멍 난 둥근 옥판)
+			local demon = lv >= 28
+			cord(demon and rgb(40, 20, 22) or RED, FAB, 0.06)
+			local disc = pend * CFrame.new(0, -0.14, -0.02) * CFrame.Angles(0, math.rad(90), 0)
+			local jade = add("necklace", torso, "Bi", Vector3.new(0.05, 0.4, 0.4), disc, c, Mat.Glass, CYL)
+			if jade then
+				jade.Transparency = 0.1
+			end
+			add("necklace", torso, "BiHole", Vector3.new(0.06, 0.13, 0.13), disc * CFrame.new(-0.005, 0, 0), shade(c, 0.45), Mat.Glass, CYL)
+			if demon or lv >= 26 then
+				add("necklace", torso, "BiRim", Vector3.new(0.04, 0.45, 0.45), disc * CFrame.new(0.012, 0, 0), demon and rgb(40, 20, 22) or GOLD, METAL, CYL)
+			end
+			if demon then
+				add("necklace", torso, "BiGlow", Vector3.new(0.065, 0.08, 0.08), disc * CFrame.new(-0.01, 0, 0), rgb(255, 60, 60), NEON, CYL)
+			end
+			add("necklace", torso, "Knot", Vector3.new(0.12, 0.1, 0.06), pend * CFrame.new(0, 0.08, -0.02), demon and GOLD or RED, FAB)
+			add("necklace", torso, "Tassel", Vector3.new(0.07, 0.3, 0.05), pend * CFrame.new(0, -0.52, -0.02), demon and rgb(150, 20, 30) or RED, FAB)
 		end
 	elseif it then
 		local c = it.def.color
@@ -1249,6 +1308,84 @@ function ArmorLooks.apply(ctx, items)
 				add("shield", waist, "BellCord", Vector3.new(0.05, 0.4 - y * 0.2, 0.05), CFrame.new(wsz.X / 2 + 0.12, y + 0.3, dz), RED, FAB)
 				add("shield", waist, "Bell", Vector3.new(0.34, 0.34, 0.34), CFrame.new(wsz.X / 2 + 0.12, y, dz), c, METAL, BALL)
 			end
+		end
+	elseif it and ctx.r15 and torso and torso.Parent and torso.Parent:FindFirstChild("LeftLowerArm") then
+		-- 파트 방패 (2026-12-28, AI 메시 대신): 왼쪽 아래팔 바깥(-X)에 붙인다. 방패 면은 바깥을 본다 (원판 = Cylinder 축이 X)
+		--   round 나무 원방패 · kite 철 연방패 · turtle 귀갑 방패 · xuan 현철 귀갑순 · demon 천마 귀순 (높을수록 크고 화려하게)
+		local arm = torso.Parent:FindFirstChild("LeftLowerArm")
+		local c = it.def.color
+		local look = it.def.look or "round"
+		local as = arm.Size
+		local at = CFrame.new(-(as.X / 2 + 0.16), 0.08, 0)
+		local function S(name, size, cf, col, mat, shape)
+			return add("shield", arm, name, size, at * cf, col, mat, shape)
+		end
+		local o = CFrame.new(-0.09, 0, 0) -- 앞면 (바깥)
+		if look == "round" then
+			S("Shield", Vector3.new(0.16, 1.6, 1.6), CFrame.new(), c, WOOD, CYL)
+			S("Rim", Vector3.new(0.12, 1.72, 1.72), CFrame.new(0.03, 0, 0), IRON, METAL, CYL)
+			for _, dz in ipairs({ -0.38, 0, 0.38 }) do
+				S("Plank", Vector3.new(0.03, 1.5 - math.abs(dz) * 0.8, 0.04), o * CFrame.new(0, 0, dz), shade(c, 0.6), WOOD)
+			end
+			S("BandH", Vector3.new(0.05, 0.1, 1.56), o, IRON, METAL)
+			S("Boss", Vector3.new(0.18, 0.5, 0.5), o * CFrame.new(-0.04, 0, 0), IRON, METAL, CYL)
+			S("BossCap", Vector3.new(0.26, 0.26, 0.26), o * CFrame.new(-0.12, 0, 0), shade(IRON, 1.2), METAL, BALL)
+			for k = 0, 7 do
+				local a = k / 8 * math.pi * 2
+				S("Stud", Vector3.new(0.1, 0.1, 0.1), o * CFrame.new(0, math.cos(a) * 0.72, math.sin(a) * 0.72), IRON, METAL, BALL)
+			end
+		elseif look == "kite" then
+			S("Shield", Vector3.new(0.14, 1.25, 1.15), CFrame.new(0, 0.25, 0), c, METAL)
+			S("Point", Vector3.new(0.14, 0.82, 0.82), CFrame.new(0, -0.36, 0) * CFrame.Angles(math.rad(45), 0, 0), c, METAL)
+			for _, dz in ipairs({ -1, 1 }) do
+				S("RimSide", Vector3.new(0.17, 1.25, 0.07), CFrame.new(0, 0.25, dz * 0.575), GOLD, METAL)
+				-- 뾰족한 아래 V자 두 변: (y -0.36, z ±0.58) → 끝 (y -0.94, z 0)
+				S("RimPoint", Vector3.new(0.17, 0.84, 0.07), CFrame.new(0, -0.65, dz * 0.29) * CFrame.Angles(math.rad(dz * 45), 0, 0), GOLD, METAL)
+			end
+			S("RimTop", Vector3.new(0.17, 0.07, 1.2), CFrame.new(0, 0.88, 0), GOLD, METAL)
+			S("Emblem", Vector3.new(0.05, 0.86, 0.5), o * CFrame.new(0, 0.2, 0), RED, METAL)
+			-- 금빛 王 자 (범 이마 무늬)
+			for _, b in ipairs({ { 0.48, 0.34 }, { 0.22, 0.26 }, { -0.06, 0.4 } }) do
+				S("EmblemBar", Vector3.new(0.06, 0.08, b[2]), o * CFrame.new(-0.01, b[1], 0), GOLD, METAL)
+			end
+			S("EmblemStem", Vector3.new(0.06, 0.6, 0.08), o * CFrame.new(-0.01, 0.21, 0), GOLD, METAL)
+			for _, p in ipairs({ { 0.75, -0.42 }, { 0.75, 0.42 }, { -0.1, -0.42 }, { -0.1, 0.42 } }) do
+				S("Rivet", Vector3.new(0.1, 0.1, 0.1), o * CFrame.new(0, p[1], p[2]), GOLD, METAL, BALL)
+			end
+		elseif look == "turtle" then
+			S("Shield", Vector3.new(0.2, 1.7, 1.7), CFrame.new(), c, WOOD, CYL)
+			S("Rim", Vector3.new(0.14, 1.84, 1.84), CFrame.new(0.03, 0, 0), rgb(150, 110, 50), METAL, CYL)
+			for k = 0, 5 do
+				local a = k / 6 * math.pi * 2
+				S("Scute", Vector3.new(0.07, 0.42, 0.42), o * CFrame.new(0, math.cos(a) * 0.5, math.sin(a) * 0.5) * CFrame.Angles(a + math.rad(45), 0, 0), shade(c, k % 2 == 0 and 0.78 or 0.9), WOOD)
+			end
+			S("Scute", Vector3.new(0.09, 0.5, 0.5), o * CFrame.new(-0.01, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), shade(c, 1.15), WOOD)
+			S("ScuteCore", Vector3.new(0.1, 0.18, 0.18), o * CFrame.new(-0.03, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), rgb(150, 110, 50), METAL)
+		elseif look == "xuan" then
+			S("Shield", Vector3.new(0.2, 1.8, 1.8), CFrame.new(), c, METAL, CYL)
+			S("Rim", Vector3.new(0.16, 1.96, 1.96), CFrame.new(0.03, 0, 0), GOLD, METAL, CYL)
+			S("InnerRing", Vector3.new(0.05, 1.2, 1.2), o * CFrame.new(0.02, 0, 0), GOLD, METAL, CYL)
+			S("InnerFace", Vector3.new(0.06, 1.1, 1.1), o * CFrame.new(0.01, 0, 0), shade(c, 1.2), METAL, CYL)
+			for k = 0, 7 do
+				local a = k / 8 * math.pi * 2
+				S("Stud", Vector3.new(0.13, 0.13, 0.13), o * CFrame.new(0, math.cos(a) * 0.78, math.sin(a) * 0.78), GOLD, METAL, BALL)
+			end
+			S("Boss", Vector3.new(0.14, 0.5, 0.5), o * CFrame.new(-0.04, 0, 0), GOLD, METAL, CYL)
+			S("DemonEye", Vector3.new(0.1, 0.24, 0.24), o * CFrame.new(-0.1, 0, 0), RED, NEON, CYL)
+		else -- demon: 천마 귀순 (검붉은 방패, 작은 뿔과 마수 얼굴)
+			S("Shield", Vector3.new(0.18, 1.3, 1.15), CFrame.new(0, 0.15, 0), c, METAL)
+			S("Point", Vector3.new(0.18, 0.76, 0.76), CFrame.new(0, -0.42, 0) * CFrame.Angles(math.rad(45), 0, 0), c, METAL)
+			S("Rim", Vector3.new(0.14, 1.4, 1.25), CFrame.new(0.03, 0.15, 0), rgb(28, 22, 24), METAL)
+			S("RimPoint", Vector3.new(0.14, 0.84, 0.84), CFrame.new(0.03, -0.42, 0) * CFrame.Angles(math.rad(45), 0, 0), rgb(28, 22, 24), METAL)
+			-- 마수 얼굴: 이마 금 판 + 치켜뜬 붉은 눈 + 송곳니
+			S("Brow", Vector3.new(0.06, 0.14, 0.8), o * CFrame.new(0, 0.58, 0), GOLD, METAL)
+			for _, dz in ipairs({ -1, 1 }) do
+				S("Eye", Vector3.new(0.06, 0.08, 0.28), o * CFrame.new(-0.01, 0.36, dz * 0.22) * CFrame.Angles(math.rad(-dz * 20), 0, 0), rgb(255, 50, 40), NEON)
+				S("Fang", Vector3.new(0.06, 0.28, 0.08), o * CFrame.new(-0.01, -0.12, dz * 0.14), rgb(240, 232, 214), SM)
+				S("Horn", Vector3.new(0.1, 0.34, 0.1), CFrame.new(-0.02, 0.88, dz * 0.42) * CFrame.Angles(math.rad(dz * 25), 0, 0), rgb(40, 30, 30), METAL)
+				S("HornTip", Vector3.new(0.07, 0.18, 0.07), CFrame.new(-0.02, 1.08, dz * 0.53) * CFrame.Angles(math.rad(dz * 40), 0, 0), rgb(200, 40, 40), METAL)
+			end
+			S("Gem", Vector3.new(0.07, 0.16, 0.16), o * CFrame.new(-0.02, 0.58, 0) * CFrame.Angles(math.rad(45), 0, 0), RED, NEON)
 		end
 	elseif it and ctx.lHand and SHIELD_MESH[it.def.look or "round"] and GearMeshes and GearMeshes:FindFirstChild(SHIELD_MESH[it.def.look or "round"][1]) then
 		-- 메시 방패: 왼손 바깥(-X)을 보게 세운다 (메시 앞면 -Z → 손의 -X)
