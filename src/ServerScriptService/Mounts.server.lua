@@ -8,7 +8,8 @@
 --   캐릭터 속성 "Mounted" = 스킨 id → 모든 클라이언트(MountClient)가 탄 자세와 말 달리기 동작을 그린다.
 --   외형 변경권(ItemData type "mountskin", 보따리): data.mountSkins = { [외형] = 끝나는 시각(os.time) }, data.mountLook = 마지막에 쓴 외형.
 --   타면 기간이 남은 외형으로 그린다 (빠르기는 탄 탈것 그대로: 캐릭터 속성 "MountSpeed"). 기간이 끝나면 남은 다른 외형, 없으면 원래 모습.
--- 원격: MountToggle (C→S)
+--   외형 고르기(V 키 / 모바일 「外」, MountClient): MountLook(외형 id, 빈 문자열이면 원래 모습 = data.mountLookOff)
+-- 원격: MountToggle (C→S), MountLook (C→S)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,13 @@ if not toggleRemote then
 	toggleRemote = Instance.new("RemoteEvent")
 	toggleRemote.Name = "MountToggle"
 	toggleRemote.Parent = remotes
+end
+
+local lookRemote = remotes:FindFirstChild("MountLook")
+if not lookRemote then
+	lookRemote = Instance.new("RemoteEvent")
+	lookRemote.Name = "MountLook"
+	lookRemote.Parent = remotes
 end
 
 local lastHurt, lastToggle = {}, {}
@@ -63,7 +71,7 @@ end
 -- 지금 쓸 외형 (기간이 남은 것). 마지막에 쓴 것을 먼저, 끝났으면 가장 오래 남은 것. 끝난 외형은 지운다
 local function activeLook(data)
 	local skins = data.mountSkins
-	if type(skins) ~= "table" then
+	if type(skins) ~= "table" or data.mountLookOff then
 		return nil
 	end
 	local now = os.time()
@@ -234,6 +242,38 @@ toggleRemote.OnServerEvent:Connect(function(player, uid)
 	end
 end)
 
+-- 외형 고르기: skin = 기간이 남은 외형 id, "" = 원래 모습. 타고 있으면 바로 바꿔 탄다
+lookRemote.OnServerEvent:Connect(function(player, skin)
+	local now = os.clock()
+	if lastToggle[player] and now - lastToggle[player] < TOGGLE_COOLDOWN then
+		return
+	end
+	local data = Api.getData(player)
+	if not data or type(skin) ~= "string" then
+		return
+	end
+	if skin == "" then
+		data.mountLookOff = true
+		Api.notify(player, "탈것을 원래 모습으로 탑니다.")
+	else
+		local t = type(data.mountSkins) == "table" and tonumber(data.mountSkins[skin])
+		if not t or t <= os.time() then
+			Api.notify(player, "기간이 남은 외형이 아닙니다.")
+			return
+		end
+		data.mountLook = skin
+		data.mountLookOff = nil
+		Api.notify(player, string.format("탈것 외형 「%s」로 바꿨습니다.", ItemData.mountSkinName[skin] or skin))
+	end
+	lastToggle[player] = now
+	local char = player.Character
+	if char and char:GetAttribute("Mounted") then
+		dismount(player)
+		mount(player)
+	end
+	Api.pushState(player)
+end)
+
 Api.dismount = function(player, why)
 	dismount(player, why)
 end
@@ -251,6 +291,7 @@ Api.useMountSkin = function(player, data, item)
 	local from = math.max(tonumber(data.mountSkins[def.skin]) or 0, now)
 	data.mountSkins[def.skin] = from + def.days * 86400
 	data.mountLook = def.skin
+	data.mountLookOff = nil
 	item.count = (item.count or 1) - 1
 	if item.count <= 0 then
 		Api.removeItem(data, item.uid)
