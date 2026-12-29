@@ -61,7 +61,7 @@ RobuxShop.products = {
 	--   10번째에 행운 주머니를 확정으로 주고, 5% 확률로 한 단계 위 보따리 3개를 더 준다 (강호 → 명문 → 천하).
 	--   계정당 주(수요일 0시 한국 시간에 초기화) 10개까지. 확률은 상점 창에 모두 보인다
 	{
-		key = "bundle", id = 0, price = 199, icon = "袋", name = "강호 보따리", weekly = 10, random = true,
+		key = "bundle", id = 3755036003, price = 199, icon = "袋", name = "강호 보따리", weekly = 10, random = true,
 		desc = "10번 열 수 있는 보따리 (6분마다 1번) · 재료·물약·강화부적·탈것 외형 · 10번째에 행운 주머니 + 5% 확률로 명문 보따리 3개 · 계정당 주 10개",
 		grant = { bundle = "gangho" },
 	},

@@ -1763,6 +1763,7 @@ local function setupCharacter(player, character)
 		return
 	end
 	local hum = character:WaitForChild("Humanoid")
+	hum.MaxSlopeAngle = 50 -- 기본 89도면 거의 절벽도 걸어 올라간다 (몬스터도 같은 기준, MonsterSpawner SLOPE_MAX)
 	hum.MaxHealth = maxHpOf(data)
 	hum.Health = hum.MaxHealth
 
