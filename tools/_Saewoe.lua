@@ -446,7 +446,8 @@ end
 
 local function torch(parent, cf, flame)
 	P(parent, Vector3.new(1.2, 7, 1.2), cf * CFrame.new(0, 3.5, 0), Color3.fromRGB(40, 32, 30), Mat.Basalt, "TorchPost")
-	local bowl = P(parent, Vector3.new(2.6, 1.2, 2.6), cf * CFrame.new(0, 7.4, 0), Color3.fromRGB(60, 50, 40), Mat.Metal, "TorchBowl", "cyl")
+	-- 원기둥은 X가 길이: 세우면 높이 1.2·지름 2.6 접시 (예전 2.6·1.2·2.6은 기둥 위에 2.6 높이 막대가 섰다)
+	local bowl = P(parent, Vector3.new(1.2, 2.6, 2.6), cf * CFrame.new(0, 7.4, 0), Color3.fromRGB(60, 50, 40), Mat.Metal, "TorchBowl", "cyl")
 	bowl.CFrame = cf * CFrame.new(0, 7.4, 0) * CFrame.Angles(0, 0, math.rad(90))
 	local f = Instance.new("Fire")
 	f.Color = flame or Color3.fromRGB(255, 110, 50)
@@ -556,7 +557,7 @@ function S.outpost()
 		yurt:ScaleTo(1.3)
 	end
 	-- 모닥불
-	local fireBase = P(m, Vector3.new(4, 0.6, 4), at(0, 0.3, 18), Color3.fromRGB(60, 50, 44), Mat.Slate, "FirePit", "cyl")
+	local fireBase = P(m, Vector3.new(0.6, 4, 4), at(0, 0.3, 18), Color3.fromRGB(60, 50, 44), Mat.Slate, "FirePit", "cyl") -- 세우면 높이 0.6·지름 4
 	fireBase.CFrame = at(0, 0.3, 18) * CFrame.Angles(0, 0, math.rad(90))
 	for k = 1, 4 do
 		P(m, Vector3.new(0.6, 0.6, 3.4), at(0, 0.8, 18) * CFrame.Angles(0, k * math.pi / 4, math.rad(12)), Color3.fromRGB(90, 60, 40), Mat.Wood, "Log")

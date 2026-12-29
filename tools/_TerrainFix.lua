@@ -8,7 +8,39 @@
 --   그다음 require(game.ServerStorage._GroundFix:Clone()).run() 으로 들판 나무를 다시 땅에 맞춘다.
 --   F.props()        천마신교·마교 가는 길·장강수로채·보스 거처의 땅바닥 작은 소품(돌·뼈·짐짝·등롱 등) 충돌을 끈다.
 --                    보법·질주로 지나가다 발이 걸려 넘어지던 곳. 성벽 위 여장·난간·계단·나무 줄기는 그대로 둔다.
+--   F.flames()       옆으로 눕힌 원기둥(화로·횃불 그릇)에 붙은 Fire가 옆으로 뿜어지던 것을 바로잡는다:
+--                    그릇 위에 보이지 않는 곧은 파트(FlameAnchor)를 두고 Fire·PointLight를 옮긴다. 다시 지은 뒤 한 번 더 부른다.
 local F = {}
+
+function F.flames()
+	local n = 0
+	for _, f in ipairs(workspace:GetDescendants()) do
+		if f:IsA("Fire") and f.Parent:IsA("BasePart") and f.Parent.CFrame.UpVector.Y < 0.7 then
+			local b = f.Parent
+			local cf, s = b.CFrame, b.Size
+			local ext = math.abs(cf.RightVector.Y) * s.X / 2 + math.abs(cf.UpVector.Y) * s.Y / 2 + math.abs(cf.LookVector.Y) * s.Z / 2
+			local a = Instance.new("Part")
+			a.Name = "FlameAnchor"
+			a.Size = Vector3.new(0.4, 0.4, 0.4)
+			a.Transparency = 1
+			a.Anchored = true
+			a.CanCollide = false
+			a.CanQuery = false
+			a.CanTouch = false
+			a.CastShadow = false
+			a.CFrame = CFrame.new(b.Position.X, b.Position.Y + ext + 0.3, b.Position.Z) -- 그릇 윗면 바로 위
+			a.Parent = b.Parent
+			f.Parent = a
+			for _, l in ipairs(b:GetChildren()) do
+				if l:IsA("PointLight") then
+					l.Parent = a
+				end
+			end
+			n += 1
+		end
+	end
+	return "flames " .. n
+end
 
 local T = workspace.Terrain
 local Mat = Enum.Material
