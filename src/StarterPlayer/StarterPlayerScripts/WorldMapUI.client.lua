@@ -968,7 +968,10 @@ local function update()
 		local p = RS:GetAttribute("RB_" .. id .. "_Pos")
 		if typeof(p) == "Vector3" then
 			local x, y = toMap(math.clamp(p.X, b.minX, b.maxX), math.clamp(p.Z, b.minZ, b.maxZ))
-			mk.label.Position = UDim2.new(x, 0, y, -4)
+			-- 지도 위쪽 끝에 붙은 자리(혈운동천 입구 z -860 등)는 글자를 점 아래로 내린다: 위로 올리면 지도 테두리 밖으로 잘려 안 보였다
+			local nearTop = y < 0.06
+			mk.label.AnchorPoint = Vector2.new(0.5, nearTop and 0 or 1)
+			mk.label.Position = UDim2.new(x, 0, y, nearTop and 4 or -4)
 			mk.label.Visible = true
 			if RS:GetAttribute("RB_" .. id .. "_Alive") then
 				mk.label.Text = "凶 " .. mk.name
