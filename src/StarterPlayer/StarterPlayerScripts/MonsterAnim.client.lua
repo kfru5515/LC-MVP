@@ -161,6 +161,7 @@ local SKILL_SFX = {
 	slam_boss_jiangshi = { start = { "cast", 0.5 }, hit = { "boom", 0.9 } }, -- 천년 강시: 기괴한 부양
 	slam_boss_serpent = { start = { "roar", 1.45, "whoosh", 0.7, 0.3 }, hit = { "boom", 1.15 } }, -- 만독사왕: 쉭 하는 포효 → 덮치기
 	slam_boss_bloodtao = { start = { "kiai", 1.0, "cast", 0.6, 0.15 }, hit = { "slash", 1.1, "boom", 1.0, 0.08 } }, -- 혈운도인: 혈기 모으기 → 비검과 함께 내리꽂힘
+	slam_boss_heuksa = { start = { "kiai", 0.85, "whoosh", 0.8, 0.1 }, hit = { "slash", 0.95, "boom", 1.1, 0.06 } }, -- 흑사채주: 기합 → 쌍도와 함께 내리찍기
 }
 -- 지역 보스 고유 초식: 보스마다 다른 소리 (산적왕 = 거친 포효, 백호 = 짐승 울음·발톱, 수로채주 = 화포·쇠닻, 사왕 = 쉭쉭, 혈운 = 징·비검, 강시 = 비명)
 for k, v in pairs({
@@ -393,6 +394,8 @@ SKILLS.slam_boss_pirate = SKILLS.slam_boss_bandit
 -- 만독사왕: 백호왕처럼 몸을 웅크렸다가 덮친다 / 혈운도인: 천년 강시처럼 떠올라 돌다가 내리꽂힌다
 SKILLS.slam_boss_serpent = SKILLS.slam_boss_tiger
 SKILLS.slam_boss_bloodtao = SKILLS.slam_boss_jiangshi
+-- 흑사채주: 산적왕처럼 뛰어올라 쌍도로 내리찍는다
+SKILLS.slam_boss_heuksa = SKILLS.slam_boss_bandit
 
 -- 천마군림: 두 팔을 하늘로 벌리고 떠올랐다가 → 땅을 내리찍는다
 SKILLS.gunrim = {
@@ -784,7 +787,7 @@ end
 -- 처음 노릴 때 내는 소리: 종류마다 제 울음 (예전엔 거대 짐승 포효 하나를 몸집 따라 높여 써서
 -- 산적·늑대가 기괴하게 울었다). 사람은 짧은 기합, 범·곰은 으르렁, 늑대는 짧게 으르렁, 멧돼지는 꿀꿀,
 -- 뱀·벌레는 쉭. 강시·원귀·두꺼비·원숭이는 소리 없이. 한꺼번에 여럿이 달려들어도 0.5초에 하나만
-local HUMAN_ID = { "bandit", "pirate", "cultist", "demon_blade", "demon_elder", "demon_guard", "demon_sorcerer", "demon_jailer", "demon_assassin", "hq_", "duel", "heavenly", "boss_demon", "boss_bloodtao" }
+local HUMAN_ID = { "bandit", "pirate", "cultist", "demon_blade", "demon_elder", "demon_guard", "demon_sorcerer", "demon_jailer", "demon_assassin", "hq_", "duel", "heavenly", "boss_demon", "boss_bloodtao", "boss_heuksa" }
 local lastAggroVoice = 0
 local function aggroKind(id)
 	for _, k in ipairs(HUMAN_ID) do
