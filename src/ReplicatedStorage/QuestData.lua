@@ -213,7 +213,7 @@ QuestData.main = {
 	},
 	{
 		id = "q_bloodpack", title = "혈랑 무리의 우두머리",
-		desc = "혈랑 무리가 사막 오아시스를 차지했다. 혈랑 10마리를 잡아 길을 되찾자.",
+		desc = "혈랑 무리가 서역 사막 남쪽 협곡 너머 혈랑곡에 굴을 팠다. 혈랑 10마리를 잡아 길을 되찾자.",
 		goal = { kind = "kill", monster = "blood_wolf", count = 10 },
 		reward = { exp = 33300, gold = 4500, items = { { "potion_hp2", 12 } } },
 	},
@@ -254,8 +254,20 @@ QuestData.main = {
 		reward = { exp = 24900, gold = 5500, items = { { "potion_hp2", 18 } } },
 	},
 	{
+		id = "q_heuksa", title = "흑사곡의 분타",
+		desc = "서역 사막 남쪽 끝 「黑沙谷」 비석에서 협곡을 지나면 흑사곡이다. 마교 남부 분타 흑사채가 있다는 그곳을 살피자.",
+		goal = { kind = "visit", region = "heuksa" },
+		reward = { exp = 7200, gold = 1600 },
+	},
+	{
+		id = "q_fortguard", title = "흑사채의 친위대",
+		desc = "흑사채를 지키는 혈마 친위대 6명을 쓰러뜨리자. 단단하고 아프게 치니 물약을 넉넉히 챙기자.",
+		goal = { kind = "kill", monster = "demon_guard", count = 6 },
+		reward = { exp = 27600, gold = 6000, items = { { "potion_hp2", 18 } } },
+	},
+	{
 		id = "q_elder", title = "마교 장로",
-		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 땅을 내려찍는 마공을 쓰니 붉은 원을 피하자. 혼자서는 버거울 수 있다.",
+		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 총단 남쪽 뇌옥이나 흑사곡 마불사 폐허에 있다. 땅을 내려찍는 마공을 쓰니 붉은 원을 피하자. 혼자서는 버거울 수 있다.",
 		goal = { kind = "kill", monster = "demon_elder", count = 1 },
 		reward = { exp = 35200, gold = 8000, items = { { "potion_hp2", 24 } } },
 	},
