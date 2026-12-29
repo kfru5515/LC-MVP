@@ -187,7 +187,7 @@ end
 
 local function buildAvoid()
 	local W = wm()
-	local A = { circles = {}, segs = {}, rects = {}, W = W }
+	local A = { circles = {}, segs = {}, rects = {}, boxes = {}, W = W }
 	local function c(x, z, r)
 		table.insert(A.circles, { x, z, r })
 	end
@@ -200,14 +200,15 @@ local function buildAvoid()
 			return v:GetBoundingBox()
 		end)
 		if id and ok then
-			flatBox[id] = { cf.X, cf.Z, math.max(sz.X, sz.Z) / 2 + 12 }
+			-- 원(긴 변 절반)으로 잡으면 네모난 담 모서리가 빠져 밭이 담에 박힌다 → 실제 상자 그대로
+			flatBox[id] = { cf, sz.X / 2 + 12, sz.Z / 2 + 12 }
 		end
 	end
 	for _, r in ipairs(W.regions) do
 		if r.hq and not r.terrace then
 			local fb = flatBox[r.id]
 			if fb then
-				c(fb[1], fb[2], fb[3])
+				table.insert(A.boxes, fb)
 			else
 				c(r.pos.X, r.pos.Z, 125 * (W.HQ_SCALE or 1))
 			end
@@ -285,6 +286,12 @@ local function isFree(x, z, rad, ignoreRoads)
 		local dx, dz = x - c[1], z - c[2]
 		local rr = c[3] + rad
 		if dx * dx + dz * dz < rr * rr then
+			return false
+		end
+	end
+	for _, bx in ipairs(AV.boxes) do
+		local p = bx[1]:PointToObjectSpace(Vector3.new(x, bx[1].Y, z))
+		if math.abs(p.X) < bx[2] + rad and math.abs(p.Z) < bx[3] + rad then
 			return false
 		end
 	end
