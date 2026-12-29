@@ -25,6 +25,7 @@ local BOSS_PITCH = {
 	boss_bloodtao = 0.9, -- 혈운도인
 	boss_bandit = 0.84, -- 산적왕
 	boss_pirate = 0.88, -- 수로채주
+	boss_heuksa = 0.82, -- 흑사채주
 }
 
 local function mode()

@@ -1266,6 +1266,10 @@ local LOOKS = {
 		end
 		K.part("Crest", Vector3.new(s * 0.03, s * 0.08, s * 0.3), headCF * CFrame.new(0, s * 0.12, s * 0.06), FRILL)
 	end,
+	-- 흑사채주 사혈마: 뿔 투구 + 모래빛 두루마기 위 검붉은 중갑 + 양손 휜 칼 + 검은 털 망토, 거구
+	boss_heuksa = function(K, s, d)
+		humanoid(K, s, { bulk = 1.35, skin = Color3.fromRGB(176, 128, 96), cloth = Color3.fromRGB(150, 116, 76), trim = Color3.fromRGB(150, 20, 28), pants = Color3.fromRGB(40, 28, 24), belt = Color3.fromRGB(200, 150, 60), hat = "helmet", weapon = "scimitar", weapon2 = "scimitar", beard = Color3.fromRGB(20, 14, 12), armor = Color3.fromRGB(60, 16, 20), shoulder = Color3.fromRGB(100, 20, 26), fur = Color3.fromRGB(26, 20, 20), cape = Color3.fromRGB(120, 14, 22), brow = true, eye = Color3.fromRGB(255, 70, 30), glow = true, boot = Color3.fromRGB(20, 14, 12) })
+	end,
 	-- 혈운도인: 곤륜 도포 위에 피 얼룩, 장로관, 백발, 장검, 몸 둘레를 떠도는 핏빛 비검, 등의 붉은 피풍
 	boss_bloodtao = function(K, s, d)
 		humanoid(K, s, { bulk = 1.05, skin = Color3.fromRGB(206, 186, 170), cloth = Color3.fromRGB(196, 200, 210), trim = Color3.fromRGB(150, 24, 34), pants = Color3.fromRGB(60, 50, 60), belt = Color3.fromRGB(120, 20, 28), hat = "elder", hatColor = Color3.fromRGB(40, 30, 36), weapon = "longsword", longHair = Color3.fromRGB(230, 226, 220), auraBlades = true, cape = Color3.fromRGB(110, 14, 22), talismans = true, brow = true, eye = Color3.fromRGB(255, 50, 50), glow = true, boot = Color3.fromRGB(30, 22, 26) })

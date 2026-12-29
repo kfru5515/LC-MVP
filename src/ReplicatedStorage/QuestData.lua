@@ -266,6 +266,12 @@ QuestData.main = {
 		reward = { exp = 27600, gold = 6000, items = { { "potion_hp2", 18 } } },
 	},
 	{
+		id = "q_heuksaboss", title = "흑사채주 사혈마",
+		desc = "흑사채 혈제단 뒤를 지키는 분타주 사혈마를 쓰러뜨리자. 뛰어올라 쌍도로 내리찍으니 붉은 원을 피하자. 동료와 함께 가자.",
+		goal = { kind = "kill", monster = "boss_heuksa", count = 1 },
+		reward = { exp = 32000, gold = 6500, items = { { "potion_hp2", 15 }, { "scroll_armor", 1 } } },
+	},
+	{
 		id = "q_elder", title = "마교 장로",
 		desc = "마기를 두른 마교 장로를 쓰러뜨려 중원을 지키자. 총단 남쪽 뇌옥이나 흑사곡 마불사 폐허에 있다. 땅을 내려찍는 마공을 쓰니 붉은 원을 피하자. 혼자서는 버거울 수 있다.",
 		goal = { kind = "kill", monster = "demon_elder", count = 1 },

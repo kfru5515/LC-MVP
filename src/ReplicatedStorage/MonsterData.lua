@@ -220,6 +220,19 @@ local MonsterData = {
 		attackCooldown = 1.6,
 		slamRadius = 15,
 	}),
+	-- 흑사채주 사혈마 (흑사곡 흑사채 혈제단 뒤, 2026-12-29): 서역 마적 두령에서 마교 남부 분타주가 된 쌍도의 거한
+	boss_heuksa = m("흑사채주 사혈마", 11000, { 3, 10, 41 }, 3800, { 900, 1500 }, 7.8, Color3.fromRGB(110, 30, 30), 13, 4, 0.3, {
+		boss = true,
+		atkStyles = "double,sweep,double,thrust", -- 평타를 칠 때마다 돌아가며
+		regionBoss = true,
+		lair = Vector3.new(-2110, 0, 648), -- 흑사채 안마당, 혈제단 뒤
+		lairName = "흑사채",
+		respawn = 10 * 60,
+		band = { 26, 30 },
+		aggroRange = 34,
+		attackCooldown = 1.5,
+		slamRadius = 15,
+	}),
 	-- 혈운도인 (곤륜·공동 사이 깊은 협곡 아래 던전 혈운동천의 혈운전): 곤륜에서 파문당하고 마교에 귀순한 도인
 	boss_bloodtao = m("혈운도인", 11500, { 3, 10, 43 }, 3900, { 900, 1600 }, 7.5, Color3.fromRGB(150, 30, 40), 12, 4, 0.3, {
 		boss = true,
