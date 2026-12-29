@@ -32,23 +32,67 @@ local function segDist(x, z, a, b)
 	return math.sqrt((x - a.X - abx * t) ^ 2 + (z - a.Z - abz * t) ^ 2)
 end
 
--- 분지 모양: 큰 분지 + 옥문관 쪽으로 열린 통로
-local function shapes(W)
+-- 흑사곡(黑沙谷, 2026-12-29 확장): 분지 남쪽 산줄기를 협곡으로 뚫고 그 너머에 둘째 분지
+--   rects: 남쪽 분지 + 협곡 (분지 남쪽 끝 z 260과 겹쳐 이어진다)
+--   fort / temple / den: 흑사채·마불사 폐허·혈랑곡 자리 (WorldMap heuksa 사냥터와 맞춘다)
+--   box: S.southTerrain이 다시 쓰는 범위 (남쪽 분지가 둘레 산 높이에 영향을 주는 거리 약 300까지)
+S.SOUTH = {
+	rects = {
+		{ x0 = -2400, x1 = -1780, z0 = 390, z1 = 700 },
+		{ x0 = -1965, x1 = -1845, z0 = 215, z1 = 410 }, -- 협곡: 사막 쪽 바위 대지(x -2080~-1940)를 비켜 동쪽 낮은 골로
+	},
+	fort = Vector3.new(-2110, 0, 625),
+	temple = Vector3.new(-2305, 0, 480),
+	den = Vector3.new(-1875, 0, 525),
+	gate = Vector3.new(-1905, 0, 238),
+	box = { x0 = -2720, x1 = -1500, z0 = 120, z1 = 1000 },
+}
+
+-- 첫 시도(협곡을 바위 대지 한가운데로 냈던 것). S.southTerrain(1, 1, S.SOUTH_V1)로 그때 깎은 자리까지 다시 쓴다
+S.SOUTH_V1 = {
+	rects = { { x0 = -2400, x1 = -1780, z0 = 390, z1 = 700 }, { x0 = -2015, x1 = -1895, z0 = 215, z1 = 410 } },
+	fort = Vector3.new(-2110, 0, 625),
+	temple = Vector3.new(-2305, 0, 480),
+	route = { Vector3.new(-1950, 0, 250), Vector3.new(-1985, 0, 455), Vector3.new(-2110, 0, 590) },
+}
+
+-- 분지 모양: 큰 분지 + 옥문관 쪽으로 열린 통로 (+ 흑사곡, noSouth면 빼고)
+local function shapes(W, noSouth, south)
 	local b = W.saewoe
-	return {
+	local t = {
 		{ x0 = b.minX, x1 = -1690, z0 = b.minZ, z1 = b.maxZ },
 		{ x0 = -1720, x1 = b.maxX + 40, z0 = -320, z1 = 220 },
 	}
+	if not noSouth then
+		for _, r in ipairs((south or S.SOUTH).rects) do
+			table.insert(t, r)
+		end
+	end
+	return t
 end
 
-local function context()
+-- south: 흑사곡 설정 (없으면 S.SOUTH). 예전 설정으로 쓴 지형을 되돌릴 때 쓴다
+local function context(noSouth, south)
 	local W = wm()
-	local C = { W = W, rects = shapes(W), flat = {}, roads = {} }
+	south = south or S.SOUTH
+	local C = { W = W, rects = shapes(W, noSouth, south), flat = {}, roads = {} }
 	for _, r in ipairs(W.regions) do
-		if r.kind == "frontier" or r.kind == "demon" then
+		if r.id == "heuksa" then
+			-- 흑사곡: 요새·사원 마당과 역참 자리를 평평하게, 길은 협곡 입구부터만 (사막 안 모래 언덕은 그대로 둔다)
+			if not noSouth then
+				C[r.id] = r
+				table.insert(C.flat, { south.fort, 52, 96 })
+				table.insert(C.flat, { south.temple, 26, 58 })
+				table.insert(C.flat, { W.stationPos(r), 16, 40 })
+				local route = south.route or { r.via[#r.via - 1], r.via[#r.via], r.pos }
+				for i = 1, #route - 1 do
+					table.insert(C.roads, { route[i], route[i + 1] })
+				end
+			end
+		elseif r.kind == "frontier" or r.kind == "demon" then
 			C[r.id] = r
 			local frame = CFrame.lookAt(r.pos, r.pos + Vector3.new(-r.pos.X, 0, -r.pos.Z))
-			if r.kind == "demon" then
+			if r.id == "mogyo" then
 				-- 총단 마당까지 평평하게 (총단은 정문이 pos, 몸채는 뒤로 60)
 				table.insert(C.flat, { (frame * CFrame.new(0, 0, 60)).Position, 95, 140 })
 			else
@@ -220,6 +264,75 @@ function S.terrain(part, parts)
 		end
 	end
 	return string.format("terrain %d/%d: x %d..%d, tiles %d", part, parts, bx0, bx1, tiles)
+end
+
+-- 흑사곡 지형 (2026-12-29): S.SOUTH.box 안에서 흑사곡이 생겨 높이·재질이 달라지는 칸만 다시 쓴다.
+--   흑사곡이 없을 때(noSouth)와 있을 때를 둘 다 계산해 달라진 기둥만 바꾸고, 나머지는 지금 지형(손질한 것 포함)을 그대로 둔다.
+--   part / parts: 상자를 x 방향 띠로 나눠 일부만 (오래 걸리면)
+--   prev: 전에 이 함수로 지형을 쓸 때의 흑사곡 설정 (자리를 옮겼으면). 그때 바뀐 칸도 다시 쓴다
+function S.southTerrain(part, parts, prev)
+	part, parts = part or 1, parts or 1
+	local C0, C1 = context(true), context(false)
+	local CP = prev and context(false, prev)
+	local edge = edgeHeights()
+	local B = S.SOUTH.box
+	local TILE = 64
+	local width = B.x1 - B.x0
+	local bx0 = B.x0 + math.floor(width * (part - 1) / parts / TILE) * TILE
+	local bx1 = part == parts and B.x1 or B.x0 + math.floor(width * part / parts / TILE) * TILE
+	local tiles, cols = 0, 0
+	for tx = bx0, bx1 - 1, TILE do
+		for tz = B.z0, B.z1 - 1, TILE do
+			local ex, ez = math.min(tx + TILE, bx1), math.min(tz + TILE, B.z1)
+			local sx, sz = (ex - tx) / 4, (ez - tz) / 4
+			local hm, mm, dirty, any = {}, {}, {}, false
+			for ix = 0, sx + 1 do
+				hm[ix], mm[ix], dirty[ix] = {}, {}, {}
+				for iz = 0, sz + 1 do
+					local x, z = tx + (ix - 0.5) * 4, tz + (iz - 0.5) * 4
+					local h1, m1 = sample(C1, edge, x, z)
+					hm[ix][iz], mm[ix][iz] = h1, m1
+					if ix >= 1 and ix <= sx and iz >= 1 and iz <= sz then
+						local h0, m0 = sample(C0, edge, x, z)
+						local hp, mp = h0, m0
+						if CP then
+							hp, mp = sample(CP, edge, x, z)
+						end
+						if math.abs(h1 - h0) > 0.25 or m1 ~= m0 or math.abs(hp - h0) > 0.25 or mp ~= m0 then
+							dirty[ix][iz] = true
+							any = true
+						end
+					end
+				end
+			end
+			if any then
+				local region = Region3.new(Vector3.new(tx, -16, tz), Vector3.new(ex, TOP, ez))
+				local mats, occ = T:ReadVoxels(region, 4)
+				local sy = (TOP + 16) / 4
+				for ix = 1, sx do
+					for iz = 1, sz do
+						if dirty[ix][iz] then
+							cols += 1
+							local h = hm[ix][iz]
+							local slope = math.max(math.abs(hm[ix + 1][iz] - hm[ix - 1][iz]), math.abs(hm[ix][iz + 1] - hm[ix][iz - 1])) / 8
+							local top = surfaceMat(h, slope, mm[ix][iz])
+							local surf = 2 + h
+							for iy = 1, sy do
+								local yb = -16 + (iy - 1) * 4
+								local o = math.clamp((surf - yb) / 4, 0, 1)
+								occ[ix][iy][iz] = o
+								mats[ix][iy][iz] = o > 0 and ((surf - yb > 10) and Mat.Rock or top) or Mat.Air
+							end
+						end
+					end
+				end
+				T:WriteVoxels(region, 4, mats, occ)
+				tiles += 1
+			end
+			task.wait()
+		end
+	end
+	return string.format("southTerrain %d/%d: x %d..%d, tiles %d, columns %d", part, parts, bx0, bx1, tiles, cols)
 end
 
 ---------------------------------------------------------------- 건물 도우미
@@ -1835,9 +1948,331 @@ function S.road()
 end
 
 ---------------------------------------------------------------- 마무리
+---------------------------------------------------------------- 흑사곡 (2026-12-29 확장)
+-- S.southTerrain() 다음에 실행: 협곡 입구 표석, 흑사채(마교 남부 분타 요새), 마불사 폐허, 혈랑곡
+-- 마당 바닥은 지형(현무암·흙)으로 둔다: 스폰 지점은 지형 위에만 놓이므로 파트 바닥을 깔면 몬스터가 안 나온다
+function S.south()
+	local f = folder()
+	local old = f:FindFirstChild("흑사곡")
+	if old then
+		old:Destroy()
+	end
+	local m = Instance.new("Model")
+	m.Name = "흑사곡"
+	m.Parent = f
+	local Q = S.SOUTH
+	local BLACK = Color3.fromRGB(28, 24, 28)
+	local STONE = Color3.fromRGB(62, 56, 58)
+	local DARK = Color3.fromRGB(38, 34, 38)
+	local RED = Color3.fromRGB(150, 22, 28)
+	local DRED = Color3.fromRGB(96, 16, 22)
+	local WOOD = Color3.fromRGB(78, 54, 38)
+	local BONE = Color3.fromRGB(226, 214, 190)
+	local IRON = Color3.fromRGB(60, 58, 62)
+	local SANDROCK = Color3.fromRGB(120, 86, 62)
+	local rnd = Random.new(2912)
+	local out = {}
+
+	-- 둘레 다섯 점의 땅 높이 가운데 값 + 그 높이로 다진 땅 (fill = 다질 너비, 0이면 다지지 않는다)
+	local function site(pos, face, fill, mat)
+		local hs = {}
+		for _, o in ipairs({ { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+			table.insert(hs, groundY(pos.X + o[1] * fill / 3, pos.Z + o[2] * fill / 3))
+		end
+		table.sort(hs)
+		local y = hs[3]
+		local c = CFrame.lookAt(Vector3.new(pos.X, y, pos.Z), Vector3.new(pos.X + face.X, y, pos.Z + face.Z))
+		if fill > 0 then
+			T:FillBlock(c * CFrame.new(0, -6, 0), Vector3.new(fill, 12, fill), mat or Mat.Ground)
+			T:FillBlock(c * CFrame.new(0, 30, 0), Vector3.new(fill, 60, fill), Mat.Air)
+			T:FillBlock(c * CFrame.new(0, -8, 0), Vector3.new(fill + 16, 10, fill + 16), Mat.Sand)
+		end
+		return c
+	end
+	local function on(x, z)
+		-- 그 자리 땅에 붙인 CFrame (방향 없음)
+		return CFrame.new(x, groundY(x, z), z)
+	end
+	local function tagAt(c, text, sub, dist)
+		local t = P(m, Vector3.new(1, 1, 1), c * CFrame.new(0, 26, 0), BLACK, Mat.SmoothPlastic, "RegionTag")
+		t.Transparency, t.CanCollide, t.CanQuery = 1, false, false
+		nameTag(t, text, sub, 0, dist or 220)
+	end
+	local function bones(c, n)
+		for _ = 1, n do
+			-- 원기둥은 X축이 길이라 돌리지 않으면 땅에 눕는다 (Z로 90° 돌리면 막대처럼 선다)
+			local q = c * CFrame.new(rnd:NextNumber(-3, 3), 0.2, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(rnd:NextNumber(-8, 8)))
+			P(m, Vector3.new(rnd:NextNumber(1.6, 3), 0.35, 0.35), q, BONE, Mat.SmoothPlastic, "Bone", "cyl")
+		end
+		P(m, Vector3.new(1.1, 1, 1.2), c * CFrame.new(rnd:NextNumber(-2, 2), 0.5, rnd:NextNumber(-2, 2)), BONE, Mat.SmoothPlastic, "Skull", "ball")
+	end
+	-- 바위: 파트 상자 대신 지형 바위 덩이 (둥글게 겹쳐서)
+	local function boulder(c, s)
+		local p = c.Position
+		T:FillBall(p + Vector3.new(0, s * 0.15, 0), s * 0.75, Mat.Basalt)
+		T:FillBall(p + Vector3.new(s * 0.45, s * 0.05, rnd:NextNumber(-0.3, 0.3) * s), s * 0.5, Mat.Basalt)
+	end
+	local function deadTree(c, h)
+		P(m, Vector3.new(1.2, h, 1.2), c * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.rad(rnd:NextNumber(-6, 6))), Color3.fromRGB(58, 40, 34), Mat.Wood, "Trunk")
+		for i = 1, 3 do
+			local a = rnd:NextNumber(0, 6.3)
+			P(m, Vector3.new(0.5, h * 0.45, 0.5), c * CFrame.new(math.cos(a) * 1.2, h * (0.55 + i * 0.1), math.sin(a) * 1.2) * CFrame.Angles(math.sin(a) * 0.8, 0, -math.cos(a) * 0.8), Color3.fromRGB(58, 40, 34), Mat.Wood, "Branch")
+		end
+	end
+
+	---------------- 협곡 입구: 표석 + 길가 횃불
+	do
+		local c = site(Q.gate, Vector3.new(0, 0, 1), 0)
+		local st = c * CFrame.new(14, 0, 0)
+		P(m, Vector3.new(6, 1.2, 3), st * CFrame.new(0, 0.6, 0), DARK, Mat.Basalt, "SteleBase")
+		P(m, Vector3.new(4, 9, 1.4), st * CFrame.new(0, 5.6, 0), STONE, Mat.Slate, "Stele")
+		sign(m, st * CFrame.new(0, 6.2, -0.75) * CFrame.Angles(0, math.pi, 0), Vector3.new(3.2, 7, 0.1), "黑\n沙\n谷", BLACK, Color3.fromRGB(220, 60, 50))
+		bones(st * CFrame.new(-4, 0, 2), 4)
+		tagAt(c, "흑사곡 (黑沙谷)", "↓ 마교 남부 · Lv.25~30", 160)
+		-- 길(입구 → 꺾이는 곳 → 요새 북문)을 따라 30마다 양옆에 횃불
+		local W = wm()
+		local reg = W.byId.heuksa
+		local pts = { reg.via[#reg.via - 1], reg.via[#reg.via], reg.pos }
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local d = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+			local u = d.Unit
+			local side = Vector3.new(-u.Z, 0, u.X)
+			for t = 20, d.Magnitude - 20, 45 do
+				for _, sx in ipairs({ -1, 1 }) do
+					local q = a + u * t + side * sx * 11
+					torch(m, on(q.X, q.Z))
+				end
+			end
+		end
+	end
+
+	---------------- 흑사채 (黑沙寨): 마교 남부 분타. 80x80 검은 돌담, 북문, 모서리 망루 넷, 병영 셋, 혈제단
+	do
+		local c = site(Q.fort, Vector3.new(0, 0, -1), 96, Mat.Ground)
+		local HALF, H, TH = 40, 12, 3
+		-- 담장 (북쪽 가운데 문 자리 16 비움)
+		for side = 0, 3 do
+			local rot = CFrame.Angles(0, side * math.pi / 2, 0)
+			local w = c * rot * CFrame.new(0, 0, -HALF)
+			local segs = side == 0 and { { -HALF, -8 }, { 8, HALF } } or { { -HALF, HALF } }
+			for _, sg in ipairs(segs) do
+				local len = sg[2] - sg[1]
+				local mid = (sg[1] + sg[2]) / 2
+				P(m, Vector3.new(len, H, TH), w * CFrame.new(mid, H / 2 - 1, 0), BLACK, Mat.Basalt, "FortWall")
+				P(m, Vector3.new(len, 0.6, TH + 0.6), w * CFrame.new(mid, H - 0.7, 0), DRED, Mat.Basalt, "WallCap")
+				for x = sg[1] + 2, sg[2] - 2, 5 do
+					P(m, Vector3.new(2.2, 2, TH), w * CFrame.new(x, H + 0.6, 0), BLACK, Mat.Basalt, "Merlon")
+				end
+			end
+		end
+		-- 북문: 문루
+		local g = c * CFrame.new(0, 0, -HALF)
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(4, H + 6, 5), g * CFrame.new(sx * 10, (H + 6) / 2 - 1, 0), DARK, Mat.Basalt, "GatePillar")
+			lantern(m, g * CFrame.new(sx * 10, H - 2, -3), RED)
+			torch(m, g * CFrame.new(sx * 15, 0, -6))
+		end
+		P(m, Vector3.new(24, 3, 6), g * CFrame.new(0, H + 3.5, 0), BLACK, Mat.Basalt, "GateBeam")
+		roof(m, g * CFrame.new(0, H + 5, 0), 26, 9, 4, BLACK)
+		sign(m, g * CFrame.new(0, H + 3.5, -3.1) * CFrame.Angles(0, math.pi, 0), Vector3.new(11, 2.6, 0.2), "黑沙寨", BLACK, Color3.fromRGB(220, 60, 50))
+		-- 부서진 문짝 하나 (쳐들어온 흔적)
+		P(m, Vector3.new(7.5, 11, 0.8), g * CFrame.new(-4.5, 0.6, -6) * CFrame.Angles(math.rad(-84), math.rad(12), 0), WOOD, Mat.WoodPlanks, "BrokenDoor")
+		-- 모서리 망루
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				local t = c * CFrame.new(sx * HALF, 0, sz * HALF)
+				for _, ox in ipairs({ -3, 3 }) do
+					for _, oz in ipairs({ -3, 3 }) do
+						P(m, Vector3.new(1.2, 22, 1.2), t * CFrame.new(ox, 10, oz), WOOD, Mat.Wood, "TowerPost")
+					end
+				end
+				P(m, Vector3.new(9, 1, 9), t * CFrame.new(0, 19, 0), WOOD, Mat.WoodPlanks, "TowerFloor")
+				for _, e in ipairs({ { 0, -4.3, 9, 0.5 }, { 0, 4.3, 9, 0.5 }, { -4.3, 0, 0.5, 9 }, { 4.3, 0, 0.5, 9 } }) do
+					P(m, Vector3.new(e[3], 2.4, e[4]), t * CFrame.new(e[1], 20.7, e[2]), WOOD, Mat.Wood, "TowerRail")
+				end
+				roof(m, t * CFrame.new(0, 24, 0), 10, 10, 3.5, BLACK)
+				flag(m, t * CFrame.new(0, 27, 0), RED, 8)
+				torch(m, t * CFrame.new(-sx * 5, 0, -sz * 5))
+			end
+		end
+		-- 병영 셋 (남쪽 담장 앞, 북문을 바라본다)
+		for i = -1, 1 do
+			local b = c * CFrame.new(i * 24, 0, HALF - 9)
+			local w, d, h = 18, 10, 8
+			P(m, Vector3.new(w + 2, 1.2, d + 2), b * CFrame.new(0, 0.6, 0), DARK, Mat.Basalt, "BarrackBase")
+			P(m, Vector3.new(w, h, d), b * CFrame.new(0, 1.2 + h / 2, 0), i == 0 and DRED or Color3.fromRGB(70, 50, 44), Mat.Wood, "Barrack")
+			P(m, Vector3.new(3.4, 5.6, 0.4), b * CFrame.new(0, 1.2 + 2.8, -d / 2 - 0.1), Color3.fromRGB(30, 14, 14), Mat.Wood, "BarrackDoor")
+			for _, sx in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(2.4, 1.8, 0.3), b * CFrame.new(sx * 5.5, 1.2 + 5, -d / 2 - 0.1), Color3.fromRGB(230, 170, 120), Mat.Neon, "BarrackWindow").Transparency = 0.4
+			end
+			roof(m, b * CFrame.new(0, 1.2 + h, 0), w + 4, d + 4, 4.5, BLACK)
+			lantern(m, b * CFrame.new(w / 2 - 1, 1.2 + h - 1.6, -d / 2 - 1.2), RED)
+		end
+		-- 혈제단 (마당 가운데): 3단 제단 + 붉은 불 + 둘레 혈등
+		local a = c * CFrame.new(0, 0, 2)
+		P(m, Vector3.new(14, 1, 14), a * CFrame.new(0, 0.5, 0), DARK, Mat.Basalt, "AltarStep")
+		P(m, Vector3.new(9, 1, 9), a * CFrame.new(0, 1.5, 0), BLACK, Mat.Basalt, "AltarStep")
+		local bowl = P(m, Vector3.new(2.4, 5, 5), a * CFrame.new(0, 3.2, 0) * CFrame.Angles(0, 0, math.rad(90)), IRON, Mat.Metal, "AltarBowl", "cyl")
+		local fire = Instance.new("Fire")
+		fire.Color = Color3.fromRGB(255, 50, 40)
+		fire.SecondaryColor = Color3.fromRGB(80, 0, 10)
+		fire.Size = 9
+		fire.Heat = 14
+		fire.Parent = bowl
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 60, 40)
+		light.Range = 28
+		light.Brightness = 1.6
+		light.Shadows = false
+		light.Parent = bowl
+		for i = 0, 3 do
+			local q = a * CFrame.Angles(0, i * math.pi / 2 + math.pi / 4, 0) * CFrame.new(0, 0, 10)
+			P(m, Vector3.new(0.8, 9, 0.8), q * CFrame.new(0, 4.5, 0), BLACK, Mat.Wood, "BannerPole")
+			P(m, Vector3.new(0.2, 6, 2.6), q * CFrame.new(0, 5.2, 1.4), RED, Mat.Fabric, "Banner")
+		end
+		-- 병기대·짐짝·천막
+		for _, sx in ipairs({ -1, 1 }) do
+			local r0 = c * CFrame.new(sx * 30, 0, -14) * CFrame.Angles(0, math.rad(90 * sx), 0)
+			P(m, Vector3.new(8, 0.6, 1), r0 * CFrame.new(0, 4, 0), WOOD, Mat.Wood, "RackBar")
+			for _, x in ipairs({ -3.6, 3.6 }) do
+				P(m, Vector3.new(0.7, 4.4, 0.7), r0 * CFrame.new(x, 2.2, 0), WOOD, Mat.Wood, "RackPost")
+			end
+			for j = -2, 2 do
+				P(m, Vector3.new(0.25, 7, 0.25), r0 * CFrame.new(j * 1.4, 3.6, 0.3) * CFrame.Angles(math.rad(-10), 0, 0), IRON, Mat.Metal, "Spear")
+			end
+			-- 천막 (A자)
+			local tc = c * CFrame.new(sx * 26, 0, 10)
+			for _, s2 in ipairs({ -1, 1 }) do
+				P(m, Vector3.new(10, 5, 3.4), tc * CFrame.new(0, 2.5, s2 * 1.7) * CFrame.Angles(0, s2 == 1 and math.pi or 0, 0), Color3.fromRGB(60, 34, 32), Mat.Fabric, "Tent", "wedge")
+			end
+			for k = 1, 3 do
+				local sz = rnd:NextNumber(1.6, 2.6)
+				P(m, Vector3.new(sz, sz * 0.8, sz), c * CFrame.new(sx * rnd:NextNumber(14, 22), sz * 0.4, rnd:NextNumber(-30, -20)) * CFrame.Angles(0, rnd:NextNumber(0, 3), 0), Color3.fromRGB(140, 104, 70), Mat.WoodPlanks, "Crate")
+			end
+		end
+		tagAt(c * CFrame.new(0, 0, -HALF), "흑사채 (黑沙寨)", "마교 남부 분타 · Lv.26~30")
+		table.insert(out, string.format("fort y %.1f", c.Y))
+	end
+
+	---------------- 마불사(魔佛寺) 폐허: 무너진 사원 + 마불 좌상
+	do
+		local c = site(Q.temple, Vector3.new(1, 0, 0), 60, Mat.Ground)
+		local GREY = Color3.fromRGB(88, 82, 84)
+		-- 기단 (계단 셋)
+		P(m, Vector3.new(34, 1.6, 24), c * CFrame.new(0, 0.8, 8), GREY, Mat.Slate, "TempleBase")
+		for i = 0, 2 do
+			P(m, Vector3.new(10, 0.55, 1.6), c * CFrame.new(0, 0.28 + i * 0.55, -4.8 - (2 - i) * 1.6), GREY, Mat.Slate, "TempleStep")
+		end
+		-- 기둥: 앞줄 여섯 (부러진 것 섞어서), 쓰러진 기둥 둘
+		for i = 0, 5 do
+			local x = -14 + i * 5.6
+			local broken = i == 1 or i == 4
+			local h = broken and rnd:NextNumber(4, 7) or 14
+			P(m, Vector3.new(h, 2, 2), c * CFrame.new(x, 1.6 + h / 2, -2) * CFrame.Angles(0, 0, math.rad(90)), DRED, Mat.Wood, "Pillar", "cyl")
+			P(m, Vector3.new(2.8, 1, 2.8), c * CFrame.new(x, 2.1, -2), GREY, Mat.Slate, "PillarBase")
+		end
+		for _, d in ipairs({ { -10, -12, 30 }, { 9, -15, -20 } }) do
+			P(m, Vector3.new(11, 2, 2), c * CFrame.new(d[1], 1, d[2]) * CFrame.Angles(0, math.rad(d[3]), 0), DRED, Mat.Wood, "FallenPillar", "cyl")
+		end
+		-- 반쯤 남은 지붕 (뒤쪽) + 땅에 떨어진 지붕 조각
+		P(m, Vector3.new(30, 1.2, 12), c * CFrame.new(0, 15.6, 13), BLACK, Mat.Slate, "RoofSlab")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(1.8, 14, 1.8), c * CFrame.new(sx * 13, 8.6, 18), DRED, Mat.Wood, "BackPillar")
+		end
+		P(m, Vector3.new(14, 4, 7), c * CFrame.new(-15, 2, -9) * CFrame.Angles(math.rad(-18), math.rad(25), math.rad(8)), BLACK, Mat.Slate, "RoofChunk", "wedge")
+		P(m, Vector3.new(10, 3, 6), c * CFrame.new(16, 1.6, -7) * CFrame.Angles(math.rad(12), math.rad(-40), 0), BLACK, Mat.Slate, "RoofChunk", "wedge")
+		-- 마불 좌상: 연꽃대 + 몸 + 머리 + 붉은 눈 + 손
+		local b = c * CFrame.new(0, 1.6, 12)
+		P(m, Vector3.new(3, 12, 12), b * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(70, 60, 64), Mat.Slate, "Lotus", "cyl")
+		P(m, Vector3.new(10, 6, 7), b * CFrame.new(0, 6, 0.5), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueLap")
+		P(m, Vector3.new(7, 7, 5), b * CFrame.new(0, 11.5, 1), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueBody")
+		P(m, Vector3.new(4.6, 4.6, 4.6), b * CFrame.new(0, 17, 1), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueHead", "ball")
+		P(m, Vector3.new(2.2, 2.2, 2.2), b * CFrame.new(0, 19.4, 1), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueTopknot", "ball")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(m, Vector3.new(0.9, 0.35, 0.3), b * CFrame.new(sx * 0.95, 17.4, -1.3), Color3.fromRGB(255, 40, 40), Mat.Neon, "StatueEye")
+			P(m, Vector3.new(2, 5, 2), b * CFrame.new(sx * 4.4, 10.6, 0.8) * CFrame.Angles(0, 0, math.rad(sx * 14)), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueArm")
+		end
+		P(m, Vector3.new(4, 1.2, 2.6), b * CFrame.new(0, 9.4, -1.6), Color3.fromRGB(52, 46, 52), Mat.Slate, "StatueHands")
+		-- 금 간 자국 (붉은 빛 줄)
+		P(m, Vector3.new(0.25, 5, 0.2), b * CFrame.new(1.2, 12, -1.55) * CFrame.Angles(0, 0, math.rad(18)), Color3.fromRGB(200, 30, 30), Mat.Neon, "StatueCrack")
+		-- 향로 둘 (보랏빛 불)
+		for _, sx in ipairs({ -1, 1 }) do
+			local q = c * CFrame.new(sx * 7, 1.6, 4)
+			local pot = P(m, Vector3.new(2.4, 3, 3), q * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(70, 56, 40), Mat.Metal, "Censer", "cyl")
+			local fi = Instance.new("Fire")
+			fi.Color = Color3.fromRGB(170, 60, 255)
+			fi.SecondaryColor = Color3.fromRGB(40, 0, 60)
+			fi.Size = 4
+			fi.Heat = 6
+			fi.Parent = pot
+		end
+		-- 둘레: 부서진 석등, 뼈, 마른 나무
+		for i = 0, 5 do
+			local a = i / 6 * math.pi * 2 + 0.3
+			local q = c * CFrame.new(math.cos(a) * 32, 0, math.sin(a) * 30)
+			local p = q.Position
+			local g = on(p.X, p.Z)
+			if i % 2 == 0 then
+				P(m, Vector3.new(1.6, rnd:NextNumber(2, 4), 1.6), g * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(rnd:NextNumber(-12, 12))), GREY, Mat.Slate, "BrokenLamp")
+				bones(g * CFrame.new(3, 0, 0), 3)
+			else
+				deadTree(g, rnd:NextNumber(9, 13))
+			end
+		end
+		tagAt(c, "마불사 (魔佛寺)", "무너진 사원 · Lv.27~30")
+	end
+
+	---------------- 혈랑곡 (血狼谷): 바위 굴, 뼈 무더기, 마른 나무, 털린 수레
+	do
+		local c = site(Q.den, Vector3.new(-1, 0, 0), 0)
+		-- 바위 굴 셋: 지형 바위 언덕 + 가운데를 바라보는 어두운 굴 입구
+		for i = 0, 2 do
+			local a = i / 3 * math.pi * 2 + 0.6
+			local p = (c * CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34)).Position
+			local g0 = on(p.X, p.Z)
+			local face = CFrame.lookAt(g0.Position, Vector3.new(c.X, g0.Y, c.Z)) -- 앞(-Z) = 혈랑곡 가운데
+			T:FillBall(face * CFrame.new(0, 2, 5).Position, 11, Mat.Basalt)
+			T:FillBall(face * CFrame.new(7, 0, 8).Position, 8, Mat.Basalt)
+			T:FillBall(face * CFrame.new(-7, 0, 8).Position, 8, Mat.Basalt)
+			-- 굴 입구 앞은 비운다 (바위 언덕 앞쪽을 파낸 자리)
+			T:FillBlock(face * CFrame.new(0, 3.5, -4), Vector3.new(7, 7, 6), Mat.Air)
+			P(m, Vector3.new(6, 7, 0.4), face * CFrame.new(0, 3.5, -1.2), Color3.fromRGB(12, 8, 8), Mat.SmoothPlastic, "DenDark")
+			bones(face * CFrame.new(0, 0, -7), 5)
+		end
+		-- 흩어진 바위·뼈·마른 나무
+		for _ = 1, 12 do
+			local a, r = rnd:NextNumber(0, 6.3), rnd:NextNumber(8, 55)
+			local p = (c * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)).Position
+			boulder(on(p.X, p.Z), rnd:NextNumber(3, 7))
+		end
+		for _ = 1, 6 do
+			local a, r = rnd:NextNumber(0, 6.3), rnd:NextNumber(10, 50)
+			local p = (c * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)).Position
+			bones(on(p.X, p.Z), 4)
+		end
+		for _ = 1, 4 do
+			local a, r = rnd:NextNumber(0, 6.3), rnd:NextNumber(20, 55)
+			local p = (c * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)).Position
+			deadTree(on(p.X, p.Z), rnd:NextNumber(8, 12))
+		end
+		-- 털린 수레 (바퀴 하나 빠진 채 기울어짐) + 찢긴 짐
+		local cart = on(c.X - 12, c.Z + 8) * CFrame.Angles(0, 0.8, math.rad(12))
+		P(m, Vector3.new(8, 1, 4), cart * CFrame.new(0, 2, 0), WOOD, Mat.WoodPlanks, "CartBed")
+		P(m, Vector3.new(0.6, 3.6, 3.6), cart * CFrame.new(-2.5, 1.6, 2.2) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(70, 50, 36), Mat.Wood, "CartWheel", "cyl")
+		P(m, Vector3.new(0.6, 3.6, 3.6), cart * CFrame.new(1, 0.3, -3.4) * CFrame.Angles(math.rad(80), math.rad(90), 0), Color3.fromRGB(70, 50, 36), Mat.Wood, "CartWheel", "cyl")
+		for k = 1, 3 do
+			P(m, Vector3.new(2.4, 1.4, 1.6), cart * CFrame.new(-3 + k * 1.8, 3.1, 0) * CFrame.Angles(0, k, 0), Color3.fromRGB(150, 120, 80), Mat.Fabric, "Sack")
+		end
+		tagAt(c, "혈랑곡 (血狼谷)", "혈랑 소굴 · Lv.25~28")
+	end
+
+	return "south ok " .. table.concat(out, ", ")
+end
+
 function S.finish()
 	local WB = require(game.ServerStorage._WorldBuilder:Clone())
-	local only = { xiyu = true, mogyo = true }
+	local only = { xiyu = true, mogyo = true, heuksa = true }
 	local a = WB.stations(only)
 	local b = WB.spawns(only)
 	local c = WB.bounds()

@@ -3,7 +3,7 @@
 -- 좌표: 낙양 = (0, 0, 0). -Z = 북쪽, +X = 동쪽. 지면 높이 = 0. (1 칸 ≈ 600 스터드)
 -- 지형과 건물은 Studio에서 한 번 생성해 저장해 두고, 게임 중에는 순간이동·지역 이름에만 이 데이터를 쓴다.
 --
--- 새외(塞外): 진마관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단 (tools/_Saewoe.lua)
+-- 새외(塞外): 진마관 서쪽 x < -1500 분지 — 서역 사막과 천산 마교 총단, 그 남쪽 흑사곡 (tools/_Saewoe.lua)
 -- 추후 확장 자리 (비워 둠): 새외 북방 z < -900, 새외 남방 z > 1500
 
 local WorldMap = {}
@@ -155,7 +155,8 @@ WorldMap.regions = {
 		via = { Vector3.new(-1400, 0, -60) }, level = "Lv.20~26",
 		hunt = {
 			{ at = Vector3.new(-1830, 0, -170), monsters = { "sand_bandit", "sand_bandit", "sand_bandit", "blood_wolf" } },
-			{ at = Vector3.new(-1960, 0, 150), monsters = { "blood_wolf", "blood_wolf", "sand_bandit", "blood_wolf" } },
+			-- (2026-12-29: 혈랑 무리는 흑사곡 혈랑곡으로 옮기고 이 자리는 마적 위주로, 흑사곡 협곡 입구를 비켜 동쪽으로)
+			{ at = Vector3.new(-1800, 0, 175), monsters = { "sand_bandit", "blood_wolf", "sand_bandit", "sand_bandit" } },
 		},
 	},
 	{
@@ -164,16 +165,28 @@ WorldMap.regions = {
 		mountain = { at = Vector3.new(-2330, 0, -560), height = 300, radius = 230, snow = true, label = "천산" },
 		level = "Lv.24~30",
 		hunt = {
-			-- 혈지(血池): 총단 남쪽 핏물 못 (tools/_Saewoe S.outskirts)
-			{ at = Vector3.new(-2036, 0, -451), monsters = { "demon_cultist", "demon_hound", "demon_blade", "demon_elder", "demon_sorcerer" } },
+			-- (2026-12-29: 사냥터가 몰려 있어 혈지·연병장 몬스터는 흑사곡으로 옮겼다. 혈지·연병장 건물은 그대로)
 			-- 외성촌: 총단 북쪽 마교도 마을
 			{ at = Vector3.new(-2254, 0, -43), monsters = { "demon_cultist", "demon_assassin", "demon_cultist", "demon_hound", "blood_wolf" } },
-			-- 연병장: 외성촌 앞 마교 병사 훈련장
-			{ at = Vector3.new(-2150, 0, -31), monsters = { "demon_guard", "demon_blade", "demon_cultist", "demon_guard" } },
 			-- 뇌옥(牢獄): 총단 남쪽 산기슭 감옥
 			{ at = Vector3.new(-2143, 0, -443), monsters = { "demon_jailer", "demon_jailer", "demon_assassin", "demon_elder" } },
 			-- 천마관(天魔關) 요새 (마교 가는 길 한가운데, tools/_Saewoe S.road)
 			{ at = Vector3.new(-2026, 0, -103), monsters = { "demon_cultist", "demon_guard", "demon_blade", "demon_cultist", "demon_assassin" } },
+		},
+	},
+	-- 흑사곡(黑沙谷): 새외 분지 남쪽 산줄기 너머 두 번째 분지 (2026-12-29 확장, tools/_Saewoe S.SOUTH / S.southTerrain / S.south)
+	--   서역 사막 남쪽 끝(-1905, 225)에서 협곡을 지나 들어간다. pos = 흑사채 북문
+	{
+		id = "heuksa", name = "흑사곡", kind = "demon", pos = Vector3.new(-2110, 0, 590), color = Color3.fromRGB(120, 30, 36),
+		via = { Vector3.new(-1400, 0, -60), Vector3.new(-1720, 0, 20), Vector3.new(-1905, 0, 225), Vector3.new(-1960, 0, 455) },
+		level = "Lv.25~30",
+		hunt = {
+			-- 흑사채(黑沙寨): 마교 남부 분타 요새
+			{ at = Vector3.new(-2110, 0, 645), monsters = { "demon_guard", "demon_blade", "demon_cultist", "demon_guard", "demon_sorcerer" } },
+			-- 혈랑곡(血狼谷): 협곡 동쪽 늑대 소굴
+			{ at = Vector3.new(-1875, 0, 525), monsters = { "blood_wolf", "blood_wolf", "demon_hound", "blood_wolf", "demon_hound" } },
+			-- 마불사(魔佛寺) 폐허: 서쪽 무너진 사원
+			{ at = Vector3.new(-2305, 0, 480), monsters = { "demon_assassin", "demon_sorcerer", "demon_cultist", "demon_elder", "demon_hound" } },
 		},
 	},
 }
