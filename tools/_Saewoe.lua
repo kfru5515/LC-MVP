@@ -2015,11 +2015,19 @@ function S.south()
 		end
 		P(m, Vector3.new(1.1, 1, 1.2), c * CFrame.new(rnd:NextNumber(-2, 2), 0.5, rnd:NextNumber(-2, 2)), BONE, Mat.SmoothPlastic, "Skull", "ball")
 	end
+	-- 지형 바위(혈랑곡 굴·바위)는 한 번만 쌓는다: S.south()를 다시 부르면 바위 위에 바위가 또 얹혀 커졌다
+	--   (다시 쌓으려면 workspace.Terrain의 HeuksaRocks 속성을 지운다)
+	local rocksDone = T:GetAttribute("HeuksaRocks")
+	local function rock(pos, r)
+		if not rocksDone then
+			T:FillBall(pos, r, Mat.Basalt)
+		end
+	end
 	-- 바위: 파트 상자 대신 지형 바위 덩이 (둥글게 겹쳐서)
 	local function boulder(c, s)
 		local p = c.Position
-		T:FillBall(p + Vector3.new(0, s * 0.15, 0), s * 0.75, Mat.Basalt)
-		T:FillBall(p + Vector3.new(s * 0.45, s * 0.05, rnd:NextNumber(-0.3, 0.3) * s), s * 0.5, Mat.Basalt)
+		rock(p + Vector3.new(0, s * 0.15, 0), s * 0.75)
+		rock(p + Vector3.new(s * 0.45, s * 0.05, rnd:NextNumber(-0.3, 0.3) * s), s * 0.5)
 	end
 	local function deadTree(c, h)
 		P(m, Vector3.new(1.2, h, 1.2), c * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.rad(rnd:NextNumber(-6, 6))), Color3.fromRGB(58, 40, 34), Mat.Wood, "Trunk")
@@ -2239,11 +2247,13 @@ function S.south()
 			local p = (c * CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34)).Position
 			local g0 = on(p.X, p.Z)
 			local face = CFrame.lookAt(g0.Position, Vector3.new(c.X, g0.Y, c.Z)) -- 앞(-Z) = 혈랑곡 가운데
-			T:FillBall(face * CFrame.new(0, 2, 5).Position, 11, Mat.Basalt)
-			T:FillBall(face * CFrame.new(7, 0, 8).Position, 8, Mat.Basalt)
-			T:FillBall(face * CFrame.new(-7, 0, 8).Position, 8, Mat.Basalt)
+			rock(face * CFrame.new(0, 2, 5).Position, 11)
+			rock(face * CFrame.new(7, 0, 8).Position, 8)
+			rock(face * CFrame.new(-7, 0, 8).Position, 8)
 			-- 굴 입구 앞은 비운다 (바위 언덕 앞쪽을 파낸 자리)
-			T:FillBlock(face * CFrame.new(0, 3.5, -4), Vector3.new(7, 7, 6), Mat.Air)
+			if not rocksDone then
+				T:FillBlock(face * CFrame.new(0, 3.5, -4), Vector3.new(7, 7, 6), Mat.Air)
+			end
 			P(m, Vector3.new(6, 7, 0.4), face * CFrame.new(0, 3.5, -1.2), Color3.fromRGB(12, 8, 8), Mat.SmoothPlastic, "DenDark")
 			bones(face * CFrame.new(0, 0, -7), 5)
 		end
@@ -2272,6 +2282,7 @@ function S.south()
 			P(m, Vector3.new(2.4, 1.4, 1.6), cart * CFrame.new(-3 + k * 1.8, 3.1, 0) * CFrame.Angles(0, k, 0), Color3.fromRGB(150, 120, 80), Mat.Fabric, "Sack")
 		end
 		tagAt(c, "혈랑곡 (血狼谷)", "혈랑 소굴 · Lv.25~28")
+		T:SetAttribute("HeuksaRocks", true)
 	end
 
 	return "south ok " .. table.concat(out, ", ")
