@@ -35,6 +35,8 @@ local EVADE_SPEED = 1.6 -- 복귀할 때 속도 배율
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
 -- 가파른 비탈: 앞쪽 땅이 (수평 거리 x SLOPE_MAX) 넘게 높으면 그쪽으로 오르지 않는다 (약 50도, 플레이어 MaxSlopeAngle과 맞춤)
 local SLOPE_MAX = 1.2
+-- 비탈에 막혀 이만큼(초) 아무도 못 때리면 싸움을 접고 집으로 돌아가 피를 채운다 (언덕 위에서 원거리로만 치는 꼼수 방지)
+local STEEP_GIVEUP = 4
 local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
 local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
 local WANDER_SPEED = 0.35 -- 어슬렁거릴 때 속도 배율
@@ -943,6 +945,16 @@ task.spawn(function()
 						end
 					end
 				end
+			end
+			if m.steep then
+				m.steepSince = m.steepSince or now
+				if now - m.steepSince > STEEP_GIVEUP and now - (m.lastAttack or 0) > STEEP_GIVEUP then
+					m.steep, m.steepSince = nil, nil
+					m.evading, m.aggro, m.provoker, m.chase, m.wander = true, nil, nil, nil, nil
+					model:SetAttribute("Evading", true)
+				end
+			else
+				m.steepSince = nil
 			end
 		end
 	end
