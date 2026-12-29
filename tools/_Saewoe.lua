@@ -45,6 +45,8 @@ S.SOUTH = {
 	temple = Vector3.new(-2305, 0, 480),
 	den = Vector3.new(-1875, 0, 525),
 	gate = Vector3.new(-1905, 0, 238),
+	-- 길: 협곡 입구 → 분지 안 꺾이는 곳 → 흑사채 북문 (WorldMap heuksa.pos는 협곡 안 도착 자리라 따로 둔다)
+	route = { Vector3.new(-1905, 0, 225), Vector3.new(-1960, 0, 455), Vector3.new(-2110, 0, 590) },
 	box = { x0 = -2720, x1 = -1500, z0 = 120, z1 = 1000 },
 }
 
@@ -2037,9 +2039,7 @@ function S.south()
 		bones(st * CFrame.new(-4, 0, 2), 4)
 		tagAt(c, "흑사곡 (黑沙谷)", "↓ 마교 남부 · Lv.25~30", 160)
 		-- 길(입구 → 꺾이는 곳 → 요새 북문)을 따라 30마다 양옆에 횃불
-		local W = wm()
-		local reg = W.byId.heuksa
-		local pts = { reg.via[#reg.via - 1], reg.via[#reg.via], reg.pos }
+		local pts = Q.route
 		for i = 1, #pts - 1 do
 			local a, b = pts[i], pts[i + 1]
 			local d = Vector3.new(b.X - a.X, 0, b.Z - a.Z)

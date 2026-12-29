@@ -654,7 +654,7 @@ do
 					BackgroundTransparency = 1,
 					Text = "凶 " .. d.name,
 					Font = Enum.Font.GothamBlack,
-					TextSize = 13,
+					TextSize = 11, -- 13이면 긴 이름(장강수로채주 철갑룡)이 옆 문파·세가 이름을 덮었다
 					TextColor3 = Color3.fromRGB(255, 140, 60),
 					TextStrokeColor3 = Color3.fromRGB(40, 10, 0),
 					TextStrokeTransparency = 0,
