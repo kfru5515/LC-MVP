@@ -12,20 +12,20 @@ local RobuxShop = {}
 -- 게임패스 (한 번 사면 계속). 효과는 서버가 플레이어 속성(attr)으로 켠다.
 RobuxShop.passes = {
 	{
-		key = "exp", id = 0, price = 299, icon = "經", attr = "PassExp",
+		key = "exp", id = 2134867381, price = 299, icon = "經", attr = "PassExp",
 		name = "수련 비급", desc = "몬스터를 잡을 때 얻는 경험치 +50% (영구)",
 	},
 	{
-		key = "gold", id = 0, price = 199, icon = "錢", attr = "PassGold",
+		key = "gold", id = 2134783349, price = 199, icon = "錢", attr = "PassGold",
 		name = "만금 전낭", desc = "몬스터가 떨어뜨리는 금전 +50% (영구)",
 	},
 	-- 외형 (전투력과 무관)
 	{
-		key = "title", id = 0, price = 99, icon = "俠", attr = "PassTitle",
+		key = "title", id = 2134484074, price = 99, icon = "俠", attr = "PassTitle",
 		name = "협객 표식", desc = "이름표에 금빛 「俠」 표식과 〔협객〕 칭호 (외형)",
 	},
 	{
-		key = "glow", id = 0, price = 149, icon = "光", attr = "PassGlow",
+		key = "glow", id = 2134849520, price = 149, icon = "光", attr = "PassGlow",
 		name = "강화 빛 물들이기", desc = "+3 이상 무기의 강화 빛 색을 고른다 (외형)",
 	},
 }
@@ -49,14 +49,14 @@ end
 
 -- 개발자 상품 (살 때마다 지급). 지금 플레이 중인 캐릭터에게 들어간다.
 RobuxShop.products = {
-	{ key = "gold_s", id = 0, price = 49, icon = "金", name = "금전 5,000", desc = "금전 5,000", grant = { gold = 5000 } },
-	{ key = "gold_m", id = 0, price = 199, icon = "金", name = "금전 30,000", desc = "금전 30,000 (작은 꾸러미보다 약 50% 이득)", grant = { gold = 30000 } },
-	{ key = "gold_l", id = 0, price = 499, icon = "金", name = "금전 100,000", desc = "금전 100,000 (작은 꾸러미보다 약 2배 이득)", grant = { gold = 100000 } },
+	{ key = "gold_s", id = 3755265855, price = 49, icon = "金", name = "금전 5,000", desc = "금전 5,000", grant = { gold = 5000 } },
+	{ key = "gold_m", id = 3755265861, price = 199, icon = "金", name = "금전 30,000", desc = "금전 30,000 (작은 꾸러미보다 약 50% 이득)", grant = { gold = 30000 } },
+	{ key = "gold_l", id = 3755265866, price = 499, icon = "金", name = "금전 100,000", desc = "금전 100,000 (작은 꾸러미보다 약 2배 이득)", grant = { gold = 100000 } },
 	-- 수련 단약: 일정 시간 동안 몬스터 처치 경험치 2배 (게임패스와 곱해진다). 사면 남은 시간에 이어 붙는다.
-	{ key = "exp30", id = 0, price = 25, icon = "丹", name = "수련 단약 (30분)", desc = "30분 동안 처치 경험치 2배", grant = { expBoost = 30 * 60 } },
-	{ key = "exp120", id = 0, price = 79, icon = "丹", name = "수련 단약 (2시간)", desc = "2시간 동안 처치 경험치 2배", grant = { expBoost = 120 * 60 } },
-	{ key = "potions", id = 0, price = 25, icon = "藥", name = "물약 꾸러미", desc = "생기 물약 x30 · 마나 물약 x20", grant = { items = { { "potion_hp", 30 }, { "potion_mp", 20 } } } },
-	{ key = "travel", id = 0, price = 49, icon = "移", name = "순간이동 주문서 10장", desc = "순간이동 주문서 x10", grant = { items = { { "scroll_teleport", 10 } } } },
+	{ key = "exp30", id = 3755265879, price = 25, icon = "丹", name = "수련 단약 (30분)", desc = "30분 동안 처치 경험치 2배", grant = { expBoost = 30 * 60 } },
+	{ key = "exp120", id = 3755265889, price = 79, icon = "丹", name = "수련 단약 (2시간)", desc = "2시간 동안 처치 경험치 2배", grant = { expBoost = 120 * 60 } },
+	{ key = "potions", id = 3755265897, price = 25, icon = "藥", name = "물약 꾸러미", desc = "생기 물약 x30 · 마나 물약 x20", grant = { items = { { "potion_hp", 30 }, { "potion_mp", 20 } } } },
+	{ key = "travel", id = 3755265912, price = 49, icon = "移", name = "순간이동 주문서 10장", desc = "순간이동 주문서 x10", grant = { items = { { "scroll_teleport", 10 } } } },
 	-- 확률 상품 「보따리」 (리니지 클래식 큐브식): 10번 열 수 있고 한 번 열면 6분 뒤에 다시 연다.
 	--   10번째에 행운 주머니를 확정으로 주고, 5% 확률로 한 단계 위 보따리 3개를 더 준다 (강호 → 명문 → 천하).
 	--   계정당 주(수요일 0시 한국 시간에 초기화) 10개까지. 확률은 상점 창에 모두 보인다
