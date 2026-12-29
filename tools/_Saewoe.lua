@@ -2071,7 +2071,9 @@ function S.south()
 		for side = 0, 3 do
 			local rot = CFrame.Angles(0, side * math.pi / 2, 0)
 			local w = c * rot * CFrame.new(0, 0, -HALF)
-			local segs = side == 0 and { { -HALF, -8 }, { 8, HALF } } or { { -HALF, HALF } }
+			-- 북문 16 + 동·서 담은 가운데가 무너진 틈 10 (남쪽은 병영이 등을 대고 있어 막힌 담 그대로)
+			local gap = side == 1 or side == 3
+			local segs = side == 0 and { { -HALF, -8 }, { 8, HALF } } or gap and { { -HALF, -5 }, { 5, HALF } } or { { -HALF, HALF } }
 			for _, sg in ipairs(segs) do
 				local len = sg[2] - sg[1]
 				local mid = (sg[1] + sg[2]) / 2
@@ -2079,6 +2081,11 @@ function S.south()
 				P(m, Vector3.new(len, 0.6, TH + 0.6), w * CFrame.new(mid, H - 0.7, 0), DRED, Mat.Basalt, "WallCap")
 				for x = sg[1] + 2, sg[2] - 2, 5 do
 					P(m, Vector3.new(2.2, 2, TH), w * CFrame.new(x, H + 0.6, 0), BLACK, Mat.Basalt, "Merlon")
+				end
+				if gap then
+					-- 무너진 틈 가장자리에 굴러떨어진 돌덩이
+					local edge = sg[1] == -HALF and sg[2] or sg[1]
+					P(m, Vector3.new(3, 2.2, 2.6), w * CFrame.new(edge + (sg[1] == -HALF and 1 or -1) * 1.5, 1.1, rnd:NextNumber(-2, 2)) * CFrame.Angles(0, rnd:NextNumber(0, 3), rnd:NextNumber(-0.3, 0.3)), BLACK, Mat.Basalt, "Rubble")
 				end
 			end
 		end
