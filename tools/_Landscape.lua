@@ -365,8 +365,10 @@ local function roof(parent, cf, w, d, h, color)
 end
 
 -- 집 한 채 (cf: 바닥 가운데, 앞 = -Z 쪽에 문)
+-- 다 지은 뒤 바닥 가운데를 기준으로 HOUSE_K배 키운다 (2026-12-29: 문 높이 4.4가 캐릭터 키 5보다 작아 집이 사람보다 작아 보였다)
+local HOUSE_K = 1.35
 local function house(parent, cf, w, d, h, st, rnd)
-	local m = model(parent, "House")
+	local m = model(parent, "House", cf)
 	P(m, Vector3.new(w + 0.8, 1, d + 0.8), cf * CFrame.new(0, -0.3, 0), STONE_D, Mat.Slate, "Base")
 	P(m, Vector3.new(w, h + 1, d), cf * CFrame.new(0, (h - 1) / 2, 0), st.body, st.bodyMat, "Body")
 	if not st.gable then
@@ -390,6 +392,8 @@ local function house(parent, cf, w, d, h, st, rnd)
 	else
 		roof(m, cf * CFrame.new(0, h, 0), w + 3, d + 3, 2.6 + rnd:NextNumber(0, 0.8), st.roof)
 	end
+	m:ScaleTo(HOUSE_K)
+	m:SetAttribute("HouseScaled", HOUSE_K)
 	return m
 end
 
@@ -764,7 +768,7 @@ local function hamlet(parent, spot, rnd, style)
 		return frame * CFrame.new(x, 0, z)
 	end
 	-- 흙담 마당 + 집 셋
-	house(m, at(0, 10), 14, 9, 6.5, st, rnd)
+	house(m, at(0, 13), 14, 9, 6.5, st, rnd) -- 키운 집끼리 모서리가 겹치지 않게 뒤로 3
 	house(m, at(-12, -1) * CFrame.Angles(0, math.pi / 2, 0), 10, 8, 5.5, st, rnd)
 	house(m, at(12, -1) * CFrame.Angles(0, -math.pi / 2, 0), 10, 8, 5.5, st, rnd)
 	for _, s in ipairs({ { -18, -10, 18, -10 }, { -18, -10, -18, 4 }, { 18, -10, 18, 4 } }) do

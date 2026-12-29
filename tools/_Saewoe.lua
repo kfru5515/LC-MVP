@@ -536,6 +536,12 @@ function S.outpost()
 	for i, t in ipairs(tents) do
 		local c = at(t[1], 0, t[2]) * CFrame.Angles(0, math.rad(i * 37), 0)
 		local col = CLOTH[(i - 1) % #CLOTH + 1]
+		-- 게르 한 채씩 모델로 묶어 바닥 가운데 기준 1.3배 (2026-12-29: 문이 캐릭터보다 낮았다)
+		local yurt = Instance.new("Model")
+		yurt.Name = "Yurt"
+		yurt.WorldPivot = c
+		yurt.Parent = m
+		local m = yurt -- 이 게르의 파트는 게르 모델에 (반복이 끝나면 바깥 m으로 돌아간다)
 		-- 둥근 천막(게르): 원통 벽 + 원뿔 지붕(쐐기 8장)
 		local wall = P(m, Vector3.new(6, 14, 14), c * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(226, 214, 186), Mat.Fabric, "YurtWall", "cyl")
 		wall.CastShadow = true
@@ -545,6 +551,7 @@ function S.outpost()
 		end
 		P(m, Vector3.new(1.6, 1, 1.6), c * CFrame.new(0, 9.8, 0), Color3.fromRGB(90, 60, 40), Mat.Wood, "YurtCrown", "cyl").CFrame = c * CFrame.new(0, 9.8, 0) * CFrame.Angles(0, 0, math.rad(90))
 		P(m, Vector3.new(3, 4.4, 0.4), c * CFrame.new(0, 2.2, -7), Color3.fromRGB(120, 40, 30), Mat.Fabric, "YurtDoor")
+		yurt:ScaleTo(1.3)
 	end
 	-- 모닥불
 	local fireBase = P(m, Vector3.new(4, 0.6, 4), at(0, 0.3, 18), Color3.fromRGB(60, 50, 44), Mat.Slate, "FirePit", "cyl")
