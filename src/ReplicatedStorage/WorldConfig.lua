@@ -74,6 +74,13 @@ table.insert(WorldConfig.npcs, {
 	greeting = "쉿, 목소리 낮추시오. 대상 행렬이 마교 놈들한테 털렸는데 약 보따리는 무사하더군. 천마관 너머로 가려거든 넉넉히 사 가시오.",
 })
 
+-- 흑사곡 협곡 안 순간이동 도착 자리 옆: 개방 정찰 거지가 물약을 판다 (2026-12-29, 흑사곡 깊숙이 들어가기 전 보급)
+table.insert(WorldConfig.npcs, {
+	id = "heuksa_scout", name = "개방 정찰 소칠", kind = "shop", shop = "wanderer", style = "beggars", icon = "🧪",
+	pos = Vector3.new(-1920, 0, 366), face = Vector3.new(-1910, 0, 377), color = Color3.fromRGB(150, 120, 80),
+	greeting = "히히, 여기서부턴 흑사곡이야. 남쪽 요새가 흑사채, 동쪽 바위굴이 혈랑곡, 서쪽 무너진 절이 마불사. 약은 넉넉히 사 가라고.",
+})
+
 -- 무림맹 전초 야영지 (천마신교 총단 정문 밖, tools/_Saewoe S.camp): 천마전 결전을 앞두고 치료·보급
 table.insert(WorldConfig.npcs, {
 	id = "camp_healer", name = "무림맹 의원 진소하", kind = "healer", style = "healer", icon = "💚", roam = 1.5,
