@@ -1465,7 +1465,7 @@ function S.outskirts()
 	end
 	local function bones(c, n)
 		for _ = 1, n do
-			local q = c * CFrame.new(rnd:NextNumber(-3, 3), 0.25, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(90))
+			local q = c * CFrame.new(rnd:NextNumber(-3, 3), 0.2, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(rnd:NextNumber(-8, 8))) -- 눕힌 뼈 (예전 Z 90°는 막대처럼 섰다)
 			P(m, Vector3.new(rnd:NextNumber(1.6, 3), 0.35, 0.35), q, BONE, Mat.SmoothPlastic, "Bone", "cyl")
 		end
 		P(m, Vector3.new(1.1, 1, 1.2), c * CFrame.new(rnd:NextNumber(-2, 2), 0.5, rnd:NextNumber(-2, 2)), BONE, Mat.SmoothPlastic, "Skull", "ball")
@@ -1706,7 +1706,7 @@ function S.road()
 	local rnd = Random.new(77)
 	local function bones(cf, n)
 		for i = 1, n do
-			local c = cf * CFrame.new(rnd:NextNumber(-3, 3), 0.25, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(90))
+			local c = cf * CFrame.new(rnd:NextNumber(-3, 3), 0.2, rnd:NextNumber(-3, 3)) * CFrame.Angles(0, rnd:NextNumber(0, 6.3), math.rad(rnd:NextNumber(-8, 8))) -- 눕힌 뼈
 			P(m, Vector3.new(rnd:NextNumber(1.6, 3), 0.35, 0.35), c, BONE, Mat.SmoothPlastic, "Bone", "cyl")
 		end
 		P(m, Vector3.new(1.1, 1, 1.2), cf * CFrame.new(rnd:NextNumber(-2, 2), 0.5, rnd:NextNumber(-2, 2)), BONE, Mat.SmoothPlastic, "Skull", "ball")
