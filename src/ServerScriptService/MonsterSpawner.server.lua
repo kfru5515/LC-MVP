@@ -33,6 +33,8 @@ local PROVOKE_TIME = 8 -- 맞으면 이 시간 동안 때린 플레이어를 인
 local PROVOKE_RANGE = 90
 local EVADE_SPEED = 1.6 -- 복귀할 때 속도 배율
 local TICK = 0.15 -- AI 갱신 주기 (전체 몬스터를 한 루프에서 처리)
+-- 가파른 비탈: 앞쪽 땅이 (수평 거리 x SLOPE_MAX) 넘게 높으면 그쪽으로 오르지 않는다 (약 50도, 플레이어 MaxSlopeAngle과 맞춤)
+local SLOPE_MAX = 1.2
 local ACTIVE_RANGE = 160 -- 플레이어가 이 거리 안에 없고 제자리에 있는 몬스터는 AI를 건너뛴다
 local WANDER_RADIUS = 16 -- 할 일이 없을 때 스폰 자리 둘레를 이만큼 어슬렁거린다
 local WANDER_SPEED = 0.35 -- 어슬렁거릴 때 속도 배율
@@ -188,6 +190,10 @@ local function stepToward(m, dt)
 		return nil
 	end
 	local dir = flat.Unit
+	if m.steep then
+		-- 앞이 절벽·가파른 비탈이면 오르지 않고 그 자리에서 바라만 본다
+		return CFrame.lookAt(pos, pos + dir)
+	end
 	local newPos = pos + dir * math.min(m.speed * dt, dist)
 	-- 안전지대 안으로는 들어가지 않는다 (밀려서 이미 안에 들어와 있으면 빠져나가는 건 허용 — 예전엔 갇혀 굳었다)
 	if WorldConfig.isInSafeZone(newPos) and not WorldConfig.isInSafeZone(pos) then
@@ -756,6 +762,7 @@ task.spawn(function()
 				else
 					m.goal, m.speed, m.stopDist = home, speed * EVADE_SPEED, 0
 					m.groundY = groundHeightAt(pos, m.rayUp)
+					m.steep = nil -- 집으로 돌아갈 때는 비탈을 가리지 않는다 (갇히지 않게)
 					continue
 				end
 			end
@@ -917,6 +924,25 @@ task.spawn(function()
 			end
 			if m.goal then
 				m.groundY = groundHeightAt(pos, m.rayUp)
+				-- 가는 방향 몸 앞쪽 땅 높이를 미리 본다 (떠다니는 몬스터는 상관없다)
+				m.steep = nil
+				if not def.hover then
+					local flat = Vector3.new(m.goal.X - pos.X, 0, m.goal.Z - pos.Z)
+					if flat.Magnitude > 1 then
+						local run = def.size / 2 + 2
+						local ahead = groundHeightAt(pos + flat.Unit * run, m.rayUp)
+						if ahead - m.groundY > run * SLOPE_MAX then
+							if m.wander and m.goal == m.wander then
+								-- 어슬렁거릴 곳이 비탈 위: 다른 데를 곧 다시 고른다 (그 자리에 굳지 않게)
+								m.wander, m.goal = nil, nil
+								m.nextWander = now + 1 + math.random() * 2
+							elseif m.goal ~= home then
+								-- 쫓는 중: 비탈 위 플레이어에게 기어오르지 않는다 (집으로 돌아갈 때는 막지 않는다)
+								m.steep = true
+							end
+						end
+					end
+				end
 			end
 		end
 	end
