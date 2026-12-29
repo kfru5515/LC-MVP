@@ -175,10 +175,11 @@ WorldMap.regions = {
 		},
 	},
 	-- 흑사곡(黑沙谷): 새외 분지 남쪽 산줄기 너머 두 번째 분지 (2026-12-29 확장, tools/_Saewoe S.SOUTH / S.southTerrain / S.south)
-	--   서역 사막 남쪽 끝(-1905, 225)에서 협곡을 지나 들어간다. pos = 흑사채 북문
+	--   서역 사막 남쪽 끝(-1905, 225)에서 협곡을 지나 들어간다.
+	--   pos = 협곡 안 길 (2026-12-29: 흑사채 북문에 두었더니 순간이동 도착 자리가 요새 몬스터 34 앞이라 내리자마자 맞았다)
 	{
-		id = "heuksa", name = "흑사곡", kind = "demon", pos = Vector3.new(-2110, 0, 590), color = Color3.fromRGB(120, 30, 36),
-		via = { Vector3.new(-1400, 0, -60), Vector3.new(-1720, 0, 20), Vector3.new(-1905, 0, 225), Vector3.new(-1960, 0, 455) },
+		id = "heuksa", name = "흑사곡", kind = "demon", pos = Vector3.new(-1950, 0, 385), color = Color3.fromRGB(120, 30, 36),
+		via = { Vector3.new(-1400, 0, -60), Vector3.new(-1720, 0, 20), Vector3.new(-1905, 0, 225) },
 		level = "Lv.25~30",
 		hunt = {
 			-- 흑사채(黑沙寨): 마교 남부 분타 요새
