@@ -1,8 +1,8 @@
 -- LocalScript | 위치: StarterPlayer > StarterPlayerScripts > HUD
--- 캐릭터 선택(5슬롯), 하단 바(HP/MP 구슬, 버튼, 로그, 채팅, 스킬 단축창 8칸), 스킬창(K), NPC 상점/대화,
+-- 캐릭터 선택(5슬롯), 하단 바(HP/MP 구슬, 버튼, 로그, 채팅, 스킬 단축창 10칸 + 물약 버튼 2개), 스킬창(K), NPC 상점/대화,
 -- 캐릭터 창(C), 인벤토리(I), 클릭/터치 타겟팅, 바닥 아이템 줍기, 강화부적
 --
--- PC  : 몬스터 클릭 = 공격 / 바닥 아이템 클릭 = 줍기 / F1~F8 = 단축창 / X = 타겟 해제
+-- PC  : 몬스터 클릭 = 공격 / 바닥 아이템 클릭 = 줍기 / F1~F10 = 단축창 / R·T = 생기·마나 물약 / X = 타겟 해제
 --       I 인벤토리 / C 캐릭터 / K 스킬창 / Enter 채팅
 -- 모바일: 화면을 탭해서 타겟 지정 / "공격" 버튼 = 가까운 몬스터 자동 타겟(다시 누르면 해제) / 단축창 칸을 눌러 사용
 -- 스킬 등록: 스킬창을 열고 스킬(또는 물약)을 누른 뒤 단축창 칸을 누른다.
@@ -748,13 +748,13 @@ do
 	end)
 end
 local mpFill, mpText = makeOrb(
-	isMobile and UDim2.new(0, 6 + ORB + 6, 0, orbY) or UDim2.new(1, -280, 0, 40),
+	isMobile and UDim2.new(0, 6 + ORB + 6, 0, orbY) or UDim2.new(1, -324, 0, 40), -- 단축창이 5칸으로 넓어져 44px 왼쪽으로
 	C.mp
 )
 
 local center = make("Frame", {
 	Position = UDim2.new(0, isMobile and (6 + 2 * ORB + 14) or 104, 0, isMobile and 6 or 10),
-	Size = isMobile and UDim2.new(1, -(6 + 2 * ORB + 14 + 298), 1, -12) or UDim2.new(1, -400, 1, -20),
+	Size = isMobile and UDim2.new(1, -(6 + 2 * ORB + 14 + 347), 1, -12) or UDim2.new(1, -444, 1, -20),
 	BackgroundTransparency = 1,
 }, bar)
 
@@ -1226,14 +1226,14 @@ local pickupTarget = nil -- 바닥 아이템 Part
 local pvpOn = false
 
 ---------------------------------------------------------------------
--- 스킬 단축창 (오른쪽 하단, 8칸 = F1~F8)
+-- 스킬 단축창 (오른쪽 하단, 10칸 = F1~F10, 5칸 2줄). 물약은 HP·MP 구슬에 붙은 버튼으로 따로 (아래)
 ---------------------------------------------------------------------
 -- 모바일은 손가락 크기에 맞춰 46px (권장 최소 44px)
 local HOT_SIZE, HOT_GAP = isMobile and 46 or 40, isMobile and 3 or 4
 local hotbar = make("Frame", {
-	Size = UDim2.new(0, 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP, 0, 2 * (HOT_SIZE + HOT_GAP) - HOT_GAP),
+	Size = UDim2.new(0, 5 * (HOT_SIZE + HOT_GAP) - HOT_GAP, 0, 2 * (HOT_SIZE + HOT_GAP) - HOT_GAP),
 	-- 모바일은 오른쪽 아래 점프 버튼을 피해 왼쪽으로 띄운다
-	Position = UDim2.new(1, -((isMobile and 112 or 10) + 4 * (HOT_SIZE + HOT_GAP) - HOT_GAP), 0, isMobile and 12 or 40),
+	Position = UDim2.new(1, -((isMobile and 112 or 10) + 5 * (HOT_SIZE + HOT_GAP) - HOT_GAP), 0, isMobile and 12 or 40),
 	BackgroundTransparency = 1,
 }, bar)
 
@@ -1252,9 +1252,9 @@ make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), P
 local hotSlots = {}
 local cooldownByEntry = {} -- [단축창 항목] = 재사용 가능 시각
 
-for i = 1, 8 do
-	local col = (i - 1) % 4
-	local row = math.floor((i - 1) / 4)
+for i = 1, 10 do
+	local col = (i - 1) % 5
+	local row = math.floor((i - 1) / 5)
 	local b = make("TextButton", {
 		Size = UDim2.new(0, HOT_SIZE, 0, HOT_SIZE),
 		Position = UDim2.new(0, col * (HOT_SIZE + HOT_GAP), 0, row * (HOT_SIZE + HOT_GAP)),
@@ -1462,6 +1462,106 @@ local function refreshHotbar()
 				end
 			end
 		end
+	end
+end
+
+-- 물약 버튼: HP·MP 구슬 오른쪽 아래에 붙은 작은 버튼 (PC: R 생기 / T 마나). 단축창 칸을 차지하지 않는다
+-- 상급 물약이 있으면 그것부터 마신다 (자동 물약과 같은 순서). 숫자는 두 등급을 합친 개수
+do
+	local POT = isMobile and 34 or 30
+	local defs = {
+		{ ids = { "potion_hp2", "potion_hp" }, key = Enum.KeyCode.R, label = "R", color = C.hp,
+			pos = UDim2.new(0, 6 + ORB - POT + 8, 0, orbY + ORB - POT + 6) },
+		{ ids = { "potion_mp2", "potion_mp" }, key = Enum.KeyCode.T, label = "T", color = C.mp,
+			pos = isMobile and UDim2.new(0, 6 + ORB + 6 + ORB - POT + 8, 0, orbY + ORB - POT + 6) or UDim2.new(1, -324 + ORB - POT + 8, 0, 40 + ORB - POT + 6) },
+	}
+	for _, d in ipairs(defs) do
+		local b = make("TextButton", {
+			Size = UDim2.new(0, POT, 0, POT),
+			Position = d.pos,
+			BackgroundColor3 = C.slot,
+			BorderSizePixel = 0,
+			Text = "",
+			AutoButtonColor = true,
+			ZIndex = 8,
+		}, bar)
+		corner(b, UDim.new(0.5, 0))
+		stroke(b, C.edge, 1.5)
+		local img = make("ImageLabel", {
+			Size = UDim2.new(1, -6, 1, -6),
+			Position = UDim2.new(0, 3, 0, 3),
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Image = ItemData.items[d.ids[2]].image or "",
+			Visible = ItemData.items[d.ids[2]].image ~= nil,
+			ZIndex = 9,
+		}, b)
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Text = ItemData.items[d.ids[2]].icon or "",
+			Visible = ItemData.items[d.ids[2]].image == nil,
+			TextSize = isMobile and 18 or 16,
+			Font = Enum.Font.Gotham,
+			ZIndex = 9,
+		}, b)
+		local num = make("TextLabel", {
+			Size = UDim2.new(1, 4, 0, 12),
+			Position = UDim2.new(0, 0, 1, -10),
+			BackgroundTransparency = 1,
+			Text = "0",
+			TextSize = 11,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.text,
+			TextStrokeTransparency = 0.2,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 10,
+		}, b)
+		make("TextLabel", {
+			Size = UDim2.new(0, 12, 0, 12),
+			Position = UDim2.new(0, -2, 0, -3),
+			BackgroundTransparency = 1,
+			Text = d.label,
+			Visible = not isMobile,
+			TextSize = 10,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.gold,
+			TextStrokeTransparency = 0.2,
+			ZIndex = 10,
+		}, b)
+		local last = 0
+		local function drink()
+			if os.clock() - last < 0.8 or not lastState then
+				return
+			end
+			for _, want in ipairs(d.ids) do
+				for _, it in ipairs(lastState.inventory) do
+					if it.id == want then
+						last = os.clock()
+						useItemRemote:FireServer(it.uid)
+						return
+					end
+				end
+			end
+			addLog((d.ids[2] == "potion_hp" and "생기" or "마나") .. " 물약이 없습니다. 마을 잡화상에서 살 수 있습니다.")
+		end
+		b.MouseButton1Click:Connect(drink)
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed and input.KeyCode == d.key and not UserInputService:GetFocusedTextBox() then
+				drink()
+			end
+		end)
+		task.spawn(function()
+			while b.Parent do
+				local n = 0
+				for _, id in ipairs(d.ids) do
+					n += countItem(id)
+				end
+				num.Text = tostring(math.min(n, 999))
+				b.BackgroundTransparency = n > 0 and 0 or 0.5
+				task.wait(0.5)
+			end
+		end)
 	end
 end
 
@@ -3635,6 +3735,7 @@ end
 local FKEYS = {
 	[Enum.KeyCode.F1] = 1, [Enum.KeyCode.F2] = 2, [Enum.KeyCode.F3] = 3, [Enum.KeyCode.F4] = 4,
 	[Enum.KeyCode.F5] = 5, [Enum.KeyCode.F6] = 6, [Enum.KeyCode.F7] = 7, [Enum.KeyCode.F8] = 8,
+	[Enum.KeyCode.F9] = 9, [Enum.KeyCode.F10] = 10,
 }
 
 -- 창 단축키 (I 인벤토리 / C 캐릭터 / K 스킬)
