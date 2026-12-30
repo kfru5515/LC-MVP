@@ -2249,7 +2249,7 @@ local function rebuildNpc()
 		end)
 
 		local row2 = npcRow(52)
-		makeText(row2, "정화 (300 금전) - 협의 +20\n협의가 0보다 낮은 사도일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
+		makeText(row2, "정화 (레벨 x 400 금전) - 협의 +20\n협의가 0보다 낮은 사도일 때만 받을 수 있습니다.", UDim2.new(1, -90, 1, 0), UDim2.new(0, 10, 0, 0), {
 			TextSize = 12, TextWrapped = true,
 		})
 		rowButton(row2, "받기", 60, 6).MouseButton1Click:Connect(function()

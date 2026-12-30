@@ -176,7 +176,7 @@ local RESULT = {}
 for _, job in ipairs(JOBS) do
 	local gold, hours, extra = 100, 0, 0
 	local mats, sc = {}, { w = 0, a = 0, c = 0, bw = 0 }
-	local earned, spentPot, spentGear, spentCraft = 0, 0, 0, 0
+	local earned, spentPot, spentGear, spentCraft, spentFee = 0, 0, 0, 0, 0
 	local log = {}
 	local walls = {}
 	local plan = {
@@ -213,7 +213,11 @@ for _, job in ipairs(JOBS) do
 				table.insert(walls, string.format("%s: 금전 모자라 %.1f시간 더", p.label, wait))
 			end
 			gold -= c spentGear += c
-			table.insert(log, string.format("L%-2d %-22s -%7d  잔액 %8d", L, p.label, c, math.floor(gold)))
+			-- 강화 수수료: 무기는 +6, 방어구·장신구는 +4까지 (부적은 모였다고 본다)
+			local fee = 0
+			for _, id in ipairs(p.ids) do local d = I[id] if d.type == "weapon" then for lv = 0, 5 do fee += ID.enhanceFee(d, lv) end elseif d.type == "equip" then for lv = 0, 3 do fee += ID.enhanceFee(d, lv) end end end
+			gold -= fee spentFee += fee
+			table.insert(log, string.format("L%-2d %-22s -%7d (+강화비 %d) 잔액 %8d", L, p.label, c, fee, math.floor(gold)))
 		elseif p and p.kind == "craft" then
 			local g, m = sumCost(p.list)
 			table.insert(log, "     필요 재료: " .. matStr(m) .. " · 그때 가진 재료: " .. matStr((function() local t = {} for k in pairs(m) do t[k] = mats[k] or 0 end return t end)()))
@@ -248,8 +252,10 @@ for _, job in ipairs(JOBS) do
 				table.insert(walls, string.format("%s: 금전 모자라 %.1f시간 더", p.label, w))
 			end
 			for k, v in pairs(m) do mats[k] = (mats[k] or 0) - v end
-			gold -= g spentCraft += g
-			table.insert(log, string.format("L%-2d %-22s -%7d  잔액 %8d", L, p.label, g, math.floor(gold)))
+			local fee = 0
+			for _, r in ipairs(p.list) do local d = I[r.id] if d.type == "weapon" then for lv = 0, 5 do fee += ID.enhanceFee(d, lv) end else for lv = 0, 3 do fee += ID.enhanceFee(d, lv) end end end
+			gold -= g + fee spentCraft += g spentFee += fee
+			table.insert(log, string.format("L%-2d %-22s -%7d (+강화비 %d) 잔액 %8d", L, p.label, g, fee, math.floor(gold)))
 		end
 	end
 	gold += math.floor(hours / HOURS_PER_DAY) * ATTEND_GOLD
@@ -257,7 +263,7 @@ for _, job in ipairs(JOBS) do
 	print(string.format("\n[%s] Lv32까지 %.1f시간 (그중 장비 때문에 더 사냥 %.1f시간)", job, hours, extra))
 	for _, l in ipairs(log) do print("   " .. l) end
 	for _, w in ipairs(walls) do print("   ! " .. w) end
-	print(string.format("   번 돈 %d · 물약·이동 %d (%.0f%%) · 상점 장비 %d · 제작비 %d → 남은 금전 %d", math.floor(earned), math.floor(spentPot), spentPot / earned * 100, spentGear, spentCraft, math.floor(gold)))
+	print(string.format("   번 돈 %d · 물약·이동 %d (%.0f%%) · 상점 장비 %d · 제작비 %d · 강화비 %d → 남은 금전 %d", math.floor(earned), math.floor(spentPot), spentPot / earned * 100, spentGear, spentCraft, spentFee, math.floor(gold)))
 	print(string.format("   모은 강화부적: 무기 %.1f (+축복 %.2f) · 방어구 %.1f · 장신구 %.1f", sc.w, sc.bw, sc.a, sc.c))
 end
 
@@ -336,6 +342,25 @@ for _, job in ipairs({ "swordsman", "taoist" }) do
 		for lv = 11, 0, -1 do at += f[lv] or 0 if lv == 6 or lv == 7 or lv == 8 or lv == 9 then table.insert(t, 1, string.format("+%d↑ %4.1f%%", lv, at / 200)) end end
 		print(string.format("[%s] 만렙 뒤 %3dh (부적 %3d장, 축복 %d): %s · 평균 %.1f번 부서짐", job, H, ns, nb, table.concat(t, "  "), br))
 	end
+end
+
+do
+	local w = I[ID.jobWeapons.swordsman[4]]
+	local dw, dr
+	for _, r in ipairs(C.recipes) do if r.tier == 3 and I[r.id].type == "weapon" then dw, dr = I[r.id], r break end end
+	local t = {}
+	for lv = 6, 10 do table.insert(t, string.format("+%d→%d %d", lv, lv + 1, ID.enhanceFee(dw, lv))) end
+	print(string.format("천마검(값 %d) 강화 한 번 수수료: +0~5 %d · %s", dw.price, ID.enhanceFee(dw, 0), table.concat(t, " · ")))
+	-- +6에서 +9까지 기대 비용 (실패하면 무기를 다시 만들어 +6까지 다시 올린다)
+	local cost6 = 0 for lv = 0, 5 do cost6 += ID.enhanceFee(dw, lv) end
+	local craft = dr.gold
+	local p = ID.enhance.chance
+	-- 한 번 시도 묶음(+6에서 +9 성공 또는 실패)의 기대 수수료와 성공 확률
+	local e, alive, succ = 0, 1, 1
+	for lv = 6, 8 do e += alive * ID.enhanceFee(dw, lv) alive *= p[lv] end
+	succ = alive
+	local tries = 1 / succ
+	print(string.format("   천마검 +9 하나 만들기 기대 비용: 수수료 %.0f + 부서질 때마다 다시 제작 %.0f번 x (제작비 %d + +6 수수료 %d) = 금전 약 %.0f", tries * e, tries - 1, craft, cost6, tries * e + (tries - 1) * (craft + cost6)))
 end
 
 print("\n==================== 4) 보따리 1개 기댓값 ====================")

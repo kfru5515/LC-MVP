@@ -321,6 +321,9 @@ end
 
 header(20, "상품")
 for i, product in ipairs(RobuxShop.products) do
+	if product.retired then
+		continue -- 판매 중지 상품
+	end
 	row(20 + i * 2, "product", product)
 	-- 확률 상품(보따리): 사기 전에 나올 수 있는 것과 확률을 모두 보여 준다 (상위 보따리까지)
 	if product.grant and product.grant.bundle then

@@ -48,10 +48,12 @@ function RobuxShop.glowColor(key)
 end
 
 -- 개발자 상품 (살 때마다 지급). 지금 플레이 중인 캐릭터에게 들어간다.
+--   retired = true: 판매 중지 (2026-12-30, 금전 상품은 만렙에서 값어치가 거의 없어 내렸다). 상점에 안 보이고 살 수 없다.
+--   이미 산 것이 늦게 처리되는 경우를 위해 목록과 지급 처리(ProcessReceipt)는 남겨 둔다
 RobuxShop.products = {
-	{ key = "gold_s", id = 3755265855, price = 49, icon = "金", name = "금전 5,000", desc = "금전 5,000", grant = { gold = 5000 } },
-	{ key = "gold_m", id = 3755265861, price = 199, icon = "金", name = "금전 30,000", desc = "금전 30,000 (작은 꾸러미보다 약 50% 이득)", grant = { gold = 30000 } },
-	{ key = "gold_l", id = 3755265866, price = 499, icon = "金", name = "금전 100,000", desc = "금전 100,000 (작은 꾸러미보다 약 2배 이득)", grant = { gold = 100000 } },
+	{ key = "gold_s", retired = true, id = 3755265855, price = 49, icon = "金", name = "금전 5,000", desc = "금전 5,000", grant = { gold = 5000 } },
+	{ key = "gold_m", retired = true, id = 3755265861, price = 199, icon = "金", name = "금전 30,000", desc = "금전 30,000 (작은 꾸러미보다 약 50% 이득)", grant = { gold = 30000 } },
+	{ key = "gold_l", retired = true, id = 3755265866, price = 499, icon = "金", name = "금전 100,000", desc = "금전 100,000 (작은 꾸러미보다 약 2배 이득)", grant = { gold = 100000 } },
 	-- 수련 단약: 일정 시간 동안 몬스터 처치 경험치 2배 (게임패스와 곱해진다). 사면 남은 시간에 이어 붙는다.
 	{ key = "exp30", id = 3755265879, price = 25, icon = "丹", name = "수련 단약 (30분)", desc = "30분 동안 처치 경험치 2배", grant = { expBoost = 30 * 60 } },
 	{ key = "exp120", id = 3755265889, price = 79, icon = "丹", name = "수련 단약 (2시간)", desc = "2시간 동안 처치 경험치 2배", grant = { expBoost = 120 * 60 } },
