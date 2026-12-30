@@ -754,7 +754,19 @@ local mpFill, mpText = makeOrb(
 
 local center = make("Frame", {
 	Position = UDim2.new(0, isMobile and (6 + 2 * ORB + 14) or 104, 0, isMobile and 6 or 10),
-	Size = isMobile and UDim2.new(1, -(6 + 2 * ORB + 14 + 347), 1, -12) or UDim2.new(1, -444, 1, -20),
+	-- 폭이 좁은 폰(iPhone SE 등 가로 667pt)에서는 단축창 칸을 40으로 줄인다 (아래 HOT_SIZE와 같은 조건)
+	Size = isMobile and UDim2.new(1, -(6 + 2 * ORB + 14 + ((function()
+		-- 화면 폭은 스크립트가 막 돌 때 아직 0일 수 있어 잠깐 기다렸다 잰다. 결과는 아래 단축창·버튼이 같이 쓴다
+		local cam = workspace.CurrentCamera
+		for _ = 1, 40 do
+			if cam.ViewportSize.X > 10 then
+				break
+			end
+			task.wait(0.05)
+		end
+		script:SetAttribute("Narrow", cam.ViewportSize.X > 10 and cam.ViewportSize.X < 780)
+		return script:GetAttribute("Narrow")
+	end)() and 317 or 347)), 1, -12) or UDim2.new(1, -444, 1, -20),
 	BackgroundTransparency = 1,
 }, bar)
 
@@ -1027,6 +1039,13 @@ if isMobile then
 	mapButton.TextSize = 12
 	chatButton = makeButton(buttonRow, "채팅", UDim2.new(0, 42, 0, btnH))
 	chatButton.TextSize = 12
+	-- 좁은 폰: 버튼 다섯 개가 가운데 칸 폭을 넘어 구슬·단축창 위로 삐져나오지 않게 칸 폭에 맞춰 나눈다
+	if script:GetAttribute("Narrow") then
+		for _, b in ipairs({ invButton, charButton, skillButton, mapButton, chatButton }) do
+			b.Size = UDim2.new(0.2, -3, 0, btnH)
+			b.TextSize = 11 -- 칸 폭 약 37px: "캐릭터" 세 글자가 11pt로 들어간다
+		end
+	end
 end
 
 -- 로그 + 채팅 입력
@@ -1229,7 +1248,7 @@ local pvpOn = false
 -- 스킬 단축창 (오른쪽 하단, 10칸 = F1~F10, 5칸 2줄). 물약은 HP·MP 구슬에 붙은 버튼으로 따로 (아래)
 ---------------------------------------------------------------------
 -- 모바일은 손가락 크기에 맞춰 46px (권장 최소 44px)
-local HOT_SIZE, HOT_GAP = isMobile and 46 or 40, isMobile and 3 or 4
+local HOT_SIZE, HOT_GAP = isMobile and (script:GetAttribute("Narrow") and 40 or 46) or 40, isMobile and 3 or 4
 local hotbar = make("Frame", {
 	Size = UDim2.new(0, 5 * (HOT_SIZE + HOT_GAP) - HOT_GAP, 0, 2 * (HOT_SIZE + HOT_GAP) - HOT_GAP),
 	-- 모바일은 오른쪽 아래 점프 버튼을 피해 왼쪽으로 띄운다
@@ -1468,12 +1487,13 @@ end
 -- 물약 버튼: HP·MP 구슬 오른쪽 아래에 붙은 작은 버튼 (PC: R 생기 / T 마나). 단축창 칸을 차지하지 않는다
 -- 상급 물약이 있으면 그것부터 마신다 (자동 물약과 같은 순서). 숫자는 두 등급을 합친 개수
 do
-	local POT = isMobile and 34 or 30
+	-- 모바일: 구슬이 작아(64) 버튼이 숫자를 가리지 않게 구슬 아래 가운데에 붙인다
+	local POT = isMobile and 32 or 30
 	local defs = {
 		{ ids = { "potion_hp2", "potion_hp" }, key = Enum.KeyCode.R, label = "R", color = C.hp,
-			pos = UDim2.new(0, 6 + ORB - POT + 8, 0, orbY + ORB - POT + 6) },
+			pos = isMobile and UDim2.new(0, 6 + ORB / 2 - POT / 2, 0, orbY + ORB - 10) or UDim2.new(0, 6 + ORB - POT + 8, 0, orbY + ORB - POT + 6) },
 		{ ids = { "potion_mp2", "potion_mp" }, key = Enum.KeyCode.T, label = "T", color = C.mp,
-			pos = isMobile and UDim2.new(0, 6 + ORB + 6 + ORB - POT + 8, 0, orbY + ORB - POT + 6) or UDim2.new(1, -324 + ORB - POT + 8, 0, 40 + ORB - POT + 6) },
+			pos = isMobile and UDim2.new(0, 6 + ORB + 6 + ORB / 2 - POT / 2, 0, orbY + ORB - 10) or UDim2.new(1, -324 + ORB - POT + 8, 0, 40 + ORB - POT + 6) },
 	}
 	for _, d in ipairs(defs) do
 		local b = make("TextButton", {
@@ -1505,9 +1525,9 @@ do
 			Font = Enum.Font.Gotham,
 			ZIndex = 9,
 		}, b)
-		local num = make("TextLabel", {
-			Size = UDim2.new(1, 4, 0, 12),
-			Position = UDim2.new(0, 0, 1, -10),
+		local num = make("TextLabel", { -- 개수는 버튼 안 오른쪽 아래 (밖으로 나가면 로그 글자와 겹친다)
+			Size = UDim2.new(1, -3, 0, 12),
+			Position = UDim2.new(0, 0, 1, -12),
 			BackgroundTransparency = 1,
 			Text = "0",
 			TextSize = 11,
