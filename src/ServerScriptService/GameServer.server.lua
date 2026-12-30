@@ -3384,6 +3384,11 @@ do
 		pushState(player)
 	end
 	Api.removeItem = removeItem
+	Api.equipWeapon = function(player, data, uid) -- 의뢰 보상 무기를 바로 쥐여 줄 때
+		setSlotUid(data, "weapon", uid)
+		refreshMaxHealth(player, data, false)
+		refreshVisuals(player)
+	end
 	Api.refreshMove = applyBuffEffects -- 이동 속도 다시 계산 (탈것 타기/내리기)
 	Api.refreshVisuals = function(player) -- 장비 외형 다시 붙이기 (말 타면 무기를 등으로)
 		refreshVisuals(player)

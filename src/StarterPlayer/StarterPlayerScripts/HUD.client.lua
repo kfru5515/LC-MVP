@@ -3124,6 +3124,15 @@ do
 			if hum then
 				cam.CameraSubject = hum
 			end
+			-- 카메라를 캐릭터 등 뒤로: 소개 화면의 도는 카메라 각도가 남으면 캐릭터 앞(첫 의뢰 NPC 반대쪽)을 보게 된다
+			task.spawn(function()
+				local char = player.Character or player.CharacterAdded:Wait()
+				local root = char:WaitForChild("HumanoidRootPart", 5)
+				if root and cam.CameraType == Enum.CameraType.Custom then
+					local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+					cam.CFrame = CFrame.lookAt(root.Position - look.Unit * 14 + Vector3.new(0, 6, 0), root.Position + Vector3.new(0, 2, 0))
+				end
+			end)
 		end
 	end
 	charSelectModal:GetPropertyChangedSignal("Visible"):Connect(function()
