@@ -293,6 +293,7 @@ local function buildFlags(id, o)
 			g.Face = face
 			g.CanvasSize = Vector2.new(120, 236)
 			g.LightInfluence = 0.5
+			g.MaxDistance = 300 -- 멀리서는 글자를 그리지 않는다 (깃발 천은 그대로 보인다)
 			g.Parent = cloth
 			local t = Instance.new("TextLabel")
 			t.Size = UDim2.new(1, -16, 1, -24)
