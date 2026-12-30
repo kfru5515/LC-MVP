@@ -518,7 +518,11 @@ local function refreshNameTag(player)
 	local supporter = player:GetAttribute("PassTitle") == true -- 상점 「협객 표식」
 	local titleLabel = tag:FindFirstChild("Title")
 	if titleLabel then
-		if best then
+		if player:GetAttribute("Founder") and not (best and best.rank >= 4) then
+			-- 출시 기념 〔개국공신〕 (ReplicatedStorage.Growth). 토벌자 이상 칭호를 얻으면 그쪽을 보인다
+			titleLabel.Text = "〔" .. Growth.FOUNDER_TITLE .. "〕"
+			titleLabel.TextColor3 = Growth.FOUNDER_COLOR
+		elseif best then
 			titleLabel.Text = "〔" .. best.name .. "〕"
 			titleLabel.TextColor3 = best.color
 		elseif supporter then

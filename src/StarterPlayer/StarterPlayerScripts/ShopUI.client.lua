@@ -66,7 +66,7 @@ end
 placeButton()
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placeButton)
 
--- 수련 단약이 남아 있으면 「寶」 오른쪽에 남은 시간
+-- 수련 단약이 남아 있으면 둥근 버튼 줄(⚙ 寶 黨 友) 오른쪽에 남은 시간 (2026-12-30: 寶 바로 옆이라 黨·友를 가렸다)
 local boostPill = make("TextLabel", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Size = UDim2.fromOffset(104, 26),
@@ -84,7 +84,7 @@ task.spawn(function()
 		local left = (player:GetAttribute("ExpBoostUntil") or 0) - workspace:GetServerTimeNow()
 		if left > 0 and openBtn.Visible then
 			boostPill.Visible = true
-			boostPill.Position = UDim2.fromOffset(openBtn.Position.X.Offset + openBtn.Size.X.Offset + 8, openBtn.Position.Y.Offset + openBtn.Size.Y.Offset / 2)
+			boostPill.Position = UDim2.fromOffset(openBtn.Position.X.Offset + (openBtn.Size.X.Offset + 8) * 3, openBtn.Position.Y.Offset + openBtn.Size.Y.Offset / 2)
 			local m = math.floor(left / 60)
 			boostPill.Text = m >= 60 and string.format("丹 경험치2배 %d:%02d:%02d", m // 60, m % 60, math.floor(left) % 60)
 				or string.format("丹 경험치2배 %d:%02d", m, math.floor(left) % 60)

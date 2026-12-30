@@ -6,6 +6,7 @@
 --   · 친구 초대: 초대 링크(LaunchData "ref:<userId>")로 처음 들어온 새 계정은 account.referrer 에 초대한 사람을 적는다.
 --       그 친구의 캐릭터가 Lv.10이 되면 친구는 바로 보상, 초대한 사람 몫은 DataStore 「Referral_v1」에 쌓아 두고
 --       초대한 사람이 접속해 있을 때(1분마다 확인) 받는다. 초대한 사람 보상은 10명까지 (account.refClaimed)
+--   · 출시 기념: 이벤트 기간에 들어온 계정은 account.founder (속성 Founder → 이름표 〔개국공신〕), 선물 한 번 (account.launchGift)
 -- 화면: GrowthUI (왼쪽 위 「友」 버튼). 속성 RefCount(보상 받은 초대 수)·RefPending 을 보여 준다
 
 local Players = game:GetService("Players")
@@ -40,8 +41,8 @@ local function waitAccount(player)
 	return nil
 end
 
-local function giveReward(player, data, who)
-	local R = Growth.REFERRAL_REWARD
+local function giveReward(player, data, who, R)
+	R = R or Growth.REFERRAL_REWARD
 	local acc = PlayerData.Account(player)
 	if acc and R.expBoost then
 		acc.expBoostUntil = math.max(acc.expBoostUntil or 0, os.time()) + R.expBoost
@@ -52,7 +53,7 @@ local function giveReward(player, data, who)
 			Api.addItem(data, pair[1], pair[2])
 		end
 	end
-	Api.notify(player, string.format("친구 초대 보상 (%s): %s", who, R.text))
+	Api.notify(player, string.format("%s: %s", who, R.text))
 	Api.pushState(player)
 end
 
@@ -75,7 +76,7 @@ local function claimPending(player)
 	while claimed < total do
 		claimed += 1
 		acc.refClaimed = claimed
-		giveReward(player, data, string.format("%d번째 친구", claimed))
+		giveReward(player, data, string.format("친구 초대 보상 (%d번째 친구)", claimed))
 	end
 	player:SetAttribute("RefCount", claimed)
 	player:SetAttribute("RefPending", math.max(0, #(rec.ids or {}) - claimed))
@@ -84,7 +85,7 @@ end
 -- 초대받은 친구가 Lv.10 달성
 local function onRefereeReached(player, acc, data)
 	acc.refDone = true
-	giveReward(player, data, "초대받은 무인")
+	giveReward(player, data, "친구 초대 보상 (초대받은 무인)")
 	local inviter = acc.referrer
 	if not (refStore and type(inviter) == "number") then
 		return
@@ -165,6 +166,10 @@ local function eventText()
 	if Growth.weekend() then
 		t ..= string.format(" / 주말 수련 이벤트 진행 중: 모든 처치 경험치 %.1f배", Growth.WEEKEND_EXP)
 	end
+	local on, at = Growth.launch()
+	if on then
+		t ..= string.format(" / 출시 기념 이벤트 진행 중: 모든 처치 경험치 %.1f배 (%d일 남음)", Growth.LAUNCH_EXP, math.ceil((at - os.time()) / 86400))
+	end
 	return t
 end
 
@@ -202,6 +207,14 @@ local function onJoin(player)
 	player:SetAttribute("RefCount", acc.refClaimed or 0)
 	if acc.referrer then
 		player:SetAttribute("Referred", true)
+	end
+	-- 출시 기념: 기간 중에 들어온 계정은 개국공신
+	if Growth.launch(now) then
+		acc.founder = true
+	end
+	if acc.founder then
+		player:SetAttribute("Founder", true)
+		Api.refreshNameTags()
 	end
 end
 
@@ -272,6 +285,10 @@ while true do
 			end
 			if data and tick % 3 == 0 then
 				task.spawn(claimPending, player)
+			end
+			if data and acc.founder and not acc.launchGift then
+				acc.launchGift = true
+				giveReward(player, data, string.format("출시 기념 선물 (칭호 〔%s〕 영구)", Growth.FOUNDER_TITLE), Growth.LAUNCH_GIFT)
 			end
 			if (player:GetAttribute("ComebackUntil") or 0) > 0 and (acc.comebackUntil or 0) <= os.time() then
 				player:SetAttribute("ComebackUntil", nil)
