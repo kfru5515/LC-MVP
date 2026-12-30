@@ -33,7 +33,13 @@ local function addMaterials(drops, tier)
 	end
 end
 
+-- 금전 드롭 배율 (2026-12-30 경제 시뮬레이션: 3·4단계 사냥터 금전이 쓸 곳보다 훨씬 많아 줄임). 보스는 그대로
+local GOLD_TIER = { 1, 1, 0.7, 0.55 }
 local function m(name, hp, attack, exp, gold, size, color, speed, tier, tierChance, extra)
+	if not (extra and extra.boss) and GOLD_TIER[tier] and GOLD_TIER[tier] ~= 1 then
+		local k = GOLD_TIER[tier]
+		gold = { math.max(1, math.floor(gold[1] * k)), math.max(1, math.floor(gold[2] * k)) }
+	end
 	local d = {
 		name = name,
 		hp = hp,

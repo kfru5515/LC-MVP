@@ -339,6 +339,8 @@ buyRemote.OnServerEvent:Connect(function(player, kind, key)
 		if entry.key == key then
 			if entry.id == 0 then
 				Api.notify(player, "아직 준비 중인 상품입니다.")
+			elseif entry.retired then
+				Api.notify(player, "판매가 끝난 상품입니다.")
 			elseif kind == "pass" then
 				if player:GetAttribute(entry.attr) then
 					Api.notify(player, "이미 가지고 있습니다: " .. entry.name)

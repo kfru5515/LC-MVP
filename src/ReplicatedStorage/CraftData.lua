@@ -92,6 +92,8 @@ CraftData.byId = {}
 
 -- price를 금전으로 쓰려면 ItemData가 필요하다 (ReplicatedStorage에서 함께 불러온다)
 local ItemData = require(script.Parent:WaitForChild("ItemData"))
+-- 제작비 = 아이템 값 x 단계 배율 (2026-12-30: 만렙 금전이 남아돌아 소모처로 올림. 상점 판매가는 그대로 값의 40%)
+CraftData.GOLD_MULT = { 1.5, 2, 2.5, 3 } -- 1단계 · 2단계 · 3단계(천마) · 문파 신물
 
 for i, e in ipairs(LIST) do
 	local tier, kind, id = e[1], e[2], e[3]
@@ -106,7 +108,7 @@ for i, e in ipairs(LIST) do
 		order = i,
 		tier = tier,
 		shop = kind == "weapon" and "smith" or "armor",
-		gold = def.price or 0,
+		gold = math.floor((def.price or 0) * CraftData.GOLD_MULT[tier]),
 		cost = cost,
 	}
 	table.insert(CraftData.recipes, r)
@@ -128,7 +130,7 @@ for _, e in ipairs(ItemData.sects or {}) do
 		for _, c in ipairs(CraftData.SECT_COST[kind]) do
 			table.insert(cost, { c[1] == "@sect" and ("mat_sect_" .. sect) or c[1], c[2] })
 		end
-		local r = { id = id, order = #CraftData.recipes + 1, tier = 4, shop = "sect:" .. sect, gold = def.price or 0, cost = cost }
+		local r = { id = id, order = #CraftData.recipes + 1, tier = 4, shop = "sect:" .. sect, gold = math.floor((def.price or 0) * CraftData.GOLD_MULT[4]), cost = cost }
 		table.insert(CraftData.recipes, r)
 		CraftData.byId[id] = r
 	end

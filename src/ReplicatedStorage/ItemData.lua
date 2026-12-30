@@ -832,6 +832,14 @@ function ItemData.enhanceChance(level)
 	return cfg.chance[level] or 0
 end
 
+-- 강화 수수료 (금전): 강화부적을 쓸 때마다 아이템 값에 비례해서 낸다 (2026-12-30, 만렙 금전이 남아돌아 소모처로)
+--   +0~+5: 값의 10% · +6→7 50% · +7→8 80% · +8→9 120% · +9→10 200% · +10→11 300% (최소 10)
+ItemData.enhanceFeeRate = { [6] = 0.5, [7] = 0.8, [8] = 1.2, [9] = 2, [10] = 3 }
+function ItemData.enhanceFee(def, level)
+	local rate = ItemData.enhanceFeeRate[level] or 0.1
+	return math.max(10, math.floor((def and def.price or 500) * rate / 10 + 0.5) * 10)
+end
+
 -- 강화부적 한 장의 결과표 (서버 판정과 강화 창 표시가 같이 쓴다): { { to = 결과 수치, p = 확률 } ... }, 소실 확률
 --   일반: 성공하면 +1. 축복받은 (리니지 클래식): 안전 수치(+6) 아래에서는 반드시 성공하고 +1~+3 가운데 하나 (안전 수치+1까지),
 --   안전 수치부터는 성공 확률은 일반과 같고 성공하면 +1 또는 +2 반반 (최대 수치까지). 안전 수치부터 실패하면 소실

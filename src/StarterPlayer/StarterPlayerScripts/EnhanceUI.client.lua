@@ -473,7 +473,7 @@ function refresh()
 			lo = math.min(lo or o.to, o.to)
 			hi = math.max(hi or o.to, o.to)
 		end
-		chanceLabel.Text = string.format("성공 확률 %d%%%s", math.floor(p * 100 + 0.5), (hi and hi > lo) and string.format(" (+%d~+%d)", lo, hi) or "")
+		chanceLabel.Text = string.format("성공 확률 %d%%%s · 수수료 %d 금전", math.floor(p * 100 + 0.5), (hi and hi > lo) and string.format(" (+%d~+%d)", lo, hi) or "", ItemData.enhanceFee(def, lv))
 		chanceLabel.TextColor3 = p >= 0.99 and C.green or (p >= 0.6 and C.yellow or C.red)
 		if lv >= cfg.safeLevel then
 			riskLabel.Text = "⚠ 실패하면 " .. noun() .. "가 사라집니다!"

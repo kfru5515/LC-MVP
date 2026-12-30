@@ -66,6 +66,7 @@ local LAWFUL_MIN, LAWFUL_MAX = -100, 100
 local LAWFUL_PER_KILL = 1 -- 몬스터 처치 시 성향 상승
 local LAWFUL_PK_PENALTY = 30 -- 카오틱이 아닌 플레이어를 죽였을 때 성향 하락
 local PK_CREDIT_SECONDS = 15 -- 마지막 공격 후 이 시간 안에 죽으면 공격자가 PK로 기록됨
+local NEWBIE_PROTECT_LEVEL = 10 -- 초보 보호: 이 레벨 이하는 다른 플레이어를 공격할 수도, 공격받을 수도 없다 (2026-12-30)
 
 -- 풀카오틱 사망 패널티
 --   chance : 아이템을 잃을 확률 (90%)
@@ -2333,7 +2334,8 @@ do
 	end)
 end
 
-local PURIFY_COST = 300
+-- 정화 비용: 레벨 x 400 (2026-12-30. 300 고정이면 만렙 금전으로 PK 벌점을 바로 지울 수 있었다)
+local PURIFY_COST_PER_LEVEL = 400
 local STAT_RESET_COST_PER_LEVEL = 100 -- 능력치 초기화 비용 = 레벨 × 100 금전
 local PURIFY_GAIN = 20
 
@@ -2385,10 +2387,10 @@ npcServiceRemote.OnServerEvent:Connect(function(player, npcId, service)
 	elseif service == "purify" then
 		if data.lawful >= 0 then
 			notify(player, "정화는 협의가 0보다 낮은 사도(邪道)일 때만 받을 수 있습니다.")
-		elseif data.gold < PURIFY_COST then
-			notify(player, "금전이 부족합니다. (" .. PURIFY_COST .. " 금전)")
+		elseif data.gold < PURIFY_COST_PER_LEVEL * data.level then
+			notify(player, "금전이 부족합니다. (" .. PURIFY_COST_PER_LEVEL * data.level .. " 금전)")
 		else
-			data.gold -= PURIFY_COST
+			data.gold -= PURIFY_COST_PER_LEVEL * data.level
 			addLawful(player, PURIFY_GAIN, true)
 			notify(player, "정화를 받았습니다. 협의 +" .. PURIFY_GAIN)
 			pushState(player)
@@ -2606,6 +2608,10 @@ pvpRemote.OnServerEvent:Connect(function(player)
 	end
 	pvpMode[player] = not pvpMode[player]
 	notify(player, pvpMode[player] and "플레이어 공격 모드: ON" or "플레이어 공격 모드: OFF")
+	local d = PlayerData.Get(player)
+	if pvpMode[player] and d and d.level <= NEWBIE_PROTECT_LEVEL then
+		notify(player, string.format("Lv.%d 이하는 초보 보호 중이라 다른 무인과 싸울 수 없습니다 (공격도, 공격받는 것도 막힘).", NEWBIE_PROTECT_LEVEL))
+	end
 	pushState(player)
 end)
 
@@ -2632,6 +2638,11 @@ end
 local function pkAllowed(attacker, attackerPos, victim, victimPos)
 	if not pvpMode[attacker] then
 		return false, "pvp"
+	end
+	local ad = PlayerData.Get(attacker)
+	local vd = typeof(victim) == "Instance" and victim:IsA("Player") and PlayerData.Get(victim) or nil
+	if (ad and ad.level <= NEWBIE_PROTECT_LEVEL) or (vd and vd.level <= NEWBIE_PROTECT_LEVEL) then
+		return false, "newbie"
 	end
 	if WorldConfig.isInSafeZone(victimPos) or (attackerPos and WorldConfig.isInSafeZone(attackerPos)) then
 		return false, "safe"
@@ -3550,7 +3561,11 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 		end
 	end
 
-	addLawful(player, LAWFUL_PER_KILL, true)
+	-- 협의: 처치마다 +1. 다만 협의가 음수(사도·마두)면 제 레벨에 맞는 몬스터에서만, 30% 확률로 오른다
+	--   (2026-12-30: 고레벨이 초보 사냥터 몬스터를 몰아 잡으면 PK 벌점 -30이 몇 분 만에 지워졌다)
+	if data.lawful >= 0 or (def.exp >= expToNext(data.level) * 0.002 and math.random() < 0.3) then
+		addLawful(player, LAWFUL_PER_KILL, true)
+	end
 	addRecord(player, data, "kills", 1)
 	if E then
 		addRecord(player, data, "elites", 1)
@@ -3635,6 +3650,13 @@ useScrollRemote.OnServerEvent:Connect(function(player, scrollUid, weaponUid)
 		notify(player, "이미 최대 강화입니다.")
 		return
 	end
+	-- 강화 수수료 (아이템 값과 현재 수치에 비례, ItemData.enhanceFee)
+	local fee = ItemData.enhanceFee(ItemData.items[weapon.id], weapon.enhance)
+	if (data.gold or 0) < fee then
+		notify(player, string.format("강화 수수료 %d 금전이 모자랍니다.", fee))
+		return
+	end
+	data.gold -= fee
 
 	-- 주문서 1장 소모
 	scroll.count -= 1
