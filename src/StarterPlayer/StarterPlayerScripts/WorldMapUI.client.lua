@@ -523,6 +523,32 @@ for _, r in ipairs(WorldMap.regions) do
 	end
 end
 
+-- 오늘의 수련장 (ReplicatedStorage.Growth): 지역 이름 위에 「★ 오늘의 수련장」. 자정(한국 시각)에 바뀐다
+do
+	local Growth = require(ReplicatedStorage:WaitForChild("Growth"))
+	local tags = {}
+	local function refreshDaily()
+		for _, t in ipairs(tags) do
+			t:Destroy()
+		end
+		table.clear(tags)
+		for _, r in ipairs(Growth.dailyRegions()) do
+			table.insert(tags, label("★ 오늘의 수련장", r.pos.X, r.pos.Z, 11, Color3.fromRGB(240, 120, 70), 8, -28, true))
+		end
+	end
+	refreshDaily()
+	task.spawn(function()
+		local day = Growth.dayIndex()
+		while true do
+			task.wait(60)
+			if Growth.dayIndex() ~= day then
+				day = Growth.dayIndex()
+				refreshDaily()
+			end
+		end
+	end)
+end
+
 -- 본거지 주인 표시: 문파 이름 아래 "旗 [문파]" (문파 색). 주인이 바뀌면 바로 고친다
 local ownerTags = {}
 local function refreshOwners()
