@@ -1,5 +1,5 @@
 -- Script | 위치: ServerScriptService > GameServer
--- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F8), MP/버프, 전투, 협의(俠義, 예전 라우풀), 마두(풀카오틱) 사망 패널티,
+-- 리모트, 접속/퇴장, 직업 선택, 스킬(F1~F10), MP/버프, 전투, 협의(俠義, 예전 라우풀), 마두(풀카오틱) 사망 패널티,
 -- 장비 12칸, 바닥 드롭 줍기, 강화부적, 문파 창설, 채팅
 -- 모든 중요 판정은 서버에서만 처리한다 (클라이언트는 요청만 보냄)
 
@@ -1351,7 +1351,7 @@ local function pushState(player)
 	local job = jobOf(data)
 
 	local hotbar = {}
-	for i = 1, 8 do
+	for i = 1, 10 do
 		hotbar[i] = data.hotbar[tostring(i)] or false
 	end
 
@@ -1966,13 +1966,12 @@ local function initNewCharacter(data)
 	local job = JobData.jobs[data.job]
 	local n = 0
 	for _, sk in ipairs(job.skills) do
-		if sk.level <= 1 and n < 6 then
+		if sk.level <= 1 and n < 10 then
 			n += 1
 			data.hotbar[tostring(n)] = sk.id
 		end
 	end
-	data.hotbar["7"] = "item:potion_hp"
-	data.hotbar["8"] = "item:potion_mp"
+	-- 물약은 단축창이 아니라 HP·MP 구슬 옆 물약 버튼(R·T)으로 마신다: 스킬 10개가 단축창 10칸에 다 들어간다
 end
 
 local function validSlot(slot)
@@ -2143,7 +2142,7 @@ hotbarSetRemote.OnServerEvent:Connect(function(player, slotIndex, entry)
 	if not data then
 		return
 	end
-	if typeof(slotIndex) ~= "number" or slotIndex < 1 or slotIndex > 8 or slotIndex % 1 ~= 0 then
+	if typeof(slotIndex) ~= "number" or slotIndex < 1 or slotIndex > 10 or slotIndex % 1 ~= 0 then
 		return
 	end
 	local key = tostring(slotIndex)
@@ -2971,7 +2970,7 @@ attackRemote.OnServerEvent:Connect(function(player, target)
 end)
 
 ---------------------------------------------------------------------
--- 스킬 (F1~F8)
+-- 스킬 (F1~F10)
 ---------------------------------------------------------------------
 local function skillDamage(player, data, skill)
 	local base
@@ -3323,16 +3322,22 @@ local function learnSkills(player, data, oldLevel)
 	if job then
 		for _, skill in ipairs(job.skills) do
 			if skill.level > oldLevel and skill.level <= data.level then
-				-- 새 스킬은 단축창 빈칸(1~6)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
+				-- 새 스킬은 단축창 빈칸(1~10)에 바로 넣어 준다 (처음 하는 사람이 스킬창을 몰라도 쓸 수 있게)
+				-- 예전 캐릭터는 7·8번에 물약이 들어 있다: 그 칸은 물약 버튼이 따로 생겼으니 스킬에 내준다
 				local placed = nil
 				local onBar = false
-				for i = 1, 8 do
+				for _, k in ipairs({ "7", "8" }) do
+					if data.hotbar[k] == "item:potion_hp" or data.hotbar[k] == "item:potion_mp" then
+						data.hotbar[k] = nil
+					end
+				end
+				for i = 1, 10 do
 					if data.hotbar[tostring(i)] == skill.id then
 						onBar = true
 					end
 				end
 				if not onBar then
-					for i = 1, 6 do
+					for i = 1, 10 do
 						if not data.hotbar[tostring(i)] then
 							data.hotbar[tostring(i)] = skill.id
 							placed = i
