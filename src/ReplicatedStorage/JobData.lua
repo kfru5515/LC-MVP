@@ -125,16 +125,16 @@ JobData.jobs = {
 		desc = "악기로 아군을 강화하고 음파로 적을 공격한다. 지혜가 음파의 힘과 MP 회복을 올린다.",
 		baseStats = { str = 8, dex = 11, con = 9, int = 12, wis = 13 },
 		damageStat = "wis",
-		hpMult = 0.9, mpMult = 1.4, dmgMult = 1.0, attackRange = 18, -- 2026-12-28 밸런스: 시뮬레이션은 Lv32까지 검사의 1.65배, 사냥 시험은 0.91배 → 0.95 → 1.0
+		hpMult = 1.0, mpMult = 1.4, dmgMult = 1.05, attackRange = 18, -- 2026-12-28 밸런스: 시뮬레이션은 Lv32까지 검사의 1.65배, 사냥 시험은 0.91배 → 0.95 → 1.0. 2026-12-30: PK에서 모든 직업에 지고 물약값이 가장 많아 HP 0.9→1.0, 데미지 1.0→1.05
 		skills = {
 			{ id = "mu_wave", name = "탄현비음", icon = "音", level = 1, mp = 3, cooldown = 3, kind = "attack", range = 18, power = { 2, 5, 2 }, desc = "彈絃飛音. 줄을 튕겨 날카로운 음공을 쏘아 피해를 준다." },
 			{ id = "mu_might", name = "파진군곡", icon = "力", level = 1, mp = 8, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 40, dmg = 3 }, desc = "破陣軍曲. 진을 깨뜨리는 군악으로 주변 아군의 데미지를 올린다." },
-			{ id = "mu_heal", name = "청심보곡", icon = "和", level = 2, mp = 8, cooldown = 8, kind = "heal", radius = 14, heal = { 2, 6, 2 }, desc = "淸心補曲. 마음을 맑게 하는 가락으로 주변 아군의 체력을 회복한다." },
+			{ id = "mu_heal", name = "청심보곡", icon = "和", level = 2, mp = 8, cooldown = 6, kind = "heal", radius = 14, heal = { 2, 8, 4 }, desc = "淸心補曲. 마음을 맑게 하는 가락으로 주변 아군의 체력을 회복한다." },
 			{ id = "mu_discord", name = "섭혼마음", icon = "亂", level = 3, mp = 10, cooldown = 10, kind = "attack", selfAoe = true, radius = 10, power = { 2, 6, 3 }, stun = 1, desc = "攝魂魔音. 넋을 빼앗는 소리로 주변 적에게 피해를 주고 잠시 기절시킨다." },
 			{ id = "mu_swift", name = "유수행곡", icon = "疾", level = 4, mp = 8, cooldown = 35, kind = "buff", radius = 14, buff = { duration = 30, speed = 6 }, desc = "流水行曲. 흐르는 물 같은 가락으로 주변 아군의 이동 속도를 올린다." },
 			{ id = "mu_sleep", name = "몽접미음", icon = "眠", level = 5, mp = 12, cooldown = 20, kind = "attack", range = 18, radius = 6, mult = 0, stun = 2.5, desc = "夢蝶迷音. 나비 꿈 같은 가락으로 대상과 그 주변 적을 2.5초 동안 잠재운다." },
-			{ id = "mu_guard", name = "고산호곡", icon = "護", level = 6, mp = 12, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.25 }, desc = "高山護曲. 산처럼 굳센 가락으로 주변 아군이 받는 피해를 25% 줄인다." },
-			{ id = "mu_grand", name = "천뢰신음", icon = "樂", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 16, power = { 4, 6, 4 }, desc = "天籟神音. 하늘의 소리를 울려 주변 적에게 큰 피해를 준다." },
+			{ id = "mu_guard", name = "고산호곡", icon = "護", level = 6, mp = 12, cooldown = 40, kind = "buff", radius = 14, buff = { duration = 30, reduction = 0.3 }, desc = "高山護曲. 산처럼 굳센 가락으로 주변 아군이 받는 피해를 30% 줄인다." },
+			{ id = "mu_grand", name = "천뢰신음", icon = "樂", level = 8, mp = 25, cooldown = 25, kind = "attack", selfAoe = true, radius = 16, power = { 5, 6, 5 }, desc = "天籟神音. 하늘의 소리를 울려 주변 적에게 큰 피해를 준다." },
 			{ id = "mu_ambush", name = "십면살음", icon = "伏", level = 12, mp = 18, cooldown = 14, kind = "attack", selfAoe = true, radius = 14, power = { 3, 6, 4 }, hits = 2, slow = { 0.5, 4 }, desc = "十面殺音. 사방에서 칼끝 같은 음공이 몰아쳐 주변 적을 두 번 베고 느리게 만든다." },
 			{ id = "mu_guangling", name = "광릉절음", icon = "絶", level = 20, mp = 34, cooldown = 28, kind = "attack", range = 24, radius = 15, power = { 6, 6, 7 }, weaken = { 0.7, 8 }, motion = "strum3", desc = "廣陵絶音. 끊어진 절세의 곡조로 넓은 범위의 적을 찢고 8초 동안 약화시킨다." },
 		},
