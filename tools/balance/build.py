@@ -1,6 +1,6 @@
 import sys,os,re
 root=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','src','ReplicatedStorage')+os.sep
-mods=['MonsterData','ItemData','JobData','WorldMap','QuestData','CombatRules','CheonmaHall','Wanderers','Dungeons','WorldConfig','SectArts']
+mods=['MonsterData','ItemData','JobData','WorldMap','QuestData','CombatRules','CheonmaHall','Wanderers','Dungeons','WorldConfig','SectArts','CraftData','RobuxShop']
 out=['local MODS = {}']
 for m in mods:
     p=root+m+'.lua'

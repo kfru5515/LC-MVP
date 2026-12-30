@@ -14,3 +14,5 @@ python3 build.py tune.luau && luau bundle.luau      # 몬스터별 현재 값과
 - `tune.luau`: 목표(처치 시간·처치당 HP 손실·한 대 피해 상한·레벨당 분)에 맞춰 수치를 제안한다
 - 모델은 단순화되어 있다(광역기·여러 마리 몰이·파티는 빠짐). 실제 플레이 시험과 함께 쓴다
 - 직업끼리 비교는 이 모델이 원거리 견제·광역기를 빼서 믿기 어렵다. Studio 사냥 시험(봇이 같은 사냥터에서 2분 사냥: 경험치·죽음, 또는 사거리 안 시간당 피해)을 함께 본다
+- `econsim.luau`: 게임 경제 시뮬레이션 — Lv1→32 금전 흐름(물약·이동·상점·제작비), 제작 재료 모으는 시간, 만렙 뒤 시간당 수입, 문파 신물 재료 시간, 강화 몬테카를로, 보따리 기댓값, 금전 상품의 무게
+  (`python3 build.py econsim.luau /tmp/np.luau prog.luau && luau bundle.luau`, `/tmp/np.luau`는 `NOPROG=true` 한 줄)
