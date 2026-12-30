@@ -22,6 +22,7 @@ local Motions = require(ReplicatedStorage:WaitForChild("Motions"))
 local Costumes = require(ReplicatedStorage:WaitForChild("Costumes"))
 local Titles = require(ReplicatedStorage:WaitForChild("Titles"))
 local SectArts = require(ReplicatedStorage:WaitForChild("SectArts")) -- 문파 비전 (장착한 것의 효과)
+local Growth = require(ReplicatedStorage:WaitForChild("Growth")) -- 오늘의 수련장·주말 이벤트·복귀·친구 보너스 배율
 
 -- 무기를 드는 방향 (ItemData의 hold 값). 손 기준 회전.
 --   forward: 날 끝이 앞으로 (검·창)
@@ -3468,6 +3469,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 	-- 수련 단약(상점): 남은 시간 동안 처치 경험치 2배
 	local boost = (player:GetAttribute("ExpBoostUntil") or 0) > os.time() and 2 or 1
 	boost *= expMult or 1 -- 레벨 편차: 높은 레벨로 나온 몬스터는 경험치를 조금 더
+	boost *= Growth.expMult(player, position) -- 오늘의 수련장 · 주말 이벤트 · 복귀 · 친구 동행 (ReplicatedStorage.Growth)
 	local gained = grantExp(player, data, math.floor(def.exp * bonus * (E and E.exp or 1) * (player:GetAttribute("PassExp") and 1.5 or 1) * boost))
 	if E then
 		notify(player, string.format("정예 %s 처치! 경험치·금전 %d배", def.name, E.exp))
@@ -3515,7 +3517,7 @@ killedEvent.Event:Connect(function(userId, monsterId, position, elite, expMult)
 
 	-- 금전 드롭
 	-- 게임패스 「만금 전낭」: 금전 +50%
-	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1) * (player:GetAttribute("PassGold") and 1.5 or 1) * (1 + SectArts.totals(data).goldPct))
+	local gold = math.floor(math.random(def.gold[1], def.gold[2]) * bonus * (E and E.gold or 1) * (player:GetAttribute("PassGold") and 1.5 or 1) * (1 + SectArts.totals(data).goldPct) * Growth.goldMult(position))
 	createGroundDrop(position, "gold", "💰 금전 " .. gold, Color3.fromRGB(255, 210, 60), {
 		Amount = gold,
 		OwnerId = userId,
