@@ -121,6 +121,8 @@ local function section(title, order)
 	return f
 end
 
+local launchSec = section("출시 기념 이벤트", 0)
+local launchText = label(launchSec, "", 13, C.text, { LayoutOrder = 1 })
 local dailySec = section("오늘의 수련장", 1)
 local dailyText = label(dailySec, "", 13, C.text, { LayoutOrder = 1 })
 local weekendSec = section("주말 수련 이벤트", 2)
@@ -160,6 +162,13 @@ local function refresh()
 	table.insert(lines, string.format("<font color=\"#a6927a\">이 사냥터에서 잡으면 경험치 %.1f배 · 금전 %.1f배 · %s 뒤에 바뀝니다</font>", Growth.DAILY_EXP, Growth.DAILY_GOLD, hm(untilMid)))
 	dailyText.Text = table.concat(lines, "\n")
 
+	local lon, lt = Growth.launch(now)
+	launchSec.Visible = lon ~= nil
+	if lon then
+		launchText.Text = string.format("<font color=\"#f06a4a\"><b>진행 중!</b></font> 모든 처치 경험치 %.1f배 · %s 남음\n이 기간에 들어온 무인은 칭호 <b>〔%s〕</b>(영구)와 선물:\n%s%s", Growth.LAUNCH_EXP, hm(lt - now), Growth.FOUNDER_TITLE, Growth.LAUNCH_GIFT.text, player:GetAttribute("Founder") and "\n<font color=\"#7fd18a\">받았습니다</font>" or "")
+	elseif lon == false then
+		launchText.Text = string.format("%s 뒤에 시작 · %d일 동안 모든 처치 경험치 %.1f배\n기간 중에 들어오면 칭호 <b>〔%s〕</b>(영구)와 선물: %s", hm(lt - now), Growth.LAUNCH_DAYS, Growth.LAUNCH_EXP, Growth.FOUNDER_TITLE, Growth.LAUNCH_GIFT.text)
+	end
 	local on, t = Growth.weekend(now)
 	if on then
 		weekendText.Text = string.format("<font color=\"#f06a4a\"><b>진행 중!</b></font> 모든 처치 경험치 %.1f배 · %s 남음\n<font color=\"#a6927a\">매주 금요일 18시 ~ 일요일 24시</font>", Growth.WEEKEND_EXP, hm(t - now))
@@ -192,7 +201,7 @@ local function refresh()
 	elseif inviteNote.Text == "" then
 		inviteNote.Text = "초대 창에서 친구를 고르면 게임 초대 알림이 갑니다. 이미 이 게임을 해 본 계정은 보상 대상이 아닙니다."
 	end
-	dot.Visible = on
+	dot.Visible = on or lon == true
 end
 
 local open = false
@@ -259,7 +268,7 @@ task.spawn(function()
 		if open then
 			refresh()
 		else
-			dot.Visible = (Growth.weekend())
+			dot.Visible = (Growth.weekend()) or Growth.launch() == true
 		end
 		task.wait(open and 1 or 15)
 	end

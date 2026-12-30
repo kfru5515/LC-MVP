@@ -5,6 +5,8 @@
 --   3) 복귀 보상: 3일 넘게 안 들어오다 돌아오면 2시간 동안 처치 경험치 1.5배
 --   4) 친구 동행: 같은 서버에 로블록스 친구가 있으면 처치 경험치 +10%
 --   5) 친구 초대: 초대받아 처음 들어온 친구가 Lv.10이 되면 초대한 사람·친구 둘 다 보상 (초대한 사람은 10명까지)
+--   6) 출시 기념 이벤트: LAUNCH_START부터 LAUNCH_DAYS일 동안 모든 처치 경험치 1.5배,
+--      이 기간에 들어온 계정은 「개국공신」 칭호(영구)와 출시 선물 한 번 (출시 날짜가 바뀌면 LAUNCH_START만 고친다)
 -- 배율은 모두 곱한다. 시간은 전부 서버 os.time() 기준 한국 시각(UTC+9)으로 계산하므로 모든 서버에서 같다.
 
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
@@ -28,6 +30,29 @@ Growth.REFERRAL_REWARD = {
 	text = "수련 단약 1시간 · 상급 생기 물약 10 · 상급 마나 물약 5 · 순간이동 주문서 5",
 }
 Growth.INVITE_PREFIX = "ref:" -- 초대 링크 LaunchData = "ref:<초대한 사람 userId>"
+
+Growth.LAUNCH_START = 1798729200 -- 2027-01-01 00:00 한국 시각 (출시 날짜)
+Growth.LAUNCH_DAYS = 14
+Growth.LAUNCH_EXP = 1.5
+Growth.FOUNDER_TITLE = "개국공신"
+Growth.FOUNDER_COLOR = Color3.fromRGB(255, 196, 90)
+Growth.LAUNCH_GIFT = {
+	expBoost = 2 * 3600,
+	items = { { "potion_hp2", 20 }, { "potion_mp2", 10 }, { "scroll_teleport", 10 } },
+	text = "수련 단약 2시간 · 상급 생기 물약 20 · 상급 마나 물약 10 · 순간이동 주문서 10",
+}
+
+-- 출시 기념 이벤트: 진행 중이면 true, 끝나는 시각 / 아직이면 false, 시작 시각 / 끝났으면 nil
+function Growth.launch(t)
+	t = t or os.time()
+	local s, e = Growth.LAUNCH_START, Growth.LAUNCH_START + Growth.LAUNCH_DAYS * 86400
+	if t < s then
+		return false, s
+	elseif t < e then
+		return true, e
+	end
+	return nil
+end
 
 local KST = 9 * 3600
 
@@ -108,6 +133,9 @@ function Growth.expMult(player, pos)
 	end
 	if Growth.weekend(now) then
 		m *= Growth.WEEKEND_EXP
+	end
+	if Growth.launch(now) then
+		m *= Growth.LAUNCH_EXP
 	end
 	if player and (player:GetAttribute("ComebackUntil") or 0) > now then
 		m *= Growth.COMEBACK_EXP
