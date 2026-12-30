@@ -184,6 +184,23 @@ claimRemote.OnServerEvent:Connect(function(player)
 			Api.addItem(data, it[1], it[2])
 		end
 	end
+	-- 직업 무기: 지금 쥔 무기보다 좋으면 바로 바꿔 쥔다 (상점 값으로 비교)
+	if r.jobWeapon then
+		local list = ItemData.jobWeapons[data.job]
+		local id = list and list[r.jobWeapon]
+		if id and ItemData.items[id] then
+			local it = Api.addItem(data, id, 1)
+			local held
+			for _, x in ipairs(data.inventory or {}) do
+				if x.uid == data.equippedUid then
+					held = ItemData.items[x.id]
+				end
+			end
+			if it and (not held or (held.price or 0) < (ItemData.items[id].price or 0)) then
+				Api.equipWeapon(player, data, it.uid)
+			end
+		end
+	end
 	local itemNames = {}
 	for id, def in pairs(ItemData.items) do
 		itemNames[id] = def.name

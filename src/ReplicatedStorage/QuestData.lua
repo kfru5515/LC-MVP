@@ -28,7 +28,8 @@ QuestData.main = {
 		id = "q_smith", title = "대장장이의 부탁",
 		desc = "동쪽 연무장의 대장장이 마철산이 사람을 찾는다.",
 		goal = { kind = "talk", npc = "smith" },
-		reward = { exp = 40, gold = 50, items = { { "scroll_enhance", 1 } } },
+		-- 직업 2단계 무기(철검급)를 주고 바로 쥐여 준다: 목검으로 화산 늑대(Lv6)에 가면 계속 쓰러진다 (2026-12-30 새 캐릭터 시험)
+		reward = { exp = 40, gold = 50, jobWeapon = 2, items = { { "scroll_enhance", 1 } } },
 	},
 	{
 		id = "q_bandit", title = "산적 소탕",
@@ -359,6 +360,9 @@ function QuestData.rewardText(q, itemNames)
 	end
 	if r.gold then
 		table.insert(parts, "금전 " .. r.gold)
+	end
+	if r.jobWeapon then
+		table.insert(parts, "새 무기 1자루")
 	end
 	for _, it in ipairs(r.items or {}) do
 		table.insert(parts, (itemNames[it[1]] or it[1]) .. " x" .. it[2])

@@ -30,3 +30,15 @@ if not spawn then
 	spawn.Parent = workspace
 end
 spawn.Position = Vector3.new(center.X, groundY + spawn.Size.Y / 2, center.Z)
+-- 처음 들어온 사람이 첫 의뢰를 주는 안내인 장삼을 바로 보도록 그쪽을 향하게 한다 (캐릭터는 부활 지점이 보는 쪽으로 선다)
+do
+	local guidePos
+	for _, def in ipairs(WorldConfig.npcs) do
+		if def.id == "guide" and def.offset then
+			guidePos = Vector3.new(center.X + def.offset.X, spawn.Position.Y, center.Z + def.offset.Z)
+		end
+	end
+	if guidePos then
+		spawn.CFrame = CFrame.lookAt(spawn.Position, guidePos)
+	end
+end
