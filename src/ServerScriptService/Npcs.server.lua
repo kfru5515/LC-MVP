@@ -183,9 +183,28 @@ if villages then
 		end
 	end
 end
+-- tools/_DisciplePosts.lua가 문파마다 다르게 정해 둔 자리 (World.Villages.<마을>.Posts.<제자 id>): 있으면 거기, 없으면 정전 문 앞
+local postOf = {}
+if villages then
+	for _, v in ipairs(villages:GetChildren()) do
+		local posts = v:FindFirstChild("Posts")
+		if posts then
+			for _, mk in ipairs(posts:GetChildren()) do
+				if mk:IsA("BasePart") and mk.Name:sub(1, 9) == "disciple_" then
+					postOf[mk.Name] = mk
+				end
+			end
+		end
+	end
+end
 for _, def in ipairs(WorldConfig.npcs) do
 	local e = def.sect and entranceOf[def.sect]
-	if e then
+	local mk = def.sect and postOf[def.id]
+	if mk then
+		-- 표지는 이미 발밑 땅에 있다: 살짝 위에서만 다시 재어 (옆 장식 받침 위로 올라서지 않게)
+		local y = groundBelow(mk.Position.X, mk.Position.Y + 0.6, mk.Position.Z) or mk.Position.Y
+		spawnNpc(def, mk.CFrame + Vector3.new(0, y - mk.Position.Y, 0), discipleStyle(def))
+	elseif e then
 		local cf = e.CFrame
 		local foot = cf.Position - Vector3.new(0, e.Size.Y / 2, 0) -- 문 아래 바닥
 		local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit -- 정전 밖(마당) 방향
