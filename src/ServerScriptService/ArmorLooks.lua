@@ -17,12 +17,14 @@ local ArmorLooks = {}
 --   메시가 없으면(폴더가 빠졌을 때) 예전처럼 파트로만 만든다
 local GearMeshes = game:GetService("ReplicatedStorage"):FindFirstChild("GearMeshes")
 -- look → 메시 이름 · 맞춤 (w = 몸 부위 폭에 대한 메시 폭 배율, y = 부위 높이에 대한 세로 위치)
+-- z: 메시 깊이(앞뒤)가 머리 깊이의 몇 배는 되게 (폭만 맞추면 깃털·뿔까지 든 테두리 상자 탓에 투구 몸통이 작아져
+--    뒤통수가 투구 밖으로 튀어나왔다, 2026-12-31). 폭·깊이 가운데 큰 배율로 키운다
 local HELM_MESH = {
-	cap = { "helm_cap", w = 1.42, y = -0.26 },
-	iron = { "helm_iron", w = 1.34, y = -0.55 },
-	crest = { "helm_crest", w = 1.3, y = -0.3 },
-	xuan = { "helm_xuan", w = 1.5, y = -0.45 },
-	demon = { "helm_demon", w = 1.6, y = -0.35 },
+	cap = { "helm_cap", w = 1.42, y = -0.26, z = 1.32 },
+	iron = { "helm_iron", w = 1.34, y = -0.47, z = 1.78, dz = 0.06 },
+	crest = { "helm_crest", w = 1.3, y = -0.3, z = 1.62 },
+	xuan = { "helm_xuan", w = 1.5, y = -0.45, z = 2.15 },
+	demon = { "helm_demon", w = 1.6, y = -0.35, z = 1.72 },
 }
 -- 몸판(흉갑): 메시 하나가 몸통을 감싼다 (명광개·천마 혈갑은 허리 아래 갑편까지)
 local CHEST_MESH = { vest = "chest_vest", lamellar = "chest_lamellar", mingguang = "chest_ming", xuan = "chest_xuan", demon = "chest_demon" }
@@ -842,8 +844,8 @@ function ArmorLooks.apply(ctx, items)
 		local src = GearMeshes[helmMesh[1]]
 		local _, bsz = src:GetBoundingBox()
 		local w = 1 + (helmMesh.w - 1) * 0.55 -- 머리에 붙게: 머리보다 조금만 넓게 (예전 배율의 군더더기를 줄인다)
-		local k = hs.X * w / bsz.X
-		addMesh("helmet", head, helmMesh[1], "X", hs.X * w, CFrame.new(0, bsz.Y * k / 2 + hs.Y * (helmMesh.y - 0.06), 0))
+		local k = math.max(hs.X * w / bsz.X, hs.Z * (helmMesh.z or 1) / bsz.Z)
+		addMesh("helmet", head, helmMesh[1], "X", bsz.X * k, CFrame.new(0, bsz.Y * k / 2 + hs.Y * (helmMesh.y - 0.06), helmMesh.dz or 0))
 	elseif it then
 		local c = it.def.color
 		local look = it.def.look or "cap"
