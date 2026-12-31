@@ -781,14 +781,15 @@ LAYOUT.temple = function(f, at, c)
 end
 
 -- 마당 (무당·청성): 지붕 없이 하늘이 보이고, 담장 안쪽으로 지붕 덮인 회랑, 뒤쪽은 정전 앞면과 처마
+-- 2026-12-31: 하늘이 트여 다른 곳처럼 보인다는 의견 → 담을 천장까지 올리고 지붕을 덮은 실내 회랑 마당으로 (개방·곤륜처럼 안)
 local function courtyard(f, at, c, openSide)
 	local HW, HD, HH, T = c.HW, c.HD, c.HH, c.T
-	c.open = true
+	openSide = nil
 	local green = c.id == "qingcheng"
 	slab(f, at, c, green and rgb(120, 112, 96) or (T.stone or STONE):Lerp(c.DIM, 0.1), Mat.Slate)
 	seams(f, at, c, 12, STONE_D)
 	local wc = T.wall or rgb(220, 210, 190)
-	local wallH = 18
+	local wallH = HH
 	local which = { "front", "left", "right" }
 	if openSide then
 		which = { "front", openSide == "right" and "left" or "right" }
@@ -831,8 +832,31 @@ local function courtyard(f, at, c, openSide)
 			stoneLamp(f, at(sx * 24, 0, z))
 		end
 	end
-	-- 지붕이 없으니 현수막을 기둥 둘에 건다 (M.build가 c.open을 보고)
-	barrier(f, at, c, 70)
+	-- 천장: 들보를 드러낸 나무 천장 + 가운데 우물반자 + 매단 등롱 (밖이 보이지 않는다)
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), WOOD_D, Mat.Wood, "Ceiling")
+	for x = -HW + 12, HW - 12, 12 do
+		P(f, Vector3.new(1.6, 2.4, HD * 2), at(x, HH - 1, 0), c.col, Mat.Wood, "CeilingBeam")
+	end
+	for z = -HD + 12, HD - 12, 12 do
+		P(f, Vector3.new(HW * 2, 2, 1.6), at(0, HH - 1.4, z), TEAL, Mat.Wood, "CeilingBeam")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -44, 20, 32 do
+			lantern(f, at(sx * 14, HH - 12, z), 1.2)
+		end
+	end
+	-- 담 위쪽 창살 창 (은은한 빛)
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -50, 20, 35 do
+			local cw = at(sx * (HW - 1.4), HH - 9, z) * CFrame.Angles(0, math.rad(90), 0)
+			local glass = P(f, Vector3.new(14, 8, 0.4), cw, rgb(214, 176, 120), Mat.Neon, "WindowGlow")
+			glass.Transparency = 0.62
+			for k = -2, 2 do
+				P(f, Vector3.new(0.5, 8, 0.6), cw * CFrame.new(k * 3.2, 0, 0), WOOD_D, Mat.Wood, "Lattice")
+			end
+			P(f, Vector3.new(15.4, 9.4, 0.5), cw * CFrame.new(0, 0, 0.1), c.col, Mat.Wood, "WindowFrame")
+		end
+	end
 end
 LAYOUT.court = function(f, at, c)
 	courtyard(f, at, c, nil)
@@ -852,49 +876,51 @@ LAYOUT.court = function(f, at, c)
 		mist.CastShadow = false
 	end
 end
--- 벼랑 마당 (화산): 오른쪽 담장이 없고 난간 너머로 운해와 봉우리가 펼쳐진다
+-- 화산 대전: 안마당 회랑 + 오른쪽 벽 가득 화산 다섯 봉우리 벽화 (예전엔 벽 없이 운해·봉우리가 트여 있었다)
 LAYOUT.cliff = function(f, at, c)
-	courtyard(f, at, c, "right")
-	local HW, HD = c.HW, c.HD
-	for z = -HD + 4, HD - 4, 6 do
-		P(f, Vector3.new(1.2, 4, 1.2), at(HW - 1, 2, z), rgb(236, 232, 224), Mat.Marble, "RailPost")
-	end
-	P(f, Vector3.new(1, 0.8, HD * 2 - 6), at(HW - 1, 3.8, 0), rgb(236, 232, 224), Mat.Marble, "RailBar")
-	P(f, Vector3.new(4, 6, HD * 2), at(HW + 1, -3, 0), rgb(110, 104, 98), Mat.Slate, "CliffEdge")
-	-- 운해: 아래로 넓게 깔린 흰 구름 + 멀리 솟은 봉우리
+	courtyard(f, at, c)
+	local HW, HD, HH = c.HW, c.HD, c.HH
+	-- 벽화 판: 비단 바탕 + 액자
+	local wx = HW - 1.6
+	local W, H = HD * 2 - 30, HH - 22
+	local cf = at(wx, 6 + H / 2, -6) * CFrame.Angles(0, math.rad(-90), 0) -- 앞면(-Z)이 대전 안(-X)을 본다
+	P(f, Vector3.new(W, H, 0.3), cf, rgb(226, 216, 190), Mat.Fabric, "Mural")
+	P(f, Vector3.new(W + 2, H + 2, 0.25), cf * CFrame.new(0, 0, 0.1), c.col, Mat.Wood, "MuralFrame")
+	-- 먹빛 봉우리: 납작한 쐐기를 벽에 붙여 산 실루엣 (낙안·연화·옥녀·조양·운대)
 	local rr = Random.new(5)
-	for i = 1, 18 do
-		local cl = P(f, Vector3.new(rr:NextNumber(60, 120), rr:NextNumber(6, 14), rr:NextNumber(40, 90)), at(HW + rr:NextNumber(40, 360), -rr:NextNumber(26, 46), rr:NextNumber(-260, 260)), rgb(244, 244, 248), Mat.SmoothPlastic, "CloudSea")
-		cl.Transparency = 0.25
-		cl.CanCollide = false
-		cl.CanQuery = false
-		cl.CastShadow = false
-	end
-	-- 봉우리: 쐐기 넷을 등지게 세워 뾰족한 산 (상자 기둥은 멀리서 빌딩처럼 보였다)
-	for i = 1, 8 do
-		local h = rr:NextNumber(90, 170)
-		local w = rr:NextNumber(60, 100)
-		local base = at(HW + rr:NextNumber(150, 420), -60, rr:NextNumber(-260, 260)) * CFrame.Angles(0, rr:NextNumber(0, 6), 0)
-		for q = 0, 3 do
+	local peaks = { { -0.38, 0.62 }, { -0.18, 0.86 }, { 0.02, 1.0 }, { 0.22, 0.78 }, { 0.4, 0.58 } }
+	for i, pk in ipairs(peaks) do
+		local pw, ph = W * 0.22, H * 0.82 * pk[2]
+		for _, half in ipairs({ -1, 1 }) do
 			local wp = Instance.new("WedgePart")
 			wp.Anchored = true
 			wp.CanCollide = false
-			wp.CanQuery = false
 			wp.CastShadow = false
-			wp.Size = Vector3.new(w, h, w / 2)
-			wp.CFrame = base * CFrame.Angles(0, math.rad(q * 90), 0) * CFrame.new(0, h / 2, -w / 4)
-			wp.Color = q % 2 == 0 and rgb(96, 104, 120) or rgb(84, 92, 108)
-			wp.Material = Mat.Rock
-			wp.Name = "FarPeak"
+			wp.Size = Vector3.new(0.12, ph, pw / 2)
+			-- 쐐기 단면(YZ)을 벽면(XY)으로 돌려 세운다
+			wp.CFrame = cf * CFrame.new(W * pk[1] + half * pw / 4, -H / 2 + ph / 2 + 1, -0.2 - i * 0.01) * CFrame.Angles(0, math.rad(half > 0 and -90 or 90), 0)
+			wp.Color = rgb(70, 76, 84):Lerp(rgb(150, 156, 160), (i % 2) * 0.35)
+			wp.Material = Mat.SmoothPlastic
+			wp.Name = "MuralPeak"
 			wp.Parent = f
 		end
 	end
-	-- 벼랑 끝 소나무
+	-- 구름 띠·소나무·붉은 해
+	for i = 1, 5 do
+		local cl = P(f, Vector3.new(rr:NextNumber(10, 22), rr:NextNumber(1.2, 2.2), 0.1), cf * CFrame.new(rr:NextNumber(-W / 2 + 8, W / 2 - 8), -H / 2 + rr:NextNumber(6, H * 0.5), -0.32), rgb(248, 246, 240), Mat.SmoothPlastic, "MuralCloud")
+		cl.CanCollide = false
+	end
+	local sun = cyl(f, 6, 0.1, cf * CFrame.new(W * 0.3, H * 0.3, -0.3) * CFrame.Angles(math.rad(90), 0, 0), rgb(200, 60, 40), Mat.SmoothPlastic, "MuralSun")
+	sun.CanCollide = false
+	local seal = P(f, Vector3.new(3.2, 3.2, 0.1), cf * CFrame.new(-W / 2 + 4, H / 2 - 4, -0.32), rgb(170, 40, 30), Mat.SmoothPlastic, "MuralSeal")
+	text(seal, Enum.NormalId.Front, "華山", rgb(250, 230, 200), Enum.Font.GothamBold)
+	-- 벽화 앞 소나무 분재 둘
 	for _, z in ipairs({ -56, 24 }) do
-		local base = at(HW - 6, 0, z)
-		P(f, Vector3.new(1.4, 10, 1.4), base * CFrame.new(1.5, 5, 0) * CFrame.Angles(0, 0, math.rad(-24)), WOOD_D, Mat.Wood, "Trunk")
-		P(f, Vector3.new(10, 2, 7), base * CFrame.new(5, 9.5, 0), rgb(50, 90, 60), Mat.Grass, "PineLayer")
-		P(f, Vector3.new(7, 2, 5), base * CFrame.new(4, 11.2, 0), rgb(60, 104, 70), Mat.Grass, "PineLayer")
+		local base = at(HW - 8, 0, z)
+		cyl(f, 5, 1.4, base * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "Planter")
+		P(f, Vector3.new(1.2, 8, 1.2), base * CFrame.new(0.8, 5, 0) * CFrame.Angles(0, 0, math.rad(-18)), WOOD_D, Mat.Wood, "Trunk")
+		P(f, Vector3.new(8, 1.6, 6), base * CFrame.new(3, 8.6, 0), rgb(50, 90, 60), Mat.Grass, "PineLayer")
+		P(f, Vector3.new(5.6, 1.6, 4.4), base * CFrame.new(2.4, 10, 0), rgb(60, 104, 70), Mat.Grass, "PineLayer")
 	end
 end
 
