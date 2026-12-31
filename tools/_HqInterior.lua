@@ -882,8 +882,9 @@ LAYOUT.cliff = function(f, at, c)
 	local HW, HD, HH = c.HW, c.HD, c.HH
 	-- 벽화 판: 비단 바탕 + 액자
 	local wx = HW - 1.6
-	local W, H = HD * 2 - 30, HH - 22
-	local cf = at(wx, 6 + H / 2, -6) * CFrame.Angles(0, math.rad(-90), 0) -- 앞면(-Z)이 대전 안(-X)을 본다
+	-- 회랑 지붕(높이 15) 위, 담 위 창(HH - 13 아래) 사이에 건다
+	local W, H = HD * 2 - 30, HH - 31
+	local cf = at(wx, 16.5 + H / 2, -6) * CFrame.Angles(0, math.rad(90), 0) -- 앞면(-Z)이 대전 안(-X)을 본다
 	P(f, Vector3.new(W, H, 0.3), cf, rgb(226, 216, 190), Mat.Fabric, "Mural")
 	P(f, Vector3.new(W + 2, H + 2, 0.25), cf * CFrame.new(0, 0, 0.1), c.col, Mat.Wood, "MuralFrame")
 	-- 먹빛 봉우리: 납작한 쐐기를 벽에 붙여 산 실루엣 (낙안·연화·옥녀·조양·운대)

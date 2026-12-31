@@ -6,6 +6,7 @@
 --     · 빠를수록 빠르고 크게 펄럭이고, 서 있을 때는 바람에 살랑인다
 --     · 옆으로 움직이거나 돌면 반대쪽으로 휘고, 옆자락(Side ±1)은 가운데 판과 엇박자로 바깥으로 벌어진다
 --     · 가운데 판은 세 마디(Seg 1~3)로 이어져 있어 아래 마디일수록 물결이 늦게·크게 지나간다 (펄럭임)
+--   말을 타면 안장·말 등을 뚫지 않게 뒤로 들어 말 엉덩이 위로 흘러내린다
 --   급하게 바뀌지 않게 지수 평활(부드럽게 따라감). 멀리 있는 캐릭터는 건너뛴다.
 
 local CollectionService = game:GetService("CollectionService")
@@ -45,6 +46,22 @@ RunService.PreSimulation:Connect(function(dt)
 				local side = m:GetAttribute("Side") or 0
 				local seg = m:GetAttribute("Seg") or 1
 				local ph = st.ph + side * 1.3
+				-- 말 탄 동안: 망토가 그냥 늘어지면 안장·말 등을 뚫는다 → 뒤로 넉넉히 들어 말 엉덩이 위로 흘러내리게 (2026-12-31)
+				local mounted = char:GetAttribute("Mounted") ~= nil
+				if mounted then
+					local tx, tz
+					if seg > 1 then
+						tx = 4 + math.sin(t * (5 + speed * 0.25) - seg * 1.2 + ph) * (2 + speed * 0.12) + math.min(10, fwd * 0.25)
+						tz = math.sin(t * 2.6 + seg + ph) * 1.2
+					else
+						tx = 55 + math.min(16, fwd * 0.4) + math.sin(t * (4 + speed * 0.2) + ph) * (1.5 + speed * 0.1)
+						tz = clamp(-lv.X * 0.8, -10, 10) + side * 6
+					end
+					st.x += (tx - st.x) * a
+					st.z += (tz - st.z) * a
+					m.Transform = CFrame.Angles(-rad(st.x), 0, rad(st.z))
+					continue
+				end
 				if seg > 1 then
 					-- 아래 마디: 위 마디에 대한 상대 각도. 위에서 아래로 흘러가는 물결(펄럭임) + 달릴수록 끝이 더 젖혀진다
 					local k = seg - 1

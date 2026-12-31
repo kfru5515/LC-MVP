@@ -1085,11 +1085,18 @@ local function applyVisuals(player)
 			local root = model.PrimaryPart
 			local holder, target
 			if mounted then
-				-- 말 탄 동안: 등에 비스듬히 멘다 (손잡이는 왼쪽 허리 뒤, 날·끝은 오른쪽 어깨 위로)
 				holder = torso
 				local caped = findItem(data, getSlotUid(data, "cloak")) ~= nil
-				target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + (caped and 0.6 or 0.35))
-					* CFrame.lookAt(Vector3.zero, Vector3.new(0.55, 1, 0), Vector3.new(0, 0, 1))
+				if caped then
+					-- 망토를 두른 채 말 탄 동안: 등에 메면 뒤로 들린 망토를 뚫는다 → 왼쪽 허리에 찬다
+					-- (손잡이는 허리 앞, 날·끝은 뒤쪽으로 거의 수평하게 — 말 옆구리를 따라)
+					target = torso.CFrame * CFrame.new(-ts.X * 0.62, -ts.Y * 0.38, -ts.Z * 0.15)
+						* CFrame.lookAt(Vector3.zero, Vector3.new(-0.08, -0.22, 1), Vector3.new(-1, 0, 0))
+				else
+					-- 말 탄 동안: 등에 비스듬히 멘다 (손잡이는 왼쪽 허리 뒤, 날·끝은 오른쪽 어깨 위로)
+					target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + 0.35)
+						* CFrame.lookAt(Vector3.zero, Vector3.new(0.55, 1, 0), Vector3.new(0, 0, 1))
+				end
 			elseif def.hold == "chest" and r15 then
 				-- 현악기: 왼손으로 받쳐 든다 (연주 모션에서 왼팔이 들려 악기가 가슴 앞에 온다)
 				holder = lHand
