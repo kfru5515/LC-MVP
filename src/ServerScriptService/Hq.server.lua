@@ -460,17 +460,30 @@ local function setup(v)
 			old:Destroy()
 		end
 	end
+	-- 드나들 때: 클라이언트 DoorFade가 화면을 어둡게 한 뒤(0.32초) 옮긴다 → 먼 곳으로 순간이동하는 장면이 보이지 않는다
+	local moving = {}
+	local function doorMove(player, label, cf, inHq)
+		if moving[player] then
+			return
+		end
+		moving[player] = true
+		player:SetAttribute("HqDoor", label .. "|" .. os.clock())
+		task.wait(0.32)
+		moving[player] = nil
+		if player.Parent then
+			teleport(player, cf)
+			player:SetAttribute("InHq", inHq) -- 클라이언트 DayNight가 실내 조명으로 바꾼다
+		end
+	end
 	prompt(entrance, "들어가기", r.name .. " 대전", 0.3, 12).Triggered:Connect(function(player)
 		if spawn then
-			teleport(player, spawn.CFrame)
-			player:SetAttribute("InHq", id) -- 클라이언트 DayNight가 실내 조명으로 바꾼다
+			doorMove(player, r.name .. " 대전", spawn.CFrame, id)
 		end
 	end)
 	if exitDoor then
 		prompt(exitDoor, "나가기", r.name, 0.3, 12).Triggered:Connect(function(player)
 			local out = entrance.CFrame * CFrame.new(0, -entrance.Size.Y / 2, -10) -- 문 아래 바닥 높이
-			teleport(player, CFrame.lookAt(out.Position, out.Position + entrance.CFrame.LookVector)) -- 정전 앞(-Z)이 바깥
-			player:SetAttribute("InHq", nil)
+			doorMove(player, r.name, CFrame.lookAt(out.Position, out.Position + entrance.CFrame.LookVector), nil) -- 정전 앞(-Z)이 바깥
 		end)
 	end
 

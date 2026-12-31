@@ -1302,12 +1302,12 @@ function M.build(id, origin)
 	return id
 end
 
--- 지도 바깥(동남쪽 먼 곳)에 대전을 한 줄로 늘어놓는다
--- 벼랑(cliff)처럼 한쪽이 트인 대전은 이웃 대전이 보이지 않게 줄에서 멀리 뺀다 (스트리밍 반경 600보다 멀리)
-local SHIFT = { huashan = Vector3.new(0, 0, 900) }
-function M.origin(i, id)
-	local o = CFrame.new(4000 + (i - 1) * 260, 300, 4000)
-	return SHIFT[id] and o + SHIFT[id] or o
+-- 지도 바깥(동남쪽 먼 곳) 하늘 높이(y 1800)에 대전을 늘어놓는다.
+-- 2026-12-31: 예전엔 y 300에 260 간격이라, 하늘이 트인 대전(안마당·벼랑)에서 이웃 대전과
+-- 아래쪽 비경(독룡동 만독사왕 등, y 250)이 보였다. 이제 서로 700, 비경과는 1500 넘게 떨어져
+-- 스트리밍 반경(600) 밖이라 대전 안에서는 제 대전과 하늘만 보인다. (x > 3000이면 실내로 보는 날씨·소리 판정은 그대로)
+function M.origin(i)
+	return CFrame.new(4000 + (i - 1) * 700, 1800, 4000)
 end
 
 function M.all()
@@ -1317,7 +1317,7 @@ function M.all()
 	for _, r in ipairs(W.regions) do
 		if r.hq then
 			i += 1
-			table.insert(out, M.build(r.id, M.origin(i, r.id)))
+			table.insert(out, M.build(r.id, M.origin(i)))
 			task.wait()
 		end
 	end

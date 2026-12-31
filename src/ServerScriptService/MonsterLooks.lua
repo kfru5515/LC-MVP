@@ -571,6 +571,7 @@ end
 
 humanoid = function(K, s, o)
 	local k = s / 5 -- 기준 크기 5에 맞춘 비율
+	CURRENT.humanoid, CURRENT.weapon = true, o.weapon -- 평타 동작 조합 고르기용 (M.build 끝)
 	-- 저마다 다른 얼굴·차림 (보스는 늘 같은 얼굴, 차림은 그대로)
 	local cid, cdef = CURRENT.id, CURRENT.def
 	local boss = isBoss(cid, cdef)
@@ -1615,6 +1616,38 @@ local FX = {
 	end,
 }
 
+-- 사람형 몬스터 평타 동작 (칠 때마다 다음 것으로). 2026-12-31: 예전엔 보스만 여러 동작, 나머지는 모두 내리치기 하나였다.
+--   chop 내리치기 · thrust 찌르기 · sweep 휩쓸기 · double 두 팔 내리치기 · palm 장풍 · kick 발차기 · uppercut 올려베기
+--   backhand 몸 안쪽에서 바깥으로 되베기 · flurry 좌우 연타 · slam 두 팔로 땅 내려찍기(무릎을 굽힌다)
+local ATK_BY_ID = {
+	bandit = "chop,sweep,chop,backhand", -- 몽둥이 막휘두르기
+	bandit_chief = "chop,backhand,uppercut,slam", -- 도끼
+	sand_bandit = "sweep,backhand,thrust,chop", -- 곡도
+	river_pirate = "chop,sweep,kick,backhand",
+	jiangshi = "palm,double,palm", -- 뻣뻣한 두 팔
+	monkey = "flurry,kick,double,flurry", -- 할퀴기 연타
+	wraith = "sweep,backhand,palm",
+	yeti = "slam,double,sweep,slam", -- 거구의 내려찍기
+	demon_cultist = "thrust,thrust,sweep,uppercut", -- 창
+	demon_blade = "double,flurry,sweep,uppercut", -- 쌍검
+	demon_elder = "palm,sweep,slam,palm",
+	demon_sorcerer = "palm,thrust,palm,backhand",
+	demon_jailer = "slam,chop,backhand,chop", -- 철퇴
+	hq_guard = "thrust,sweep,thrust,kick",
+}
+local ATK_BY_WEAPON = {
+	longsword = "thrust,sweep,uppercut,backhand",
+	dao = "chop,sweep,backhand,chop",
+	scimitar = "sweep,backhand,chop",
+	staff = "sweep,thrust,kick,chop",
+	spear = "thrust,thrust,sweep,uppercut",
+	club = "chop,sweep,slam",
+	axe = "chop,backhand,uppercut",
+	greataxe = "slam,sweep,chop",
+	greatsword = "sweep,slam,uppercut",
+	none = "flurry,palm,kick,palm", -- 맨손(권법)
+}
+
 -- root: 몬스터의 HumanoidRootPart (히트박스). 외형을 만들고 히트박스는 투명하게 한다.
 function M.build(model, root, id, def)
 	-- 자기 외형이 있으면 그것을, 없으면 빌려 온 외형(def.look)을 쓴다 (필드 보스도 이제 자기 외형이 있다)
@@ -1622,6 +1655,7 @@ function M.build(model, root, id, def)
 	local fn = LOOKS[lookId]
 	local K = kit(model, root)
 	CURRENT.id, CURRENT.def = id, def
+	CURRENT.humanoid, CURRENT.weapon = nil, nil
 	local ok, err = pcall(function()
 		if fn then
 			fn(K, def.size, def)
@@ -1632,6 +1666,11 @@ function M.build(model, root, id, def)
 	if not ok then
 		warn("[MonsterLooks]", id, err)
 		return false
+	end
+	-- 사람형 몬스터 평타 동작 조합 (MonsterAnim): 데이터에 따로 없으면 몬스터·병기에 맞춰 고른다
+	if CURRENT.humanoid and not model:GetAttribute("AtkStyles") then
+		local st = ATK_BY_ID[lookId] or ATK_BY_ID[id] or ATK_BY_WEAPON[CURRENT.weapon or "none"] or ATK_BY_WEAPON.none
+		model:SetAttribute("AtkStyles", st)
 	end
 	-- 큰 파트만 그림자를 드리운다 (발밑에 그림자가 생겨 땅에 붙어 보인다)
 	local s = def.size

@@ -34,7 +34,7 @@ local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
 -- 반대쪽으로 조금 지나쳤다가(따라 휘두르기) 천천히 제자리로 돌아온다.
 -- 공격 동작 종류 (서버가 모델 속성 "AtkStyles" = "thrust,sweep,chop" 처럼 주면 칠 때마다 다음 것으로)
 --   chop 내리치기(기본) · thrust 찌르기 · sweep 옆으로 휩쓸기 · double 두 팔 내리치기 · palm 두 손 장풍
---   kick 발차기 · uppercut 올려베기.  돌려주는 값: x(앞뒤 각도), z(옆 각도 — 팔 바깥쪽이 +)
+--   kick 발차기 · uppercut 올려베기 · backhand 되베기 · flurry 좌우 연타 · slam 땅 내려찍기.  돌려주는 값: x(앞뒤 각도), z(옆 각도 — 팔 바깥쪽이 +)
 local function smooth(x)
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
@@ -102,6 +102,43 @@ local function attackStyled(j, t, style)
 			return hit and (-0.6 + 3.1 * hs) * env or -0.6 * up, 0
 		elseif foreOf2 then
 			return 0.4 * (hit and hs * env or up), 0
+		end
+	elseif style == "backhand" then
+		-- 병기를 반대편 어깨 너머로 감아 들었다가 바깥으로 되베기
+		if onArm2 then
+			local x = 1.2 * (hit and env or up)
+			local z = hit and (-1.0 + 2.3 * hs) * env or -1.0 * up
+			return x, z * side
+		elseif foreOf2 then
+			return 0.6 * (hit and (1 - hs) * env or up), 0
+		elseif name == "Arm1" then
+			return 0.3 * up * env, 0.35 * up * env * side
+		end
+	elseif style == "flurry" then
+		-- 두 팔을 당겨 모았다가 오른손·왼손 차례로 빠르게 지른다 (할퀴기 연타)
+		local function jab(a, b)
+			local u = math.clamp((d - a) / (b - a), 0, 1)
+			return math.sin(math.pi * u)
+		end
+		if onArm2 then
+			return hit and (-0.3 + 2.0 * jab(0, 0.45)) or -0.3 * up, 0
+		elseif foreOf2 then
+			return hit and 1.0 * (1 - jab(0, 0.45)) or 1.0 * up, 0
+		elseif name == "Arm1" then
+			return hit and (-0.3 + 2.0 * jab(0.35, 0.8)) or -0.3 * up, 0
+		elseif foreOf1 then
+			return hit and 1.0 * (1 - jab(0.35, 0.8)) or 1.0 * up, 0
+		end
+	elseif style == "slam" then
+		-- 두 팔을 머리 위로 크게 들었다가 땅을 내려찍으며 무릎을 굽힌다
+		if onArm2 or name == "Arm1" then
+			return hit and (2.6 * (1 - hs) - 0.35 * hs) * env or 2.6 * up, 0.15 * up * side
+		elseif foreOf2 or foreOf1 then
+			return 0.5 * up * (hit and (1 - hs) or 1), 0
+		elseif name == "Leg1" or name == "Leg2" then
+			return 0.45 * (hit and hs * env or 0), 0
+		elseif name == "Shin" and (j.parentName == "Leg1" or j.parentName == "Leg2") then
+			return 0.9 * (hit and hs * env or 0), 0
 		end
 	end
 	return nil
