@@ -708,14 +708,24 @@ LAYOUT.cliff = function(f, at, c)
 		cl.CanQuery = false
 		cl.CastShadow = false
 	end
-	for i = 1, 7 do
+	-- 봉우리: 쐐기 넷을 등지게 세워 뾰족한 산 (상자 기둥은 멀리서 빌딩처럼 보였다)
+	for i = 1, 8 do
 		local h = rr:NextNumber(90, 170)
-		local pk = P(f, Vector3.new(rr:NextNumber(40, 70), h, rr:NextNumber(40, 70)), at(HW + rr:NextNumber(150, 420), h / 2 - 60, rr:NextNumber(-240, 240)) * CFrame.Angles(0, rr:NextNumber(0, 6), 0), rgb(96, 104, 120), Mat.Rock, "FarPeak")
-		pk.CanCollide = false
-		pk.CastShadow = false
-		local snow = P(f, Vector3.new(pk.Size.X * 0.6, 12, pk.Size.Z * 0.6), pk.CFrame * CFrame.new(0, h / 2 - 4, 0), rgb(240, 242, 246), Mat.Snow, "FarPeakSnow")
-		snow.CanCollide = false
-		snow.CastShadow = false
+		local w = rr:NextNumber(60, 100)
+		local base = at(HW + rr:NextNumber(150, 420), -60, rr:NextNumber(-260, 260)) * CFrame.Angles(0, rr:NextNumber(0, 6), 0)
+		for q = 0, 3 do
+			local wp = Instance.new("WedgePart")
+			wp.Anchored = true
+			wp.CanCollide = false
+			wp.CanQuery = false
+			wp.CastShadow = false
+			wp.Size = Vector3.new(w, h, w / 2)
+			wp.CFrame = base * CFrame.Angles(0, math.rad(q * 90), 0) * CFrame.new(0, h / 2, -w / 4)
+			wp.Color = q % 2 == 0 and rgb(96, 104, 120) or rgb(84, 92, 108)
+			wp.Material = Mat.Rock
+			wp.Name = "FarPeak"
+			wp.Parent = f
+		end
 	end
 	-- 벼랑 끝 소나무
 	for _, z in ipairs({ -56, 24 }) do
@@ -945,11 +955,11 @@ LAYOUT.ruin = function(f, at, c)
 	-- 지붕: 판자를 깔되 군데군데 빠뜨린다 (빠진 곳으로 빛줄기)
 	for z = -HD + 4, HD - 4, 8 do
 		for x = -HW + 6, HW - 6, 12 do
-			if rr:NextNumber() > 0.22 then
+			if rr:NextNumber() > 0.14 then
 				P(f, Vector3.new(12, 1.2, 8), at(x, HH + 0.6, z), rgb(90, 72, 52), Mat.WoodPlanks, "RoofPlank")
 			else
-				local beam = P(f, Vector3.new(8, HH - 2, 5), at(x, HH / 2, z), rgb(255, 236, 190), Mat.Neon, "LightShaft")
-				beam.Transparency = 0.9
+				local beam = P(f, Vector3.new(5, HH - 2, 3), at(x, HH / 2, z), rgb(255, 236, 190), Mat.Neon, "LightShaft")
+				beam.Transparency = 0.96 -- 빛줄기는 아주 옅게 (0.9면 사당 안이 뿌옇게 하얗다)
 				beam.CanCollide = false
 				beam.CanQuery = false
 				beam.CastShadow = false
@@ -1125,8 +1135,11 @@ function M.build(id, origin)
 end
 
 -- 지도 바깥(동남쪽 먼 곳)에 대전을 한 줄로 늘어놓는다
-function M.origin(i)
-	return CFrame.new(4000 + (i - 1) * 260, 300, 4000)
+-- 벼랑(cliff)처럼 한쪽이 트인 대전은 이웃 대전이 보이지 않게 줄에서 멀리 뺀다 (스트리밍 반경 600보다 멀리)
+local SHIFT = { huashan = Vector3.new(0, 0, 900) }
+function M.origin(i, id)
+	local o = CFrame.new(4000 + (i - 1) * 260, 300, 4000)
+	return SHIFT[id] and o + SHIFT[id] or o
 end
 
 function M.all()
@@ -1136,7 +1149,7 @@ function M.all()
 	for _, r in ipairs(W.regions) do
 		if r.hq then
 			i += 1
-			table.insert(out, M.build(r.id, M.origin(i)))
+			table.insert(out, M.build(r.id, M.origin(i, r.id)))
 			task.wait()
 		end
 	end
