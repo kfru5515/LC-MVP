@@ -91,6 +91,9 @@ local function kit(model, root)
 		p.CastShadow = false
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
+		if K.track then
+			table.insert(K.track, p) -- 머리처럼 나중에 관절로 묶을 부위를 모은다
+		end
 		return p
 	end
 	-- 고정 파트 (히트박스에 용접)
@@ -161,6 +164,40 @@ local function kit(model, root)
 		p.CFrame = frame(parent) * pivot * offset
 		p.Parent = model
 		return p
+	end
+	-- 이미 붙인 파트(p)를 관절로 바꾼다: parent(없으면 히트박스)에 pivot(히트박스 기준 좌표)에서 돌아가게.
+	-- 머리·턱·귀처럼 처음엔 고정으로 만들고 나서 관절로 묶을 때 쓴다. 파트 자리는 그대로다
+	function K.joint(p, parent, pivot, amp, phase, axis)
+		parent = parent or root
+		for _, w in ipairs(p:GetChildren()) do
+			if w:IsA("WeldConstraint") then
+				w:Destroy()
+			end
+		end
+		local at = root.CFrame * pivot
+		local m = Instance.new("Motor6D")
+		m.Name = "Swing"
+		m.Part0 = parent
+		m.Part1 = p
+		m.C0 = parent.CFrame:Inverse() * at
+		m.C1 = p.CFrame:Inverse() * at
+		m:SetAttribute("Amp", amp or 0)
+		m:SetAttribute("Phase", phase or 0)
+		m:SetAttribute("Axis", axis or "X")
+		m.Parent = p
+		return m
+	end
+	-- 히트박스에 용접된 파트들을 다른 파트(머리 관절 등)에 옮겨 붙인다 (자리는 그대로)
+	function K.reweld(list, to, skip)
+		for _, p in ipairs(list) do
+			if p ~= to and not (skip and skip[p]) then
+				for _, w in ipairs(p:GetChildren()) do
+					if w:IsA("WeldConstraint") and w.Part0 == root then
+						w.Part0 = to
+					end
+				end
+			end
+		end
 	end
 	-- 눈: 흰자 + 홍채 + 동공 + 반사광. glow면 홍채가 빛난다
 	function K.eyes(headCF, spread, d, iris, glow, parent)
@@ -237,15 +274,18 @@ local function quadruped(K, s, o)
 		K.ell("Ruff", Vector3.new(Wd * 0.92, H * 0.95, L * 0.3), body * CFrame.new(0, H * 0.18, -L * 0.42), o.ruff)
 	end
 
-	-- 머리
+	-- 머리: 머리·주둥이·눈·귀를 한데 모아 목 관절(Head)에 붙이고, 턱(Jaw)·귀(Ear)는 머리에 달린 관절로 (2026-12-31)
+	--   걸을 때 머리가 끄덕이고, 서 있으면 두리번거리고, 으르렁·물기 때 턱이 벌어진다 (MonsterAnim)
+	K.track = {}
 	local hs = s * o.head
 	local headCF = body * CFrame.new(0, H * 0.58, -L / 2 - hs * 0.22)
-	K.ell("Head", Vector3.new(hs * 0.95, hs * 0.82, hs * 0.95), headCF, col)
+	local headP = K.ell("Head", Vector3.new(hs * 0.95, hs * 0.82, hs * 0.95), headCF, col)
 	K.ell("Cheek", Vector3.new(hs * 1.0, hs * 0.48, hs * 0.55), headCF * CFrame.new(0, -hs * 0.18, -hs * 0.05), o.cheek or col)
 	local sn = s * (o.snout or 0.16)
 	local snoutCF = headCF * CFrame.new(0, -hs * 0.14, -hs * 0.34 - sn * 0.3)
 	K.ell("Snout", Vector3.new(hs * 0.5, hs * 0.4, hs * 0.3 + sn * 1.1), snoutCF, o.muzzle or o.belly or col)
-	K.ell("Jaw", Vector3.new(hs * 0.4, hs * 0.18, hs * 0.25 + sn * 0.9), snoutCF * CFrame.new(0, -hs * 0.18, sn * 0.1), o.belly or dark)
+	local jawLen = hs * 0.25 + sn * 0.9
+	local jawP = K.ell("Jaw", Vector3.new(hs * 0.4, hs * 0.18, jawLen), snoutCF * CFrame.new(0, -hs * 0.18, sn * 0.1), o.belly or dark)
 	K.ell("Nose", Vector3.new(hs * 0.24, hs * 0.15, hs * 0.13), snoutCF * CFrame.new(0, hs * 0.12, -hs * 0.14 - sn * 0.52), o.nose or BLACK)
 	K.part("Mouth", Vector3.new(hs * 0.44, hs * 0.025, sn * 1.2), snoutCF * CFrame.new(0, -hs * 0.11, sn * 0.1), BLACK)
 	if o.fangs then
@@ -265,14 +305,30 @@ local function quadruped(K, s, o)
 			K.on(t1, "TuskTip", Vector3.new(hs * 0.07, hs * 0.2, hs * 0.07), CFrame.new(0, hs * 0.18, 0) * CFrame.Angles(math.rad(-30), 0, 0), IVORY, SM, "cyl")
 		end
 	end
+	local ears = {}
 	for _, sx in ipairs({ -1, 1 }) do
 		if o.ears == "round" then
 			local e = K.ell("Ear", Vector3.new(hs * 0.32, hs * 0.3, hs * 0.12), headCF * CFrame.new(sx * hs * 0.36, hs * 0.38, hs * 0.08), col)
 			K.on(e, "EarInner", Vector3.new(hs * 0.2, hs * 0.18, hs * 0.06), CFrame.new(0, -hs * 0.02, -hs * 0.04), o.earInner or dark, SM, "ell")
+			ears[e] = headCF * CFrame.new(sx * hs * 0.3, hs * 0.26, hs * 0.08)
 		else
 			local e = K.part("Ear", Vector3.new(hs * 0.1, hs * 0.42, hs * 0.28), headCF * CFrame.new(sx * hs * 0.28, hs * 0.52, hs * 0.1) * CFrame.Angles(0, 0, sx * math.rad(-14)), col, SM, Enum.PartType.Wedge)
 			K.on(e, "EarInner", Vector3.new(hs * 0.05, hs * 0.3, hs * 0.18), CFrame.new(0, -hs * 0.04, -hs * 0.02), o.earInner or PINK, SM, Enum.PartType.Wedge)
+			ears[e] = headCF * CFrame.new(sx * hs * 0.24, hs * 0.32, hs * 0.1)
 		end
+	end
+	-- 관절로 묶기: 목(머리 뒤 아래) → 머리, 머리 → 턱(뒤끝)·귀(밑동)
+	local tracked = K.track
+	K.track = nil
+	K.joint(headP, nil, headCF * CFrame.new(0, -hs * 0.18, hs * 0.38), 5, 0, "X")
+	local skip = { [jawP] = true }
+	for e in pairs(ears) do
+		skip[e] = true
+	end
+	K.reweld(tracked, headP, skip)
+	K.joint(jawP, headP, snoutCF * CFrame.new(0, -hs * 0.14, sn * 0.1 + jawLen * 0.45), 0, 0, "X")
+	for e, base in pairs(ears) do
+		K.joint(e, headP, base, 0, 0, "X")
 	end
 
 	-- 다리 4개: 허벅지(엉덩이 관절) → 무릎 → 정강이(무릎 관절) → 발목 → 발 (대각선끼리 같은 박자)
@@ -315,11 +371,13 @@ local function quadruped(K, s, o)
 		K.ell("Tail", Vector3.new(s * 0.12, s * 0.12, s * 0.16), tailBase, col)
 	elseif o.tail == "bushy" then
 		local t = K.swing("Tail", Vector3.new(s * 0.2, s * 0.2, s * 0.5), tailBase, CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, s * 0.24), o.tailColor or col, 14, 0.25, "Y", SM, "ell")
-		K.on(t, "TailTip", Vector3.new(s * 0.15, s * 0.15, s * 0.22), CFrame.new(0, 0, s * 0.24), o.tailTip or o.belly or col, SM, "ell")
+		-- 꼬리 끝도 관절: 밑동보다 조금 늦게 따라 휘어 채찍처럼 물결친다
+		K.swingOn(t, "TailTip", Vector3.new(s * 0.15, s * 0.15, s * 0.22), CFrame.new(0, 0, s * 0.15), CFrame.new(0, 0, s * 0.09), o.tailTip or o.belly or col, 20, 0.45, "Y", SM, "ell")
 	elseif o.tail == "long" then
 		local t = K.swing("Tail", Vector3.new(s * 0.1, s * 0.1, s * 0.36), tailBase, CFrame.Angles(math.rad(-15), 0, 0) * CFrame.new(0, 0, s * 0.17), o.tailColor or col, 18, 0.25, "Y", SM, "ell")
-		local t2 = K.on(t, "Tail2", Vector3.new(s * 0.09, s * 0.09, s * 0.34), CFrame.new(0, 0, s * 0.16) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, s * 0.15), o.tailColor or col, SM, "ell")
-		K.on(t2, "TailTip", Vector3.new(s * 0.1, s * 0.1, s * 0.16), CFrame.new(0, 0, s * 0.16), o.tailTip or BLACK, SM, "ell")
+		-- 세 마디 꼬리: 밑동 → 가운데 → 끝으로 갈수록 늦게·크게 휘어 범 꼬리처럼 감긴다
+		local t2 = K.swingOn(t, "Tail2", Vector3.new(s * 0.09, s * 0.09, s * 0.34), CFrame.new(0, 0, s * 0.16) * CFrame.Angles(math.rad(25), 0, 0), CFrame.new(0, 0, s * 0.15), o.tailColor or col, 22, 0.45, "Y", SM, "ell")
+		K.swingOn(t2, "TailTip", Vector3.new(s * 0.1, s * 0.1, s * 0.16), CFrame.new(0, 0, s * 0.09), CFrame.new(0, 0, s * 0.07), o.tailTip or BLACK, 28, 0.65, "Y", SM, "ell")
 		if o.stripes then
 			for k = -1, 1 do
 				K.on(t, "TailStripe", Vector3.new(s * 0.11, s * 0.11, s * 0.03), CFrame.new(0, 0, k * s * 0.1), o.stripes, SM, "ell")
@@ -327,7 +385,7 @@ local function quadruped(K, s, o)
 		end
 	else
 		local t = K.swing("Tail", Vector3.new(s * 0.1, s * 0.1, s * 0.36), tailBase, CFrame.Angles(math.rad(40), 0, 0) * CFrame.new(0, 0, s * 0.17), o.tailColor or col, 20, 0.25, "Y", SM, "ell")
-		K.on(t, "TailTip", Vector3.new(s * 0.08, s * 0.08, s * 0.14), CFrame.new(0, 0, s * 0.18), o.tailTip or dark, SM, "ell")
+		K.swingOn(t, "TailTip", Vector3.new(s * 0.08, s * 0.08, s * 0.14), CFrame.new(0, 0, s * 0.12), CFrame.new(0, 0, s * 0.06), o.tailTip or dark, 24, 0.45, "Y", SM, "ell")
 	end
 	return headCF, body
 end
@@ -593,8 +651,9 @@ humanoid = function(K, s, o)
 		end
 	end
 
-	-- 머리 (둥근 머리 + 턱)
+	-- 머리 (둥근 머리 + 턱): 머리·얼굴·관·머리카락을 모아 목 관절(Head)에 붙인다 → 끄덕이고 두리번거린다 (2026-12-31)
 	local headCF = torso * CFrame.new(0, torsoH / 2 + 0.62 * k, o.ape and -0.3 * k or 0)
+	K.track = {}
 	K.part("Neck", Vector3.new(0.48 * k, 0.5 * k, 0.48 * k), torso * CFrame.new(0, torsoH / 2 + 0.16 * k, 0), o.skin, SM, "cyl")
 	if o.ape then
 		K.ell("Head", Vector3.new(1.15 * k, 1.1 * k, 1.05 * k), headCF, o.cloth, FAB)
@@ -763,6 +822,26 @@ humanoid = function(K, s, o)
 	elseif o.longHair then
 		-- 등까지 흘러내리는 긴 머리
 		K.part("LongHair", Vector3.new(1.15 * k, 2.2 * k, 0.32 * k), headCF * CFrame.new(0, -0.9 * k, 0.62 * k) * CFrame.Angles(math.rad(8), 0, 0), o.longHair, FAB)
+	end
+	do
+		local tracked = K.track
+		K.track = nil
+		local headP
+		for _, p in ipairs(tracked) do
+			if p.Name == "Head" then
+				headP = p
+			end
+		end
+		if headP then
+			local skip = {}
+			for _, p in ipairs(tracked) do
+				if p.Name == "Neck" then
+					skip[p] = true -- 목은 몸에 남긴다
+				end
+			end
+			K.joint(headP, nil, torso * CFrame.new(0, torsoH / 2 + 0.12 * k, 0), 4, 0, "X")
+			K.reweld(tracked, headP, skip)
+		end
 	end
 	if o.fur then
 		-- 어깨를 덮은 털 망토

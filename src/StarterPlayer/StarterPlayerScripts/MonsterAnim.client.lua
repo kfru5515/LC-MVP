@@ -5,6 +5,9 @@
 -- 공격: 서버가 모델 속성 "Attack"을 1씩 올리면 공격 동작을 한 번 한다.
 --   사람형은 오른팔을 치켜들었다 내리치고, 네발 짐승은 앞발을 들어 할퀴고, 전갈은 집게를 휘두른다.
 -- 멈춰 있을 때도 꼬리·뱀 몸통은 천천히 살랑인다.
+-- 머리(Head)·턱(Jaw)·귀(Ear) 관절 (2026-12-31): 걸을 때 머리가 걸음 박자로 끄덕이고, 서 있으면 숨쉬며 두리번거린다.
+--   네발 짐승은 예비 동작에서 머리를 치켜들며 입을 벌렸다가 내리칠 때 머리를 내밀며 턱을 콱 다물고,
+--   포효 때는 고개를 쳐들고 입을 크게 벌리며 귀를 뒤로 젖힌다. 뛸 때는 헐떡이고, 가끔 귀를 털썩 턴다.
 -- 죽으면: 옆으로 쓰러지고 → 몸이 흐려지며 → 혼백(빛 알갱이)이 피어오른다. (서버는 2초 뒤 모델을 지운다)
 -- 박진감 연출:
 --   "Roar"   (처음 노릴 때) : 머리 위 붉은 "!" + 발밑 충격파 + 몸을 치켜든다. 가까우면 화면이 울린다
@@ -23,7 +26,7 @@ local localPlayer = Players.LocalPlayer
 local folder = workspace:WaitForChild("Monsters")
 local ANIM_RANGE = require(game:GetService("ReplicatedStorage"):WaitForChild("Device")).lowFx and 85 or 120 -- 가벼운 그래픽이면 85
 local SPEED_FOR_FULL = 10 -- 이 속도(스터드/초) 이상이면 최대로 흔든다
-local IDLE_PARTS = { Tail = true, TailCurl = true } -- 멈춰 있어도 살랑이는 부위
+local IDLE_PARTS = { Tail = true, TailCurl = true, Tail2 = true, TailTip = true } -- 멈춰 있어도 살랑이는 부위 (꼬리 마디는 늦게 따라 물결친다)
 local ATTACK_TIME = 0.42 -- 공격 동작 길이 (초)
 -- 공격 때 더하는 각도 (라디안). t: 동작 진행 0~1 — 앞 45% 동안 치켜들고, 나머지 동안 내리친다.
 -- X축 + 회전 = 팔·다리 끝이 앞(-Z)으로 나간다.
@@ -984,6 +987,8 @@ local function setup(model)
 				axis = d:GetAttribute("Axis") or "X",
 				bend = d:GetAttribute("Mode") == "bend",
 				idle = IDLE_PARTS[partName] or partName:sub(1, 3) == "Seg",
+				kind = (partName == "Head" and "head") or (partName == "Jaw" and "jaw") or (partName == "Ear" and "ear") or nil,
+				side = d.C0.Position.X >= 0 and 1 or -1,
 			})
 		end
 	end
@@ -1167,6 +1172,48 @@ RunService:BindToRenderStep("LC_MonsterSmooth", Enum.RenderPriority.First.Value,
 	end
 end)
 
+-- 머리·턱·귀: 걷기 흔들기 대신 저마다의 움직임 (at = 공격·예비 진행 0~1, rt = 포효 진행 0~1, 없으면 nil)
+local function ease(x) -- (위 smooth 이름은 아래 보간 표가 가린다)
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+local function softJoint(j, s, now, idleK, at, rt)
+	local seed = s.seed
+	local up, d = 0, 0
+	if at then
+		up = ease(at / 0.45)
+		d = at > 0.45 and (at - 0.45) / 0.55 or 0
+	end
+	local strike = d > 0 and math.sin(math.pi * math.min(d / 0.6, 1)) or 0
+	local roar = rt and math.sin(math.pi * rt) or 0
+	if j.kind == "head" then
+		-- + 가 고개를 드는 쪽, - 가 숙이는 쪽 (앞이 -Z)
+		local pitch = math.sin(s.phase * 2 + 0.6) * j.amp * s.amount + math.sin(now * 1.4 + seed) * 0.025 * idleK
+		local look = (math.sin(now * 0.37 + seed * 3) * 0.6 + math.sin(now * 0.83 + seed) * 0.4) * (j.quad and 0.38 or 0.3) * idleK
+		local tilt = math.sin(now * 0.29 + seed * 2) * 0.07 * idleK
+		if j.quad then
+			pitch += 0.28 * up * (d > 0 and (1 - math.min(d / 0.2, 1)) or 1) - 0.45 * strike + 0.45 * roar
+		else
+			pitch += 0.1 * up * (d > 0 and 0 or 1) - 0.2 * strike + 0.22 * roar
+		end
+		look *= 1 - roar
+		return CFrame.Angles(pitch, look, tilt)
+	elseif j.kind == "jaw" then
+		local open = s.amount * (0.06 + 0.05 * math.sin(now * 10 + seed)) -- 뛸 때 헐떡임
+		open += math.max(0, math.sin(now * 0.45 + seed * 4)) ^ 10 * 0.3 * idleK -- 가끔 하품하듯
+		if at then
+			open += d > 0 and 0.55 * (1 - ease(d / 0.12)) or 0.55 * up -- 벌렸다가 콱 다문다
+		end
+		open += 0.75 * roar
+		return CFrame.Angles(-open, 0, 0)
+	elseif j.kind == "ear" then
+		local twitch = math.max(0, math.sin(now * 0.8 + seed * 5 + j.side * 1.7)) ^ 14 * 0.6
+		local back = 0.15 * s.amount + 0.5 * up + 0.7 * roar
+		return CFrame.Angles(back, 0, -j.side * twitch)
+	end
+	return CFrame.new()
+end
+
 RunService.Heartbeat:Connect(function(frameDt)
 	local cam = workspace.CurrentCamera
 	if not cam then
@@ -1233,6 +1280,8 @@ RunService.Heartbeat:Connect(function(frameDt)
 				end
 				-- 포효: 0.5초 동안 몸을 치켜들었다 내린다
 				local rt = (now - s.roarAt) / 0.5
+				local roarT = (rt >= 0 and rt <= 1 and not skDef) and rt or nil
+				local atkT = (attacking and not skDef) and at or nil
 				if not attacking and rt >= 0 and rt <= 1 then
 					attacking, at = true, 0.45 * math.sin(math.pi * rt)
 				end
@@ -1240,7 +1289,9 @@ RunService.Heartbeat:Connect(function(frameDt)
 					attacking = false
 				end
 				for _, j in ipairs(s.joints) do
-					if j.weld.Parent then
+					if j.weld.Parent and j.kind then
+						j.weld.Transform = softJoint(j, s, now, idleK, atkT, roarT)
+					elseif j.weld.Parent then
 						local wave = math.sin(s.phase + j.phase)
 						local a = (j.bend and math.max(0, wave) or wave) * j.amp * s.amount
 						if j.idle then
