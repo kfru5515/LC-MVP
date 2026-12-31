@@ -52,10 +52,32 @@ for look, pad in pairs(SECT_PAD) do
 	PAD_W[look] = 1.45
 end
 for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongtong", "qingcheng", "diancang", "zhongnan", "beggars", "tang", "namgung", "murong", "peng", "zhuge" }) do
-	-- 투구는 메시(helm_sect_*)가 머리에 맞지 않아 파트로 새로 만든다 (아래 SECT_HELM, 2026-12-28)
+	-- 투구: 새로 뽑은 고품질 메시(helm_sect_*, 2026-12-31)를 SECT_HELM_FIT로 머리에 맞춘다 (없으면 파트 관 SECT_HELM)
 	CHEST_MESH["sect_" .. sect] = "chest_sect_" .. sect
 	CHEST_FIT["chest_sect_" .. sect] = Vector3.new(2.15, 1.24, 1.65)
 end
+-- 문파 투구 메시 맞춤 (2026-12-31): { 폭 배율(머리 폭 대비), 중심 위치(머리 크기 배율 X·Y·Z), 앞뒤 기울기(라디안) }
+--   기본 머리에 씌워 앞·뒤·옆에서 머리가 비치지 않는지 하나씩 확인한 값 (+Z는 뒤통수 쪽)
+local SECT_HELM_FIT = {
+	shaolin = { 0.8257, Vector3.new(0, 0.572, 0) },
+	wudang = { 0.9123, Vector3.new(0, 0.673, 0.155) },
+	huashan = { 0.8876, Vector3.new(0, 0.578, 0) },
+	emei = { 0.9164, Vector3.new(0, 0.678, 0) },
+	kunlun = { 0.9306, Vector3.new(0, 0.695, 0.241) },
+	kongtong = { 0.7465, Vector3.new(0, 0.478, 0) },
+	qingcheng = { 0.8185, Vector3.new(0, 0.563, 0) },
+	diancang = { 0.8384, Vector3.new(0, 0.587, 0) },
+	zhongnan = { 0.8226, Vector3.new(0, 0.568, 0) },
+	beggars = { 0.8648, Vector3.new(0, 0.618, 0) },
+	tang = { 1.3515, Vector3.new(0, 0.609, 0.103), -0.08 },
+	namgung = { 0.8649, Vector3.new(0, 0.596, 0.138) },
+	murong = { 1.1134, Vector3.new(0, 0.761, 0.121) },
+	peng = { 0.9002, Vector3.new(0, 0.659, 0.121) },
+	zhuge = { 1.048, Vector3.new(0, 0.833, 0.155) },
+}
+-- 문파 갑옷 견갑 메시 (pad_sect_*, 2026-12-31): 옷 이미지 위에 어깨마다 하나씩 얹는다.
+--   세로로 선 견갑(true)은 90도 돌려 바깥을 보게 하고 팔 위로 조금 더 내린다
+local SECT_PAD_UP = { huashan = true, namgung = true, wudang = true, zhongnan = true, diancang = true, peng = true }
 -- 갑옷 옷 이미지 (2026-12-27): 갑옷을 입으면 로블록스 셔츠·바지 템플릿으로 몸에 그린다 (tools/clothing/gen.py로 그려 올린 이미지)
 --   몸을 부풀리던 흉갑 메시·직업 도포 파트 대신 쓴다. 투구·견갑·방패는 작은 3D 장식으로 남긴다
 local CLOTH = {
@@ -503,6 +525,17 @@ function ArmorLooks.apply(ctx, items)
 			local sl = type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
 			if sl and ctx.r15 then
 				buildSectOutfit(sl, c)
+				-- 견갑 메시: 팔 폭에 맞춰 크기를 정하고(세로 높이는 따로 제한), 어깨 위에 얹는다
+				local padSect = GearMeshes and GearMeshes:FindFirstChild("pad_sect_" .. sl)
+				if padSect then
+					local _, psz = padSect:GetBoundingBox()
+					local aw, up = ctx.armW or 1, SECT_PAD_UP[sl] == true
+					local pk = math.min(aw * (up and 1.7 or 1.9) / math.max(psz.X, psz.Z), aw * (up and 1.6 or 1.15) / psz.Y)
+					for _, sx in ipairs({ -1, 1 }) do
+						addMesh("armor", torso, padSect.Name, "V", Vector3.one * pk, CFrame.new(sx * (ts.X / 2 + aw * (up and 0.55 or 0.5)), ts.Y / 2 + psz.Y * pk * (up and -0.05 or 0.12), 0),
+							CFrame.Angles(0, (up and math.pi / 2 or 0) + (sx > 0 and math.pi or 0), 0))
+					end
+				end
 			end
 		elseif chestSrc then
 			-- 메시 흉갑: 폭·두께를 몸통에 맞추고(세로는 폭 배율 그대로), 위 끝을 어깨선에 맞춘다
@@ -836,7 +869,14 @@ function ArmorLooks.apply(ctx, items)
 	it = items.helmet
 	local helmMesh = it and HELM_MESH[it.def.look or "cap"]
 	local sectLook = it and type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
-	if it and sectLook and head then
+	local sectFit = sectLook and SECT_HELM_FIT[sectLook]
+	local sectKey = sectFit and GearMeshes and GearMeshes:FindFirstChild("helm_sect_" .. sectLook) and "helm_sect_" .. sectLook
+	if it and sectKey and head then
+		-- 문파 투구 메시: 폭은 머리 폭 배율로, 위치는 머리 크기 배율로 (확인한 맞춤값 SECT_HELM_FIT)
+		local _, bsz = GearMeshes[sectKey]:GetBoundingBox()
+		local p = sectFit[2]
+		addMesh("helmet", head, sectKey, "X", bsz.X * sectFit[1] * hs.X, CFrame.new(p.X * hs.X, p.Y * hs.Y, p.Z * hs.Z) * CFrame.Angles(sectFit[3] or 0, 0, 0))
+	elseif it and sectLook and head then
 		-- 문파 신물 관(冠): 머리 크기(hs)에 맞춰 파트로 짓는다. 문파마다 그 문파 옷(옷 이미지)과 같은 색·상징
 		buildSectHelm(sectLook, it.def.color)
 	elseif it and helmMesh and head and GearMeshes and GearMeshes:FindFirstChild(helmMesh[1]) then
