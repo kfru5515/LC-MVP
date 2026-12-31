@@ -147,37 +147,203 @@ local function statue(parent, cf, color, scale, mat)
 	light(halo, s(24), 1.1, rgb(255, 222, 156))
 end
 
+---------------------------------------------------------------- 꽃·나무·연못 (2026-12-31 다시 만듦: 공·원판 하나씩이던 것을 꽃잎·마디·물고기까지)
+local PETAL = Enum.PartType.Ball
+
+-- 화분: 돌 몸통 + 테두리 + 흙
+local function planter(parent, cf, d)
+	cyl(parent, d, 1.4, cf * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "Planter")
+	cyl(parent, d + 0.5, 0.35, cf * CFrame.new(0, 1.42, 0), STONE, Mat.Slate, "PlanterRim")
+	cyl(parent, d - 0.6, 0.12, cf * CFrame.new(0, 1.5, 0), rgb(70, 52, 38), Mat.Ground, "Soil")
+end
+
+-- 대나무 무더기: 마디 고리가 있는 줄기 + 가지 끝 잎 다발 (잎은 가늘고 길게 늘어진다)
 local function bambooCluster(parent, cf, n)
-	local rr = Random.new(n * 7)
-	cyl(parent, 6, 1.4, cf * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "Planter")
+	local rr = Random.new(n * 7 + math.floor(cf.X + cf.Z))
+	planter(parent, cf, 6)
 	for i = 1, n do
 		local x, z = rr:NextNumber(-2, 2), rr:NextNumber(-2, 2)
 		local h = rr:NextNumber(14, 22)
-		cyl(parent, 0.5, h, cf * CFrame.new(x, h / 2 + 1, z), rgb(80, 140, 70), Mat.SmoothPlastic, "Bamboo")
-		for k = 1, 3 do
-			P(parent, Vector3.new(0.2, 1.2, 2.4), cf * CFrame.new(x + 0.6, h * (0.55 + k * 0.13), z) * CFrame.Angles(0, rr:NextNumber(0, 6), math.rad(40)), rgb(90, 160, 80), Mat.SmoothPlastic, "BambooLeaf")
+		local lean = CFrame.Angles(rr:NextNumber(-0.06, 0.06), 0, rr:NextNumber(-0.06, 0.06))
+		local base = cf * CFrame.new(x, 1.5, z) * lean
+		local green = rgb(78, 136, 66):Lerp(rgb(150, 170, 80), rr:NextNumber(0, 0.35))
+		cyl(parent, 0.5, h, base * CFrame.new(0, h / 2, 0), green, Mat.SmoothPlastic, "Bamboo")
+		for k = 1, 4 do
+			cyl(parent, 0.62, 0.18, base * CFrame.new(0, h * k / 5, 0), green:Lerp(rgb(40, 60, 30), 0.35), Mat.SmoothPlastic, "BambooNode")
+		end
+		for k = 1, 4 do
+			local y = h * (0.62 + k * 0.09)
+			local yaw = rr:NextNumber(0, 6.28)
+			P(parent, Vector3.new(0.12, 0.5, 3), base * CFrame.new(0, y, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, -0.3, 1.4) * CFrame.Angles(math.rad(25), 0, 0), rgb(96, 164, 78):Lerp(rgb(60, 120, 50), rr:NextNumber()), Mat.SmoothPlastic, "BambooLeaf")
+			P(parent, Vector3.new(0.12, 0.45, 2.4), base * CFrame.new(0, y + 0.3, 0) * CFrame.Angles(0, yaw + 0.7, 0) * CFrame.new(0, -0.2, 1.1) * CFrame.Angles(math.rad(35), 0, 0), rgb(110, 176, 86), Mat.SmoothPlastic, "BambooLeaf")
 		end
 	end
 end
 
+-- 꽃나무(매화·벚꽃): 굽은 줄기에서 세 가지가 뻗고, 가지 끝마다 꽃송이가 몽글몽글 + 바닥에 떨어진 꽃잎
 local function blossomTree(parent, cf, color)
-	cyl(parent, 6, 1.4, cf * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "Planter")
-	P(parent, Vector3.new(1, 9, 1), cf * CFrame.new(0, 5.5, 0) * CFrame.Angles(0, 0, math.rad(8)), WOOD_D, Mat.Wood, "Trunk")
-	local rr = Random.new(math.floor(cf.X + cf.Z))
-	for i = 1, 9 do
-		P(parent, Vector3.one * rr:NextNumber(2.2, 3.6), cf * CFrame.new(rr:NextNumber(-3, 3), rr:NextNumber(8.5, 12), rr:NextNumber(-3, 3)), color, Mat.SmoothPlastic, "Blossom", Enum.PartType.Ball)
+	local rr = Random.new(math.floor(cf.X * 3 + cf.Z))
+	planter(parent, cf, 6)
+	local trunkTop = cf * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, rr:NextNumber(0, 6.28), math.rad(10))
+	local BARK = rgb(96, 66, 50)
+	P(parent, Vector3.new(1.3, 6, 1.3), trunkTop * CFrame.new(0, 3, 0), BARK, Mat.Wood, "Trunk")
+	P(parent, Vector3.new(1, 3, 1), trunkTop * CFrame.new(0, 6, 0) * CFrame.Angles(0, 0, math.rad(-22)) * CFrame.new(0, 1.2, 0), BARK, Mat.Wood, "Trunk")
+	local top = (trunkTop * CFrame.new(0, 6, 0)).Position
+	for b = 0, 2 do
+		local yaw = math.rad(b * 120 + rr:NextNumber(-25, 25))
+		local len = rr:NextNumber(3.5, 5)
+		local br = CFrame.new(top) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(50), 0, 0)
+		P(parent, Vector3.new(0.55, 0.55, len), br * CFrame.new(0, 0, -len / 2), BARK, Mat.Wood, "Branch")
+		-- 잔가지 하나
+		P(parent, Vector3.new(0.3, 0.3, 2.2), br * CFrame.new(0, 0, -len * 0.6) * CFrame.Angles(math.rad(30), math.rad(40), 0) * CFrame.new(0, 0, -1), BARK, Mat.Wood, "Twig")
+		local tip = br * CFrame.new(0, 0, -len)
+		-- 꽃송이: 작은 송이를 많이, 천(Fabric) 재질로 번들거리지 않게
+		for k = 1, 8 do
+			local c = color:Lerp(Color3.new(1, 1, 1), rr:NextNumber(0, 0.5))
+			P(parent, Vector3.one * rr:NextNumber(1, 1.9), tip * CFrame.new(rr:NextNumber(-1.8, 1.8), rr:NextNumber(-0.8, 1.2), rr:NextNumber(-1.8, 1.8)), c, Mat.Fabric, "Blossom", PETAL)
+		end
+		for k = 1, 2 do
+			P(parent, Vector3.one * 0.9, br * CFrame.new(rr:NextNumber(-0.5, 0.5), 0.4, -len * (0.3 + k * 0.2)), color:Lerp(Color3.new(1, 1, 1), 0.3), Mat.Fabric, "Blossom", PETAL)
+		end
+	end
+	for k = 1, 7 do
+		local a, r = rr:NextNumber(0, 6.28), rr:NextNumber(3.6, 6)
+		P(parent, Vector3.new(0.5, 0.06, 0.4), cf * CFrame.new(math.cos(a) * r, 0.04, math.sin(a) * r) * CFrame.Angles(0, a, 0), color:Lerp(Color3.new(1, 1, 1), 0.25), Mat.SmoothPlastic, "FallenPetal")
 	end
 end
 
-local function pond(parent, cf, w, d)
-	P(parent, Vector3.new(w + 2, 1.2, d + 2), cf * CFrame.new(0, 0.6, 0), STONE, Mat.Slate, "PondRim")
-	local water = P(parent, Vector3.new(w, 1.3, d), cf * CFrame.new(0, 0.62, 0), rgb(60, 120, 130), Mat.Glass, "PondWater")
-	water.Transparency = 0.25
-	for i = 1, 5 do
-		local x, z = (i - 3) * w / 6, ((i % 2) - 0.5) * d / 3
-		cyl(parent, 2.2, 0.2, cf * CFrame.new(x, 1.35, z), rgb(70, 140, 70), Mat.SmoothPlastic, "LilyPad")
-		P(parent, Vector3.new(0.9, 0.9, 0.9), cf * CFrame.new(x, 1.8, z), rgb(240, 150, 180), Mat.SmoothPlastic, "Lotus", Enum.PartType.Ball)
+-- 연잎: 가장자리가 짙은 둥근 잎 + 잎맥, 살짝 기울어 떠 있다
+local function lilyPad(parent, cf, d, rr)
+	local g = rgb(64, 132, 64):Lerp(rgb(120, 160, 70), rr:NextNumber(0, 0.5))
+	local c = cf * CFrame.Angles(rr:NextNumber(-0.05, 0.05), rr:NextNumber(0, 6.28), rr:NextNumber(-0.05, 0.05))
+	cyl(parent, d + 0.25, 0.1, c * CFrame.new(0, -0.03, 0), g:Lerp(rgb(30, 60, 30), 0.4), Mat.SmoothPlastic, "LilyPadRim")
+	cyl(parent, d, 0.12, c, g, Mat.SmoothPlastic, "LilyPad")
+	P(parent, Vector3.new(0.08, 0.13, d * 0.48), c * CFrame.new(0, 0.01, d * 0.25), g:Lerp(rgb(200, 220, 120), 0.4), Mat.SmoothPlastic, "LilyVein")
+end
+
+-- 연꽃: 바깥 꽃잎 여덟 장이 벌어지고 안쪽 다섯 장이 오므린, 가운데 노란 연밥. bud면 오므린 봉오리
+local function lotusFlower(parent, cf, s, bud)
+	s = s or 1
+	if bud then
+		P(parent, Vector3.new(0.12, 1.4 * s, 0.12), cf * CFrame.new(0, 0.7 * s, 0), rgb(80, 130, 60), Mat.SmoothPlastic, "LotusStem")
+		P(parent, Vector3.new(0.7, 1.2, 0.7) * s, cf * CFrame.new(0, 1.8 * s, 0), rgb(240, 150, 180), Mat.SmoothPlastic, "LotusBud", PETAL)
+		return
 	end
+	-- 꽃잎은 두툼한 타원으로 (얇으면 위에서 볼 때 점처럼 보였다)
+	s = s * 1.5
+	for a = 0, 7 do
+		P(parent, Vector3.new(0.75, 0.28, 2.3) * s, cf * CFrame.Angles(0, math.rad(a * 45 + 22), 0) * CFrame.new(0, 0.5 * s, 0.85 * s) * CFrame.Angles(math.rad(-40), 0, 0), rgb(248, 196, 214), Mat.SmoothPlastic, "LotusPetal", PETAL)
+	end
+	for a = 0, 4 do
+		P(parent, Vector3.new(0.7, 0.26, 1.8) * s, cf * CFrame.Angles(0, math.rad(a * 72), 0) * CFrame.new(0, 0.95 * s, 0.36 * s) * CFrame.Angles(math.rad(-68), 0, 0), rgb(234, 104, 150), Mat.SmoothPlastic, "LotusPetal", PETAL)
+	end
+	cyl(parent, 0.5 * s, 0.3 * s, cf * CFrame.new(0, 0.95 * s, 0), rgb(232, 200, 72), Mat.SmoothPlastic, "LotusSeed")
+end
+
+-- 비단잉어: 주황·흰 얼룩 몸통 + 꼬리, 물 밑에 비스듬히
+local function koi(parent, cf, rr)
+	local col = ({ rgb(240, 120, 40), rgb(240, 240, 236), rgb(230, 70, 40) })[rr:NextInteger(1, 3)]
+	local c = cf * CFrame.Angles(0, rr:NextNumber(0, 6.28), 0)
+	P(parent, Vector3.new(0.7, 0.45, 2), c, col, Mat.SmoothPlastic, "Koi", PETAL)
+	P(parent, Vector3.new(0.5, 0.3, 0.8), c * CFrame.new(0, 0.12, -0.2), col == rgb(240, 240, 236) and rgb(230, 80, 40) or rgb(245, 245, 240), Mat.SmoothPlastic, "KoiSpot", PETAL)
+	P(parent, Vector3.new(0.9, 0.1, 0.7), c * CFrame.new(0, 0, 1.2) * CFrame.Angles(0, math.rad(45), 0), col, Mat.SmoothPlastic, "KoiTail")
+end
+
+-- 갈대·부들 한 무더기
+local function reeds(parent, cf, rr, n)
+	for i = 1, n or 5 do
+		local h = rr:NextNumber(2.5, 4.5)
+		local c = cf * CFrame.new(rr:NextNumber(-0.8, 0.8), 0, rr:NextNumber(-0.8, 0.8)) * CFrame.Angles(rr:NextNumber(-0.15, 0.15), 0, rr:NextNumber(-0.15, 0.15))
+		P(parent, Vector3.new(0.14, h, 0.14), c * CFrame.new(0, h / 2, 0), rgb(96, 140, 70), Mat.SmoothPlastic, "Reed")
+		if i % 2 == 0 then
+			cyl(parent, 0.32, 0.8, c * CFrame.new(0, h - 0.3, 0), rgb(110, 70, 40), Mat.Fabric, "Cattail")
+		end
+	end
+end
+
+-- 연못: 크기가 제각각인 자연석으로 두른 테두리, 짙은 바닥, 맑은 물, 연잎·연꽃·봉오리, 잉어, 모서리 갈대와 이끼 바위
+local function pond(parent, cf, w, d)
+	local rr = Random.new(math.floor(cf.X * 7 + cf.Z * 3 + w))
+	P(parent, Vector3.new(w + 1, 0.4, d + 1), cf * CFrame.new(0, 0.2, 0), rgb(36, 46, 44), Mat.Slate, "PondBed")
+	local water = P(parent, Vector3.new(w, 1.1, d), cf * CFrame.new(0, 0.95, 0), rgb(52, 112, 118), Mat.Glass, "PondWater")
+	water.Transparency = 0.35
+	water.CanCollide = false
+	-- 테두리 돌: 둘레를 따라 크기·높이·빛깔이 다른 돌을 이어 놓는다
+	local function edge(x0, z0, x1, z1)
+		local len = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+		local n = math.max(2, math.floor(len / 2.6))
+		for i = 0, n - 1 do
+			local t = (i + 0.5) / n
+			local sw = len / n + rr:NextNumber(0.2, 0.8)
+			local h = rr:NextNumber(1.3, 2)
+			local col = STONE:Lerp(STONE_D, rr:NextNumber()):Lerp(rgb(110, 120, 90), rr:NextNumber(0, 0.25))
+			local yaw = math.atan2(x1 - x0, z1 - z0)
+			P(parent, Vector3.new(rr:NextNumber(1.4, 2), h, sw), cf * CFrame.new(x0 + (x1 - x0) * t, h / 2, z0 + (z1 - z0) * t) * CFrame.Angles(0, yaw + rr:NextNumber(-0.12, 0.12), 0), col, Mat.Slate, "PondRim")
+		end
+	end
+	local hw, hd = w / 2 + 0.6, d / 2 + 0.6
+	edge(-hw, -hd, hw, -hd)
+	edge(-hw, hd, hw, hd)
+	edge(-hw, -hd, -hw, hd)
+	edge(hw, -hd, hw, hd)
+	local top = 1.52
+	local n = math.floor(w * d / 22)
+	for i = 1, n do
+		local x, z = rr:NextNumber(-w / 2 + 1.5, w / 2 - 1.5), rr:NextNumber(-d / 2 + 1.5, d / 2 - 1.5)
+		local pd = rr:NextNumber(1.6, 2.6)
+		lilyPad(parent, cf * CFrame.new(x, top, z), pd, rr)
+		if i % 3 == 0 then
+			lotusFlower(parent, cf * CFrame.new(x + 0.3, top + 0.05, z), rr:NextNumber(0.8, 1.05))
+		elseif i % 4 == 0 then
+			lotusFlower(parent, cf * CFrame.new(x + pd * 0.4, top - 0.4, z), 0.8, true)
+		end
+	end
+	for i = 1, math.clamp(math.floor(w / 6), 2, 5) do
+		koi(parent, cf * CFrame.new(rr:NextNumber(-w / 2 + 2, w / 2 - 2), 0.75, rr:NextNumber(-d / 2 + 1.5, d / 2 - 1.5)), rr)
+	end
+	for _, s in ipairs({ { -1, -1 }, { 1, 1 } }) do
+		local c = cf * CFrame.new(s[1] * (w / 2 - 1.2), 0.4, s[2] * (d / 2 - 1.2))
+		reeds(parent, c, rr, 6)
+		local r = P(parent, Vector3.new(2.6, 1.8, 2.2), c * CFrame.new(-s[1] * 2.2, 0.7, 0) * CFrame.Angles(0.2, rr:NextNumber(0, 6), 0.1), rgb(110, 108, 100), Mat.Rock, "PondRock")
+		P(parent, Vector3.new(2.2, 0.3, 1.8), r.CFrame * CFrame.new(0, 0.85, 0), rgb(80, 120, 60), Mat.Grass, "Moss")
+	end
+end
+
+-- 독초: 줄기 + 늘어진 잎 두 장 + 꽃잎 다섯 장짜리 꽃(독은 보라, 약초는 흰빛), 독버섯도 섞는다
+local function herb(parent, cf, rr, kind)
+	if kind == 3 then
+		for k = 1, 3 do
+			local h = rr:NextNumber(0.6, 1.3)
+			local c = cf * CFrame.new(rr:NextNumber(-0.6, 0.6), 0, rr:NextNumber(-0.6, 0.6))
+			P(parent, Vector3.new(0.3, h, 0.3), c * CFrame.new(0, h / 2, 0), rgb(226, 214, 190), Mat.SmoothPlastic, "MushStem")
+			P(parent, Vector3.new(h * 1.2, h * 0.5, h * 1.2), c * CFrame.new(0, h, 0), rgb(170, 40, 50), Mat.SmoothPlastic, "MushCap", PETAL)
+			P(parent, Vector3.new(0.2, 0.1, 0.2), c * CFrame.new(h * 0.2, h + h * 0.24, 0), rgb(250, 246, 236), Mat.SmoothPlastic, "MushDot", PETAL)
+		end
+		return
+	end
+	local h = rr:NextNumber(1.6, 2.8)
+	local c = cf * CFrame.Angles(0, rr:NextNumber(0, 6.28), 0)
+	P(parent, Vector3.new(0.12, h, 0.12), c * CFrame.new(0, h / 2, 0), rgb(70, 120, 60), Mat.SmoothPlastic, "HerbStem")
+	for _, sx in ipairs({ -1, 1 }) do
+		P(parent, Vector3.new(0.7, 0.08, 1.4), c * CFrame.new(sx * 0.45, h * 0.35, 0) * CFrame.Angles(0, 0, math.rad(sx * -25)), rgb(80, 150, 70), Mat.SmoothPlastic, "HerbLeaf", PETAL)
+	end
+	local petal = kind == 1 and rgb(150, 60, 190) or rgb(236, 236, 226)
+	local head = c * CFrame.new(0, h, 0)
+	for a = 0, 4 do
+		P(parent, Vector3.new(0.4, 0.1, 0.7), head * CFrame.Angles(0, math.rad(a * 72), 0) * CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-20), 0, 0), petal, Mat.SmoothPlastic, "HerbPetal", PETAL)
+	end
+	P(parent, Vector3.one * 0.28, head * CFrame.new(0, 0.06, 0), kind == 1 and rgb(200, 240, 90) or rgb(240, 200, 60), Mat.Neon, "HerbEye", PETAL)
+end
+local function herbBed(parent, cf, rr)
+	P(parent, Vector3.new(9.6, 0.5, 5.6), cf * CFrame.new(0, 0.85, 0), rgb(64, 46, 34), Mat.Ground, "BedSoil")
+	for _, sz in ipairs({ -1, 1 }) do
+		P(parent, Vector3.new(10.4, 1.3, 0.4), cf * CFrame.new(0, 0.65, sz * 3), WOOD, Mat.WoodPlanks, "BedPlank")
+		P(parent, Vector3.new(0.4, 1.3, 6.4), cf * CFrame.new(sz * 5, 0.65, 0), WOOD, Mat.WoodPlanks, "BedPlank")
+	end
+	for k = 1, 5 do
+		herb(parent, cf * CFrame.new(-4 + k * 1.6 + rr:NextNumber(-0.3, 0.3), 1.1, rr:NextNumber(-1.6, 1.6)), rr, (k % 3) + 1)
+	end
+	P(parent, Vector3.new(0.7, 1.1, 0.7), cf * CFrame.new(4.2, 1.6, 2.2), rgb(130, 140, 120), Mat.Glass, "HerbJar").Transparency = 0.3
 end
 
 local function disc(parent, cf, d, color, mat, name)
@@ -349,11 +515,7 @@ SIG.tang = function(f, at, T)
 	for i = 0, 2 do
 		for _, sx in ipairs({ -1, 1 }) do
 			local c = at(sx * 36, 0, -36 + i * 26)
-			P(f, Vector3.new(10, 1.4, 6), c * CFrame.new(0, 0.7, 0), WOOD, Mat.Wood, "HerbBed")
-			for k = 1, 8 do
-				local col = (k % 2 == 0) and rgb(140, 60, 160) or rgb(90, 170, 70)
-				P(f, Vector3.new(1, rr:NextNumber(1.4, 3), 1), c * CFrame.new(rr:NextNumber(-4, 4), 2.2, rr:NextNumber(-2, 2)), col, Mat.SmoothPlastic, "PoisonHerb", Enum.PartType.Ball)
-			end
+			herbBed(f, c, rr)
 		end
 	end
 	-- 암기 진열장
@@ -903,10 +1065,16 @@ LAYOUT.water = function(f, at, c)
 		local sx = (i % 2 == 0) and 1 or -1
 		local x, z = sx * rr:NextNumber(23, 45), rr:NextNumber(-56, 26)
 		if not (math.abs(math.abs(x) - 36) < 8 and math.abs(z - 10) < 8) then
-			cyl(f, rr:NextNumber(1.6, 3), 0.15, at(x, -1.05, z), rgb(70, 140, 70), Mat.SmoothPlastic, "LilyPad")
+			local pd = rr:NextNumber(1.8, 3.2)
+			lilyPad(f, at(x, -1.05, z), pd, rr)
 			if i % 3 == 0 then
-				P(f, Vector3.new(0.9, 0.9, 0.9), at(x, -0.6, z), rgb(240, 150, 180), Mat.SmoothPlastic, "Lotus", Enum.PartType.Ball)
+				lotusFlower(f, at(x + 0.3, -1, z), rr:NextNumber(0.9, 1.2))
+			elseif i % 5 == 0 then
+				lotusFlower(f, at(x + pd * 0.4, -1.4, z), 0.9, true)
 			end
+		end
+		if i % 6 == 0 then
+			koi(f, at(sx * rr:NextNumber(24, 44), -1.7, rr:NextNumber(-50, 20)), rr)
 		end
 	end
 	-- 벽: 아래는 낮고 위로 큰 창 (물빛이 비친다)
