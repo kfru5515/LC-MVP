@@ -19,6 +19,7 @@ local STONE_D = rgb(104, 100, 94)
 local WOOD = rgb(92, 58, 36)
 local WOOD_D = rgb(58, 38, 26)
 local TEAL = rgb(48, 104, 96)
+local TILE = rgb(58, 62, 70)
 
 local HAN = {
 	shaolin = "少林寺", wudang = "武當派", huashan = "華山派", emei = "峨嵋派", kunlun = "崑崙派",
@@ -374,6 +375,644 @@ SIG.murong = function(f, at, T)
 	end
 end
 
+---------------------------------------------------------------- 대전 구조 (문파마다 다른 공간)
+-- 예전엔 15곳 모두 기둥 두 줄짜리 같은 직사각 대전이었다 (2026-12-31 문파 성격에 맞게 나눔):
+--   hall 정통 대전 · arena 비무대가 있는 대전 · library 서가가 늘어선 대전 · temple 불전(옆 회랑·감실 나한상)
+--   court 하늘이 뚫린 마당(회랑·담장) · cliff 한쪽이 벼랑인 마당(운해) · cave 동굴(얼음·독) · tomb 돌 무덤(아치 천장)
+--   water 물 위 누각(돌다리·섬) · ruin 무너진 사당(뚫린 지붕·쓰러진 기둥)
+-- 입구(-Z)·단상(+Z)·신물·호법 자리는 모두 같은 자리라 Hq·호법 무사 스크립트는 그대로 쓴다. 가운데(|x|<20)는 늘 평평한 바닥
+local STYLE_OF = {
+	namgung = "hall", peng = "arena", kongtong = "arena", zhuge = "library",
+	shaolin = "temple", emei = "temple",
+	wudang = "court", qingcheng = "court", huashan = "cliff",
+	kunlun = "cave", tang = "cave", zhongnan = "tomb",
+	murong = "water", diancang = "water", beggars = "ruin",
+}
+local LAYOUT = {}
+
+local function slab(f, at, c, color, mat, y)
+	P(f, Vector3.new(c.HW * 2, 2, c.HD * 2), at(0, (y or 0) - 1, 0), color, mat, "Floor")
+end
+local function seams(f, at, c, step, color, y)
+	for x = -c.HW + step, c.HW - step, step do
+		P(f, Vector3.new(0.25, 0.05, c.HD * 2), at(x, (y or 0) + 0.02, 0), color, Mat.Slate, "FloorSeam")
+	end
+	for z = -c.HD + step, c.HD - step, step do
+		P(f, Vector3.new(c.HW * 2, 0.05, 0.25), at(0, (y or 0) + 0.02, z), color, Mat.Slate, "FloorSeam")
+	end
+end
+local SIDES = function(c)
+	return {
+		front = { 0, -c.HD, c.HW * 2 + 4, 3 }, back = { 0, c.HD, c.HW * 2 + 4, 3 },
+		left = { -c.HW, 0, 3, c.HD * 2 }, right = { c.HW, 0, 3, c.HD * 2 },
+	}
+end
+local function walls(f, at, c, color, mat, h, which)
+	local S = SIDES(c)
+	for _, k in ipairs(which or { "front", "back", "left", "right" }) do
+		local s = S[k]
+		P(f, Vector3.new(s[3], h or c.HH, s[4]), at(s[1], (h or c.HH) / 2, s[2]), color, mat, "Wall")
+	end
+end
+local function barrier(f, at, c, h) -- 보이지 않는 벽·천장: 담장이 낮거나 지붕이 없는 곳에서 밖으로 못 나가게
+	local S = SIDES(c)
+	for _, k in ipairs({ "front", "back", "left", "right" }) do
+		local s = S[k]
+		local b = P(f, Vector3.new(s[3], h, s[4]), at(s[1], h / 2, s[2]), Color3.new(), Mat.SmoothPlastic, "Barrier")
+		b.Transparency = 1
+		b.CastShadow = false
+	end
+	local top = P(f, Vector3.new(c.HW * 2 + 4, 2, c.HD * 2 + 4), at(0, h + 1, 0), Color3.new(), Mat.SmoothPlastic, "Barrier")
+	top.Transparency = 1
+	top.CastShadow = false
+end
+local function sectBanners(f, at, c, xs, zs, y)
+	for _, x in ipairs(xs) do
+		for _, z in ipairs(zs) do
+			local b = P(f, Vector3.new(0.2, 16, 4.6), at(x, y, z), c.sect, Mat.Fabric, "SectBanner")
+			text(b, x < 0 and Enum.NormalId.Left or Enum.NormalId.Right, HAN[c.id] and HAN[c.id]:sub(1, 3) or "", GOLD)
+			P(f, Vector3.new(0.3, 0.5, 5), b.CFrame * CFrame.new(0, 8.2, 0), GOLD, Mat.Metal, "BannerRod")
+		end
+	end
+end
+local function stoneLamp(f, cf, glow)
+	P(f, Vector3.new(2.4, 1, 2.4), cf * CFrame.new(0, 0.5, 0), STONE_D, Mat.Slate, "LampBase")
+	P(f, Vector3.new(1, 3.4, 1), cf * CFrame.new(0, 2.7, 0), STONE, Mat.Slate, "LampPost")
+	local box = P(f, Vector3.new(2, 1.8, 2), cf * CFrame.new(0, 5.3, 0), glow or rgb(255, 210, 140), Mat.Neon, "LampLight")
+	box.Transparency = 0.25
+	P(f, Vector3.new(3, 0.6, 3), cf * CFrame.new(0, 6.5, 0), STONE_D, Mat.Slate, "LampCap")
+	light(box, 22, 1.4, glow or rgb(255, 190, 120))
+end
+local function rock(f, rr, cf, size, color, mat, name)
+	return P(f, size, cf * CFrame.Angles(rr:NextNumber(-0.5, 0.5), rr:NextNumber(0, 6.28), rr:NextNumber(-0.5, 0.5)), color, mat, name or "Rock")
+end
+
+-- 정통 대전: 기둥 두 줄 + 들보 천장 + 창살 창 + 매단 등롱 + 가운데 융단 (예전 모양)
+LAYOUT.hall = function(f, at, c)
+	local HW, HD, HH, T, col, wall = c.HW, c.HD, c.HH, c.T, c.col, c.wall
+	slab(f, at, c, (T.stone or STONE):Lerp(c.DIM, 0.3), Mat.Slate)
+	seams(f, at, c, 8, STONE_D)
+	P(f, Vector3.new(12, 0.12, HD * 2 - 24), at(0, 0.06, -8), rgb(140, 34, 30), Mat.Fabric, "Carpet")
+	for _, sx in ipairs({ -1, 1 }) do
+		P(f, Vector3.new(0.8, 0.14, HD * 2 - 24), at(sx * 6, 0.07, -8), GOLD, Mat.Fabric, "CarpetTrim")
+	end
+	local S = SIDES(c)
+	for _, k in ipairs({ "front", "back", "left", "right" }) do
+		local s = S[k]
+		local x, z, w, d = s[1], s[2], s[3], s[4]
+		P(f, Vector3.new(w, HH, d), at(x, HH / 2, z), wall, T.wallMat or Mat.Plaster, "Wall")
+		P(f, Vector3.new(w + 0.2, 6, d + 0.2), at(x, 3, z), WOOD_D, Mat.Wood, "Wainscot")
+		P(f, Vector3.new(w + 0.4, 1, d + 0.4), at(x, 6.5, z), col, Mat.Wood, "WallRail")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -45, 45, 30 do
+			local cw = at(sx * (HW - 1.4), 18, z) * CFrame.Angles(0, math.rad(90), 0)
+			local glass = P(f, Vector3.new(14, 14, 0.4), cw, rgb(214, 176, 120), Mat.Neon, "WindowGlow")
+			glass.Transparency = 0.62
+			for k = -2, 2 do
+				P(f, Vector3.new(0.5, 14, 0.6), cw * CFrame.new(k * 3.2, 0, 0), WOOD_D, Mat.Wood, "Lattice")
+				P(f, Vector3.new(14, 0.5, 0.6), cw * CFrame.new(0, k * 3.2, 0), WOOD_D, Mat.Wood, "Lattice")
+			end
+			P(f, Vector3.new(15.4, 15.4, 0.5), cw * CFrame.new(0, 0, 0.1), col, Mat.Wood, "WindowFrame")
+		end
+	end
+	if not c.noColumns then
+		for _, sx in ipairs({ -1, 1 }) do
+			for z = -50, 40, 18 do
+				local cc = at(sx * 22, 0, z)
+				P(f, Vector3.new(6, 1.4, 6), cc * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "ColumnBase")
+				cyl(f, 4, HH - 2, cc * CFrame.new(0, (HH - 2) / 2 + 1.2, 0), col, Mat.Wood, "Column")
+				cyl(f, 4.4, 0.8, cc * CFrame.new(0, 8, 0), GOLD, Mat.Metal, "ColumnBand")
+				cyl(f, 4.4, 0.8, cc * CFrame.new(0, HH - 5, 0), GOLD, Mat.Metal, "ColumnBand")
+				P(f, Vector3.new(7, 2, 7), cc * CFrame.new(0, HH - 2.5, 0), TEAL, Mat.Wood, "Bracket")
+			end
+		end
+		sectBanners(f, at, c, { -19.6, 19.6 }, { -50, -32, -14, 4, 22, 40 }, HH - 16)
+	end
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), WOOD_D, Mat.Wood, "Ceiling")
+	for x = -HW + 12, HW - 12, 12 do
+		P(f, Vector3.new(1.6, 2.4, HD * 2), at(x, HH - 1, 0), col, Mat.Wood, "CeilingBeam")
+	end
+	for z = -HD + 12, HD - 12, 12 do
+		P(f, Vector3.new(HW * 2, 2, 1.6), at(0, HH - 1.4, z), TEAL, Mat.Wood, "CeilingBeam")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -40, 30, 23 do
+			lantern(f, at(sx * 11, HH - 12, z), 1.2)
+		end
+	end
+end
+
+-- 비무대가 있는 대전 (하북팽가·공동파): 입구와 신물 사이에 붉은 비무대(擂台) + 양옆 구경꾼 걸상
+LAYOUT.arena = function(f, at, c)
+	LAYOUT.hall(f, at, c)
+	local z0 = -40
+	local top = P(f, Vector3.new(28, 2.4, 16), at(0, 1.2, z0), rgb(120, 40, 30), Mat.WoodPlanks, "Leitai")
+	P(f, Vector3.new(29, 0.4, 17), top.CFrame * CFrame.new(0, 1.25, 0), rgb(170, 60, 40), Mat.Fabric, "LeitaiMat")
+	for _, sz in ipairs({ -1, 1 }) do
+		P(f, Vector3.new(10, 1.2, 3), at(0, 0.6, z0 + sz * 9.5), STONE_D, Mat.Slate, "LeitaiStep")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local post = at(sx * 13.6, 2.4, z0 + sz * 7.6)
+			cyl(f, 0.9, 6, post * CFrame.new(0, 3, 0), rgb(150, 36, 30), Mat.Wood, "LeitaiPost")
+			cyl(f, 1.3, 0.6, post * CFrame.new(0, 6.2, 0), GOLD, Mat.Metal, "LeitaiCap")
+		end
+		-- 옆쪽 밧줄 (앞뒤는 오르내리는 곳이라 비운다)
+		for _, y in ipairs({ 4.4, 6.6 }) do
+			P(f, Vector3.new(0.25, 0.25, 15.2), at(sx * 13.6, y, z0), rgb(220, 200, 150), Mat.Fabric, "LeitaiRope")
+		end
+		-- 구경꾼 걸상
+		for k = 0, 2 do
+			P(f, Vector3.new(3, 1.4, 14), at(sx * (31 + k * 4), 0.7 + k * 0.9, -50), WOOD, Mat.Wood, "Bench")
+		end
+	end
+	local sign = P(f, Vector3.new(10, 3, 0.4), at(0, 8.5, z0 + 7.8), rgb(30, 22, 18), Mat.Wood, "LeitaiSign")
+	text(sign, Enum.NormalId.Front, "比武", rgb(240, 200, 110))
+	text(sign, Enum.NormalId.Back, "比武", rgb(240, 200, 110))
+	P(f, Vector3.new(0.4, 3, 0.4), sign.CFrame * CFrame.new(-4.6, -3, 0), rgb(150, 36, 30), Mat.Wood, "SignPole")
+	P(f, Vector3.new(0.4, 3, 0.4), sign.CFrame * CFrame.new(4.6, -3, 0), rgb(150, 36, 30), Mat.Wood, "SignPole")
+end
+
+-- 서가 대전 (제갈세가): 가운데 기둥 대신 양옆으로 서가가 칸칸이 늘어선 장서각
+LAYOUT.library = function(f, at, c)
+	c.noColumns = true
+	LAYOUT.hall(f, at, c)
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -56, -14, 14 do
+			local s = at(sx * 34, 0, z)
+			P(f, Vector3.new(18, 14, 2.4), s * CFrame.new(0, 7, 0), WOOD, Mat.Wood, "Bookshelf")
+			for row = 0, 3 do
+				for _, face in ipairs({ -1, 1 }) do
+					P(f, Vector3.new(17, 0.3, 1), s * CFrame.new(0, 2 + row * 3.1, face * 1.25), WOOD_D, Mat.Wood, "Shelf")
+					P(f, Vector3.new(16, 2, 0.8), s * CFrame.new(0, 3.2 + row * 3.1, face * 1.3), (row % 2 == 0) and rgb(200, 180, 130) or rgb(140, 70, 50), Mat.Fabric, "Scrolls")
+				end
+			end
+		end
+		-- 서가 앞 독서대 + 등잔
+		for z = -49, -21, 14 do
+			local d = at(sx * 27, 0, z)
+			P(f, Vector3.new(4, 2.6, 2.4), d * CFrame.new(0, 1.3, 0), WOOD_D, Mat.Wood, "ReadingDesk")
+			local lamp = P(f, Vector3.new(0.8, 0.8, 0.8), d * CFrame.new(1.2, 3, 0), rgb(255, 200, 120), Mat.Neon, "DeskLamp")
+			light(lamp, 14, 1.1)
+		end
+	end
+	-- 천장에서 늘어뜨린 족자
+	for _, sx in ipairs({ -1, 1 }) do
+		for i, z in ipairs({ -40, -10, 20 }) do
+			local s = P(f, Vector3.new(0.3, 12, 5), at(sx * 18, c.HH - 12, z), rgb(236, 226, 200), Mat.Fabric, "HangingScroll")
+			text(s, sx < 0 and Enum.NormalId.Left or Enum.NormalId.Right, ({ "天時", "地利", "人和" })[i], rgb(30, 24, 20), Enum.Font.GothamBold)
+		end
+	end
+end
+
+-- 불전 (소림·아미): 두 색 벽, 낮은 옆 회랑 + 기둥, 벽 감실마다 나한상, 우물 천장
+LAYOUT.temple = function(f, at, c)
+	local HW, HD, HH = c.HW, c.HD, c.HH
+	local white = c.id == "emei"
+	slab(f, at, c, white and rgb(206, 202, 194) or rgb(96, 62, 40), white and Mat.Marble or Mat.WoodPlanks)
+	P(f, Vector3.new(16, 0.1, HD * 2 - 20), at(0, 0.05, -6), white and rgb(238, 234, 228) or rgb(150, 144, 132), Mat.Slate, "Path")
+	local low = white and rgb(214, 208, 198) or rgb(128, 34, 28)
+	local up = white and rgb(236, 228, 216) or rgb(196, 146, 66)
+	local S = SIDES(c)
+	for _, k in ipairs({ "front", "back", "left", "right" }) do
+		local s = S[k]
+		P(f, Vector3.new(s[3], 14, s[4]), at(s[1], 7, s[2]), low, Mat.Plaster, "Wall")
+		P(f, Vector3.new(s[3], HH - 14, s[4]), at(s[1], 14 + (HH - 14) / 2, s[2]), up, Mat.Plaster, "Wall")
+		P(f, Vector3.new(s[3] + 0.4, 1, s[4] + 0.4), at(s[1], 14, s[2]), GOLD, Mat.Metal, "WallRail")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		-- 옆 회랑: 기둥 + 낮은 천장
+		for z = -56, 28, 14 do
+			local cc = at(sx * 28, 0, z)
+			P(f, Vector3.new(4.6, 1, 4.6), cc * CFrame.new(0, 0.5, 0), STONE_D, Mat.Slate, "ColumnBase")
+			cyl(f, 3.2, 21, cc * CFrame.new(0, 11.5, 0), c.col, Mat.Wood, "Column")
+			P(f, Vector3.new(5, 1.6, 5), cc * CFrame.new(0, 22.4, 0), TEAL, Mat.Wood, "Bracket")
+		end
+		P(f, Vector3.new(19, 1.4, 92), at(sx * 37.5, 23.8, -14), WOOD_D, Mat.Wood, "AisleCeiling")
+		P(f, Vector3.new(1.4, 2.4, 92), at(sx * 28, 23.2, -14), c.col, Mat.Wood, "AisleBeam")
+		-- 감실 나한상 (벽을 따라, 안쪽을 본다)
+		for z = -54, 26, 16 do
+			local niche = at(sx * (HW - 6), 0, z) * CFrame.Angles(0, math.rad(sx * 90), 0)
+			P(f, Vector3.new(9, 13, 0.6), niche * CFrame.new(0, 6.5, 3.4), white and rgb(240, 214, 220) or rgb(150, 40, 30), Mat.Fabric, "Niche")
+			P(f, Vector3.new(10, 0.8, 1), niche * CFrame.new(0, 13.2, 3.2), GOLD, Mat.Metal, "NicheTop")
+			statue(f, niche, white and rgb(236, 232, 224) or GOLD, 0.42, white and Mat.Marble or Mat.Metal)
+		end
+		-- 높은 창 (회랑 지붕 위로 빛이 든다)
+		for z = -45, 45, 30 do
+			local w = P(f, Vector3.new(0.4, 7, 12), at(sx * (HW - 1.4), HH - 9, z), rgb(255, 214, 150), Mat.Neon, "WindowGlow")
+			w.Transparency = 0.5
+		end
+		sectBanners(f, at, c, { sx * 25.6 }, { -42, -14, 14 }, 14)
+	end
+	-- 우물 천장: 금테 두른 칸
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), WOOD_D, Mat.Wood, "Ceiling")
+	for x = -20, 20, 10 do
+		P(f, Vector3.new(1, 1.6, HD * 2 - 8), at(x, HH - 0.8, 0), GOLD, Mat.Metal, "Coffer")
+	end
+	for z = -HD + 10, HD - 10, 10 do
+		P(f, Vector3.new(40, 1.6, 1), at(0, HH - 0.8, z), GOLD, Mat.Metal, "Coffer")
+	end
+	for z = -40, 30, 23 do
+		lantern(f, at(0, HH - 12, z), 1.4)
+	end
+end
+
+-- 마당 (무당·청성): 지붕 없이 하늘이 보이고, 담장 안쪽으로 지붕 덮인 회랑, 뒤쪽은 정전 앞면과 처마
+local function courtyard(f, at, c, openSide)
+	local HW, HD, HH, T = c.HW, c.HD, c.HH, c.T
+	c.open = true
+	local green = c.id == "qingcheng"
+	slab(f, at, c, green and rgb(120, 112, 96) or (T.stone or STONE):Lerp(c.DIM, 0.1), Mat.Slate)
+	seams(f, at, c, 12, STONE_D)
+	local wc = T.wall or rgb(220, 210, 190)
+	local wallH = 18
+	local which = { "front", "left", "right" }
+	if openSide then
+		which = { "front", openSide == "right" and "left" or "right" }
+	end
+	walls(f, at, c, wc, T.wallMat or Mat.Plaster, wallH, which)
+	local S = SIDES(c)
+	for _, k in ipairs(which) do
+		local s = S[k]
+		P(f, Vector3.new(s[3] + 3, 1.4, s[4] + 3), at(s[1], wallH + 0.7, s[2]), T.roof or TILE, Mat.Slate, "WallCoping")
+	end
+	-- 뒤: 정전 앞면 (높은 벽 + 처마 + 기둥)
+	P(f, Vector3.new(HW * 2 + 4, HH, 3), at(0, HH / 2, HD), wc, T.wallMat or Mat.Plaster, "Wall")
+	P(f, Vector3.new(HW * 2 + 6, 1.6, 40), at(0, HH - 6, HD - 18), T.roof or TILE, Mat.Slate, "PorchRoof")
+	P(f, Vector3.new(HW * 2 + 6, 2.2, 2), at(0, HH - 6.6, HD - 38), c.col, Mat.Wood, "PorchEave")
+	for _, sx in ipairs({ -1, 1 }) do
+		local cc = at(sx * 32, 0, HD - 36)
+		P(f, Vector3.new(5, 1.2, 5), cc * CFrame.new(0, 0.6, 0), STONE_D, Mat.Slate, "ColumnBase")
+		cyl(f, 3.4, HH - 7, cc * CFrame.new(0, (HH - 7) / 2 + 1, 0), c.col, Mat.Wood, "Column")
+	end
+	-- 회랑: 담장 안쪽 기둥 줄 + 지붕
+	for _, sx in ipairs({ -1, 1 }) do
+		local side = sx < 0 and "left" or "right"
+		if not (openSide == side) then
+			for z = -60, 24, 12 do
+				local cc = at(sx * 40, 0, z)
+				cyl(f, 1.6, 14, cc * CFrame.new(0, 7, 0), c.col, Mat.Wood, "GalleryPost")
+				P(f, Vector3.new(0.6, 1.6, 0.6), cc * CFrame.new(0, 3, 0), GOLD, Mat.Metal, "PostBand")
+			end
+			P(f, Vector3.new(11, 1.2, 96), at(sx * 43.5, 14.6, -18), T.roof or TILE, Mat.Slate, "GalleryRoof")
+			P(f, Vector3.new(1, 1.4, 96), at(sx * 40, 13.8, -18), c.col, Mat.Wood, "GalleryBeam")
+			for z = -54, 18, 24 do
+				local lamp = P(f, Vector3.new(1.6, 2.2, 1.6), at(sx * 43, 11.6, z), rgb(220, 60, 40), Mat.Neon, "GalleryLantern")
+				light(lamp, 18, 1.2)
+			end
+		end
+	end
+	-- 마당 석등
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -50, -26, 26 }) do
+			stoneLamp(f, at(sx * 24, 0, z))
+		end
+	end
+	-- 지붕이 없으니 현수막을 기둥 둘에 건다 (M.build가 c.open을 보고)
+	barrier(f, at, c, 70)
+end
+LAYOUT.court = function(f, at, c)
+	courtyard(f, at, c, nil)
+	if c.id == "wudang" then
+		-- 태극 마당 둘레 향로 둘
+		for _, sx in ipairs({ -1, 1 }) do
+			local cc = at(sx * 20, 0, 0)
+			cyl(f, 4, 1, cc * CFrame.new(0, 0.5, 0), STONE_D, Mat.Slate, "CenserBase")
+			cyl(f, 3.6, 3, cc * CFrame.new(0, 2.5, 0), rgb(120, 92, 52), Mat.Metal, "Censer")
+		end
+	else
+		-- 청성: 마당에 낀 옅은 안개
+		local mist = P(f, Vector3.new(c.HW * 2 - 6, 3, c.HD * 2 - 30), at(0, 1.4, -10), rgb(230, 240, 236), Mat.SmoothPlastic, "Mist")
+		mist.Transparency = 0.88
+		mist.CanCollide = false
+		mist.CanQuery = false
+		mist.CastShadow = false
+	end
+end
+-- 벼랑 마당 (화산): 오른쪽 담장이 없고 난간 너머로 운해와 봉우리가 펼쳐진다
+LAYOUT.cliff = function(f, at, c)
+	courtyard(f, at, c, "right")
+	local HW, HD = c.HW, c.HD
+	for z = -HD + 4, HD - 4, 6 do
+		P(f, Vector3.new(1.2, 4, 1.2), at(HW - 1, 2, z), rgb(236, 232, 224), Mat.Marble, "RailPost")
+	end
+	P(f, Vector3.new(1, 0.8, HD * 2 - 6), at(HW - 1, 3.8, 0), rgb(236, 232, 224), Mat.Marble, "RailBar")
+	P(f, Vector3.new(4, 6, HD * 2), at(HW + 1, -3, 0), rgb(110, 104, 98), Mat.Slate, "CliffEdge")
+	-- 운해: 아래로 넓게 깔린 흰 구름 + 멀리 솟은 봉우리
+	local rr = Random.new(5)
+	for i = 1, 18 do
+		local cl = P(f, Vector3.new(rr:NextNumber(60, 120), rr:NextNumber(6, 14), rr:NextNumber(40, 90)), at(HW + rr:NextNumber(40, 360), -rr:NextNumber(26, 46), rr:NextNumber(-260, 260)), rgb(244, 244, 248), Mat.SmoothPlastic, "CloudSea")
+		cl.Transparency = 0.25
+		cl.CanCollide = false
+		cl.CanQuery = false
+		cl.CastShadow = false
+	end
+	-- 봉우리: 쐐기 넷을 등지게 세워 뾰족한 산 (상자 기둥은 멀리서 빌딩처럼 보였다)
+	for i = 1, 8 do
+		local h = rr:NextNumber(90, 170)
+		local w = rr:NextNumber(60, 100)
+		local base = at(HW + rr:NextNumber(150, 420), -60, rr:NextNumber(-260, 260)) * CFrame.Angles(0, rr:NextNumber(0, 6), 0)
+		for q = 0, 3 do
+			local wp = Instance.new("WedgePart")
+			wp.Anchored = true
+			wp.CanCollide = false
+			wp.CanQuery = false
+			wp.CastShadow = false
+			wp.Size = Vector3.new(w, h, w / 2)
+			wp.CFrame = base * CFrame.Angles(0, math.rad(q * 90), 0) * CFrame.new(0, h / 2, -w / 4)
+			wp.Color = q % 2 == 0 and rgb(96, 104, 120) or rgb(84, 92, 108)
+			wp.Material = Mat.Rock
+			wp.Name = "FarPeak"
+			wp.Parent = f
+		end
+	end
+	-- 벼랑 끝 소나무
+	for _, z in ipairs({ -56, 24 }) do
+		local base = at(HW - 6, 0, z)
+		P(f, Vector3.new(1.4, 10, 1.4), base * CFrame.new(1.5, 5, 0) * CFrame.Angles(0, 0, math.rad(-24)), WOOD_D, Mat.Wood, "Trunk")
+		P(f, Vector3.new(10, 2, 7), base * CFrame.new(5, 9.5, 0), rgb(50, 90, 60), Mat.Grass, "PineLayer")
+		P(f, Vector3.new(7, 2, 5), base * CFrame.new(4, 11.2, 0), rgb(60, 104, 70), Mat.Grass, "PineLayer")
+	end
+end
+
+-- 동굴 (곤륜 얼음굴·당가 독굴): 울퉁불퉁한 바위벽·종유석, 빛나는 수정이나 독버섯
+LAYOUT.cave = function(f, at, c)
+	local HW, HD, HH = c.HW, c.HD, c.HH
+	local ice = c.id == "kunlun"
+	local rockC = ice and rgb(196, 218, 236) or rgb(58, 56, 64)
+	local rockM = ice and Mat.Glacier or Mat.Slate
+	local glowC = ice and rgb(150, 210, 255) or rgb(120, 255, 120)
+	local rr = Random.new(ice and 21 or 34)
+	slab(f, at, c, ice and rgb(210, 226, 240) or rgb(52, 50, 54), ice and Mat.Ice or Mat.Slate)
+	walls(f, at, c, rockC:Lerp(c.DIM, 0.3), rockM, HH)
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), rockC:Lerp(c.DIM, 0.4), rockM, "Ceiling")
+	-- 바위벽: 벽 안쪽에 크고 작은 바위를 쌓아 굴 모양을 만든다 (가운데 길은 비운다)
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -HD + 6, HD - 6, 9 do
+			for y = 3, HH - 4, 10 do
+				rock(f, rr, at(sx * (HW - rr:NextNumber(2, 5)), y, z + rr:NextNumber(-3, 3)), Vector3.new(rr:NextNumber(6, 11), rr:NextNumber(7, 12), rr:NextNumber(7, 12)), rockC:Lerp(c.DIM, rr:NextNumber(0, 0.35)), rockM)
+			end
+		end
+	end
+	for x = -HW + 6, HW - 6, 10 do
+		if math.abs(x) > 12 then
+			for y = 4, HH - 4, 10 do
+				rock(f, rr, at(x, y, -HD + rr:NextNumber(2, 4)), Vector3.new(rr:NextNumber(7, 11), rr:NextNumber(7, 11), rr:NextNumber(5, 8)), rockC:Lerp(c.DIM, rr:NextNumber(0, 0.35)), rockM)
+			end
+		end
+	end
+	-- 종유석 (천장에서 아래로)
+	for i = 1, 34 do
+		local x, z = rr:NextNumber(-HW + 4, HW - 4), rr:NextNumber(-HD + 6, HD - 6)
+		local h = rr:NextNumber(4, 13)
+		local st = P(f, Vector3.new(rr:NextNumber(1.4, 3), h, rr:NextNumber(1.4, 3)), at(x, HH - h / 2, z) * CFrame.Angles(0, rr:NextNumber(0, 6), 0), rockC:Lerp(c.DIM, 0.2), rockM, "Stalactite")
+		st.CanCollide = false
+	end
+	-- 바닥 돌무더기 (벽가)
+	for i = 1, 16 do
+		local sx = (i % 2 == 0) and 1 or -1
+		rock(f, rr, at(sx * rr:NextNumber(40, 45), 1, rr:NextNumber(-HD + 8, HD - 30)), Vector3.new(rr:NextNumber(3, 6), rr:NextNumber(2, 4), rr:NextNumber(3, 6)), rockC:Lerp(c.DIM, 0.2), rockM, "Boulder")
+	end
+	-- 빛: 수정 다발(얼음) / 독버섯 무리(당가)
+	for i, z in ipairs(ice and { -54, -34, -14, 6, 26 } or { -56, -23, 3, 28 }) do -- 당가는 약초밭(SIG) 사이에
+		for _, sx in ipairs({ -1, 1 }) do
+			local base = at(sx * (39 + (i % 2) * 2), 0, z + sx * 3)
+			if ice then
+				for k = 1, 3 do
+					local h = rr:NextNumber(3, 7)
+					local cr = P(f, Vector3.new(1.2, h, 1.2), base * CFrame.new(rr:NextNumber(-1.5, 1.5), h / 2, rr:NextNumber(-1.5, 1.5)) * CFrame.Angles(rr:NextNumber(-0.35, 0.35), 0, rr:NextNumber(-0.35, 0.35)), glowC, Mat.Neon, "GlowCrystal")
+					cr.Transparency = 0.35
+					if k == 1 then
+						light(cr, 20, 1.2, glowC)
+					end
+				end
+			else
+				for k = 1, 4 do
+					local h = rr:NextNumber(1.2, 3)
+					local stem = base * CFrame.new(rr:NextNumber(-2, 2), 0, rr:NextNumber(-2, 2))
+					P(f, Vector3.new(0.5, h, 0.5), stem * CFrame.new(0, h / 2, 0), rgb(210, 200, 180), Mat.SmoothPlastic, "MushStem")
+					local cap = P(f, Vector3.new(h * 1.3, h * 0.5, h * 1.3), stem * CFrame.new(0, h, 0), (k % 2 == 0) and glowC or rgb(200, 90, 255), Mat.Neon, "MushCap", Enum.PartType.Ball)
+					cap.Transparency = 0.2
+					if k == 1 then
+						light(cap, 18, 1.1, glowC)
+					end
+				end
+			end
+		end
+	end
+	-- 길을 밝히는 화로
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -40, -8 }) do
+			brazier(f, at(sx * 20, 0, z))
+		end
+	end
+	if not ice then
+		-- 독굴: 바닥에 낮게 깔린 초록 독무
+		local fog = P(f, Vector3.new(HW * 2 - 8, 2.4, HD * 2 - 20), at(0, 1.1, -8), rgb(90, 200, 90), Mat.SmoothPlastic, "PoisonMist")
+		fog.Transparency = 0.9
+		fog.CanCollide = false
+		fog.CanQuery = false
+		fog.CastShadow = false
+	end
+end
+
+-- 돌 무덤 (종남 활사인묘): 돌벽돌 벽, 아치 갈비 천장, 벽 횃불, 석관
+LAYOUT.tomb = function(f, at, c)
+	local HW, HD, HH = c.HW, c.HD, c.HH
+	local st = rgb(116, 114, 110)
+	slab(f, at, c, rgb(84, 82, 80), Mat.Slate)
+	seams(f, at, c, 6, rgb(56, 54, 52))
+	walls(f, at, c, st, Mat.Slate, HH)
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), rgb(70, 68, 66), Mat.Slate, "Ceiling")
+	local S = SIDES(c)
+	for _, k in ipairs({ "left", "right", "front", "back" }) do
+		local s = S[k]
+		for y = 4, HH - 4, 4 do
+			P(f, Vector3.new(s[3] + 0.3, 0.3, s[4] + 0.3), at(s[1], y, s[2]), rgb(70, 68, 66), Mat.Slate, "BrickCourse")
+		end
+	end
+	-- 아치 갈비: 양쪽 벽에서 솟아 천장 가운데서 만난다
+	for z = -56, 42, 14 do
+		for _, sx in ipairs({ -1, 1 }) do
+			P(f, Vector3.new(4, 24, 3), at(sx * (HW - 3), 12, z), rgb(96, 94, 90), Mat.Slate, "Pier")
+			for k = 0, 9 do
+				local a = math.rad(k * 10)
+				local x = sx * (HW - 3) * math.cos(a)
+				local y = 24 + (HH - 26) * math.sin(a)
+				P(f, Vector3.new(7, 2.4, 3), at(x, y, z) * CFrame.Angles(0, 0, -sx * (math.rad(90) - a)), rgb(96, 94, 90), Mat.Slate, "ArchRib")
+			end
+		end
+	end
+	-- 벽 횃불
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -49, 35, 14 do
+			local tcf = at(sx * (HW - 5.4), 14, z)
+			P(f, Vector3.new(0.6, 3, 0.6), tcf * CFrame.Angles(0, 0, math.rad(sx * 20)), WOOD_D, Mat.Wood, "Torch")
+			local fp = P(f, Vector3.new(0.8, 0.8, 0.8), tcf * CFrame.new(-sx * 0.5, 1.8, 0), rgb(255, 150, 60), Mat.Neon, "TorchFlame")
+			fp.CanCollide = false
+			local fire = Instance.new("Fire")
+			fire.Size = 2.4
+			fire.Heat = 4
+			fire.Parent = fp
+			light(fp, 20, 1.5, rgb(255, 150, 80))
+		end
+	end
+	-- 석관 둘 (입구 양옆) + 가운데 길 돌판
+	for _, sx in ipairs({ -1, 1 }) do
+		local cc = at(sx * 30, 0, -54)
+		P(f, Vector3.new(5, 3, 10), cc * CFrame.new(0, 1.5, 0), rgb(130, 128, 122), Mat.Slate, "Sarcophagus")
+		P(f, Vector3.new(5.6, 0.8, 10.6), cc * CFrame.new(0, 3.4, 0), rgb(100, 98, 94), Mat.Slate, "SarcophagusLid")
+	end
+	P(f, Vector3.new(14, 0.1, HD * 2 - 20), at(0, 0.05, -6), rgb(110, 108, 104), Mat.Slate, "Path")
+	-- 바닥 가운데 한옥상(寒玉床)처럼 차갑게 빛나는 줄
+	for _, sx in ipairs({ -1, 1 }) do
+		local g = P(f, Vector3.new(0.6, 0.08, HD * 2 - 24), at(sx * 7.6, 0.1, -6), rgb(160, 230, 220), Mat.Neon, "JadeLine")
+		g.Transparency = 0.3
+	end
+end
+
+-- 물 위 누각 (모용·점창): 가운데 돌 둑길 양옆이 연못, 연잎·연꽃, 섬과 무지개다리, 큰 창
+LAYOUT.water = function(f, at, c)
+	local HW, HD, HH, T = c.HW, c.HD, c.HH, c.T
+	P(f, Vector3.new(HW * 2, 2, HD * 2), at(0, -5, 0), rgb(40, 54, 56), Mat.Slate, "LakeBed")
+	local water = P(f, Vector3.new(HW * 2, 3, HD * 2), at(0, -2.6, 0), rgb(70, 130, 140), Mat.Glass, "PondWater")
+	water.Transparency = 0.3
+	water.CanCollide = false
+	-- 둑길(가운데) + 앞뒤 바닥
+	P(f, Vector3.new(40, 2, HD * 2), at(0, -1, 0), (T.stone or STONE):Lerp(c.DIM, 0.15), Mat.Slate, "Floor")
+	P(f, Vector3.new(HW * 2, 2, 20), at(0, -1, -HD + 10), (T.stone or STONE):Lerp(c.DIM, 0.15), Mat.Slate, "Floor")
+	P(f, Vector3.new(HW * 2, 2, 44), at(0, -1, HD - 22), (T.stone or STONE):Lerp(c.DIM, 0.15), Mat.Slate, "Floor")
+	for _, sx in ipairs({ -1, 1 }) do
+		P(f, Vector3.new(1.4, 1.4, 92), at(sx * 20.4, 0.3, -14), STONE_D, Mat.Slate, "Curb")
+		for z = -58, 30, 8 do
+			P(f, Vector3.new(0.8, 3, 0.8), at(sx * 20.4, 1.6, z), rgb(236, 232, 224), Mat.Marble, "RailPost")
+		end
+		P(f, Vector3.new(0.6, 0.6, 90), at(sx * 20.4, 2.8, -14), rgb(236, 232, 224), Mat.Marble, "RailBar")
+		-- 섬 + 무지개다리 (점창의 흰 탑이 선다)
+		local isl = at(sx * 36, 0, 10)
+		P(f, Vector3.new(14, 2, 14), isl * CFrame.new(0, -1, 0), STONE, Mat.Slate, "Island")
+		for k = 0, 4 do
+			local x = sx * (21 + k * 2)
+			P(f, Vector3.new(2.2, 0.6, 5), at(x, 0.2 + math.sin(k / 4 * math.pi) * 1.4, 10), rgb(150, 40, 30), Mat.Wood, "Bridge")
+		end
+	end
+	-- 연잎·연꽃
+	local rr = Random.new(c.id == "murong" and 7 or 13)
+	for i = 1, 40 do
+		local sx = (i % 2 == 0) and 1 or -1
+		local x, z = sx * rr:NextNumber(23, 45), rr:NextNumber(-56, 26)
+		if not (math.abs(math.abs(x) - 36) < 8 and math.abs(z - 10) < 8) then
+			cyl(f, rr:NextNumber(1.6, 3), 0.15, at(x, -1.05, z), rgb(70, 140, 70), Mat.SmoothPlastic, "LilyPad")
+			if i % 3 == 0 then
+				P(f, Vector3.new(0.9, 0.9, 0.9), at(x, -0.6, z), rgb(240, 150, 180), Mat.SmoothPlastic, "Lotus", Enum.PartType.Ball)
+			end
+		end
+	end
+	-- 벽: 아래는 낮고 위로 큰 창 (물빛이 비친다)
+	local wc = (T.wall or rgb(236, 232, 224)):Lerp(c.DIM, 0.2)
+	local S = SIDES(c)
+	for _, k in ipairs({ "front", "back", "left", "right" }) do
+		local s = S[k]
+		P(f, Vector3.new(s[3], HH + 4, s[4]), at(s[1], HH / 2 - 2, s[2]), wc, Mat.Plaster, "Wall")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -45, 45, 30 do
+			local w = P(f, Vector3.new(0.4, 16, 22), at(sx * (HW - 1.4), 16, z), rgb(200, 230, 236), Mat.Neon, "WindowGlow")
+			w.Transparency = 0.6
+			for k = -3, 3 do
+				P(f, Vector3.new(0.6, 16, 0.5), at(sx * (HW - 1.2), 16, z + k * 3.4), WOOD_D, Mat.Wood, "Lattice")
+			end
+		end
+	end
+	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), WOOD_D, Mat.Wood, "Ceiling")
+	for x = -HW + 12, HW - 12, 12 do
+		P(f, Vector3.new(1.6, 2.4, HD * 2), at(x, HH - 1, 0), c.col, Mat.Wood, "CeilingBeam")
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for z = -40, 30, 23 do
+			lantern(f, at(sx * 32, HH - 14, z), 1.1)
+		end
+	end
+end
+
+-- 무너진 사당 (개방): 금 간 벽, 군데군데 빠진 지붕 판자로 드는 빛줄기, 기울고 쓰러진 기둥, 모닥불
+LAYOUT.ruin = function(f, at, c)
+	local HW, HD, HH = c.HW, c.HD, c.HH
+	c.open = true
+	local rr = Random.new(3)
+	slab(f, at, c, rgb(110, 96, 76), Mat.Ground)
+	for i = 1, 40 do
+		P(f, Vector3.new(rr:NextNumber(3, 6), 0.2, rr:NextNumber(3, 6)), at(rr:NextNumber(-HW + 4, HW - 4), 0.05, rr:NextNumber(-HD + 4, HD - 4)) * CFrame.Angles(0, rr:NextNumber(0, 3), 0), rgb(130, 120, 104), Mat.Slate, "BrokenTile")
+	end
+	local wc = rgb(150, 136, 112)
+	walls(f, at, c, wc, Mat.Plaster, HH)
+	for i = 1, 26 do
+		local sx = (i % 2 == 0) and 1 or -1
+		P(f, Vector3.new(0.4, rr:NextNumber(3, 9), rr:NextNumber(0.3, 0.6)), at(sx * (HW - 1.45), rr:NextNumber(6, HH - 6), rr:NextNumber(-HD + 4, HD - 4)) * CFrame.Angles(rr:NextNumber(-0.6, 0.6), 0, 0), rgb(70, 60, 50), Mat.Plaster, "Crack")
+		P(f, Vector3.new(0.3, rr:NextNumber(4, 8), rr:NextNumber(4, 8)), at(sx * (HW - 1.4), rr:NextNumber(4, HH - 8), rr:NextNumber(-HD + 6, HD - 6)), rgb(176, 160, 130), Mat.Plaster, "Patch")
+	end
+	-- 지붕: 판자를 깔되 군데군데 빠뜨린다 (빠진 곳으로 빛줄기)
+	for z = -HD + 4, HD - 4, 8 do
+		for x = -HW + 6, HW - 6, 12 do
+			if rr:NextNumber() > 0.14 then
+				P(f, Vector3.new(12, 1.2, 8), at(x, HH + 0.6, z), rgb(90, 72, 52), Mat.WoodPlanks, "RoofPlank")
+			else
+				local beam = P(f, Vector3.new(5, HH - 2, 3), at(x, HH / 2, z), rgb(255, 236, 190), Mat.Neon, "LightShaft")
+				beam.Transparency = 0.96 -- 빛줄기는 아주 옅게 (0.9면 사당 안이 뿌옇게 하얗다)
+				beam.CanCollide = false
+				beam.CanQuery = false
+				beam.CastShadow = false
+				P(f, Vector3.new(9, 0.08, 6), at(x, 0.1, z), rgb(200, 180, 130), Mat.SmoothPlastic, "SunPatch").Transparency = 0.5
+			end
+		end
+	end
+	for x = -HW + 12, HW - 12, 24 do
+		P(f, Vector3.new(1.6, 2.4, HD * 2), at(x, HH - 1, 0), rgb(70, 54, 40), Mat.Wood, "CeilingBeam")
+	end
+	-- 기둥: 기울고 하나는 쓰러졌다
+	for _, sx in ipairs({ -1, 1 }) do
+		for i, z in ipairs({ -50, -26, -2, 22 }) do
+			if not (sx == 1 and i == 2) then
+				cyl(f, 3.4, HH - 2, at(sx * 24, (HH - 2) / 2, z) * CFrame.Angles(math.rad(rr:NextNumber(-3, 3)), 0, math.rad(rr:NextNumber(-4, 4))), rgb(110, 88, 64), Mat.Wood, "Column")
+			end
+		end
+	end
+	cyl(f, 3.4, 30, at(33, 1.7, -26) * CFrame.Angles(math.rad(90), math.rad(20), 0), rgb(100, 80, 58), Mat.Wood, "FallenColumn")
+	-- 누더기 깃발 (여러 천을 기운)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -38, -14, 10 }) do
+			for k = 0, 3 do
+				P(f, Vector3.new(0.2, 3.6, 4.2), at(sx * 21.6, HH - 14 - k * 3.6, z), ({ rgb(150, 120, 80), rgb(120, 60, 40), rgb(90, 110, 80), rgb(170, 150, 110) })[(k + z) % 4 + 1], Mat.Fabric, "RagBanner")
+			end
+		end
+	end
+	-- 모닥불 + 걸린 솥
+	local fc = at(-30, 0, -42)
+	for a = 0, 5 do
+		P(f, Vector3.new(0.6, 0.6, 3), fc * CFrame.Angles(0, math.rad(a * 60), 0) * CFrame.new(0, 0.3, 0), WOOD_D, Mat.Wood, "Firewood")
+	end
+	local fp = P(f, Vector3.new(1, 1, 1), fc * CFrame.new(0, 1, 0), Color3.new(), Mat.SmoothPlastic, "Fire")
+	fp.Transparency = 1
+	fp.CanCollide = false
+	local fire = Instance.new("Fire")
+	fire.Size = 5
+	fire.Heat = 7
+	fire.Parent = fp
+	light(fp, 30, 2, rgb(255, 150, 70))
+	cyl(f, 3, 2, fc * CFrame.new(0, 4.6, 0), rgb(50, 46, 44), Mat.Metal, "Pot")
+	for _, sx in ipairs({ -1, 1 }) do
+		P(f, Vector3.new(0.4, 6, 0.4), fc * CFrame.new(sx * 2.6, 3, 0), WOOD_D, Mat.Wood, "PotStick")
+	end
+	P(f, Vector3.new(6, 0.4, 0.4), fc * CFrame.new(0, 6, 0), WOOD_D, Mat.Wood, "PotStick")
+	-- 짚더미
+	for i = 1, 6 do
+		local sx = (i % 2 == 0) and 1 or -1
+		P(f, Vector3.new(rr:NextNumber(4, 7), rr:NextNumber(1.6, 3), rr:NextNumber(4, 7)), at(sx * rr:NextNumber(36, 42), 0.8, rr:NextNumber(-56, 24)), rgb(200, 170, 100), Mat.Fabric, "StrawPile", Enum.PartType.Ball)
+	end
+	barrier(f, at, c, 70)
+end
+
 ---------------------------------------------------------------- 대전
 function M.build(id, origin)
 	local W = require(game.ReplicatedStorage.WorldMap:Clone())
@@ -400,64 +1039,11 @@ function M.build(id, origin)
 	local wall = (T.wall or rgb(196, 176, 150)):Lerp(DIM, 0.38)
 	local sect = r.color or LACQUER
 
-	-- 바닥: 돌판 + 이음줄 + 가운데 붉은 융단
-	P(f, Vector3.new(HW * 2, 2, HD * 2), at(0, -1, 0), (T.stone or STONE):Lerp(DIM, 0.3), Mat.Slate, "Floor")
-	for x = -HW + 8, HW - 8, 8 do
-		P(f, Vector3.new(0.25, 0.05, HD * 2), at(x, 0.02, 0), STONE_D, Mat.Slate, "FloorSeam")
-	end
-	for z = -HD + 8, HD - 8, 8 do
-		P(f, Vector3.new(HW * 2, 0.05, 0.25), at(0, 0.02, z), STONE_D, Mat.Slate, "FloorSeam")
-	end
-	P(f, Vector3.new(12, 0.12, HD * 2 - 24), at(0, 0.06, -8), rgb(140, 34, 30), Mat.Fabric, "Carpet")
-	for _, sx in ipairs({ -1, 1 }) do
-		P(f, Vector3.new(0.8, 0.14, HD * 2 - 24), at(sx * 6, 0.07, -8), GOLD, Mat.Fabric, "CarpetTrim")
-	end
-
-	-- 벽: 아래 판벽 + 회벽 + 창살 창
-	for _, side in ipairs({ { 0, -HD, HW * 2 + 4, 3 }, { 0, HD, HW * 2 + 4, 3 }, { -HW, 0, 3, HD * 2 }, { HW, 0, 3, HD * 2 } }) do
-		local x, z, w, d = side[1], side[2], side[3], side[4]
-		P(f, Vector3.new(w, HH, d), at(x, HH / 2, z), wall, T.wallMat or Mat.Plaster, "Wall")
-		P(f, Vector3.new(w + 0.2, 6, d + 0.2), at(x, 3, z), WOOD_D, Mat.Wood, "Wainscot")
-		P(f, Vector3.new(w + 0.4, 1, d + 0.4), at(x, 6.5, z), col, Mat.Wood, "WallRail")
-	end
-	for _, sx in ipairs({ -1, 1 }) do
-		for z = -45, 45, 30 do
-			local c = at(sx * (HW - 1.4), 18, z) * CFrame.Angles(0, math.rad(90), 0)
-			local glass = P(f, Vector3.new(14, 14, 0.4), c, rgb(214, 176, 120), Mat.Neon, "WindowGlow")
-			glass.Transparency = 0.62
-			for k = -2, 2 do
-				P(f, Vector3.new(0.5, 14, 0.6), c * CFrame.new(k * 3.2, 0, 0), WOOD_D, Mat.Wood, "Lattice")
-				P(f, Vector3.new(14, 0.5, 0.6), c * CFrame.new(0, k * 3.2, 0), WOOD_D, Mat.Wood, "Lattice")
-			end
-			P(f, Vector3.new(15.4, 15.4, 0.5), c * CFrame.new(0, 0, 0.1), col, Mat.Wood, "WindowFrame")
-		end
-	end
-
-	-- 기둥 두 줄 + 받침돌 + 금 장식
-	for _, sx in ipairs({ -1, 1 }) do
-		for z = -50, 40, 18 do
-			local c = at(sx * 22, 0, z)
-			P(f, Vector3.new(6, 1.4, 6), c * CFrame.new(0, 0.7, 0), STONE_D, Mat.Slate, "ColumnBase")
-			cyl(f, 4, HH - 2, c * CFrame.new(0, (HH - 2) / 2 + 1.2, 0), col, Mat.Wood, "Column")
-			cyl(f, 4.4, 0.8, c * CFrame.new(0, 8, 0), GOLD, Mat.Metal, "ColumnBand")
-			cyl(f, 4.4, 0.8, c * CFrame.new(0, HH - 5, 0), GOLD, Mat.Metal, "ColumnBand")
-			P(f, Vector3.new(7, 2, 7), c * CFrame.new(0, HH - 2.5, 0), TEAL, Mat.Wood, "Bracket")
-		end
-	end
-	-- 천장: 들보 격자 + 판
-	P(f, Vector3.new(HW * 2 + 4, 2, HD * 2 + 4), at(0, HH + 1, 0), WOOD_D, Mat.Wood, "Ceiling")
-	for x = -HW + 12, HW - 12, 12 do
-		P(f, Vector3.new(1.6, 2.4, HD * 2), at(x, HH - 1, 0), col, Mat.Wood, "CeilingBeam")
-	end
-	for z = -HD + 12, HD - 12, 12 do
-		P(f, Vector3.new(HW * 2, 2, 1.6), at(0, HH - 1.4, z), TEAL, Mat.Wood, "CeilingBeam")
-	end
-	-- 매단 등롱
-	for _, sx in ipairs({ -1, 1 }) do
-		for z = -40, 30, 23 do
-			lantern(f, at(sx * 11, HH - 12, z), 1.2)
-		end
-	end
+	-- 바닥·벽·천장·기둥·조명: 문파마다 다른 공간 (위 LAYOUT)
+	local style = STYLE_OF[id] or "hall"
+	local c = { HW = HW, HD = HD, HH = HH, T = T, col = col, wall = wall, sect = sect, DIM = DIM, id = id }
+	LAYOUT[style](f, at, c)
+	f:SetAttribute("Style", style)
 
 	-- 단상 (뒤쪽): 계단 3단 + 난간 + 병풍 + 현판 + 장문인 자리
 	local dz0 = 36
@@ -494,15 +1080,6 @@ function M.build(id, origin)
 		P(f, Vector3.new(1, 3.4, 5), chair * CFrame.new(sx * 4.2, 2.9, 0), GOLD, Mat.Metal, "ThroneArm")
 	end
 
-	-- 문파 깃발 (기둥마다)
-	for _, sx in ipairs({ -1, 1 }) do
-		for z = -50, 40, 18 do
-			local b = P(f, Vector3.new(0.2, 16, 4.6), at(sx * 19.6, HH - 16, z), sect, Mat.Fabric, "SectBanner")
-			text(b, sx < 0 and Enum.NormalId.Left or Enum.NormalId.Right, HAN[id] and HAN[id]:sub(1, 3) or "", GOLD)
-			P(f, Vector3.new(0.3, 0.5, 5), b.CFrame * CFrame.new(0, 8.2, 0), GOLD, Mat.Metal, "BannerRod")
-		end
-	end
-
 	-- 점령 자리 (점령전): 대전을 짓고 나면 tools/_HqRelics가 이 인장석을 숨기고 문파 신물 모형을 세운다.
 	-- 단상에서 앞으로 떨어진 낮은 받침 위 (입구에서 볼 때 장문인을 가리지 않게)
 	local sealBase = at(0, 0, dz0 - 22)
@@ -518,7 +1095,17 @@ function M.build(id, origin)
 	text(banner, Enum.NormalId.Front, "주인 없는 본거지", rgb(255, 226, 160), Enum.Font.GothamBold)
 	text(banner, Enum.NormalId.Back, "주인 없는 본거지", rgb(255, 226, 160), Enum.Font.GothamBold)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(f, Vector3.new(0.2, 14, 0.2), banner.CFrame * CFrame.new(sx * 7.5, 10, 0), GOLD, Mat.Metal, "BannerCord")
+		if c.open then
+			-- 지붕이 없는 곳: 바닥에 세운 두 기둥 사이에 건다
+			local top = banner.Position.Y - at(0, 0, 0).Position.Y + 4
+			P(f, Vector3.new(0.8, top, 0.8), at(sx * 8.6, top / 2, dz0 - 22), c.col, Mat.Wood, "BannerPole")
+			P(f, Vector3.new(1.2, 1.2, 1.2), at(sx * 8.6, top, dz0 - 22), GOLD, Mat.Metal, "BannerPoleCap", Enum.PartType.Ball)
+		else
+			P(f, Vector3.new(0.2, 14, 0.2), banner.CFrame * CFrame.new(sx * 7.5, 10, 0), GOLD, Mat.Metal, "BannerCord")
+		end
+	end
+	if c.open then
+		P(f, Vector3.new(18, 0.6, 0.6), banner.CFrame * CFrame.new(0, 3.3, 0), c.col, Mat.Wood, "BannerBar")
 	end
 
 	-- 정문 (나가는 문): 앞벽 가운데 큰 두짝문
@@ -548,8 +1135,11 @@ function M.build(id, origin)
 end
 
 -- 지도 바깥(동남쪽 먼 곳)에 대전을 한 줄로 늘어놓는다
-function M.origin(i)
-	return CFrame.new(4000 + (i - 1) * 260, 300, 4000)
+-- 벼랑(cliff)처럼 한쪽이 트인 대전은 이웃 대전이 보이지 않게 줄에서 멀리 뺀다 (스트리밍 반경 600보다 멀리)
+local SHIFT = { huashan = Vector3.new(0, 0, 900) }
+function M.origin(i, id)
+	local o = CFrame.new(4000 + (i - 1) * 260, 300, 4000)
+	return SHIFT[id] and o + SHIFT[id] or o
 end
 
 function M.all()
@@ -559,7 +1149,7 @@ function M.all()
 	for _, r in ipairs(W.regions) do
 		if r.hq then
 			i += 1
-			table.insert(out, M.build(r.id, M.origin(i)))
+			table.insert(out, M.build(r.id, M.origin(i, r.id)))
 			task.wait()
 		end
 	end
