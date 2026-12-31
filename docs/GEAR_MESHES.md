@@ -19,3 +19,11 @@ Roblox Studio AI 메시 생성(generate_mesh)으로 만든 장비 외형. 메시
 - `ReplicatedStorage.GearMeshes`: `chest_sect_<문파>`, `helm_sect_<문파>` (15문파 × 2)
 - `ReplicatedStorage.WeaponModels`: `sect_<문파>_<직업>` 75개
 - 무기 메시 원본(`w_*`)은 `ServerStorage.GearMeshesRaw`로 옮겼다 (클라이언트에 복제하지 않게). 생성 태그 목록: `tools/sect_tags.txt`
+
+## 문파 신물 투구·견갑 다시 뽑기 (2026-12-31)
+- `helm_sect_<문파>` 15개를 16,000면 메시로 새로 만들어 바꿨다 (예전 것은 머리에 맞지 않아 파트 관으로 대신하고 있었다).
+  맞춤 값은 `ArmorLooks.lua`의 `SECT_HELM_FIT` — { 머리 폭 대비 폭 배율, 머리 크기 배율로 된 중심 위치(X·Y·Z, +Z는 뒤통수), 앞뒤 기울기 }.
+  메시나 맞춤 값이 없으면 예전 파트 관(`buildSectHelm`)으로 돌아간다.
+- `pad_sect_<문파>` 15개 (새로 추가): 문파 갑옷(옷 이미지) 위 양어깨에 얹는 견갑. 팔 폭에 맞추고 높이는 따로 제한한다.
+  세로로 선 견갑(`SECT_PAD_UP`: 화산·남궁·무당·종남·점창·팽가)은 90° 돌려 바깥을 보게 한다. 오른쪽은 180° 돌려 붙인다.
+- 확인 방법: 기본 R15 인형에 `ArmorLooks.apply`로 입혀 앞·뒤·옆을 찍고, 플레이 테스트에서 `/최종 9`·`/문파 1~15`로 갈아입혀 실제 아바타로 다시 본다.
