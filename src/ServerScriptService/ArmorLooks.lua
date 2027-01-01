@@ -75,26 +75,6 @@ local SECT_HELM_FIT = {
 	peng = { 0.9563, Vector3.new(0, 0.74, 0.12) },
 	zhuge = { 1.0285, Vector3.new(0, 0.68, 0.16), -0.22 },
 }
--- 문파 갑옷 견갑 메시 (pad_sect_*, 2026-12-31): 옷 이미지 위 양어깨에 얹는다. { 폭(팔 폭 배율), 가로 위치(몸통 끝에서 팔 폭 배율), 높이(어깨선에서 팔 폭 배율) }
---   메시 꼭짓점을 읽어 어깨 위에 놓인 부분의 아래쪽 40%가 어깨선에 닿게 높이를 정했고(떠 보이지 않게), 머리와 닿지 않게 안쪽을 띄웠다.
---   견갑 모양이 문파마다 제각각이라 뜨거나 엉뚱하게 서던 8개 문파는 무당 견갑 모양에 문파 색만 새로 입혔다.
-local SECT_PAD_FIT = {
-	shaolin = { 1.6, 0.447, -0.032 },
-	wudang = { 1.6, 0.448, -0.225 },
-	huashan = { 1.6, 0.448, -0.239 },
-	emei = { 1.6, 0.42, -0.017 },
-	kunlun = { 1.6, 0.441, -0.098 },
-	kongtong = { 1.6, 0.448, -0.239 },
-	qingcheng = { 1.6, 0.448, -0.239 },
-	diancang = { 1.6, 0.448, -0.239 },
-	zhongnan = { 1.6, 0.448, -0.239 },
-	beggars = { 1.6, 0.448, -0.239 },
-	tang = { 1.6, 0.448, -0.198 },
-	namgung = { 1.6, 0.448, -0.239 },
-	murong = { 1.6, 0.448, -0.239 },
-	peng = { 1.6, 0.448, -0.239 },
-	zhuge = { 1.6, 0.42, 0.012 },
-}
 -- 갑옷 옷 이미지 (2026-12-27): 갑옷을 입으면 로블록스 셔츠·바지 템플릿으로 몸에 그린다 (tools/clothing/gen.py로 그려 올린 이미지)
 --   몸을 부풀리던 흉갑 메시·직업 도포 파트 대신 쓴다. 투구·견갑·방패는 작은 3D 장식으로 남긴다
 local CLOTH = {
@@ -542,16 +522,20 @@ function ArmorLooks.apply(ctx, items)
 			local sl = type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
 			if sl and ctx.r15 then
 				buildSectOutfit(sl, c)
-				-- 견갑 메시: 팔 폭에 맞춰 키워 어깨 위에 얹는다 (오른쪽은 180도 돌려 붙인다)
+				-- 견갑 메시: 위팔에 붙여(팔과 같이 움직인다) 어깨를 감싸고 팔 위로 흘러내리게 한다.
+				--   폭·두께는 위팔보다 조금 크게(1.35·1.55배), 높이는 위팔의 0.8배, 위팔 윗끝보다 조금 내려 바깥으로 12도 기울인다
+				--   (몸통 어깨선 위에 올려 두면 갑옷 위에 따로 얹은 물건처럼 보였다). 오른쪽은 180도 돌려 붙인다
 				local padSect = GearMeshes and GearMeshes:FindFirstChild("pad_sect_" .. sl)
-				local pf = SECT_PAD_FIT[sl]
-				if padSect and pf then
+				local char2 = torso.Parent
+				if padSect and char2 then
 					local _, psz = padSect:GetBoundingBox()
-					local aw = ctx.armW or 1
-					local pk = aw * pf[1] / math.max(psz.X, psz.Z)
 					for _, sx in ipairs({ -1, 1 }) do
-						addMesh("armor", torso, padSect.Name, "V", Vector3.one * pk, CFrame.new(sx * (ts.X / 2 + aw * pf[2]), ts.Y / 2 + aw * pf[3], 0),
-							CFrame.Angles(0, sx > 0 and math.pi or 0, 0))
+						local arm = char2:FindFirstChild(sx < 0 and "LeftUpperArm" or "RightUpperArm")
+						if arm then
+							local as = arm.Size
+							addMesh("armor", arm, padSect.Name, "V", Vector3.new(as.X * 1.35 / psz.X, as.Y * 0.8 / psz.Y, as.Z * 1.55 / psz.Z),
+								CFrame.new(sx * as.X * 0.12, as.Y * 0.22, 0), CFrame.Angles(0, sx > 0 and math.pi or 0, 0) * CFrame.Angles(0, 0, math.rad(12)))
+						end
 					end
 				end
 			end

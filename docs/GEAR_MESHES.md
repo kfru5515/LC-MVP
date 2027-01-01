@@ -30,5 +30,5 @@ Roblox Studio AI 메시 생성(generate_mesh)으로 만든 장비 외형. 메시
 
 ## 문파 투구·견갑 다시 맞춤 (2027-01-01)
 - 투구 `helm_sect_huashan / diancang / murong / peng / zhuge`를 갑옷 옷 이미지 색에 맞춰 다시 뽑았다.
-- 견갑 `pad_sect_*`: 무당 견갑 메시를 기본형으로 9문파는 텍스처만 다시 입혔다(`generate_texture`, SurfaceAppearance). 맞춤 값은 `ArmorLooks.lua`의 `SECT_PAD_FIT` = { 폭(팔 폭 배율), 가로 위치(몸통 끝에서 팔 폭 배율), 높이(어깨선에서 팔 폭 배율) }.
+- 견갑 `pad_sect_*`: 무당 견갑 메시를 기본형으로 9문파는 텍스처만 다시 입혔다(`generate_texture`, SurfaceAppearance). 견갑은 위팔(LeftUpperArm/RightUpperArm)에 붙는다: 위팔 크기 × (1.35, 0.8, 1.55), 윗끝에서 위팔 높이의 0.28만큼 내려 바깥으로 12° (2027-01-01).
 - 주의: Team Create에서 Studio가 저장 전에 닫히면 스크립트 변경과 일부 인스턴스가 사라질 수 있다. 생성 메시는 publishedAssetId로 `insert_asset` 해서 되살릴 수 있다.
