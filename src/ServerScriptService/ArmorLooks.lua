@@ -58,21 +58,22 @@ for _, sect in ipairs({ "shaolin", "wudang", "huashan", "emei", "kunlun", "kongt
 end
 -- 문파 투구 메시 맞춤 (2026-12-31): { 폭 배율(머리 폭 대비), 중심 위치(머리 크기 배율 X·Y·Z), 앞뒤 기울기(라디안) }
 --   기본 머리에 씌워 앞·뒤·옆에서 머리가 비치지 않는지 하나씩 확인한 값 (+Z는 뒤통수 쪽)
+--   (2027-01-02) 투구가 머리 위로 떠 보이던 9문파는 챙이 이마에 닿게 내리고, 눈을 가리던 모용·팽가는 올렸다
 local SECT_HELM_FIT = {
-	shaolin = { 0.8257, Vector3.new(0, 0.572, 0) },
-	wudang = { 0.9123, Vector3.new(0, 0.673, 0.155) },
-	huashan = { 0.9012, Vector3.new(0, 0.62, 0.1) },
+	shaolin = { 0.8257, Vector3.new(0, 0.492, 0) },
+	wudang = { 0.9123, Vector3.new(0, 0.573, 0.155) },
+	huashan = { 0.9012, Vector3.new(0, 0.56, 0.1) },
 	emei = { 0.9164, Vector3.new(0, 0.678, 0) },
 	kunlun = { 0.9306, Vector3.new(0, 0.695, 0.241) },
-	kongtong = { 0.7465, Vector3.new(0, 0.478, 0) },
-	qingcheng = { 0.8185, Vector3.new(0, 0.563, 0) },
-	diancang = { 0.7757, Vector3.new(0, 0.62, 0.1) },
-	zhongnan = { 0.8226, Vector3.new(0, 0.568, 0) },
-	beggars = { 0.8648, Vector3.new(0, 0.618, 0) },
-	tang = { 1.3515, Vector3.new(0, 0.609, 0.103), -0.08 },
+	kongtong = { 0.7465, Vector3.new(0, 0.428, 0) },
+	qingcheng = { 0.8185, Vector3.new(0, 0.523, 0) },
+	diancang = { 0.7757, Vector3.new(0, 0.47, 0.1) },
+	zhongnan = { 0.8226, Vector3.new(0, 0.528, 0) },
+	beggars = { 0.8648, Vector3.new(0, 0.47, 0) },
+	tang = { 1.3515, Vector3.new(0, 0.459, 0.103), -0.08 },
 	namgung = { 0.8649, Vector3.new(0, 0.596, 0.138) },
-	murong = { 0.9036, Vector3.new(0, 0.62, 0.1) },
-	peng = { 0.9563, Vector3.new(0, 0.74, 0.12) },
+	murong = { 0.9036, Vector3.new(0, 0.74, 0.1) },
+	peng = { 0.9563, Vector3.new(0, 0.8, 0.12) },
 	zhuge = { 1.0285, Vector3.new(0, 0.68, 0.16), -0.22 },
 }
 -- 갑옷 옷 이미지 (2026-12-27): 갑옷을 입으면 로블록스 셔츠·바지 템플릿으로 몸에 그린다 (tools/clothing/gen.py로 그려 올린 이미지)
