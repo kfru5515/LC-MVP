@@ -61,23 +61,40 @@ end
 local SECT_HELM_FIT = {
 	shaolin = { 0.8257, Vector3.new(0, 0.572, 0) },
 	wudang = { 0.9123, Vector3.new(0, 0.673, 0.155) },
-	huashan = { 0.8876, Vector3.new(0, 0.578, 0) },
+	huashan = { 0.9012, Vector3.new(0, 0.62, 0.1) },
 	emei = { 0.9164, Vector3.new(0, 0.678, 0) },
 	kunlun = { 0.9306, Vector3.new(0, 0.695, 0.241) },
 	kongtong = { 0.7465, Vector3.new(0, 0.478, 0) },
 	qingcheng = { 0.8185, Vector3.new(0, 0.563, 0) },
-	diancang = { 0.8384, Vector3.new(0, 0.587, 0) },
+	diancang = { 0.7757, Vector3.new(0, 0.62, 0.1) },
 	zhongnan = { 0.8226, Vector3.new(0, 0.568, 0) },
 	beggars = { 0.8648, Vector3.new(0, 0.618, 0) },
 	tang = { 1.3515, Vector3.new(0, 0.609, 0.103), -0.08 },
 	namgung = { 0.8649, Vector3.new(0, 0.596, 0.138) },
-	murong = { 1.1134, Vector3.new(0, 0.761, 0.121) },
-	peng = { 0.9002, Vector3.new(0, 0.659, 0.121) },
-	zhuge = { 1.048, Vector3.new(0, 0.833, 0.155) },
+	murong = { 0.9036, Vector3.new(0, 0.62, 0.1) },
+	peng = { 0.9563, Vector3.new(0, 0.74, 0.12) },
+	zhuge = { 1.0285, Vector3.new(0, 0.68, 0.16), -0.22 },
 }
--- 문파 갑옷 견갑 메시 (pad_sect_*, 2026-12-31): 옷 이미지 위에 어깨마다 하나씩 얹는다.
---   세로로 선 견갑(true)은 90도 돌려 바깥을 보게 하고 팔 위로 조금 더 내린다
-local SECT_PAD_UP = { huashan = true, namgung = true, wudang = true, zhongnan = true, diancang = true, peng = true }
+-- 문파 갑옷 견갑 메시 (pad_sect_*, 2026-12-31): 옷 이미지 위 양어깨에 얹는다. { 폭(팔 폭 배율), 가로 위치(몸통 끝에서 팔 폭 배율), 높이(어깨선에서 팔 폭 배율) }
+--   메시 꼭짓점을 읽어 어깨 위에 놓인 부분의 아래쪽 40%가 어깨선에 닿게 높이를 정했고(떠 보이지 않게), 머리와 닿지 않게 안쪽을 띄웠다.
+--   견갑 모양이 문파마다 제각각이라 뜨거나 엉뚱하게 서던 8개 문파는 무당 견갑 모양에 문파 색만 새로 입혔다.
+local SECT_PAD_FIT = {
+	shaolin = { 1.6, 0.447, -0.032 },
+	wudang = { 1.6, 0.448, -0.225 },
+	huashan = { 1.6, 0.448, -0.239 },
+	emei = { 1.6, 0.42, -0.017 },
+	kunlun = { 1.6, 0.441, -0.098 },
+	kongtong = { 1.6, 0.448, -0.239 },
+	qingcheng = { 1.6, 0.448, -0.239 },
+	diancang = { 1.6, 0.448, -0.239 },
+	zhongnan = { 1.6, 0.448, -0.239 },
+	beggars = { 1.6, 0.448, -0.239 },
+	tang = { 1.6, 0.448, -0.198 },
+	namgung = { 1.6, 0.448, -0.239 },
+	murong = { 1.6, 0.448, -0.239 },
+	peng = { 1.6, 0.448, -0.239 },
+	zhuge = { 1.6, 0.42, 0.012 },
+}
 -- 갑옷 옷 이미지 (2026-12-27): 갑옷을 입으면 로블록스 셔츠·바지 템플릿으로 몸에 그린다 (tools/clothing/gen.py로 그려 올린 이미지)
 --   몸을 부풀리던 흉갑 메시·직업 도포 파트 대신 쓴다. 투구·견갑·방패는 작은 3D 장식으로 남긴다
 local CLOTH = {
@@ -525,15 +542,16 @@ function ArmorLooks.apply(ctx, items)
 			local sl = type(it.def.look) == "string" and it.def.look:match("^sect_(.+)$")
 			if sl and ctx.r15 then
 				buildSectOutfit(sl, c)
-				-- 견갑 메시: 팔 폭에 맞춰 크기를 정하고(세로 높이는 따로 제한), 어깨 위에 얹는다
+				-- 견갑 메시: 팔 폭에 맞춰 키워 어깨 위에 얹는다 (오른쪽은 180도 돌려 붙인다)
 				local padSect = GearMeshes and GearMeshes:FindFirstChild("pad_sect_" .. sl)
-				if padSect then
+				local pf = SECT_PAD_FIT[sl]
+				if padSect and pf then
 					local _, psz = padSect:GetBoundingBox()
-					local aw, up = ctx.armW or 1, SECT_PAD_UP[sl] == true
-					local pk = math.min(aw * (up and 1.7 or 1.9) / math.max(psz.X, psz.Z), aw * (up and 1.6 or 1.15) / psz.Y)
+					local aw = ctx.armW or 1
+					local pk = aw * pf[1] / math.max(psz.X, psz.Z)
 					for _, sx in ipairs({ -1, 1 }) do
-						addMesh("armor", torso, padSect.Name, "V", Vector3.one * pk, CFrame.new(sx * (ts.X / 2 + aw * (up and 0.55 or 0.5)), ts.Y / 2 + psz.Y * pk * (up and -0.05 or 0.12), 0),
-							CFrame.Angles(0, (up and math.pi / 2 or 0) + (sx > 0 and math.pi or 0), 0))
+						addMesh("armor", torso, padSect.Name, "V", Vector3.one * pk, CFrame.new(sx * (ts.X / 2 + aw * pf[2]), ts.Y / 2 + aw * pf[3], 0),
+							CFrame.Angles(0, sx > 0 and math.pi or 0, 0))
 					end
 				end
 			end
