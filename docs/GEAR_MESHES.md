@@ -27,3 +27,8 @@ Roblox Studio AI 메시 생성(generate_mesh)으로 만든 장비 외형. 메시
 - `pad_sect_<문파>` 15개 (새로 추가): 문파 갑옷(옷 이미지) 위 양어깨에 얹는 견갑. 팔 폭에 맞추고 높이는 따로 제한한다.
   세로로 선 견갑(`SECT_PAD_UP`: 화산·남궁·무당·종남·점창·팽가)은 90° 돌려 바깥을 보게 한다. 오른쪽은 180° 돌려 붙인다.
 - 확인 방법: 기본 R15 인형에 `ArmorLooks.apply`로 입혀 앞·뒤·옆을 찍고, 플레이 테스트에서 `/최종 9`·`/문파 1~15`로 갈아입혀 실제 아바타로 다시 본다.
+
+## 문파 투구·견갑 다시 맞춤 (2027-01-01)
+- 투구 `helm_sect_huashan / diancang / murong / peng / zhuge`를 갑옷 옷 이미지 색에 맞춰 다시 뽑았다.
+- 견갑 `pad_sect_*`: 무당 견갑 메시를 기본형으로 9문파는 텍스처만 다시 입혔다(`generate_texture`, SurfaceAppearance). 맞춤 값은 `ArmorLooks.lua`의 `SECT_PAD_FIT` = { 폭(팔 폭 배율), 가로 위치(몸통 끝에서 팔 폭 배율), 높이(어깨선에서 팔 폭 배율) }.
+- 주의: Team Create에서 Studio가 저장 전에 닫히면 스크립트 변경과 일부 인스턴스가 사라질 수 있다. 생성 메시는 publishedAssetId로 `insert_asset` 해서 되살릴 수 있다.
