@@ -1090,8 +1090,14 @@ local function applyVisuals(player)
 				if caped then
 					-- 망토를 두른 채 말 탄 동안: 등에 메면 뒤로 들린 망토를 뚫는다 → 왼쪽 허리에 찬다
 					-- (손잡이는 허리 앞, 날·끝은 뒤쪽으로 거의 수평하게 — 말 옆구리를 따라)
-					target = torso.CFrame * CFrame.new(-ts.X * 0.62, -ts.Y * 0.38, -ts.Z * 0.15)
-						* CFrame.lookAt(Vector3.zero, Vector3.new(-0.08, -0.22, 1), Vector3.new(-1, 0, 0))
+					if def.hold == "bow" then
+						-- 활은 손잡이가 가운데라 눕히면 앞쪽 절반이 말 목을 뚫는다 → 왼쪽 옆구리 바깥에 비스듬히 세워 건다
+						target = torso.CFrame * CFrame.new(-ts.X * 0.8, -ts.Y * 0.05, ts.Z * 0.1)
+							* CFrame.lookAt(Vector3.zero, Vector3.new(-0.1, 1, 0.45), Vector3.new(-1, 0, 0))
+					else
+						target = torso.CFrame * CFrame.new(-ts.X * 0.62, -ts.Y * 0.38, -ts.Z * 0.15)
+							* CFrame.lookAt(Vector3.zero, Vector3.new(-0.08, -0.22, 1), Vector3.new(-1, 0, 0))
+					end
 				else
 					-- 말 탄 동안: 등에 비스듬히 멘다 (손잡이는 왼쪽 허리 뒤, 날·끝은 오른쪽 어깨 위로)
 					target = torso.CFrame * CFrame.new(-ts.X * 0.18, -ts.Y * 0.1, ts.Z / 2 + 0.35)
