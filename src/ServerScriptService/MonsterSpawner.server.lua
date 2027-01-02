@@ -679,6 +679,35 @@ game:GetService("RunService").Heartbeat:Connect(function(frameDt)
 	for model, m in pairs(active) do
 		if m.root.Parent then
 			local cf = m.goal and stepToward(m, dt)
+			-- 쫓는 몬스터끼리는 서로 밀어내 한자리에 겹치지 않게 한다 (여러 마리가 한 플레이어를 쫓으면 곰·호랑이가 한 덩어리로 겹쳤다)
+			if m.aggro and m.goal then
+				local base = cf or m.root.CFrame
+				local p = base.Position
+				local push = Vector3.zero
+				local r1 = m.def.size * 0.6
+				for _, o in pairs(active) do
+					if o ~= m and o.aggro and o.root.Parent then
+						local op = o.root.Position
+						local dx, dz = p.X - op.X, p.Z - op.Z
+						local minD = r1 + o.def.size * 0.6
+						local d2 = dx * dx + dz * dz
+						if d2 < minD * minD then
+							if d2 < 1e-4 then
+								dx, dz = m.seed - o.seed, 0.3
+								d2 = dx * dx + dz * dz
+							end
+							local d = math.sqrt(d2)
+							push += Vector3.new(dx / d, 0, dz / d) * (minD - d)
+						end
+					end
+				end
+				if push.Magnitude > 0.02 then
+					local np = p + push.Unit * math.min(push.Magnitude, (m.speed or 8) * dt * 0.7)
+					if not WorldConfig.isInSafeZone(np) then
+						cf = CFrame.new(np) * base.Rotation
+					end
+				end
+			end
 			if m.def.hover and m.groundY then
 				-- 떠다니는 몬스터(원귀): 서 있을 때도 땅 위에서 천천히 오르내린다
 				local base = cf or m.root.CFrame
