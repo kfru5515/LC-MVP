@@ -879,8 +879,22 @@ function L.wall()
 		local ga, _, wa = ground(a.X, a.Z)
 		local gb, _, wb = ground(b.X, b.Z)
 		local nearPass = math.abs(x - GW.passX) < 14
-		if not wa and not wb and not nearPass and math.max(ga, gb) < 140 then
-			local lo, hi = math.min(ga, gb), math.max(ga, gb)
+		-- 양 끝 두 점만 보면 가운데 언덕·옆 비탈이 성벽을 삼켰다 (2027-01-02): 구간을 따라 5점 × 폭 3줄을 재서 가장 높은 땅 위에 쌓는다
+		local lo, hi = math.min(ga, gb), math.max(ga, gb)
+		do
+			local dir = (b - a).Magnitude > 0 and (b - a).Unit or Vector3.xAxis
+			local side = Vector3.new(-dir.Z, 0, dir.X)
+			for t = 0, 1, 0.25 do
+				for w = -4, 4, 4 do
+					local q = a:Lerp(b, t) + side * w
+					local gq, _, wq = ground(q.X, q.Z)
+					if not wq then
+						lo, hi = math.min(lo, gq), math.max(hi, gq)
+					end
+				end
+			end
+		end
+		if not wa and not wb and not nearPass and hi < 140 then
 			local top = hi + 9
 			local mid = (a + b) / 2
 			local cf = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Z), Vector3.new(b.X, 0, b.Z))
