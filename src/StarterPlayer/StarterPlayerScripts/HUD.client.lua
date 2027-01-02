@@ -1116,6 +1116,11 @@ local function pushLog(richLine)
 		end
 	end
 	logLabel.Text = table.concat(logLines, "\n")
+	-- 긴 줄이 접히거나 칸이 낮으면 맨 윗줄이 반쯤 잘려 보였다: 칸에 다 들어갈 때까지 오래된 줄부터 뺀다
+	while not logLabel.TextFits and #logLines > 1 do
+		table.remove(logLines, 1)
+		logLabel.Text = table.concat(logLines, "\n")
+	end
 end
 
 -- 알림 줄은 한 줄씩 번역한다 (해외 유저). 채팅 줄(플레이어가 쓴 글)은 번역하지 않는다 → Roblox 채팅 번역에 맡김
