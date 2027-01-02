@@ -447,6 +447,13 @@ do
 			d[k] = v
 		end
 		d.atkStyles = SECT_ATK[w.sect]
+		-- 들판에 서 있는 무인과 같은 차림 (WorldConfig가 강호인 NPC에 disciple_<문파>_2 차림을 준다)
+		local okL, NpcLooks = pcall(require, game:GetService("ReplicatedStorage"):WaitForChild("NpcLooks"))
+		local st = okL and NpcLooks.STYLES and NpcLooks.STYLES["disciple_" .. w.sect .. "_2"]
+		if st then
+			d.npcStyle = st
+			d.female = st.female or nil
+		end
 		MonsterData[w.duelId] = d
 	end
 end

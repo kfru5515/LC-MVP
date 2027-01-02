@@ -576,8 +576,8 @@ humanoid = function(K, s, o)
 	local cid, cdef = CURRENT.id, CURRENT.def
 	local boss = isBoss(cid, cdef)
 	local female = cdef.sect == "emei" or cdef.female
-	local faceRng = boss and Faces.rngFor(cid) or Random.new()
-	if not boss and not o.ape then
+	local faceRng = (boss or o.fixed) and Faces.rngFor(cid) or Random.new()
+	if not boss and not o.ape and not o.fixed then
 		o = varyHuman(o, faceRng, female)
 	end
 	local bottom = -s / 2
@@ -692,6 +692,18 @@ humanoid = function(K, s, o)
 		else
 			for _, sx in ipairs({ -1, 0, 1 }) do
 				K.ell("Ordination", Vector3.new(0.09 * k, 0.09 * k, 0.09 * k), headCF * CFrame.new(sx * 0.18 * k, 0.6 * k, -0.2 * k), shade(o.skin, 0.7))
+			end
+		end
+		-- 상투·쪽머리·양갈래 (들판 무인 차림과 맞추려고: NpcLooks hairStyle)
+		if not o.bald and not o.hat then
+			if o.bun then
+				K.ell("Bun", Vector3.new(0.5 * k, 0.5 * k, 0.5 * k), headCF * CFrame.new(0, 0.55 * k, 0.42 * k), o.hair or BLACK)
+			elseif o.twinbun then
+				for _, sx in ipairs({ -1, 1 }) do
+					K.ell("Bun", Vector3.new(0.42 * k, 0.42 * k, 0.42 * k), headCF * CFrame.new(sx * 0.48 * k, 0.62 * k, 0.1 * k), o.hair or BLACK)
+				end
+			elseif o.topknot then
+				K.ell("Topknot", Vector3.new(0.45 * k, 0.45 * k, 0.45 * k), headCF * CFrame.new(0, 0.72 * k, 0.05 * k), o.hair or BLACK)
 			end
 		end
 		if o.mask then
@@ -1376,7 +1388,38 @@ local LOOKS = {
 	end,
 	-- 강호인 비무 상대: 문파 옷차림을 그대로 (ReplicatedStorage.Wanderers 의 look → MonsterData duel_<문파>)
 	duelist = function(K, s, d)
-		humanoid(K, s, sectLook(d, 0))
+		-- 들판의 무인(NpcLooks 차림)과 같은 사람으로: 예전엔 문파 기본 차림 + 무작위 얼굴이라 비무를 걸면 전혀 다른 사람(수염 난 노인 등)으로 바뀌었다
+		local st = d.npcStyle
+		if not st then
+			humanoid(K, s, sectLook(d, 0))
+			return
+		end
+		local HAT = { band = "band", straw = "straw", helmet = "helmet", scholar = "band", taoist = "elder", nun = "hood", noble = "crown" }
+		local hs = st.hairStyle
+		local o = {
+			skin = st.skin or Color3.fromRGB(234, 198, 160),
+			cloth = st.robe, trim = st.trim, belt = st.sash or st.trim,
+			pants = st.pants or shade(st.robe or Color3.new(0.5, 0.5, 0.5), 0.6),
+			hair = st.hair or Color3.fromRGB(24, 20, 18),
+			bald = hs == "bald" or nil,
+			longHair = hs == "long" and (st.hair or Color3.fromRGB(24, 20, 18)) or nil,
+			bun = hs == "bun" or nil, twinbun = hs == "twinbun" or nil, topknot = (hs == "topknot" or hs == "messy") or nil,
+			hat = st.hat and HAT[st.hat] or false, hatColor = st.hatColor,
+			beard = st.beard and (st.beardColor or st.hair) or nil,
+			bulk = st.burly and 1.15 or (st.female and 0.9 or 1),
+			weapon = d.weapon, weapon2 = d.weapon2,
+			brow = true, boot = Color3.fromRGB(40, 32, 28),
+		}
+		if st.vest or st.apron then
+			o.armor = st.vest or st.apron -- 조끼·앞치마
+		end
+		for k, v in pairs(o) do
+			if v == false then
+				o[k] = nil
+			end
+		end
+		o.fixed = true
+		humanoid(K, s, o)
 	end,
 	-- 본거지 대전 호법 무사 (문파마다 셋: role 1 수문 검수 · 2 중갑 호법 · 3 수좌). MonsterData hq_<문파>_<role>
 	hq_sect = function(K, s, d)
