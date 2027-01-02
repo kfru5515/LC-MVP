@@ -473,6 +473,26 @@ local function spawnMonster(spawnPoint)
 
 	-- 처음 어슬렁거리는 때를 몬스터마다 다르게 (한꺼번에 움직이지 않게)
 	active[model] = { def = def, root = root, home = home, lastAttack = 0, nextWander = os.clock() + math.random() * 6, hqId = hqId, rayUp = rayUp, groundY = groundY, seed = math.random() * 10, wanderR = spawnPoint:GetAttribute("Wander") }
+	-- 몸이 앞으로 얼마나 나와 있나 (범·곰처럼 긴 짐승은 머리가 몸 가운데보다 한참 앞이라, 가운데 기준으로 멈추면 주둥이가 플레이어를 뚫었다).
+	-- 얇은 무기는 빼고 잰다. 멈추는 거리·사거리를 이만큼 늘린다
+	do
+		local ahead = 0
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") and p ~= root and p.Transparency < 1 then
+				local sz = p.Size
+				local thin = math.min(sz.X, sz.Y, sz.Z)
+				if thin >= 0.5 then
+					local v = root.CFrame:PointToObjectSpace(p.Position)
+					ahead = math.max(ahead, -v.Z + thin / 2)
+				end
+			end
+		end
+		local stop = math.clamp(def.size * 0.75 + 1.5, def.attackRange * 0.8, def.attackRange - 0.6)
+		local want = ahead + 1.6
+		if want > stop then
+			active[model].stopBonus = want - stop
+		end
+	end
 
 	-- 맞으면 때린 플레이어를 기억한다 (GameServer가 TakeDamage 직전에 LastHitBy를 적는다)
 	local lastHealth = hum.Health
@@ -703,6 +723,13 @@ game:GetService("RunService").Heartbeat:Connect(function(frameDt)
 				end
 				if push.Magnitude > 0.02 then
 					local np = p + push.Unit * math.min(push.Magnitude, (m.speed or 8) * dt * 0.7)
+					-- 다른 몬스터에 밀려 쫓던 플레이어 몸 속으로 파고들지는 않게: 멈추는 거리 밖으로 되돌린다
+					local gx, gz = np.X - m.goal.X, np.Z - m.goal.Z
+					local gd = math.sqrt(gx * gx + gz * gz)
+					local need = (m.stopDist or 0) - 0.3
+					if gd < need and gd > 1e-3 then
+						np = Vector3.new(m.goal.X + gx / gd * need, np.Y, m.goal.Z + gz / gd * need)
+					end
 					if not WorldConfig.isInSafeZone(np) then
 						cf = CFrame.new(np) * base.Rotation
 					end
@@ -830,7 +857,7 @@ task.spawn(function()
 			m.chase = target and target.player or nil
 			-- 사거리는 수평 거리로 잰다 (비탈·점프로 높이가 달라도 붙어서 멀뚱히 서 있지 않게)
 			local flatDist = target and Vector3.new(target.pos.X - pos.X, 0, target.pos.Z - pos.Z).Magnitude
-			local inReach = target and flatDist <= def.attackRange and math.abs(target.pos.Y - pos.Y) <= def.size + 5
+			local inReach = target and flatDist <= def.attackRange + (m.stopBonus or 0) and math.abs(target.pos.Y - pos.Y) <= def.size + 5
 
 			if target then
 				-- 처음 노렸을 때: 포효(클라이언트 연출 신호 "Roar") + 잠깐 빠르게 달려든다
@@ -893,7 +920,7 @@ task.spawn(function()
 							model:SetAttribute("Attack", (model:GetAttribute("Attack") or 0) + 1) -- 클라이언트 공격 동작 신호 (MonsterAnim)
 							CombatFx.lunge(root, tRoot.Position)
 							local off = tRoot.Position - root.Position
-							if Vector3.new(off.X, 0, off.Z).Magnitude > def.attackRange + DODGE_SLACK or math.abs(off.Y) > def.size + 6 then
+							if Vector3.new(off.X, 0, off.Z).Magnitude > def.attackRange + (m.stopBonus or 0) + DODGE_SLACK or math.abs(off.Y) > def.size + 6 then
 								CombatRules.showDamage(tRoot, "회피!", Color3.fromRGB(170, 230, 255))
 								return
 							end
@@ -922,7 +949,7 @@ task.spawn(function()
 					local burst = (m.burstUntil and now < m.burstUntil) and AGGRO_BURST or 1
 					-- 멈추는 거리: 몸집만큼은 떨어져 선다 (예전엔 늑대 주둥이가 플레이어 몸을 뚫고 들어왔다). 사거리 안쪽은 지킨다
 					local stop = math.clamp(def.size * 0.75 + 1.5, def.attackRange * 0.8, def.attackRange - 0.6)
-					m.goal, m.speed, m.stopDist = target.pos, speed * burst, stop
+					m.goal, m.speed, m.stopDist = target.pos, speed * burst, stop + (m.stopBonus or 0)
 				end
 			elseif m.aggro then -- 놓쳤다: 경계를 풀고 돌아간다
 				if def.patterns then
