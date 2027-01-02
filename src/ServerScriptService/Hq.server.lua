@@ -448,6 +448,33 @@ local function setup(v)
 		return
 	end
 	entrances[id] = entrance
+	-- 입구 모습: 반투명 금빛 판 하나라 밤에 납작한 노란 사각형으로 보였다 → 문 안에서 새어 나오는 빛처럼 (아래는 밝고 위로 갈수록 옅게)
+	if not entrance:FindFirstChild("DoorGlow") then
+		entrance.Transparency = 1
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local g = Instance.new("SurfaceGui")
+			g.Name = "DoorGlow"
+			g.Face = face
+			g.LightInfluence = 0
+			g.Brightness = 1.4
+			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			g.PixelsPerStud = 6
+			local fr = Instance.new("Frame")
+			fr.Size = UDim2.fromScale(1, 1)
+			fr.BorderSizePixel = 0
+			fr.BackgroundColor3 = Color3.fromRGB(255, 190, 110)
+			local gr = Instance.new("UIGradient")
+			gr.Rotation = 90 -- 위(0) → 아래(1)
+			gr.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.9),
+				NumberSequenceKeypoint.new(0.55, 0.55),
+				NumberSequenceKeypoint.new(1, 0.2),
+			})
+			gr.Parent = fr
+			fr.Parent = g
+			g.Parent = entrance
+		end
+	end
 	state:SetAttribute(id .. "_gate", entrance.Position) -- 영토 판정(본거지 정문 주변)용
 	local spawn = inside:FindFirstChild("HqSpawn")
 	local exitDoor = inside:FindFirstChild("HqExit")
