@@ -136,10 +136,12 @@ function GraphicsPass.castle(castle: Model)
 		elseif name == "GableEnd" then
 			p.Color = P.plaster
 		elseif name == "Roof" or name == "Eave" then
+			-- 기와 재질(ClayRoofTiles): 판판한 슬레이트보다 기와 골이 보인다 (2027-01-02)
 			if inPalace then
-				p.Material = Enum.Material.Slate
+				p.Material = Enum.Material.ClayRoofTiles
 				p.Color = if name == "Roof" then P.gold else P.goldDark
-			elseif p.Material == Enum.Material.Slate then
+			elseif p.Material == Enum.Material.Slate or p.Material == Enum.Material.ClayRoofTiles then
+				p.Material = Enum.Material.ClayRoofTiles
 				p.Color = if name == "Roof" then P.tile else P.tileEdge
 			end
 		elseif name == "Ridge" or name == "RidgeEnd" then
@@ -197,6 +199,9 @@ function GraphicsPass.villages(villages: Instance, bridges: Instance?)
 			p.Color = P.lacquer
 		elseif name == "Roof" then
 			p.Color = P.tile
+			if p.Material == Enum.Material.Slate then
+				p.Material = Enum.Material.ClayRoofTiles
+			end
 		elseif name == "Ridge" or name == "WallCap" then
 			p.Color = P.tileEdge
 		elseif name == "Wall" or name == "SideHall" then
