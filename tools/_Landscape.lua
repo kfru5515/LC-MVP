@@ -1217,7 +1217,7 @@ function L.roads()
 								clearNature(q.X, q.Z, 22)
 								levelTerrain(cf, 30, 30, y, Mat.Ground)
 								inn(f, cf, rnd)
-								nameTag(f, Vector3.new(q.X, y + 24, q.Z), "객잔", "客棧", 300)
+								nameTag(f, Vector3.new(q.X, y + 24, q.Z), "객잔", "客棧", 170) -- 300이면 멀리 있는 마을·산 이름과 겹쳤다
 								occupy(q.X, q.Z, 20)
 								nInn += 1
 								break
