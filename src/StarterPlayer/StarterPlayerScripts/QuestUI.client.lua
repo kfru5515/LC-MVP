@@ -277,7 +277,19 @@ local function refresh()
 		return
 	end
 	titleLabel.Text = q.title
-	descLabel.Text = q.desc
+	-- 의뢰를 준 사람의 한마디 (Story.quests): 예전엔 채팅에 한 번 지나가서 줄거리를 놓치기 쉬웠다
+	local sl = Story.quests[q.id]
+	local said = sl and (cur.done and sl.done or sl.start)
+	if said then
+		local who, line = sl.who, said
+		local sp, rest = said:match("^%((.-)%)%s*(.+)$")
+		if sp then
+			who, line = sp, rest
+		end
+		descLabel.Text = string.format('<font color="#D8C39A"><i>「%s」</i> — %s</font>\n%s', line, who, q.desc)
+	else
+		descLabel.Text = q.desc
+	end
 	local gt = QuestData.goalText(q, cur.n, names)
 	goalLabel.Text = cur.done and ('<font color="#82e696">[완료] ' .. gt .. "</font>") or ("• " .. gt)
 	rewardLabel.Text = "보상: " .. QuestData.rewardText(q, itemNames)

@@ -167,6 +167,9 @@ actRemote.OnServerEvent:Connect(function(player, npcId, action)
 		end
 		data.wq = { npc = w.id, n = 0 }
 		local md = MonsterData[w.quest.monster]
+		if w.quest.story then
+			Api.notify(player, string.format("【%s】 「%s」", w.name, w.quest.story)) -- 무인의 사연
+		end
 		Api.notify(player, string.format("【%s의 부탁】 %s %d마리", w.name, md and md.name or w.quest.monster, w.quest.count))
 		Api.pushState(player)
 	elseif action == "claim" then
@@ -186,6 +189,13 @@ actRemote.OnServerEvent:Connect(function(player, npcId, action)
 		data.wq = nil
 		data.wqDone[w.id] = os.time()
 		Api.notify(player, string.format("%s: \"%s\"  (경험치 %d · 금전 %d%s)", w.name, w.quest.done, exp, gold, scroll and " · 강화부적 1장" or ""))
+		if w.quest.after then
+			task.delay(1.5, function()
+				if player.Parent then
+					Api.notify(player, string.format("【%s】 「%s」", w.name, w.quest.after)) -- 부탁 끝에 드러나는 단서
+				end
+			end)
+		end
 		Api.grantExp(player, data, exp)
 		Api.pushState(player)
 	end
