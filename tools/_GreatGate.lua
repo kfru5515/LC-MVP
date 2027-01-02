@@ -213,9 +213,11 @@ local function gatehouse(m, base)
 	end
 	P(m, Vector3.new(px - 1, 9, pz - 1), CFrame.new(x0, top + 4.5, GZ), rgb(200, 180, 150), Mat.WoodPlanks, "PavilionWall")
 	P(m, Vector3.new(px + 6, 1, pz + 6), CFrame.new(x0, top + 10.5, GZ), DARKWOOD, Mat.Wood, "PavilionBeam")
-	roof(m, CFrame.new(x0, top + 11, GZ), pz + 8, px + 8, 4, ROOF)
+	-- 지붕 용마루는 누각 긴 쪽(Z, 성벽 방향)을 따라야 한다: 예전엔 X로 놓여 2층 몸채가 지붕 양옆으로 빨갛게 삐져나왔다 (2027-01-02)
+	local ROT = CFrame.Angles(0, math.pi / 2, 0)
+	roof(m, CFrame.new(x0, top + 11, GZ) * ROT, pz + 8, px + 8, 4, ROOF)
 	P(m, Vector3.new(px - 3, 7, pz - 10), CFrame.new(x0, top + 17, GZ), rgb(190, 60, 44), Mat.WoodPlanks, "UpperHall")
-	roof(m, CFrame.new(x0, top + 20.5, GZ), pz - 4, px + 2, 4.5, ROOF)
+	roof(m, CFrame.new(x0, top + 20.5, GZ) * ROT, pz - 4, px + 2, 4.5, ROOF)
 	-- 현판 「鎭魔關」: 서쪽(사막 쪽) 큰 것 + 동쪽(안쪽) 「天下雄關」
 	sign(m, CFrame.lookAt(Vector3.new(x0 - GATE_D / 2 - 0.4, base + OPEN_H + 6, GZ), Vector3.new(x0 - 100, base + OPEN_H + 6, GZ)), Vector3.new(16, 5, 0.4), "鎭魔關", rgb(30, 22, 20), GOLD)
 	sign(m, CFrame.lookAt(Vector3.new(x0 - px / 2 - 0.8, top + 17, GZ), Vector3.new(x0 - 100, top + 17, GZ)), Vector3.new(10, 2.6, 0.3), "西域第一關", rgb(30, 22, 20), GOLD)
