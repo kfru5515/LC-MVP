@@ -1474,6 +1474,26 @@ local function createGroundDrop(position, kind, labelText, color, attributes)
 	for k, v in pairs(attributes) do
 		part:SetAttribute(k, v)
 	end
+	-- 떨어진 물건이 그냥 빛나는 공 하나라 밋밋했다: 은은한 빛 + 위로 올라가는 반짝이 (2027-01-02)
+	do
+		local glow = Instance.new("PointLight")
+		glow.Color = color
+		glow.Range = 7
+		glow.Brightness = 1.2
+		glow.Shadows = false
+		glow.Parent = part
+		local sp = Instance.new("ParticleEmitter")
+		sp.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4))
+		sp.LightEmission = 1
+		sp.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+		sp.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.8) })
+		sp.Lifetime = NumberRange.new(0.6, 1.1)
+		sp.Rate = 5
+		sp.Speed = NumberRange.new(1.2, 2.2)
+		sp.SpreadAngle = Vector2.new(25, 25)
+		sp.EmissionDirection = Enum.NormalId.Top
+		sp.Parent = part
+	end
 
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.new(0, 140, 0, 20)
