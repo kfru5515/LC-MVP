@@ -217,6 +217,34 @@ end
 
 ---------------------------------------------------------------- 독룡동 (poison)
 local TOX = rgb(110, 200, 70)
+
+-- 빛나는 못 위에 유리 같은 물낯을 한 겹 덮고 기포를 올린다 (형광 원판만 있으면 납작한 빛 판으로 보였다, 2027-01-02)
+local function liquidTop(m, water, color)
+	local top = water:Clone()
+	top.Name = water.Name .. "Surface"
+	top.Material = Mat.Glass
+	top.Color = color
+	top.Transparency = 0.3
+	top.Reflectance = 0.08
+	top.Size = Vector3.new(0.1, water.Size.Y * 0.98, water.Size.Z * 0.98)
+	top.CFrame = water.CFrame + Vector3.new(0, water.Size.X / 2 + 0.06, 0)
+	for _, ch in ipairs(top:GetChildren()) do
+		ch:Destroy()
+	end
+	top.Parent = m
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Bubbles"
+	e.EmissionDirection = Enum.NormalId.Right -- 원기둥을 눕혀 놓아 +X가 위
+	e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.8, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.7) })
+	e.Lifetime = NumberRange.new(0.6, 1.2)
+	e.Rate = math.floor(water.Size.Y * 0.8)
+	e.Speed = NumberRange.new(1, 2.4)
+	e.LightEmission = 0.7
+	e.Parent = top
+	return top
+end
 local VIOLET = rgb(160, 80, 220)
 local BONE = rgb(222, 212, 182)
 local STONE = rgb(84, 88, 78)
@@ -290,6 +318,7 @@ local function poisonRoom(m, d, n, c, rng)
 		local water = P(m, Vector3.new(0.6, n.r * 0.9, n.r * 0.9), CFrame.new(pc + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), TOX, Mat.Neon, "PoisonPool", "cyl")
 		water.Transparency = 0.35
 		water.CanCollide = false
+		liquidTop(m, water, rgb(60, 120, 40))
 		mist(water, TOX, 6, 5, Enum.NormalId.Right)
 		light(water, TOX, 30, 0.9)
 		for k = 0, 9 do
@@ -317,6 +346,7 @@ local function poisonRoom(m, d, n, c, rng)
 		local water = P(m, Vector3.new(0.6, 30, 30), CFrame.new(lake + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), TOX, Mat.Neon, "PoisonLake", "cyl")
 		water.Transparency = 0.3
 		water.CanCollide = false
+		liquidTop(m, water, rgb(60, 120, 40))
 		mist(water, TOX, 8, 7, Enum.NormalId.Right)
 		light(water, TOX, 44, 1.0)
 		for k = 0, 11 do
@@ -437,6 +467,7 @@ local function bloodRoom(m, d, n, c, rng)
 		local pool = P(m, Vector3.new(0.6, n.r * 0.9, n.r * 0.9), CFrame.new(pc + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), DARKRED, Mat.Neon, "BloodPool", "cyl")
 		pool.Transparency = 0.25
 		pool.CanCollide = false
+		liquidTop(m, pool, rgb(90, 14, 20))
 		mist(pool, rgb(200, 30, 40), 6, 5, Enum.NormalId.Right)
 		light(pool, rgb(255, 40, 40), 34, 1.4)
 		for k = 0, 9 do
