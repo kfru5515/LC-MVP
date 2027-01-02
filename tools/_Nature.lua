@@ -66,7 +66,8 @@ function N.palette()
 	T.Decoration = false -- 3D 풀잎 끄기 (잔디 과다 + 모바일 부담)
 	T.WaterColor = c(62, 112, 118)
 	T.WaterTransparency = 0.55
-	T.WaterWaveSize = 0.12
+	T.WaterWaveSize = 0.25 -- 0.12는 바다가 거울처럼 납작했다 (2027-01-02)
+	T.WaterWaveSpeed = 11
 	T.WaterReflectance = 0.6
 	return "palette ok"
 end
