@@ -371,7 +371,7 @@ local function lantern(m, cf)
 	local l = P(m, Vector3.new(2, 2.6, 2), cf, RED, Mat.Neon, "Lantern", "ball")
 	l.Transparency = 0.2
 	l.CanCollide = false
-	light(l, rgb(255, 80, 60), 20, 0.9)
+	light(l, rgb(255, 150, 96), 20, 1) -- 불빛은 주황: 빛까지 새빨가면 굴 전체가 한 가지 빨강으로 뭉개졌다 (2027-01-02)
 end
 
 local function bloodRoom(m, d, n, c, rng)
@@ -465,7 +465,7 @@ local function bloodRoom(m, d, n, c, rng)
 			local bowl = P(m, Vector3.new(1.4, 3, 3), ac * CFrame.new(sx * 8, 1.5, -2) * CFrame.Angles(0, 0, math.rad(90)), rgb(60, 50, 40), Mat.Metal, "FireBowl", "cyl")
 			bowl.CFrame = ac * CFrame.new(sx * 8, 1.5, -2) * CFrame.Angles(0, 0, math.rad(90))
 			fire(bowl, rgb(255, 50, 40), 4)
-			light(bowl, rgb(255, 70, 50), 24, 1.6)
+			light(bowl, rgb(255, 124, 70), 24, 1.6)
 			P(m, Vector3.new(0.5, 13, 0.5), ac * CFrame.new(sx * 6, 6.5, 4), BLACKWOOD, Mat.Wood, "BannerPole")
 			P(m, Vector3.new(0.15, 7, 3.4), ac * CFrame.new(sx * 6, 9, 5.8), rgb(110, 14, 22), Mat.Fabric, "GuimunBanner").CanCollide = false
 		end
@@ -502,7 +502,7 @@ local function bloodRoom(m, d, n, c, rng)
 		cen.CanCollide = true
 		local flame = P(m, Vector3.new(2, 0.6, 2), censer * CFrame.new(0, 3.2, 0), RED, Mat.Neon, "CenserFire")
 		fire(flame, rgb(255, 40, 40), 6)
-		light(flame, rgb(255, 60, 60), 34, 2)
+		light(flame, rgb(255, 118, 72), 34, 2)
 		for i = 0, 7 do
 			local a = i / 8 * math.pi * 2
 			local tile = P(m, Vector3.new(7, 0.4, 5), CFrame.new(c.X + math.cos(a) * 11, c.Y + 0.15, c.Z + math.sin(a) * 11) * CFrame.Angles(0, -a, math.rad((i % 3 - 1) * 3)), i % 2 == 0 and rgb(40, 34, 36) or rgb(200, 196, 190), Mat.Slate, "TaijiTile")
@@ -515,7 +515,7 @@ local function bloodRoom(m, d, n, c, rng)
 			local f = P(m, Vector3.new(1.4, 0.4, 1.4), cf * CFrame.new(0, 8.2, 0), RED, Mat.Neon, "BaguaFire")
 			fire(f, rgb(255, 50, 50), 3.5)
 			if i % 2 == 0 then
-				light(f, rgb(255, 60, 50), 26, 1.3)
+				light(f, rgb(255, 120, 70), 26, 1.3)
 			end
 		end
 		for _, deg in ipairs({ 45, 135, 225, 315 }) do
