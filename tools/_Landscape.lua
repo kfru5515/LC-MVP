@@ -84,7 +84,10 @@ end
 local function surfaceText(part, face, text, color, bg)
 	local g = Instance.new("SurfaceGui")
 	g.Face = face or Enum.NormalId.Front
-	g.CanvasSize = Vector2.new(part.Size.X * 40, part.Size.Y * 40)
+	local f = g.Face -- 옆면은 Z×Y, 윗면은 X×Z (2027-01-02)
+	local w = (f == Enum.NormalId.Left or f == Enum.NormalId.Right) and part.Size.Z or part.Size.X
+	local h = (f == Enum.NormalId.Top or f == Enum.NormalId.Bottom) and part.Size.Z or part.Size.Y
+	g.CanvasSize = Vector2.new(w * 40, h * 40)
 	g.LightInfluence = 0.3
 	g.Parent = part
 	local l = Instance.new("TextLabel")

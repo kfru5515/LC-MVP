@@ -52,7 +52,11 @@ end
 local function text(part, face, str, color, font, bg)
 	local g = Instance.new("SurfaceGui")
 	g.Face = face or Enum.NormalId.Front
-	g.CanvasSize = Vector2.new(part.Size.X * 40, part.Size.Y * 40)
+	-- 면마다 가로·세로가 다르다 (옆면은 Z×Y): 예전엔 늘 X×Y로 잡아 옆면 글씨가 한 줄로 납작해졌다 (2027-01-02)
+	local f = g.Face
+	local w = (f == Enum.NormalId.Left or f == Enum.NormalId.Right) and part.Size.Z or part.Size.X
+	local h = (f == Enum.NormalId.Top or f == Enum.NormalId.Bottom) and part.Size.Z or part.Size.Y
+	g.CanvasSize = Vector2.new(w * 40, h * 40)
 	g.LightInfluence = 0.2
 	g.Parent = part
 	local l = Instance.new("TextLabel")
@@ -588,11 +592,12 @@ local function barrier(f, at, c, h) -- 보이지 않는 벽·천장: 담장이 �
 	top.Transparency = 1
 	top.CastShadow = false
 end
+-- 기둥 안쪽(통로 쪽)에 걸린 깃발: 글씨는 통로(가운데)를 본다 (2027-01-02. 예전엔 기둥 쪽을 봐서 가려졌다)
 local function sectBanners(f, at, c, xs, zs, y)
 	for _, x in ipairs(xs) do
 		for _, z in ipairs(zs) do
 			local b = P(f, Vector3.new(0.2, 16, 4.6), at(x, y, z), c.sect, Mat.Fabric, "SectBanner")
-			text(b, x < 0 and Enum.NormalId.Left or Enum.NormalId.Right, HAN[c.id] and HAN[c.id]:sub(1, 3) or "", GOLD)
+			text(b, x < 0 and Enum.NormalId.Right or Enum.NormalId.Left, HAN[c.id] and HAN[c.id]:sub(1, 3) or "", GOLD)
 			P(f, Vector3.new(0.3, 0.5, 5), b.CFrame * CFrame.new(0, 8.2, 0), GOLD, Mat.Metal, "BannerRod")
 		end
 	end
