@@ -834,8 +834,18 @@ SIG.tang = function(deco, frame, at, T)
 	end
 	local pond = at(-10, 0.6, -24)
 	P(deco, Vector3.new(11, 0.8, 8), pond * CFrame.new(0, 0.2, 0), rgb(60, 60, 64), Mat.Slate, "PoisonRim")
-	local water = P(deco, Vector3.new(9, 0.3, 6), pond * CFrame.new(0, 0.7, 0), rgb(110, 230, 90), Mat.Neon, "PoisonWater")
-	water.Transparency = 0.35
+	-- 독물: 형광 판 하나는 납작한 초록 사각형으로 보였다 → 거뭇한 초록 물(유리 반사) 아래에 은은히 비치는 빛 + 올라오는 기포 (2027-01-02)
+	local glow = P(deco, Vector3.new(8.6, 0.02, 5.6), pond * CFrame.new(0, 0.61, 0), rgb(70, 170, 50), Mat.Neon, "PoisonGlow")
+	glow.Transparency = 0.45
+	local water = P(deco, Vector3.new(9, 0.12, 6), pond * CFrame.new(0, 0.66, 0), rgb(70, 140, 40), Mat.Glass, "PoisonWater")
+	water.Transparency = 0.2
+	water.Reflectance = 0.05 -- 반사가 세면 하늘빛이 비쳐 독물이 파랗게 보였다
+	particles(deco, pond * CFrame.new(0, 0.9, 0), Vector3.new(8, 0.2, 5), {
+		Color = ColorSequence.new(rgb(170, 255, 120)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.6) }),
+		Lifetime = NumberRange.new(0.6, 1.2), Rate = 10, Speed = NumberRange.new(0.6, 1.4), LightEmission = 0.6,
+	})
 	particles(deco, pond * CFrame.new(0, 1, 0), Vector3.new(8, 0.5, 5), {
 		Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(rgb(140, 255, 110)),
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) }),
