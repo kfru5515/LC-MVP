@@ -1130,7 +1130,14 @@ local function inn(parent, cf, rnd)
 	return m
 end
 
+local stonesPlaced = {} -- 길이 겹치는 곳(갈림길)에 이정표가 두세 개씩 겹쳐 서던 것을 막는다 (2027-01-02)
 local function milestone(parent, cf, text)
+	for _, q in ipairs(stonesPlaced) do
+		if (q - cf.Position).Magnitude < 20 then
+			return
+		end
+	end
+	table.insert(stonesPlaced, cf.Position)
 	P(parent, Vector3.new(2.6, 0.8, 1.6), cf * CFrame.new(0, 0.4, 0), STONE_D, Mat.Slate, "MilestoneBase", true)
 	local s = P(parent, Vector3.new(1.8, 4, 0.8), cf * CFrame.new(0, 2.6, 0), rgb(150, 146, 138), Mat.Slate, "Milestone")
 	surfaceText(s, Enum.NormalId.Front, text, rgb(60, 40, 30))
