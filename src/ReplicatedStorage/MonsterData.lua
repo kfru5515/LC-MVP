@@ -453,6 +453,8 @@ do
 		if st then
 			d.npcStyle = st
 			d.female = st.female or nil
+			-- 키도 NPC와 같게: 몸집 4.4로 만들면 들판 NPC보다 한 뼘(약 13%) 작았다 (키 4.6 vs 5.2)
+			d.size = 4.4 * 1.15
 		end
 		MonsterData[w.duelId] = d
 	end
